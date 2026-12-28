@@ -16,7 +16,8 @@ FROM base AS web
 RUN pnpm install --frozen-lockfile --offline --filter "@koles/web..." && pnpm --filter @koles/web build
 
 FROM base AS server
-RUN pnpm install --frozen-lockfile --offline --prod --filter "@koles/server..." --filter "@koles/cli..."
+# `pnpm fetch` above has unpacked the tools of the build too; the image takes what the server needs and nothing else
+RUN rm -rf node_modules && pnpm install --frozen-lockfile --offline --prod --filter "@koles/server..." --filter "@koles/cli..."
 # a dependency with a compiled part would be of the building machine: then this stage needs the target's platform
 RUN found="$(find node_modules packages apps/server \( -name '*.node' -o -name '*.so' \) -print -quit)"; [ -z "$found" ] || { echo "compiled for one processor: $found"; exit 1; }
 
