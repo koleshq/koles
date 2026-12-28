@@ -359,7 +359,9 @@ export const CORE_COMMANDS: Record<string, CoreCommandDef> = {
       const k = ctx.kernel;
       ctx.after(async () => {
         // D37: a module may be for team spaces only (`ModuleManifest.spaces`) — the messenger
-        for (const m of k.moduleNames) if (k.switchesOnIn(m, input.kind)) await k.setEnabled(ctx.tenantId, ctx.actorId, m, true);
+        // ADR 0025: without a license a paid module stays off, and the space is created all the same
+        await k.licenseFor(k.moduleNames);
+        for (const m of k.moduleNames) if (k.switchesOnIn(m, input.kind) && k.licensed(m)) await k.setEnabled(ctx.tenantId, ctx.actorId, m, true);
       });
       return { id: ctx.tenantId, slug, name: input.name, kind: input.kind };
     },
@@ -503,7 +505,8 @@ export const CORE_COMMANDS: Record<string, CoreCommandDef> = {
       const k = ctx.kernel;
       const had = new Set(((await tx.query(`select module from core.tenant_module`)).rows as Array<{ module: string }>).map((r) => r.module));
       ctx.after(async () => {
-        for (const m of k.moduleNames) if (!had.has(m) && k.switchesOnIn(m, 'team') && !k.switchesOnIn(m, 'personal')) await k.setEnabled(ctx.tenantId, ctx.actorId, m, true);
+        await k.licenseFor(k.moduleNames);
+        for (const m of k.moduleNames) if (!had.has(m) && k.switchesOnIn(m, 'team') && !k.switchesOnIn(m, 'personal') && k.licensed(m)) await k.setEnabled(ctx.tenantId, ctx.actorId, m, true);
       });
       return { id: ctx.tenantId, slug, name: input.name, kind: 'team' };
     },

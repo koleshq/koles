@@ -15,6 +15,8 @@ export interface CommandJson {
   effect?: Effect;
   sources?: readonly Source[];
   examples?: readonly unknown[];
+  /** Of a paid module: works without a license (ADR 0025). */
+  unlicensed?: true;
 }
 
 export interface QueryJson {
@@ -44,6 +46,8 @@ export interface ManifestJson {
   spaces?: Array<'personal' | 'team'>;
   /** Ready-made views for agents (ADR 0024). */
   agent?: AgentViews;
+  /** The license feature a paid module needs (ADR 0025); here too, so a module of another process is gated alike. */
+  license?: { feature: string };
 }
 
 const schema = (s: z.ZodType) => z.toJSONSchema(s, { target: 'draft-2020-12', unrepresentable: 'any', io: 'input' });
@@ -68,6 +72,7 @@ export function exportManifest(m: ModuleManifest): ManifestJson {
           ...(c.effect ? { effect: c.effect } : {}),
           ...(c.sources ? { sources: c.sources } : {}),
           ...(c.examples ? { examples: c.examples } : {}),
+          ...(c.unlicensed ? { unlicensed: true as const } : {}),
         },
       ]),
     ),
@@ -77,5 +82,6 @@ export function exportManifest(m: ModuleManifest): ManifestJson {
     jobs: Object.fromEntries(Object.entries(m.jobs ?? {}).map(([k, j]) => [k, { schedule: j.schedule, command: j.command }])),
     ...(m.spaces ? { spaces: [...m.spaces] } : {}),
     ...(m.agent ? { agent: m.agent } : {}),
+    ...(m.license ? { license: { feature: m.license.feature } } : {}),
   };
 }
