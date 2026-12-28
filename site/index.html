@@ -1,0 +1,251 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Koles: team chat and task tracker in one self-hosted server</title>
+<meta name="description" content="Open-source team chat and task tracker in one self-hosted server. No per-seat tax, unlimited users and history. Docker Compose, AGPL-3.0.">
+<meta name="color-scheme" content="light dark">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Koles: team chat and task tracker in one self-hosted server">
+<meta property="og:description" content="No per-seat tax. Unlimited users and history. AGPL-3.0.">
+<!-- BEFORE DEPLOY: og:image has to be an absolute address, e.g. https://<domain>/assets/messenger.webp -->
+<link rel="icon" href="assets/icon.svg" type="image/svg+xml">
+<style>
+:root{--bg:#fff;--panel:#f7f7f8;--line:#e4e4e8;--text:#17171c;--soft:#5d5d69;--accent:#4f46e5;--accent-hover:#4338ca;--link:#4338ca;--shadow:0 24px 60px -24px rgb(20 20 50/.28)}
+@media (prefers-color-scheme:dark){:root{--bg:#0c0c10;--panel:#15151b;--line:#292932;--text:#f1f1f4;--soft:#a3a3b0;--accent:#5b53ee;--accent-hover:#6d66f2;--link:#a5a0ff;--shadow:0 24px 70px -20px rgb(0 0 0/.8)}}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth;-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--text);font:16px/1.6 Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-font-smoothing:antialiased}
+.wrap{width:min(1080px,100% - 40px);margin-inline:auto}
+a{color:var(--link);text-underline-offset:3px}
+:focus-visible{outline:2px solid var(--link);outline-offset:3px;border-radius:6px}
+header{display:flex;align-items:center;gap:24px;height:68px}
+.logo{display:flex;align-items:center;gap:10px;font-weight:650;color:var(--text);text-decoration:none;margin-right:auto}
+.logo img{width:26px;height:26px}
+nav{display:flex;gap:22px}
+nav a{color:var(--soft);text-decoration:none;font-size:15px}
+nav a:hover{color:var(--text)}
+h1,h2,h3{line-height:1.15;letter-spacing:-.022em;text-wrap:balance;margin:0}
+h1{font-size:clamp(2.2rem,6vw,3.9rem);font-weight:680;letter-spacing:-.035em;max-width:17ch}
+h2{font-size:clamp(1.6rem,3.6vw,2.2rem);font-weight:650}
+h3{font-size:1.08rem;font-weight:620}
+p{margin:0}
+.soft{color:var(--soft)}
+.hero{padding:clamp(48px,9vw,104px) 0 0}
+.lead{margin-top:22px;font-size:clamp(1.05rem,2.2vw,1.26rem);color:var(--soft);max-width:44ch}
+.actions{display:flex;flex-wrap:wrap;gap:12px;margin-top:32px}
+.btn{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:0 20px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--text);font:inherit;font-weight:560;text-decoration:none;cursor:pointer}
+.btn:hover{background:var(--panel)}
+.btn.main{background:var(--accent);border-color:var(--accent);color:#fff}
+.btn.main:hover{background:var(--accent-hover)}
+.shot{display:block;width:100%;height:auto;border:1px solid var(--line);border-radius:14px;background:#fff}
+.hero .shot{margin-top:clamp(40px,7vw,72px);box-shadow:var(--shadow)}
+section{padding-top:clamp(80px,11vw,136px)}
+.feature{display:grid;grid-template-columns:minmax(0,4fr) minmax(0,7fr);gap:48px;align-items:center;padding-top:72px}
+.feature p{margin-top:12px;color:var(--soft)}
+.facts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:32px;margin-top:80px;padding-top:32px;border-top:1px solid var(--line)}
+.facts p{margin-top:6px;color:var(--soft);font-size:15px}
+.code{position:relative;margin-top:28px;border:1px solid var(--line);border-radius:14px;background:var(--panel)}
+pre{margin:0;padding:22px;overflow-x:auto;font:13.5px/1.75 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+.copy{position:absolute;top:12px;right:12px;min-height:36px;padding:0 14px;font-size:14px;border-radius:8px}
+.notes{margin:22px 0 0;padding-left:20px;color:var(--soft)}
+.notes li{margin-top:6px}
+code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:.9em}
+.scroll{overflow-x:auto;margin-top:28px;border:1px solid var(--line);border-radius:14px}
+table{width:100%;min-width:620px;border-collapse:collapse;font-size:15px}
+th,td{padding:14px 20px;text-align:left;vertical-align:top;border-top:1px solid var(--line)}
+thead th{border-top:0;background:var(--panel);font-size:16px}
+thead small{display:block;font-weight:400;color:var(--soft)}
+tbody th{font-weight:500;color:var(--soft);width:24%}
+.wait{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:48px;align-items:start}
+form{display:grid;gap:16px;padding:24px;border:1px solid var(--line);border-radius:14px;background:var(--panel)}
+label{display:grid;gap:6px;font-size:14px;font-weight:540}
+input,select{width:100%;min-height:44px;padding:0 12px;font:inherit;font-size:16px;color:var(--text);background:var(--bg);border:1px solid var(--line);border-radius:9px}
+.hp{position:absolute;left:-9999px}
+#wait-status{font-size:14px;min-height:1.6em}
+footer{margin-top:clamp(80px,11vw,136px);padding:28px 0 44px;border-top:1px solid var(--line);display:flex;flex-wrap:wrap;gap:10px 24px;font-size:14px;color:var(--soft)}
+footer span{margin-right:auto}
+@media (max-width:760px){
+nav a:not(.keep){display:none}
+.feature,.wait{grid-template-columns:minmax(0,1fr);gap:24px}
+.facts{grid-template-columns:minmax(0,1fr);gap:24px}
+pre{padding-top:60px}
+}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <a class="logo" href="#top"><img src="assets/icon.svg" alt="" width="26" height="26">Koles</a>
+  <nav aria-label="Main">
+    <a href="#install">Install</a>
+    <a href="#plans">Plans</a>
+    <a class="keep" href="https://github.com/letonguedev/koles-open">GitHub</a>
+  </nav>
+</header>
+
+<main id="top">
+  <div class="hero">
+    <h1>Team chat and task tracker in one self-hosted server</h1>
+    <p class="lead">No per-seat tax. Unlimited users and history. Up in 2 minutes with Docker Compose.</p>
+    <div class="actions">
+      <a class="btn main" href="#install">Self-host Koles</a>
+      <a class="btn" href="https://github.com/letonguedev/koles-open">View on GitHub</a>
+    </div>
+    <img class="shot" src="assets/messenger.webp" width="1600" height="1000" fetchpriority="high" alt="A Koles channel: messages with live task cards under them and an open thread on the right">
+  </div>
+
+  <section aria-labelledby="work">
+    <h2 id="work">The conversation and the work stay together</h2>
+    <div class="feature">
+      <div>
+        <h3>A message becomes a task</h3>
+        <p>The task remembers the message it came from. Its card appears in the chat with the current status, so nobody has to ask.</p>
+      </div>
+      <img class="shot" src="assets/task-detail.webp" width="1600" height="1000" loading="lazy" alt="A task page with a checklist, subtasks, relations and a link to its source message">
+    </div>
+    <div class="feature">
+      <div>
+        <h3>Plan on a board</h3>
+        <p>Drag cards between columns, filter them, split them into swimlanes. A blocked task names what it is waiting for.</p>
+      </div>
+      <img class="shot" src="assets/tasks-board.webp" width="1600" height="1000" loading="lazy" alt="A task board with To do, In progress, In review and Done columns">
+    </div>
+    <div class="feature">
+      <div>
+        <h3>See the dates</h3>
+        <p>The timeline shows deadlines, dependencies and milestones for the same tasks. There is also a list and a calendar.</p>
+      </div>
+      <img class="shot" src="assets/timeline.webp" width="1600" height="1000" loading="lazy" alt="A timeline with dependencies, a line for today and a launch milestone">
+    </div>
+    <div class="facts">
+      <div><h3>One Postgres</h3><p>Chat, tasks, search and permissions share one database. That makes one thing to back up, plus your uploads.</p></div>
+      <div><h3>AI only if you want it</h3><p>Add your own Anthropic key to turn it on. Without a key there are no AI requests and no AI buttons.</p></div>
+      <div><h3>Early software</h3><p>Version 0.x. Push notifications, calls and native mobile apps are not there yet. It installs as a web app.</p></div>
+    </div>
+  </section>
+
+  <section id="install" aria-labelledby="install-h">
+    <h2 id="install-h">Self-host in 2 minutes</h2>
+    <p class="soft" style="margin-top:12px">You need Docker with Compose. This starts a local trial with a built-in mailbox, so no mail server is required.</p>
+    <div class="code">
+      <button class="btn copy" type="button" id="copy">Copy</button>
+<pre tabindex="0" aria-label="Install commands"><code id="cmd">git clone https://github.com/letonguedev/koles-open.git &amp;&amp; cd koles-open
+cp .env.example .env
+cat &gt;&gt; .env &lt;&lt;EOF
+KOLES_AUTH_SECRET=$(openssl rand -hex 32)
+POSTGRES_PASSWORD=$(openssl rand -hex 24)
+KOLES_ADMIN_EMAIL=you@example.com
+COMPOSE_PROFILES=mailpit
+KOLES_SMTP_HOST=mailpit
+KOLES_SMTP_PORT=1025
+KOLES_IMAGE=ghcr.io/letonguedev/koles:latest
+EOF
+docker compose pull &amp;&amp; docker compose up -d --no-build</code></pre>
+    </div>
+    <ul class="notes">
+      <li>Open <code>http://localhost:8080</code> and sign in as <code>you@example.com</code>. The code arrives at <code>http://localhost:8025</code>.</li>
+      <li>The ready image is for amd64. On ARM, leave out the <code>KOLES_IMAGE</code> line and run <code>docker compose up -d</code> to build it.</li>
+      <li>For a real team, add your mail server and HTTPS: see the <a href="https://github.com/letonguedev/koles-open#run-it">README</a>.</li>
+    </ul>
+  </section>
+
+  <section id="plans" aria-labelledby="plans-h">
+    <h2 id="plans-h">Run it yourself, or let us run it</h2>
+    <div class="scroll" tabindex="0" role="region" aria-labelledby="plans-h">
+      <table>
+        <thead><tr><td></td><th scope="col">Community<small>Free, AGPL-3.0</small></th><th scope="col">Managed Cloud<small>Early access, not on sale yet</small></th></tr></thead>
+        <tbody>
+          <tr><th scope="row">Price</th><td>$0</td><td>Flat price per team. Early Bird target: $39 a month</td></tr>
+          <tr><th scope="row">Per-seat fee</th><td>None</td><td>None</td></tr>
+          <tr><th scope="row">Chat and tasks</th><td>Everything, unlimited users and history</td><td>The same product</td></tr>
+          <tr><th scope="row">Server, updates, backups</th><td>You</td><td>We do it</td></tr>
+          <tr><th scope="row">AI</th><td>Optional, your own key</td><td>Optional, your own key</td></tr>
+          <tr><th scope="row">Support</th><td>Community, as is</td><td>By email</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="soft" style="margin-top:14px;font-size:14px">The cloud price is a target and may change before launch. Limits such as storage will be published with the final price.</p>
+  </section>
+
+  <section id="waitlist" class="wait" aria-labelledby="wait-h">
+    <div>
+      <h2 id="wait-h">Join the Managed Cloud waitlist</h2>
+      <p class="soft" style="margin-top:14px">Tell us how big your team is. We will write once, when early access opens. Joining is free and does not commit you to anything.</p>
+    </div>
+    <!--
+      BEFORE DEPLOY: connect the waitlist. Nothing is sent anywhere until one of these is set.
+        data-endpoint  a Formspree address (https://formspree.io/f/<id>) or your Cloudflare Worker. It gets a POST with the
+                       form fields and must answer 2xx, with CORS for this site if it lives on another domain.
+        data-mailto    the fallback without a backend: the button opens a ready letter to this address.
+      Then name the form provider in the privacy line under the button.
+    -->
+    <form id="wait-form" data-endpoint="" data-mailto="">
+      <label>Work email<input type="email" name="email" autocomplete="email" required></label>
+      <label>Team size
+        <select name="team_size" required>
+          <option value="">Choose</option><option>1–2</option><option>3–10</option><option>11–25</option><option>26–50</option><option>More than 50</option>
+        </select>
+      </label>
+      <label>What do you use now? (optional)<input type="text" name="current_tools" maxlength="200"></label>
+      <input class="hp" type="text" name="_gotcha" tabindex="-1" autocomplete="off" aria-hidden="true">
+      <button class="btn main" type="submit">Join the waitlist</button>
+      <p id="wait-status" role="status"></p>
+      <p class="soft" style="font-size:13px">We use your answers only to contact you about Managed Cloud. This page has no trackers and no cookies.</p>
+    </form>
+  </section>
+</main>
+
+<footer>
+  <span>Koles, AGPL-3.0</span>
+  <a href="https://github.com/letonguedev/koles-open">Source</a>
+  <a href="https://github.com/letonguedev/koles-open/blob/main/docs/open-core-model.md">What is free and what is paid</a>
+  <a href="https://github.com/letonguedev/koles-open/blob/main/SECURITY.md">Security</a>
+</footer>
+</div>
+
+<script>
+const copy = document.getElementById('copy');
+copy.addEventListener('click', async () => {
+  const cmd = document.getElementById('cmd');
+  try {
+    await navigator.clipboard.writeText(cmd.textContent);
+    copy.textContent = 'Copied';
+  } catch {
+    getSelection().selectAllChildren(cmd);
+    copy.textContent = 'Press Ctrl+C';
+  }
+  setTimeout(() => (copy.textContent = 'Copy'), 2000);
+});
+
+const form = document.getElementById('wait-form');
+const say = (text) => (document.getElementById('wait-status').textContent = text);
+form.addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const data = new FormData(form);
+  const { endpoint, mailto } = form.dataset;
+  if (endpoint) {
+    const button = form.querySelector('button');
+    button.disabled = true;
+    try {
+      const res = await fetch(endpoint, { method: 'POST', body: data, headers: { accept: 'application/json' } });
+      if (!res.ok) throw new Error(String(res.status));
+      form.reset();
+      say('You are on the list. Thank you!');
+    } catch {
+      say('That did not go through. Please try again in a minute.');
+    }
+    button.disabled = false;
+  } else if (mailto) {
+    const body = `Email: ${data.get('email')}\nTeam size: ${data.get('team_size')}\nUsing now: ${data.get('current_tools') || '-'}`;
+    location.href = `mailto:${mailto}?subject=${encodeURIComponent('Koles Managed Cloud waitlist')}&body=${encodeURIComponent(body)}`;
+    say('Your mail app should open with a ready letter.');
+  } else {
+    say('The waitlist is not open yet. Please come back soon.');
+  }
+});
+</script>
+</body>
+</html>

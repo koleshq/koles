@@ -5,6 +5,8 @@
 An alternative to running Slack or Teams next to Linear or Jira: one app, one Postgres, one search, on your own machine.
 A message can become a task, and both live under the same spaces and permissions.
 
+![A message in chat, its task dragged to In review on the board, the task page and the timeline](docs/screenshots/demo.gif)
+
 ![Team chat in Koles: channels on the left, a conversation with live task cards, a thread on the right](docs/screenshots/messenger.png)
 
 ## What is inside
@@ -43,11 +45,19 @@ docker compose up -d
 Open `KOLES_PUBLIC_URL` (http://localhost:8080 by default), sign in with `KOLES_ADMIN_EMAIL` and create the first space.
 To try it without a mail server, uncomment the three `mailpit` lines in `.env` and read the letters at http://localhost:8025.
 
+This builds the image on your machine. To skip the build, use the ready image of a release (amd64): set
+`KOLES_IMAGE=ghcr.io/letonguedev/koles:latest` in `.env`, or a fixed version such as `:v0.1.0`, then:
+
+```sh
+docker compose pull && docker compose up -d --no-build
+```
+
 The app is published on 127.0.0.1 only. For other people, put a reverse proxy with HTTPS in front of it (WebSocket
 upgrades must pass), set `KOLES_PUBLIC_URL` to the HTTPS address and `KOLES_TRUST_PROXY=1`.
 
 Back up two volumes: `koles_db` (Postgres) and `koles_files` (uploads), and keep `.env`.
-Update: `git pull && docker compose up -d --build`; migrations run at start.
+Update: `git pull && docker compose up -d --build`, or `git pull && docker compose pull && docker compose up -d --no-build` with the
+ready image; migrations run at start.
 
 Every setting is described in [`.env.example`](.env.example).
 
