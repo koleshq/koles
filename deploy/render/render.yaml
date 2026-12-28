@@ -1,0 +1,74 @@
+# yaml-language-server: $schema=https://render.com/schema/render.yaml.json
+# A Render Blueprint: Koles and its own Postgres 17, a paid service and a paid disk for each. Render looks for the file at the
+# root of the repository, or at the path you give it in New → Blueprint: deploy/render/render.yaml
+services:
+  - type: web
+    name: koles
+    runtime: image
+    image:
+      url: ghcr.io/koleshq/koles:v0.4.0
+    plan: 0.5c-512mb
+    # RENDER_EXTERNAL_URL is Render's own variable, there when the service runs. For your own domain set KOLES_PUBLIC_URL.
+    dockerCommand: sh -c 'export KOLES_PUBLIC_URL="${KOLES_PUBLIC_URL:-$RENDER_EXTERNAL_URL}"; exec node apps/server/src/main.ts'
+    healthCheckPath: /v1/health
+    disk:
+      name: koles-files
+      mountPath: /data
+      sizeGB: 5
+    envVars:
+      - key: PORT
+        value: "8080"
+      - key: KOLES_AUTH_SECRET
+        generateValue: true
+      - key: KOLES_ADMIN_EMAIL
+        sync: false
+      # Optional, may be left empty: then the log shows a one-time setup link for the administrator above.
+      - key: KOLES_SMTP_HOST
+        sync: false
+      - key: KOLES_SMTP_FROM
+        sync: false
+      - key: KOLES_SMTP_USER
+        sync: false
+      - key: KOLES_SMTP_PASS
+        sync: false
+      - key: KOLES_TRUST_PROXY
+        value: "1"
+      # A Blueprint cannot put a host name into DATABASE_URL, so its parts are given one by one.
+      - key: KOLES_PG_HOST
+        fromService:
+          type: pserv
+          name: koles-db
+          property: host
+      - key: KOLES_PG_PORT
+        value: "5432"
+      - key: KOLES_PG_USER
+        value: koles
+      - key: KOLES_PG_PASSWORD
+        fromService:
+          type: pserv
+          name: koles-db
+          envVarKey: POSTGRES_PASSWORD
+      - key: KOLES_DB_NAME
+        value: koles
+
+  # Not Render's managed Postgres: Koles creates its own roles and needs a superuser. Its backups are yours.
+  - type: pserv
+    name: koles-db
+    runtime: image
+    image:
+      url: docker.io/library/postgres:17.12
+    plan: 0.5c-512mb
+    disk:
+      name: koles-db
+      mountPath: /var/lib/postgresql/data
+      sizeGB: 5
+    envVars:
+      - key: POSTGRES_USER
+        value: koles
+      - key: POSTGRES_DB
+        value: koles
+      - key: POSTGRES_PASSWORD
+        generateValue: true
+      # the root of a disk has a lost+found folder, which Postgres refuses
+      - key: PGDATA
+        value: /var/lib/postgresql/data/pgdata

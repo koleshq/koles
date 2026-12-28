@@ -1,0 +1,47 @@
+# documentation: https://github.com/koleshq/koles
+# slogan: Self-hosted team chat and tasks, where a message becomes a task. Built-in MCP server.
+# category: productivity
+# tags: chat,messaging,tasks,project-management,kanban,collaboration,mcp
+# logo: svgs/koles.svg
+# port: 8080
+
+services:
+  koles:
+    image: ghcr.io/koleshq/koles:${KOLES_VERSION:-v0.4.0}
+    init: true
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      - SERVICE_URL_KOLES_8080
+      - KOLES_PUBLIC_URL=${SERVICE_URL_KOLES}
+      - KOLES_AUTH_SECRET=${SERVICE_PASSWORD_64_AUTH}
+      - KOLES_ADMIN_EMAIL=${KOLES_ADMIN_EMAIL:?}
+      # Optional. Without a mail server the log of this service shows a one-time setup link for the administrator above.
+      - KOLES_SMTP_HOST=${KOLES_SMTP_HOST:-}
+      - KOLES_SMTP_FROM=${KOLES_SMTP_FROM:-}
+      - KOLES_SMTP_PORT=${KOLES_SMTP_PORT:-587}
+      - KOLES_SMTP_USER=${KOLES_SMTP_USER:-}
+      - KOLES_SMTP_PASS=${KOLES_SMTP_PASS:-}
+      - KOLES_TRUST_PROXY=1
+      - KOLES_MCP=${KOLES_MCP:-1}
+      - KOLES_OAUTH=${KOLES_OAUTH:-1}
+      - DATABASE_URL=postgres://koles@db:5432/koles
+      - KOLES_PG_PASSWORD=${SERVICE_PASSWORD_64_POSTGRES}
+    volumes:
+      - koles-files:/data
+    # the image has its own health check on /v1/health
+
+  db:
+    image: postgres:17.12
+    environment:
+      - POSTGRES_USER=koles
+      - POSTGRES_PASSWORD=${SERVICE_PASSWORD_64_POSTGRES}
+      - POSTGRES_DB=koles
+    volumes:
+      - koles-db:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U koles -d koles"]
+      interval: 5s
+      timeout: 5s
+      retries: 20

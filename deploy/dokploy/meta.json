@@ -1,0 +1,13 @@
+{
+  "id": "koles",
+  "name": "Koles",
+  "version": "v0.4.0",
+  "description": "Self-hosted team chat and task tracker in one server. A message can become a task. Built-in MCP server for AI agents. App plus Postgres 17. AGPL-3.0.",
+  "logo": "koles.svg",
+  "links": {
+    "github": "https://github.com/koleshq/koles",
+    "website": "https://koles.app",
+    "docs": "https://github.com/koleshq/koles#run-it"
+  },
+  "tags": ["chat", "communication", "tasks", "project-management", "collaboration", "mcp"]
+}

@@ -1,0 +1,25 @@
+[variables]
+main_domain = "${domain}"
+auth_secret = "${password:64}"
+postgres_password = "${password:48}"
+
+[config]
+mounts = []
+
+[[config.domains]]
+serviceName = "koles"
+port = 8080
+host = "${main_domain}"
+
+[config.env]
+KOLES_VERSION = "v0.4.0"
+# The address people really use: change http to https once the domain has a certificate.
+KOLES_PUBLIC_URL = "http://${main_domain}"
+KOLES_AUTH_SECRET = "${auth_secret}"
+POSTGRES_PASSWORD = "${postgres_password}"
+KOLES_ADMIN_EMAIL = ""
+KOLES_SMTP_HOST = ""
+KOLES_SMTP_FROM = ""
+KOLES_SMTP_PORT = "587"
+KOLES_SMTP_USER = ""
+KOLES_SMTP_PASS = ""

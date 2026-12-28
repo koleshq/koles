@@ -1,0 +1,37 @@
+# Koles on Fly.io. Change the two names below to yours; the database is the second app, postgres.toml. Steps: README.md.
+app = "koles"
+primary_region = "fra"
+
+[build]
+  image = "ghcr.io/koleshq/koles:v0.4.0"
+
+[env]
+  PORT = "8080"
+  KOLES_PUBLIC_URL = "https://koles.fly.dev"
+  # Fly puts the client first in X-Forwarded-For and lets it add its own entries: only this header is Fly's alone.
+  KOLES_CLIENT_IP_HEADER = "fly-client-ip"
+  DATABASE_URL = "postgres://koles@koles-db.internal:5432/koles"
+  # secrets, not here: KOLES_AUTH_SECRET, KOLES_PG_PASSWORD, KOLES_ADMIN_EMAIL, and KOLES_SMTP_* if you have a mail server
+
+[[mounts]]
+  source = "koles_files"
+  destination = "/data"
+
+[http_service]
+  internal_port = 8080
+  force_https = true
+  # people keep a WebSocket open and jobs run on a schedule: a stopped machine is a silent chat
+  auto_stop_machines = "off"
+  auto_start_machines = true
+  min_machines_running = 1
+
+  [[http_service.checks]]
+    method = "GET"
+    path = "/v1/health"
+    interval = "15s"
+    timeout = "5s"
+    grace_period = "60s"
+
+[[vm]]
+  size = "shared-cpu-1x"
+  memory = "512mb"

@@ -1,0 +1,47 @@
+services:
+  koles:
+    image: ghcr.io/koleshq/koles:${KOLES_VERSION:-v0.4.0}
+    restart: unless-stopped
+    init: true
+    depends_on:
+      db:
+        condition: service_healthy
+    expose:
+      - 8080
+    environment:
+      KOLES_PUBLIC_URL: ${KOLES_PUBLIC_URL:?}
+      KOLES_AUTH_SECRET: ${KOLES_AUTH_SECRET:?}
+      # With a mail server set this too: otherwise the first person to sign in is the administrator.
+      KOLES_ADMIN_EMAIL: ${KOLES_ADMIN_EMAIL:-}
+      # Optional. Without a mail server the log of this service shows a one-time setup link for the administrator.
+      KOLES_SMTP_HOST: ${KOLES_SMTP_HOST:-}
+      KOLES_SMTP_FROM: ${KOLES_SMTP_FROM:-}
+      KOLES_SMTP_PORT: ${KOLES_SMTP_PORT:-587}
+      KOLES_SMTP_USER: ${KOLES_SMTP_USER:-}
+      KOLES_SMTP_PASS: ${KOLES_SMTP_PASS:-}
+      KOLES_TRUST_PROXY: "1"
+      KOLES_MCP: ${KOLES_MCP:-1}
+      KOLES_OAUTH: ${KOLES_OAUTH:-1}
+      DATABASE_URL: postgres://koles@db:5432/koles
+      KOLES_PG_PASSWORD: ${POSTGRES_PASSWORD:?}
+    volumes:
+      - koles-files:/data
+
+  db:
+    image: postgres:17.12
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: koles
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?}
+      POSTGRES_DB: koles
+    volumes:
+      - koles-db:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U koles -d koles"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+volumes:
+  koles-files: {}
+  koles-db: {}

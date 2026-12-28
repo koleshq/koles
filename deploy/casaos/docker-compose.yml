@@ -1,0 +1,118 @@
+# CasaOS and ZimaOS. The platform makes no secrets for an app, and a password written here would be the same for everybody:
+# the database makes both on its first start, in /DATA/AppData/koles/secrets, and Koles reads them from there.
+name: koles
+
+services:
+  koles:
+    image: ghcr.io/koleshq/koles:v0.4.0
+    restart: unless-stopped
+    init: true
+    depends_on:
+      db:
+        condition: service_healthy
+    command:
+      - sh
+      - -c
+      - |
+        export KOLES_AUTH_SECRET="$${KOLES_AUTH_SECRET:-$$(cat /secrets/auth)}" KOLES_PG_PASSWORD="$$(cat /secrets/postgres)"
+        exec node apps/server/src/main.ts
+    ports:
+      - target: 8080
+        published: "8247"
+        protocol: tcp
+    environment:
+      # The address you open Koles at: sign-in works at this one only. Use http://<ip of the device>:8247 if the name does not open.
+      KOLES_PUBLIC_URL: http://casaos.local:8247
+      # Empty: /DATA/AppData/koles/secrets/auth
+      KOLES_AUTH_SECRET: ""
+      KOLES_ADMIN_EMAIL: ""
+      # Optional: without a mail server the log shows a one-time setup link for the administrator.
+      KOLES_SMTP_HOST: ""
+      KOLES_SMTP_FROM: ""
+      KOLES_SMTP_PORT: "587"
+      KOLES_SMTP_USER: ""
+      KOLES_SMTP_PASS: ""
+      DATABASE_URL: postgres://koles@db:5432/koles
+    volumes:
+      - type: bind
+        source: /DATA/AppData/koles/data
+        target: /data
+      - type: bind
+        source: /DATA/AppData/koles/secrets
+        target: /secrets
+        read_only: true
+    deploy:
+      resources:
+        reservations:
+          memory: 256M
+
+  db:
+    image: postgres:17.12
+    restart: unless-stopped
+    # 1000 is the user of Koles in its image; Postgres reads the password here, as root, before it drops its own rights
+    command:
+      - sh
+      - -c
+      - |
+        umask 077
+        for name in auth postgres; do
+          [ -s "/secrets/$$name" ] || head -c 32 /dev/urandom | od -An -v -tx1 | tr -d ' \n' > "/secrets/$$name"
+          chown 1000:1000 "/secrets/$$name"
+        done
+        chmod 0711 /secrets
+        export POSTGRES_PASSWORD="$$(cat /secrets/postgres)"
+        exec docker-entrypoint.sh postgres
+    environment:
+      POSTGRES_USER: koles
+      POSTGRES_DB: koles
+    volumes:
+      - type: bind
+        source: /DATA/AppData/koles/db
+        target: /var/lib/postgresql/data
+      - type: bind
+        source: /DATA/AppData/koles/secrets
+        target: /secrets
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U koles -d koles"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+x-casaos:
+  id: app.koles.koles
+  main: koles
+  index: /
+  port_map: "8247"
+  scheme: http
+  architectures: [amd64, arm64]
+  version: v0.4.0
+  category: Productivity
+  author: Koles
+  developer: Koles
+  icon: https://koles.app/assets/koles-logo-180.png
+  screenshot_link: []
+  title:
+    en_US: Koles
+  tagline:
+    en_US: Team chat and tasks on your own server
+  description:
+    en_US: |
+      Koles is team chat and a task tracker in one app for your home server or small office. Channels, direct messages, threads and files sit next to projects, boards, a calendar and a timeline. A message can become a task, and the task keeps a link to the message.
+
+      The built-in MCP server lets AI clients such as Claude and Cursor work with your chat and tasks, with your rights at most. There is no telemetry and no user limit.
+
+      Memory: the app used about 142 MB idle and 173 MB under load in our measurements, Postgres 33 to 47 MB with an empty database, and more as the data grows. No minimum has been tested.
+
+      Koles is early software and has no calls and no native mobile apps yet.
+  tips:
+    before_install:
+      en_US: |
+        Set KOLES_PUBLIC_URL to the address you will open Koles at, for example http://192.168.1.20:8247. Sign-in works at that one address only.
+
+        After the start, open the log of the koles container: it shows a one-time link that creates your administrator account. It works for an hour; restart the app for a new one.
+
+        To invite other people, or to sign in on another device, fill in the KOLES_SMTP_ values: Koles sends sign-in codes by email.
+  website: https://koles.app
+  repo: https://github.com/koleshq/koles
+  support: https://github.com/koleshq/koles/issues
+  docs: https://github.com/koleshq/koles#readme

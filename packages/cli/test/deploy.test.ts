@@ -1,0 +1,126 @@
+/**
+ * The templates of `deploy/` and of kolesctl: they are files of their platforms' formats, start one pinned release, give the
+ * server what it needs under the same names everywhere, and never reach for the Docker socket. Not that a platform accepts
+ * them: that takes the platform.
+ */
+import fs from 'node:fs';
+import path from 'node:path';
+import { parse as toml } from 'smol-toml';
+import { describe, expect, it } from 'vitest';
+import { parse as yaml } from 'yaml';
+import { VERSION } from '../src/version.ts';
+
+const root = path.resolve(import.meta.dirname, '../../..');
+const deploy = path.join(root, 'deploy');
+const read = (f: string) => fs.readFileSync(path.join(deploy, f), 'utf8');
+const all = (fs.readdirSync(deploy, { recursive: true }) as string[]).filter((f) => fs.statSync(path.join(deploy, f)).isFile());
+
+type Service = { image?: string; environment?: string[] | Record<string, string>; volumes?: unknown[]; ports?: unknown[]; container_name?: string; networks?: unknown; healthcheck?: { test: string[] }; build?: unknown };
+const composeOf = (text: string) => yaml(text) as { services: Record<string, Service>; 'x-casaos'?: Record<string, unknown> };
+/** KEY=value lists and maps alike. */
+const envOf = (s: Service): Record<string, string> =>
+  Object.fromEntries(Array.isArray(s.environment) ? s.environment.map((e) => [e.split('=')[0]!, e.slice(e.indexOf('=') + 1)]) : Object.entries(s.environment ?? {}).map(([k, v]) => [k, v]));
+
+const COMPOSE: Array<[string, string, string]> = [
+  ...['coolify', 'dokploy', 'portainer', 'casaos'].map((p): [string, string, string] => [p, read(`${p}/docker-compose.yml`), 'koles']),
+  ['umbrel', read('umbrel/docker-compose.yml'), 'server'],
+  ['kolesctl', fs.readFileSync(path.join(root, 'packages/cli/templates/docker-compose.yml'), 'utf8'), 'koles'],
+];
+
+describe('every template', () => {
+  it('is well formed', () => {
+    for (const f of all) {
+      const parsed: unknown = f.endsWith('.json') ? JSON.parse(read(f)) : /\.ya?ml$/.test(f) ? yaml(read(f)) : f.endsWith('.toml') ? toml(read(f)) : {};
+      expect(parsed, f).toBeTypeOf('object');
+    }
+    for (const p of ['coolify', 'dokploy', 'umbrel', 'casaos', 'portainer', 'railway', 'render', 'fly']) expect(read('README.md'), p).toContain(`(${p}/`);
+  });
+
+  it('names one release, never a moving tag, and stays away from the Docker socket', () => {
+    for (const f of all.filter((x) => !x.endsWith('.svg'))) {
+      expect(read(f), f).not.toMatch(/docker\.sock|privileged:|network_mode:/);
+      expect(read(f).match(/koleshq\/koles:(?!v\d|\$\{KOLES_VERSION:-v\d|vX)\S*/g), f).toBeNull();
+    }
+    for (const f of all.filter((x) => /\.(ya?ml|toml|json)$/.test(x))) for (const v of read(f).match(/(?<![\w.])v\d+\.\d+\.\d+(?![\w.])/g) ?? []) expect([f, v]).toEqual([f, VERSION]);
+  });
+});
+
+describe.each(COMPOSE)('Compose: %s', (name, text, app) => {
+  const { services } = composeOf(text);
+  const env = envOf(services[app]!);
+
+  it('starts the pinned release and an exact Postgres 17, each with its data in a volume', () => {
+    expect(services[app]!.image).toMatch(name === 'kolesctl' ? /^ghcr\.io\/koleshq\/koles:\$\{KOLES_VERSION:\?/ : new RegExp(`^ghcr\\.io/koleshq/koles:(\\$\\{KOLES_VERSION:-)?${VERSION.replaceAll('.', '\\.')}\\}?$`));
+    expect(services.db!.image).toMatch(/^postgres:17\.\d+(@sha256:[0-9a-f]{64})?$/);
+    expect(JSON.stringify(services[app]!.volumes)).toMatch(/\/data"/);
+    expect(JSON.stringify(services.db!.volumes)).toContain('/var/lib/postgresql/data');
+    expect(services.db!.healthcheck!.test[1]).toContain('pg_isready');
+    expect(services.db!.ports).toBeUndefined();
+    for (const s of Object.values(services)) expect([s.build, s.container_name, s.networks]).toEqual([undefined, undefined, undefined]);
+  });
+
+  it('gives the server the common settings, and no secret of its own', () => {
+    expect(env.DATABASE_URL).toMatch(/^postgres:\/\/koles@\w+:5432\/koles$/);
+    for (const k of ['KOLES_AUTH_SECRET', 'KOLES_PUBLIC_URL']) expect(env, k).toHaveProperty(k);
+    if (name !== 'kolesctl') for (const k of ['KOLES_ADMIN_EMAIL', 'KOLES_SMTP_HOST', 'KOLES_SMTP_FROM', 'KOLES_SMTP_PORT', 'KOLES_SMTP_USER', 'KOLES_SMTP_PASS']) expect(env, k).toHaveProperty(k);
+    for (const k of ['KOLES_SMTP_HOST', 'KOLES_SMTP_FROM']) expect(env[k] ?? '', `${k} is optional`).not.toContain('?');
+    for (const [k, v] of [...Object.entries(env), ...Object.entries(envOf(services.db!))]) if (/SECRET|PASS/.test(k)) expect([k, v]).toEqual([k, expect.stringMatching(/^$|^\$\{\w+(:[?-][^}]*)?\}$/)]);
+  });
+});
+
+describe('what each platform asks for', () => {
+  it('Coolify: the header, and its own variables', () => {
+    const text = read('coolify/docker-compose.yml');
+    for (const k of ['documentation', 'slogan', 'category', 'tags', 'logo', 'port']) expect(text).toMatch(new RegExp(`^# ${k}: \\S`, 'm'));
+    expect(text).toContain('- SERVICE_URL_KOLES_8080');
+  });
+
+  it('Dokploy: the domain goes to a service that exposes the port; every variable of the stack that has no default is given', () => {
+    const t = toml(read('dokploy/template.toml')) as { config: { domains: Array<{ serviceName: string; port: number }>; env: Record<string, string> } };
+    const stack = read('dokploy/docker-compose.yml');
+    const s = composeOf(stack).services.koles as Service & { expose: number[] };
+    expect(t.config.domains).toMatchObject([{ serviceName: 'koles', port: s.expose[0] }]);
+    expect(s.ports).toBeUndefined();
+    for (const [, v] of stack.matchAll(/\$\{(\w+):\?/g)) expect(t.config.env[v!], v).toBeTruthy();
+    const meta = JSON.parse(read('dokploy/meta.json')) as Record<string, unknown>;
+    expect(meta).toMatchObject({ id: 'koles', version: VERSION, logo: 'koles.svg', links: { github: expect.any(String), website: expect.any(String), docs: expect.any(String) } });
+    expect(all).toContain('dokploy/koles.svg');
+  });
+
+  it('Umbrel: the manifest and the proxy agree with the services; secrets come from the device', () => {
+    const app = yaml(read('umbrel/umbrel-app.yml')) as Record<string, unknown>;
+    expect(app).toMatchObject({ manifestVersion: 1, id: 'koles', version: VERSION.slice(1), port: expect.any(Number) });
+    const { services } = composeOf(read('umbrel/docker-compose.yml'));
+    expect(services.app_proxy!.environment).toMatchObject({ APP_HOST: 'koles_server_1', APP_PORT: 8080 });
+    for (const v of ['APP_KOLES_AUTH_SECRET', 'APP_KOLES_POSTGRES_PASSWORD']) expect(read('umbrel/exports.sh')).toContain(`export ${v}="$(derive_entropy`);
+  });
+
+  it('CasaOS: the metadata points at the service and its port', () => {
+    const c = composeOf(read('casaos/docker-compose.yml'));
+    const x = c['x-casaos'] as { main: string; port_map: string; description: { en_US: string } };
+    expect(x).toMatchObject({ id: expect.any(String), main: 'koles', index: '/', icon: expect.any(String), title: { en_US: 'Koles' }, category: 'Productivity', version: VERSION, architectures: ['amd64', 'arm64'] });
+    expect((c.services.koles!.ports as Array<{ published: string }>)[0]!.published).toBe(x.port_map);
+    expect(envOf(c.services.koles!).KOLES_PUBLIC_URL).toMatch(new RegExp(`:${x.port_map}$`));
+    expect(x.description.en_US).toMatch(/142 MB idle[\s\S]*No minimum has been tested/);
+  });
+
+  it('Portainer: the entry asks for every variable of the stack that has no default', () => {
+    const { templates } = JSON.parse(read('portainer/templates.json')) as { templates: Array<{ type: number; repository: { stackfile: string }; env: Array<{ name: string }> }> };
+    expect(templates[0]).toMatchObject({ type: 3, repository: { stackfile: 'deploy/portainer/docker-compose.yml' } });
+    const asked = templates[0]!.env.map((e) => e.name);
+    for (const [, v] of read('portainer/docker-compose.yml').matchAll(/\$\{(\w+):\?/g)) expect(asked).toContain(v);
+  });
+
+  it('Render, Fly.io, Railway: one release, health checks, the database by its private name', () => {
+    const r = yaml(read('render/render.yaml')) as { services: Array<{ name: string; type: string; image: { url: string }; healthCheckPath?: string; envVars: Array<{ key: string; fromService?: { name: string } }> }> };
+    expect(r.services.map((s) => [s.name, s.type, s.image.url])).toEqual([['koles', 'web', `ghcr.io/koleshq/koles:${VERSION}`], ['koles-db', 'pserv', expect.stringMatching(/postgres:17\.\d+$/)]]);
+    expect(r.services[0]!.healthCheckPath).toBe('/v1/health');
+    for (const v of r.services[0]!.envVars) if (v.fromService) expect(v.fromService.name).toBe('koles-db');
+    const [app, db] = ['fly/fly.toml', 'fly/postgres.toml'].map((f) => toml(read(f)) as { app: string; build: { image: string }; env: Record<string, string>; http_service?: { internal_port: number } });
+    expect(app!.build.image).toBe(`ghcr.io/koleshq/koles:${VERSION}`);
+    expect(app!.env.DATABASE_URL).toBe(`postgres://koles@${db!.app}.internal:5432/koles`);
+    expect(app!.http_service!.internal_port).toBe(Number(app!.env.PORT));
+    expect(db!.http_service).toBeUndefined();
+    expect(toml(read('railway/railway.toml'))).toMatchObject({ build: { builder: 'DOCKERFILE' }, deploy: { healthcheckPath: '/v1/health' } });
+  });
+});

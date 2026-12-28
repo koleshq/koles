@@ -1,0 +1,48 @@
+version: "3.7"
+
+services:
+  app_proxy:
+    environment:
+      APP_HOST: koles_server_1
+      APP_PORT: 8080
+      # Koles has its own sign-in: teammates have no Umbrel login, and MCP clients cannot send one.
+      PROXY_AUTH_ADD: "false"
+
+  server:
+    # The store needs tag@sha256 of the multi-platform index: add it once v0.4.0 is published (README.md).
+    image: ghcr.io/koleshq/koles:v0.4.0
+    restart: on-failure
+    init: true
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      KOLES_PUBLIC_URL: http://${DEVICE_DOMAIN_NAME}:${APP_PROXY_PORT}
+      KOLES_AUTH_SECRET: ${APP_KOLES_AUTH_SECRET}
+      KOLES_ADMIN_EMAIL: ${KOLES_ADMIN_EMAIL:-}
+      # Optional: without a mail server the log shows a one-time setup link for the administrator.
+      KOLES_SMTP_HOST: ${KOLES_SMTP_HOST:-}
+      KOLES_SMTP_FROM: ${KOLES_SMTP_FROM:-}
+      KOLES_SMTP_PORT: ${KOLES_SMTP_PORT:-587}
+      KOLES_SMTP_USER: ${KOLES_SMTP_USER:-}
+      KOLES_SMTP_PASS: ${KOLES_SMTP_PASS:-}
+      # the full name: every app of the device shares one network, where another `db` may answer
+      DATABASE_URL: postgres://koles@koles_db_1:5432/koles
+      KOLES_PG_PASSWORD: ${APP_KOLES_POSTGRES_PASSWORD}
+    volumes:
+      - ${APP_DATA_DIR}/data/koles:/data
+
+  db:
+    image: postgres:17.12@sha256:00bac32e99d4924150fa2a55aa5ae7ef0cea493b04f9484af55219ca20152a57
+    restart: on-failure
+    environment:
+      POSTGRES_USER: koles
+      POSTGRES_PASSWORD: ${APP_KOLES_POSTGRES_PASSWORD}
+      POSTGRES_DB: koles
+    volumes:
+      - ${APP_DATA_DIR}/data/db:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U koles -d koles"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
