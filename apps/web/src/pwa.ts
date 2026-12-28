@@ -1,7 +1,7 @@
 /**
  * The installable app (D44, ADR 0018 §7; prototype `lib/pwa.ts`): the service worker that keeps the shell (`public/sw.js`
  * — the page and its code, never data: data is the sync cache's) and the browser's install prompt, kept for «Install app»
- * (the profile menu, the phone's You). Web push is later.
+ * (the profile menu, the phone's You). Notifications: `push.ts`.
  *
  * Production builds always register the worker. A dev server does only when asked —
  * `localStorage.setItem('koles:pwa', 'on')` (e2e, hand checks): a worker in dev would copy every module Vite serves into

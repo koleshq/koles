@@ -60,6 +60,7 @@ import { SpaceSettingsScreen } from './space-settings.tsx';
 import { DevDiscussion } from './dev-discussion.tsx';
 import { RouterSync, TopControls, WorkspaceArea, WorkspaceProvider, loadWorkspace, useWorkspace, type ShellScreens } from './workspace.tsx';
 import { markRead, meReadAt, readClock } from './me-read.ts';
+import { resyncPush } from './push.ts';
 import { Rail } from './rail.tsx';
 import { ownerModuleOf } from './owner.ts';
 import { PersonScreen, personPath } from './person.tsx';
@@ -236,6 +237,7 @@ function SpaceSession({ slug }: { slug: string }) {
       if (!('offline' in online)) {
         keepForOffline(slug, store, me, device);
         void syncTimeZone(me.account.timeZone, me.account.id).catch(() => undefined); // the browser's zone, if it changed (ADR 0017 §2)
+        void resyncPush(me.account.id).catch(() => undefined); // this browser's notifications, if they are on (ADR 0026)
       }
       setAccounts(device);
       setState({ kind: 'ready', store, me, modules, workspace });

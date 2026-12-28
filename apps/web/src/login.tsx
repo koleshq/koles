@@ -241,13 +241,13 @@ export function Login() {
   }
 
   return (
-    <Card title={adding ? 'Add an account' : 'Sign in to Koles'} subtitle={adding ? 'The accounts already signed in on this device stay signed in.' : 'No password — we email you a code.'}>
+    <Card title={adding ? 'Add an account' : 'Sign in to Koles'} subtitle={adding ? 'The accounts already signed in on this device stay signed in.' : cfg && !cfg.emailCode ? undefined : 'No password — we email you a code.'}>
       {full && (
         <p className="mb-3 rounded-md bg-amber-50 px-3 py-2 text-sm text-amber-800" data-testid="login-limit">
           {device.max} accounts are already signed in on this device — the most it holds. Sign out of one to add another.
         </p>
       )}
-      <form
+      {cfg && !cfg.emailCode ? <NoMail setup={!!cfg.setup} google={cfg.google} /> : <form
         onSubmit={(e) => {
           e.preventDefault();
           void send();
@@ -259,7 +259,7 @@ export function Login() {
           {busy ? 'Sending…' : 'Continue with email'}
         </button>
         {error && <p className="text-sm text-red-600">{error}</p>}
-      </form>
+      </form>}
       {cfg?.google && !full && (
         <>
           <div className="my-4 flex items-center gap-3 text-xs text-zinc-400">
@@ -283,6 +283,23 @@ export function Login() {
       )}
       {cfg?.dev && <p className="mt-6 text-xs text-zinc-400">Dev: the code is printed by the server and served at /v1/dev/mail?to=…</p>}
     </Card>
+  );
+}
+
+/** A server without a mail server cannot send a code: say what to do instead of a form that always fails (ADR 0026). */
+function NoMail({ setup, google }: { setup: boolean; google: boolean }) {
+  return (
+    <div className="rounded-md border border-line bg-surface px-3 py-2.5 text-sm text-muted" data-testid="login-no-mail">
+      {setup ? (
+        <>
+          <b className="font-medium text-fg">This server is waiting for its first administrator.</b> Open the setup link from the server’s log — it works once, for an hour. A restart prints a new one.
+        </>
+      ) : (
+        <>
+          <b className="font-medium text-fg">This server cannot send sign-in codes:</b> it has no mail server.{google ? ' Sign in with Google, or ask' : ' Ask'} whoever runs it to set <code className="font-mono text-[12.5px]">KOLES_SMTP_*</code>.
+        </>
+      )}
+    </div>
   );
 }
 
