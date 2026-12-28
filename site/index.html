@@ -3,169 +3,143 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'">
-<title>Koles: team chat and tasks on one server</title>
-<meta name="description" content="Open-source team chat and task tracker on your own server. One Postgres, two containers, zero telemetry and a free built-in MCP server. AGPL-3.0.">
-<meta name="color-scheme" content="dark">
-<meta name="theme-color" content="#07080A">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; base-uri 'none'; form-action 'none'">
+<title>Koles: team chat, tasks and AI agents on your own server</title>
+<meta name="description" content="Your team’s conversations, tasks and AI agents in one private workspace. Stop gluing Slack and Jira together. Free, open source, and installed on your own server.">
+<meta name="color-scheme" content="light">
+<meta name="theme-color" content="#FFFFFF">
 <link rel="canonical" href="https://koles.app/">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://koles.app/">
-<meta property="og:title" content="Koles: team chat and tasks on one server">
-<meta property="og:description" content="Open-source team chat and task tracker on your own server. One Postgres, two containers, zero telemetry and a free built-in MCP server. AGPL-3.0.">
+<meta property="og:title" content="Koles: team chat, tasks and AI agents on your own server">
+<meta property="og:description" content="Your team’s conversations, tasks and AI agents in one private workspace. Stop gluing Slack and Jira together. Free, open source, and installed on your own server.">
 <meta property="og:image" content="https://koles.app/assets/messenger.png">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="./assets/icon.svg" type="image/svg+xml">
+<link rel="icon" href="./assets/koles-logo-32.png" type="image/png" sizes="32x32">
+<link rel="apple-touch-icon" href="./assets/koles-logo-180.png" sizes="180x180">
 <link rel="stylesheet" href="./assets/site.css">
 <script src="./assets/site.js" defer></script>
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
+<div class="progress" aria-hidden="true"></div>
 <header class="top">
   <div class="wrap">
-    <a class="brand" href="/"><img src="./assets/icon.svg" alt="" width="26" height="26">Koles</a>
+    <a class="brand" href="/"><img src="./assets/icon.svg" alt="" width="24" height="24">Koles</a>
+    <a class="ver" href="https://github.com/koleshq/koles">Open source</a>
     <nav class="nav" aria-label="Main">
       <a href="#product">Product</a>
-      <a href="#mcp" data-tab="t-claude">MCP</a>
-      <a href="#self-host" data-tab="t-docker">Self-Host</a>
+      <a href="#self-host">Self-host</a>
+      <a href="#mcp">AI agents</a>
+      <a href="#spec">Specs</a>
       <a href="#pricing">Pricing</a>
       <a href="/support">Support</a>
     </nav>
-    <div class="acts">
-      <a class="btn sm gh" href="https://github.com/koleshq/koles" aria-label="GitHub"><svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 0a8 8 0 0 0-2.53 15.59c.4.07.55-.17.55-.38l-.01-1.49c-2.23.48-2.7-.95-2.7-.95-.36-.92-.89-1.17-.89-1.17-.73-.5.05-.49.05-.49.8.06 1.23.83 1.23.83.71 1.22 1.87.87 2.33.66.07-.52.28-.87.5-1.07-1.77-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.6 7.6 0 0 1 4 0c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48l-.01 2.2c0 .21.15.46.55.38A8 8 0 0 0 8 0Z"/></svg><span>GitHub</span></a>
-      <a class="btn sm pri" href="#self-host" data-tab="t-docker">Deploy in 60s</a>
-      <details class="menu">
-        <summary aria-label="Menu"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M2 5.5h12M2 10.5h12"/></svg></summary>
-        <nav aria-label="Mobile">
+    <a class="gh" href="https://github.com/koleshq/koles"><svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 0a8 8 0 0 0-2.53 15.59c.4.07.55-.17.55-.38l-.01-1.49c-2.23.48-2.7-.95-2.7-.95-.36-.92-.89-1.17-.89-1.17-.73-.5.05-.49.05-.49.8.06 1.23.83 1.23.83.71 1.22 1.87.87 2.33.66.07-.52.28-.87.5-1.07-1.77-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.6 7.6 0 0 1 4 0c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48l-.01 2.2c0 .21.15.46.55.38A8 8 0 0 0 8 0Z"/></svg><span>GitHub</span></a>
+    <a class="btn pri" href="#self-host" data-tab="t-docker">Get started</a>
+    <details class="menu">
+      <summary aria-label="Menu"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 5.5h12M2 10.5h12"/></svg></summary>
+      <nav aria-label="Mobile">
       <a href="#product">Product</a>
-      <a href="#mcp" data-tab="t-claude">MCP</a>
-      <a href="#self-host" data-tab="t-docker">Self-Host</a>
+      <a href="#self-host">Self-host</a>
+      <a href="#mcp">AI agents</a>
+      <a href="#spec">Specs</a>
       <a href="#pricing">Pricing</a>
       <a href="/support">Support</a>
-        </nav>
-      </details>
-    </div>
+      <a href="https://github.com/koleshq/koles">GitHub</a>
+      </nav>
+    </details>
   </div>
 </header>
-
 <main id="main">
 <section class="hero wrap" id="product">
-  <a class="badge" href="https://github.com/koleshq/koles/releases/tag/v0.2.0"><i></i><span>v0.2.0 · Open-source AGPL-3.0 · Built-in MCP</span></a>
-  <h1><span>Team chat and tasks. </span><span>On one server.</span></h1>
-  <div class="pitch">
-    <p class="lead">One Postgres, two containers, zero telemetry. Built for teams and AI agents — with a free 5-tool MCP server covering 109 operations in ~990 tokens.</p>
-    <div class="cta">
-      <a class="btn pri" href="#self-host" data-tab="t-docker">Run with Docker</a>
-      <a class="btn" href="https://github.com/koleshq/koles"><svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 0a8 8 0 0 0-2.53 15.59c.4.07.55-.17.55-.38l-.01-1.49c-2.23.48-2.7-.95-2.7-.95-.36-.92-.89-1.17-.89-1.17-.73-.5.05-.49.05-.49.8.06 1.23.83 1.23.83.71 1.22 1.87.87 2.33.66.07-.52.28-.87.5-1.07-1.77-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.6 7.6 0 0 1 4 0c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48l-.01 2.2c0 .21.15.46.55.38A8 8 0 0 0 8 0Z"/></svg>View on GitHub</a>
+  <div class="hero-t">
+    <h1>Team chat, tasks and AI agents in one workspace you own.</h1>
+    <div class="pitch">
+      <p>Stop gluing Slack and Jira together. In Koles, a message becomes a task, the task stays in the conversation, and your AI agents can work with both. It runs on your own server, so your team’s work stays private.</p>
+      <div class="cta">
+        <a class="btn pri lg" href="#self-host" data-tab="t-docker">Run it on your server<svg class="arrow" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8h10M9 4l4 4-4 4"/></svg></a>
+        <a class="btn lg" href="https://github.com/koleshq/koles"><svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 0a8 8 0 0 0-2.53 15.59c.4.07.55-.17.55-.38l-.01-1.49c-2.23.48-2.7-.95-2.7-.95-.36-.92-.89-1.17-.89-1.17-.73-.5.05-.49.05-.49.8.06 1.23.83 1.23.83.71 1.22 1.87.87 2.33.66.07-.52.28-.87.5-1.07-1.77-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.6 7.6 0 0 1 4 0c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48l-.01 2.2c0 .21.15.46.55.38A8 8 0 0 0 8 0Z"/></svg>View on GitHub</a>
+      </div>
+      <p class="fine">Free for unlimited users. Your full history, always.</p>
     </div>
   </div>
-
-  <div class="stage">
-    <div class="win">
-      <div class="bar">
-        <div class="tabs" role="tablist" aria-label="Product screens">
-          <button type="button" role="tab" id="t-chat" aria-controls="p-chat" aria-selected="true">Chat</button>
-          <button type="button" role="tab" id="t-board" aria-controls="p-board" aria-selected="false" tabindex="-1">Board</button>
-          <button type="button" role="tab" id="t-task" aria-controls="p-task" aria-selected="false" tabindex="-1">Task</button>
-          <button type="button" role="tab" id="t-time" aria-controls="p-time" aria-selected="false" tabindex="-1">Timeline</button>
-        </div>
-        <span class="where">Acme / Orbit 2.0 launch</span>
+  <div class="win">
+    <div class="win-bar">
+      <div class="tabs" role="tablist" aria-label="Product screens">
+        <span class="slider" aria-hidden="true"></span>
+        <button type="button" role="tab" id="t-chat" aria-controls="p-chat" aria-selected="true" data-note="#product with a thread open">Chat</button>
+        <button type="button" role="tab" id="t-board" aria-controls="p-board" aria-selected="false" tabindex="-1" data-note="Orbit 2.0 launch by status">Board</button>
+        <button type="button" role="tab" id="t-task" aria-controls="p-task" aria-selected="false" tabindex="-1" data-note="ORB-5 and the message it came from">Task</button>
+        <button type="button" role="tab" id="t-time" aria-controls="p-time" aria-selected="false" tabindex="-1" data-note="Dependencies up to January 11">Timeline</button>
       </div>
-      <div class="shot panel p-chat on" id="p-chat" role="tabpanel" aria-labelledby="t-chat"><img src="./assets/messenger.webp" width="1600" height="1000" fetchpriority="high" alt="The product channel in Koles: messages with live task cards and an open thread on the right"></div>
-      <div class="shot panel p-board" id="p-board" role="tabpanel" aria-labelledby="t-board"><img src="./assets/tasks-board.webp" width="1600" height="1000" loading="lazy" alt="A task board with To do, In progress, In review and Done columns"></div>
-      <div class="shot panel p-task" id="p-task" role="tabpanel" aria-labelledby="t-task"><img src="./assets/task-detail.webp" width="1600" height="1000" loading="lazy" alt="A task with a checklist, subtasks, relations and a link to its source message"></div>
-      <div class="shot panel p-time" id="p-time" role="tabpanel" aria-labelledby="t-time"><img src="./assets/timeline.webp" width="1600" height="1000" loading="lazy" alt="A timeline with dependencies, a line for today and a launch milestone"></div>
+      <span class="note" aria-hidden="true">#product with a thread open</span>
     </div>
-
-    <aside class="agent" aria-label="Example: an agent turns a message into a task">
-      <div class="a-head"><b><svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="m2 3.5 3.5 3.5L2 10.5M7.5 11H12"/></svg>Claude Code or Cursor</b><span>via Koles MCP</span></div>
-      <div class="step">Make Emma’s question in #product a task.</div>
-      <div class="step s2 a-call"><b>koles_execute</b>
-command: <em>tasks.task.create</em>
-title: <em>"Invite teammates from the onboarding checklist"</em>
-sourceMessageId: <em>"5c1e…"</em></div>
-      <div class="step s3 a-task"><i class="ring"></i><span><span class="mono">ORB-5</span>Task created</span><small>Linked to the message. Can be undone for 30 minutes.</small></div>
-    </aside>
+    <div class="shots">
+      <div class="shot p-chat on" id="p-chat" role="tabpanel" aria-labelledby="t-chat"><img src="./assets/messenger.webp" width="1600" height="1000" fetchpriority="high" alt="The product channel in Koles: messages with live task cards and an open thread on the right"></div>
+      <div class="shot p-board" id="p-board" role="tabpanel" aria-labelledby="t-board"><img src="./assets/tasks-board.webp" width="1600" height="1000" loading="lazy" alt="A task board with To do, In progress, In review and Done columns"></div>
+      <div class="shot p-task" id="p-task" role="tabpanel" aria-labelledby="t-task"><img src="./assets/task-detail.webp" width="1600" height="1000" loading="lazy" alt="A task with a checklist, subtasks, relations and a link to its source message"></div>
+      <div class="shot p-time" id="p-time" role="tabpanel" aria-labelledby="t-time"><img src="./assets/timeline.webp" width="1600" height="1000" loading="lazy" alt="A timeline with dependencies, a line for today and a launch milestone"></div>
+    </div>
   </div>
 </section>
 
-<section class="sec wrap" aria-labelledby="h-one">
-  <h2 id="h-one">One database, zero glue</h2>
-  <p class="sub">Chat and tasks are the same data under the same permissions. There is no integration to install, sync or repair.</p>
-  <div class="bento">
-    <div class="cell w">
-      <div class="fig">
-        <div class="msg">
-          <span class="av" aria-hidden="true">EL</span>
-          <div>
-            <b>Emma Lind</b><time>11:41 AM</time>
-            <p>Two beta teams asked the same thing: can teammates join straight from the checklist?</p>
-            <div class="card">
-              <div><span class="mono">ORB-5</span><span class="ttl">Invite teammates from the onboarding checklist</span></div>
-              <div class="meta"><span class="st"><span>To do</span><span>In progress</span><span>Done</span></span><span>Daniel Brooks</span></div>
-            </div>
+<section class="sec" aria-labelledby="h-demo">
+  <div class="wrap rv">
+    <div class="split-h">
+      <h2 id="h-demo">A request in chat should not need retyping.</h2>
+      <p>Turn the message into a task. The task remembers where it came from, and its card stays in the thread. Move it on the board and the conversation shows it. Try it.</p>
+    </div>
+    <div class="demo" data-step="idle">
+      <svg class="wire" aria-hidden="true"><path/><circle r="3.5"/></svg>
+      <div class="chat">
+        <div class="pane-h"><b><i>#</i>product</b><span>Orbit 2.0 launch: scope, copy and dates</span></div>
+        <div class="feed">
+          <div class="msg"><svg class="av" width="32" height="32" viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="16" fill="#C8F0D4"/><text x="16" y="20.5" text-anchor="middle" font-size="12.5" font-weight="600" fill="#1C5A34">DB</text></svg><div><p class="by"><b>Daniel Brooks</b><time>10:51 AM</time></p><p>Hi all! Staging has the new onboarding flow. Please click through it before the review.</p></div></div>
+          <div class="msg src"><svg class="av" width="32" height="32" viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="16" fill="#E3EDC8"/><text x="16" y="20.5" text-anchor="middle" font-size="12.5" font-weight="600" fill="#4A5A1C">EL</text></svg><div><p class="by"><b>Emma Lind</b><time>11:41 AM</time></p><p>Two beta teams asked the same thing: <b>can teammates join straight from the checklist?</b></p>
+            <button type="button" class="btn sm make"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="2.5" width="11" height="11" rx="2"/><path d="M5.2 8.2l2 2 3.6-4"/></svg><span>Create task</span></button></div></div>
+          <div class="msg reply"><svg class="av" width="32" height="32" viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="16" fill="#F0C9C9"/><text x="16" y="20.5" text-anchor="middle" font-size="12.5" font-weight="600" fill="#5A1C1C">MC</text></svg><div><p class="by"><b>Maya Chen</b><time>12:00 PM</time></p><p>Made it a task: <b class="ref">ORB-5</b></p>
+            <div class="live" data-status="todo">
+              <p class="live-t"><svg class="st" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><g class="s-todo"><circle cx="8" cy="8" r="6"/></g><g class="s-doing"><circle cx="8" cy="8" r="6" stroke-dasharray="2.6 2"/><path d="M8 4.5a3.5 3.5 0 0 1 0 7z" fill="currentColor" stroke="none"/></g><g class="s-done"><circle cx="8" cy="8" r="6.8" fill="currentColor" stroke="none"/><path d="M5.2 8.2l2 2 3.6-4.2" stroke="#fff"/></g></svg><span class="mono">ORB-5</span><b>Invite teammates from the checklist</b></p>
+              <div class="seg" role="group" aria-label="Status of ORB-5"><span class="slider" aria-hidden="true"></span><button type="button" data-set="todo" aria-pressed="true">To do</button><button type="button" data-set="doing" aria-pressed="false">In progress</button><button type="button" data-set="done" aria-pressed="false">Done</button></div>
+            </div></div></div>
+        </div>
+      </div>
+      <div class="board">
+        <div class="pane-h"><b>Orbit 2.0 launch</b><button type="button" class="btn sm reset" disabled><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8a5 5 0 1 0 1.6-3.7M3 2.5v3h3"/></svg>Reset</button></div>
+        <div class="cols">
+          <div class="col" data-col="todo"><h3 data-status="todo"><svg class="st" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><g class="s-todo"><circle cx="8" cy="8" r="6"/></g><g class="s-doing"><circle cx="8" cy="8" r="6" stroke-dasharray="2.6 2"/><path d="M8 4.5a3.5 3.5 0 0 1 0 7z" fill="currentColor" stroke="none"/></g><g class="s-done"><circle cx="8" cy="8" r="6.8" fill="currentColor" stroke="none"/><path d="M5.2 8.2l2 2 3.6-4.2" stroke="#fff"/></g></svg>To do<span class="n">1</span></h3><ul><li class="tcard" data-status="todo"><span class="key"><svg class="st" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><g class="s-todo"><circle cx="8" cy="8" r="6"/></g><g class="s-doing"><circle cx="8" cy="8" r="6" stroke-dasharray="2.6 2"/><path d="M8 4.5a3.5 3.5 0 0 1 0 7z" fill="currentColor" stroke="none"/></g><g class="s-done"><circle cx="8" cy="8" r="6.8" fill="currentColor" stroke="none"/><path d="M5.2 8.2l2 2 3.6-4.2" stroke="#fff"/></g></svg>ORB-7</span><b>Self-hosting guide: backup and restore</b><span class="meta"><svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="3.5" width="11" height="10" rx="1.5"/><path d="M2.5 6.5h11M5.5 2v3M10.5 2v3"/></svg>Wed<svg class="av" width="20" height="20" viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="16" fill="#E3EDC8"/><text x="16" y="20.5" text-anchor="middle" font-size="12.5" font-weight="600" fill="#4A5A1C">EL</text></svg></span></li></ul></div>
+          <div class="col" data-col="doing"><h3 data-status="doing"><svg class="st" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><g class="s-todo"><circle cx="8" cy="8" r="6"/></g><g class="s-doing"><circle cx="8" cy="8" r="6" stroke-dasharray="2.6 2"/><path d="M8 4.5a3.5 3.5 0 0 1 0 7z" fill="currentColor" stroke="none"/></g><g class="s-done"><circle cx="8" cy="8" r="6.8" fill="currentColor" stroke="none"/><path d="M5.2 8.2l2 2 3.6-4.2" stroke="#fff"/></g></svg>In progress<span class="n">1</span></h3><ul><li class="tcard" data-status="doing"><span class="key"><svg class="st" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><g class="s-todo"><circle cx="8" cy="8" r="6"/></g><g class="s-doing"><circle cx="8" cy="8" r="6" stroke-dasharray="2.6 2"/><path d="M8 4.5a3.5 3.5 0 0 1 0 7z" fill="currentColor" stroke="none"/></g><g class="s-done"><circle cx="8" cy="8" r="6.8" fill="currentColor" stroke="none"/><path d="M5.2 8.2l2 2 3.6-4.2" stroke="#fff"/></g></svg>ORB-6</span><b>Cut first load below one second</b><span class="meta"><svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="3.5" width="11" height="10" rx="1.5"/><path d="M2.5 6.5h11M5.5 2v3M10.5 2v3"/></svg>Today<svg class="av" width="20" height="20" viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="16" fill="#F0E4C8"/><text x="16" y="20.5" text-anchor="middle" font-size="12.5" font-weight="600" fill="#5A461C">TA</text></svg></span></li></ul></div>
+          <div class="col" data-col="done"><h3 data-status="done"><svg class="st" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><g class="s-todo"><circle cx="8" cy="8" r="6"/></g><g class="s-doing"><circle cx="8" cy="8" r="6" stroke-dasharray="2.6 2"/><path d="M8 4.5a3.5 3.5 0 0 1 0 7z" fill="currentColor" stroke="none"/></g><g class="s-done"><circle cx="8" cy="8" r="6.8" fill="currentColor" stroke="none"/><path d="M5.2 8.2l2 2 3.6-4.2" stroke="#fff"/></g></svg>Done<span class="n">1</span></h3><ul><li class="tcard" data-status="done"><span class="key"><svg class="st" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><g class="s-todo"><circle cx="8" cy="8" r="6"/></g><g class="s-doing"><circle cx="8" cy="8" r="6" stroke-dasharray="2.6 2"/><path d="M8 4.5a3.5 3.5 0 0 1 0 7z" fill="currentColor" stroke="none"/></g><g class="s-done"><circle cx="8" cy="8" r="6.8" fill="currentColor" stroke="none"/><path d="M5.2 8.2l2 2 3.6-4.2" stroke="#fff"/></g></svg>ORB-2</span><b>Design the new pricing page</b><span class="meta"><svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="3.5" width="11" height="10" rx="1.5"/><path d="M2.5 6.5h11M5.5 2v3M10.5 2v3"/></svg>Dec 19<svg class="av" width="20" height="20" viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="16" fill="#E3EDC8"/><text x="16" y="20.5" text-anchor="middle" font-size="12.5" font-weight="600" fill="#4A5A1C">PS</text></svg></span></li></ul></div>
+        </div>
+      </div>
+    </div>
+    <p class="cap"><span class="demo-say" role="status">Press “Create task” under Emma’s message.</span><span>In Koles the action is in the message menu.</span></p>
+    <noscript><p class="cap">This demo needs JavaScript. The rest of the page does not.</p></noscript>
+  </div>
+</section>
+
+<section class="sec" id="self-host" aria-labelledby="h-host">
+  <div class="wrap rv">
+    <div class="split-h">
+      <h2 id="h-host">Running in about 60 seconds</h2>
+      <p>Paste this into a machine with Docker Compose. You get the full product from the public image, with no account to create with us. Then connect Claude Code or Cursor from the next two tabs.</p>
+    </div>
+    <div class="island">
+      <div class="code">
+        <div class="code-bar">
+          <div class="tabs" role="tablist" aria-label="Setup">
+          <span class="slider" aria-hidden="true"></span>
+          <button type="button" role="tab" id="t-docker" aria-controls="c-docker" aria-selected="true">Docker Compose</button>
+          <button type="button" role="tab" id="t-claude" aria-controls="c-claude" aria-selected="false" tabindex="-1">Claude Code</button>
+          <button type="button" role="tab" id="t-cursor" aria-controls="c-cursor" aria-selected="false" tabindex="-1">Cursor</button>
           </div>
+          <button class="copy" type="button"><span class="copy-i"><svg class="i-copy" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5.5" y="5.5" width="8" height="8" rx="1.2"/><path d="M10.5 5.5v-2a1 1 0 0 0-1-1h-6a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2"/></svg><svg class="i-ok" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7"/></svg></span><span class="copy-l" aria-live="polite">Copy</span></button>
         </div>
-      </div>
-      <div class="txt"><h3>A message becomes a task</h3><p>The task keeps a link to the message it came from. Its card stays in the thread and shows the current status, so nobody has to ask.</p></div>
-    </div>
-
-    <div class="cell">
-      <div class="fig">
-        <div class="big num">~142<small>MB RAM</small></div>
-        <ul class="rows">
-          <li><span class="mono">app</span><span>Node 24</span></li>
-          <li><span class="mono">db</span><span>Postgres 17</span></li>
-          <li class="no"><span>Redis, Elasticsearch</span><span>not needed</span></li>
-        </ul>
-      </div>
-      <div class="txt"><h3>Two containers</h3><p>142 MB is the app at idle. Postgres runs next to it and grows with your data.</p></div>
-    </div>
-
-    <div class="cell">
-      <div class="fig">
-        <ul class="rows">
-          <li><span>Your Postgres</span><span>required</span></li>
-          <li><span>Your mail server</span><span>sign-in codes</span></li>
-          <li><span>AI, S3, Google sign-in</span><span>off until you add keys</span></li>
-          <li class="no"><span>Analytics and trackers</span><span>none</span></li>
-          <li class="no"><span>External fonts and CDNs</span><span>none</span></li>
-        </ul>
-      </div>
-      <div class="txt"><h3>Zero telemetry you can verify</h3><p>The server connects to nothing else. Read the source or watch its traffic.</p></div>
-    </div>
-
-    <div class="cell w">
-      <div class="fig">
-        <table class="grid-t">
-          <thead><tr><th scope="col">Field</th><th scope="col">Who can read it</th><th scope="col">AI agents</th></tr></thead>
-          <tbody>
-            <tr><th scope="row">Public</th><td>Everyone with access to the object</td><td class="y">Same as you</td></tr>
-            <tr><th scope="row">Personal</th><td>Only its audience</td><td class="y">Same as you</td></tr>
-            <tr><th scope="row">Restricted</th><td>Only its audience, every read audited</td><td class="never">Never</td></tr>
-          </tbody>
-        </table>
-      </div>
-      <div class="txt"><h3>Full RBAC and private fields</h3><p>Owners, admins, members and guests, with private channels and projects. Restricted fields (rule D63 in the source) are closed to AI, even when you can read them yourself.</p></div>
-    </div>
-  </div>
-</section>
-
-<section class="sec wrap" id="mcp" aria-labelledby="h-mcp">
-  <h2 id="h-mcp">Built for AI agents</h2>
-  <p class="sub">Start the server, create a token, connect your agent. It works in chat and tasks with your rights and no more.</p>
-  <div class="dev" id="self-host">
-    <div class="code">
-      <div class="bar">
-        <div class="tabs" role="tablist" aria-label="Setup">
-          <button type="button" role="tab" id="t-docker" aria-controls="c-docker" aria-selected="true">Docker<i> Compose (60s)</i></button>
-          <button type="button" role="tab" id="t-claude" aria-controls="c-claude" aria-selected="false" tabindex="-1">Claude Code<i> MCP</i></button>
-          <button type="button" role="tab" id="t-cursor" aria-controls="c-cursor" aria-selected="false" tabindex="-1">Cursor<i> MCP</i></button>
-        </div>
-        <button class="copy" type="button" aria-live="polite">Copy</button>
-      </div>
-      <div class="panel on" id="c-docker" role="tabpanel" aria-labelledby="t-docker">
-<pre tabindex="0"><code>git clone https://github.com/koleshq/koles.git &amp;&amp; cd koles
+        <div class="code-ps">
+        <div class="code-p on" id="c-docker" role="tabpanel" aria-labelledby="t-docker">
+          <pre tabindex="0"><code>git clone https://github.com/koleshq/koles.git &amp;&amp; cd koles
 cp .env.example .env
 cat &gt;&gt; .env &lt;&lt;EOF
 <span class="k">KOLES_AUTH_SECRET</span>=$(openssl rand -hex 32)
@@ -177,10 +151,10 @@ cat &gt;&gt; .env &lt;&lt;EOF
 <span class="k">KOLES_IMAGE</span>=ghcr.io/koleshq/koles:latest
 EOF
 docker compose pull &amp;&amp; docker compose up -d --no-build</code></pre>
-        <p class="after">About 60 seconds once the images are pulled. Open <code>localhost:8080</code>; the sign-in code arrives at <code>localhost:8025</code>, a trial mailbox that runs as a third container. The image is amd64: on ARM, drop the <code>KOLES_IMAGE</code> line and run <code>docker compose up -d</code>. For a real team, <a class="lnk" href="https://github.com/koleshq/koles#run-it">add your mail server and HTTPS</a>.</p>
-      </div>
-      <div class="panel" id="c-claude" role="tabpanel" aria-labelledby="t-claude">
-<pre tabindex="0"><code><span class="c"># Profile menu → API tokens and MCP → create a token</span>
+          <ul><li>Up in about 60 seconds once the images are pulled.</li><li>Open <code>localhost:8080</code>. The sign-in code arrives at <code>localhost:8025</code>, a trial mailbox that runs as a third container.</li><li>The image is amd64. On ARM, drop the <code>KOLES_IMAGE</code> line and run <code>docker compose up -d</code>.</li><li>For a real team, <a href="https://github.com/koleshq/koles#run-it">add your mail server and HTTPS</a>.</li></ul>
+        </div>
+        <div class="code-p" id="c-claude" role="tabpanel" aria-labelledby="t-claude">
+          <pre tabindex="0"><code><span class="c"># Profile menu → API tokens and MCP → create a token</span>
 export <span class="k">KOLES_TOKEN</span>=<span class="s">'koles_pat_…'</span>
 
 claude mcp add --transport http koles \
@@ -188,10 +162,10 @@ claude mcp add --transport http koles \
   --header <span class="s">"Authorization: Bearer $KOLES_TOKEN"</span>
 
 <span class="c"># Then ask: What is on me in Koles this week?</span></code></pre>
-        <p class="after">Replace <code>koles.example.com</code> with your server. Uses Streamable HTTP and needs no AI key on the server.</p>
-      </div>
-      <div class="panel" id="c-cursor" role="tabpanel" aria-labelledby="t-cursor">
-<pre tabindex="0"><code>{
+          <ul><li>Replace <code>koles.example.com</code> with your server.</li><li>The transport is Streamable HTTP. The server needs no AI key.</li><li>The token carries your rights at most. You can narrow them when you create it.</li></ul>
+        </div>
+        <div class="code-p" id="c-cursor" role="tabpanel" aria-labelledby="t-cursor">
+          <pre tabindex="0"><code>{
   <span class="k">"mcpServers"</span>: {
     <span class="k">"koles"</span>: {
       <span class="k">"url"</span>: <span class="s">"https://koles.example.com/mcp"</span>,
@@ -201,126 +175,130 @@ claude mcp add --transport http koles \
     }
   }
 }</code></pre>
-        <p class="after">Save it as <code>.cursor/mcp.json</code> and set <code>KOLES_TOKEN</code> in your environment. Replace <code>koles.example.com</code> with your server.</p>
+          <ul><li>Save it as <code>.cursor/mcp.json</code>.</li><li>Set <code>KOLES_TOKEN</code> in your environment.</li><li>Replace <code>koles.example.com</code> with your server.</li></ul>
+        </div>
+        </div>
       </div>
     </div>
-
-    <div class="cmp">
-      <h3>~97% less context before the first question</h3>
-      <dl>
-        <div class="hot"><dt><span>5 meta-tools</span><b class="num">~990 tokens</b></dt><dd class="track"><i></i></dd></div>
-        <div><dt><span>109+ endpoint tools</span><b class="num">~30,000 tokens</b></dt><dd class="track"><i></i></dd></div>
-      </dl>
-      <p class="fine">Bars are to scale. The agent looks up a command’s schema when it needs it. The second figure is our estimate for one tool per command, at 4 characters per token.</p>
-    </div>
-  </div>
-  <div class="facts">
-    <div><h3><code>koles_pat_…</code></h3><p>One token is one person in one space. It lasts 30 days by default, and you can revoke it at once.</p></div>
-    <div><h3>Fail-closed RBAC</h3><p>What your role or the token does not allow answers “not found”, as if it did not exist.</p></div>
-    <div><h3>D63: hidden from AI</h3><p>Restricted fields are closed to every token, whoever holds it. The agent sees neither value nor name.</p></div>
-    <div><h3><code>KOLES_MCP=0</code></h3><p>The kill switch. One environment variable turns the whole MCP server off.</p></div>
   </div>
 </section>
 
-<section class="sec wrap" id="pricing" aria-labelledby="h-price">
-  <h2 id="h-price">Open core, honest pricing</h2>
-  <p class="sub">Both editions run on your own infrastructure. If one team needs it to chat and track work, it is free.</p>
-  <div class="plans">
-    <div class="plan main">
-      <h3>Self-Hosted Community</h3>
-      <p class="price">Free forever</p>
-      <p>AGPL-3.0, no license key</p>
-      <ul>
-        <li>Unlimited users and message history</li>
-        <li>Full chat and full task tracker</li>
-        <li>Built-in MCP server and personal API tokens</li>
-        <li>Optional AI with your own key</li>
-        <li>Files on disk or in S3-compatible storage</li>
-        <li>Community support, as is</li>
-      </ul>
-      <a class="btn pri" href="#self-host" data-tab="t-docker">Run with Docker</a>
+<section class="sec" id="mcp" aria-labelledby="h-mcp">
+  <div class="wrap rv">
+    <div class="split-h">
+      <h2 id="h-mcp">Give your agent the whole workspace for about 990 tokens</h2>
+      <p>Koles has a free built-in MCP server. An API exposed one tool per endpoint fills the context window before your first question. Koles exposes five meta-tools. The agent looks up a command when it needs one, and all 109 operations stay reachable.</p>
     </div>
-    <div class="plan">
-      <h3>Self-Hosted Pro</h3>
-      <p class="price">Coming soon</p>
-      <p>License key, on your infrastructure</p>
-      <ul>
-        <li>Everything in Community</li>
-        <li>SSO with SAML and OIDC</li>
-        <li>Extended audit</li>
-        <li>Commercial license and support</li>
-        <li>License checked on your server, no call to us</li>
-      </ul>
-      <a class="btn" href="mailto:hello@koles.app?subject=Self-Hosted%20Pro">Ask about Pro</a>
+    <div class="cost">
+      <div class="cost-r us">
+        <p><b>Koles</b><span>5 meta-tools</span></p>
+        <p class="cost-n">~<span data-count="990">990</span> tokens</p>
+        <div class="bar"><i></i></div>
+      </div>
+      <div class="cost-r them">
+        <p><b>One tool per operation</b><span>109 tools</span></p>
+        <p class="cost-n">~<span data-count="30000">30,000</span> tokens (est.)</p>
+        <div class="bar"><i></i></div>
+      </div>
+      <p class="cost-f">Context used by tool definitions, drawn to scale. The second figure is our estimate for the same 109 operations, at 4 characters per token.</p>
     </div>
+    <ul class="facts">
+      <li><b>Your rights, at most</b><span>An agent acts as you, in one workspace. Narrow its token further when you create it.</span></li>
+      <li><b>Preview, then undo</b><span>It can preview a command before running it, and take back its own changes for 30 minutes.</span></li>
+      <li><b>Restricted means restricted</b><span>Fields you mark as restricted are closed to every token, even when its owner can read them.</span></li>
+    </ul>
   </div>
-  <p class="fine">Pro is a plan, not an offer: it has no price or date yet. The full boundary is in the <a class="lnk" href="https://github.com/koleshq/koles/blob/main/docs/open-core-model.md">open-core model</a>.</p>
 </section>
 
-<section class="sec wrap" aria-labelledby="h-status">
-  <h2 id="h-status">What’s in 0.2 — and what’s next</h2>
-  <p class="sub">Koles is early software. Check this list before you move a team.</p>
-  <div class="status">
-    <div>
-      <h3>In 0.2</h3>
-      <ul>
-        <li><b>Chat</b>Channels, direct messages, threads, mentions, reactions, files</li>
-        <li><b>Tasks</b>List, board, calendar, timeline, cycles, recurring tasks</li>
-        <li><b>MCP server</b>Preview, batches of up to 25 commands, undo</li>
-        <li><b>One search and one inbox</b>Across chat and tasks, in an installable web app</li>
-      </ul>
+<section class="sec" id="spec" aria-labelledby="h-spec">
+  <div class="wrap spec rv">
+    <div class="spec-l">
+      <h2 id="h-spec">What runs on your server</h2>
+      <p>Chat, tasks, search and permissions share one Postgres, so there is no sync job to break. Figures are for v0.2.0, and you can check them in the source.</p>
+      <svg class="plan" viewBox="0 0 360 264" role="img" aria-label="Browsers and MCP clients connect to the app container. The app talks to Postgres on the same server and to your SMTP server.">
+        <rect class="zone" x="120.5" y="24.5" width="239" height="160" rx="12"/>
+        <text class="lbl" x="136" y="48">your server</text>
+        <path class="ln" d="M80 88h64M80 136h32q8 0 8 -8v-8q0 -8 8 -8h16M224 104h40M184 136v80"/>
+        <g class="bx"><rect x=".5" y="72.5" width="80" height="32" rx="6"/><rect x=".5" y="120.5" width="80" height="32" rx="6"/><rect class="hot" x="144.5" y="72.5" width="80" height="64" rx="6"/><rect x="264.5" y="72.5" width="80" height="64" rx="6"/><rect x="144.5" y="216.5" width="80" height="32" rx="6"/></g>
+        <g text-anchor="middle"><text x="40" y="93">Browser</text><text x="40" y="141">Agent</text><text class="b" x="184" y="101">app</text><text class="lbl" x="184" y="119">Node 24</text><text class="b" x="304" y="101">db</text><text class="lbl" x="304" y="119">Postgres 17</text><text x="184" y="237">SMTP</text></g>
+      </svg>
     </div>
-    <div>
-      <h3>Not there yet</h3>
-      <ul>
-        <li><b>Push notifications</b></li>
-        <li><b>Voice and video calls</b></li>
-        <li><b>Native mobile apps</b></li>
-        <li><b>A ready ARM image</b>On ARM you build it yourself with Compose</li>
-      </ul>
-    </div>
-    <div>
-      <h3>Next</h3>
-      <ul>
-        <li><b>OAuth sign-in for MCP clients</b>Today you connect with a personal token</li>
-        <li><b>Self-Hosted Pro</b>SSO, extended audit, commercial support</li>
-      </ul>
-    </div>
+    <dl class="rows">
+      <div><dt><span class="v">2</span></dt><dd><b>Docker containers</b><span>The app on Node 24 and Postgres 17. No Redis, no Elasticsearch.</span></dd></div>
+      <div><dt><span class="v">~142 MB</span></dt><dd><b>App memory at idle (RSS)</b><span>Postgres runs next to it and grows with your data.</span></dd></div>
+      <div><dt><span class="v">0</span></dt><dd><b>Telemetry</b><span>By default the server talks only to its own Postgres and your SMTP server. AI, S3 and Google sign-in stay off until you add keys.</span></dd></div>
+      <div><dt><span class="v">AGPL-3.0</span></dt><dd><b>License</b><span>The code that runs on your server is the code on GitHub. Read it, change it, keep it.</span></dd></div>
+      <div><dt><span class="v">koles_pat_</span></dt><dd><b>One user, one workspace</b><span>A personal token lasts 30 days by default, 90 at most. Revoking it works at once.</span></dd></div>
+      <div><dt><span class="v">KOLES_MCP=0</span></dt><dd><b>MCP off switch</b><span>One environment variable, and <code>/mcp</code> answers 404.</span></dd></div>
+    </dl>
   </div>
-  <p class="fine">No dates, because we would be guessing. Follow the <a class="lnk" href="https://github.com/koleshq/koles/releases">releases</a> or tell us what is missing in <a class="lnk" href="https://github.com/koleshq/koles/discussions">Discussions</a>.</p>
+</section>
+
+<section class="sec" id="pricing" aria-labelledby="h-price">
+  <div class="wrap rv">
+    <div class="stack-h">
+      <h2 id="h-price">Free for your team. Paid when your company needs more.</h2>
+      <p>Everything a team needs to talk and track work is free, with no seat limit. Pro adds the controls larger companies ask for. Both run on your own infrastructure.</p>
+    </div>
+    <div class="plans">
+      <div>
+        <h3>Self-Hosted Community</h3>
+        <p class="price">Free forever</p>
+        <p class="terms">AGPL-3.0, no license key</p>
+        <ul><li>Unlimited users</li><li>Full message and task history</li><li>Full MCP server and personal API tokens</li><li>Optional AI with your own key (BYOK)</li><li>Files on disk or in S3-compatible storage</li><li>Community support, as is</li></ul>
+        <a class="btn pri lg" href="#self-host" data-tab="t-docker">Deploy with Docker<svg class="arrow" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8h10M9 4l4 4-4 4"/></svg></a>
+      </div>
+      <div>
+        <h3>Self-Hosted Pro <span class="tag">Not on sale yet</span></h3>
+        <p class="price">License key</p>
+        <p class="terms">Commercial license, on your own servers</p>
+        <ul><li>Everything in Community</li><li>SSO through OIDC and SAML</li><li>Audit log screen, export and retention rules</li><li>Key checked on your server, with no call to us</li></ul>
+        <a class="btn lg" href="mailto:hello@koles.app?subject=Self-Hosted%20Pro">Ask about Pro</a>
+      </div>
+    </div>
+    <p class="cap"><span>Pro is planned and its price is not announced. The exact line between the two is in the <a href="https://github.com/koleshq/koles/blob/main/docs/open-core-model.md">open-core model</a>.</span></p>
+  </div>
+</section>
+
+<section class="sec" aria-labelledby="h-status">
+  <div class="wrap rv">
+    <div class="split-h">
+      <h2 id="h-status">What’s in 0.2, and what’s next</h2>
+      <p>Koles is early software, so read this before you move a team. We give no dates because they would be guesses.</p>
+    </div>
+    <div class="led"><h3>In 0.2</h3><dl><div><dt>Chat</dt><dd>Channels, direct messages, threads, mentions, reactions, files</dd></div><div><dt>Tasks</dt><dd>List, board, calendar, timeline, cycles, recurring tasks</dd></div><div><dt>AI agents</dt><dd>Built-in MCP server with preview, undo and batches of up to 25 commands</dd></div><div><dt>Search and inbox</dt><dd>One of each across chat and tasks, in an installable web app</dd></div></dl></div>
+    <div class="led"><h3>Next</h3><dl><div><dt>OAuth for MCP clients</dt><dd>Today you connect with a personal token</dd></div><div><dt>Self-Hosted Pro</dt><dd>SSO, audit export and retention, commercial license</dd></div></dl></div>
+    <div class="led"><h3>Not there yet</h3><dl><div><dt>Push notifications</dt><dd>The inbox works while the app is open</dd></div><div><dt>Voice and video calls</dt><dd>Keep the tool you use now</dd></div><div><dt>Native mobile apps</dt><dd>The web app installs on a phone</dd></div><div><dt>Ready ARM image</dt><dd>Compose builds it on your machine</dd></div></dl></div>
+    <p class="cap"><span>Follow the <a href="https://github.com/koleshq/koles/releases">releases</a>, or tell us what is missing in <a href="https://github.com/koleshq/koles/discussions">Discussions</a>.</span></p>
+  </div>
 </section>
 </main>
 
 <footer class="foot">
   <div class="wrap">
-    <div>
-      <a class="brand" href="/"><img src="./assets/icon.svg" alt="" width="26" height="26">Koles</a>
-      <p>Team chat and tasks on one server. Open source under AGPL-3.0. This site sets no cookies and runs no trackers.</p>
+    <div class="foot-a">
+      <a class="brand" href="/"><img src="./assets/icon.svg" alt="" width="24" height="24">Koles</a>
+      <p>Team chat, tasks and AI agents in one workspace, on your own server. Open source under AGPL-3.0.</p>
     </div>
     <nav aria-label="Project">
       <h2>Project</h2>
-      <ul>
-        <li><a href="https://github.com/koleshq/koles">GitHub</a></li>
-        <li><a href="https://github.com/koleshq/koles/releases">Releases</a></li>
-        <li><a href="https://github.com/koleshq/koles/blob/main/docs/open-core-model.md">Open-Core Model</a></li>
-      </ul>
+      <a href="https://github.com/koleshq/koles">GitHub</a>
+      <a href="https://github.com/koleshq/koles/releases">Releases</a>
+      <a href="https://github.com/koleshq/koles/blob/main/docs/open-core-model.md">Open-core model</a>
     </nav>
-    <nav aria-label="Legal and support">
+    <nav aria-label="Site">
       <h2>Site</h2>
-      <ul>
-        <li><a href="/privacy">Privacy</a></li>
-        <li><a href="/terms">Terms</a></li>
-        <li><a href="/support">Support</a></li>
-      </ul>
+      <a href="/privacy">Privacy</a>
+      <a href="/terms">Terms</a>
+      <a href="/support">Support</a>
     </nav>
     <div>
       <h2>Contact</h2>
-      <ul>
-        <li><a href="mailto:hello@koles.app">hello@koles.app</a></li>
-        <li><a href="mailto:security@koles.app">security@koles.app</a></li>
-      </ul>
+      <a href="mailto:hello@koles.app">hello@koles.app</a>
+      <a href="mailto:security@koles.app">security@koles.app</a>
     </div>
   </div>
+  <div class="wrap foot-b"><p>This site sets no cookies and runs no trackers.</p></div>
 </footer>
 </body>
 </html>
