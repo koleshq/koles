@@ -16,7 +16,7 @@ const read = (f: string) => fs.readFileSync(path.join(deploy, f), 'utf8');
 const all = (fs.readdirSync(deploy, { recursive: true }) as string[]).filter((f) => fs.statSync(path.join(deploy, f)).isFile());
 
 type Service = { image?: string; environment?: string[] | Record<string, string>; volumes?: unknown[]; ports?: unknown[]; container_name?: string; networks?: unknown; healthcheck?: { test: string[] }; build?: unknown };
-const composeOf = (text: string) => yaml(text) as { services: Record<string, Service>; 'x-casaos'?: Record<string, unknown> };
+const composeOf = (text: string) => yaml(text) as { services: Record<string, Service>; volumes?: Record<string, unknown>; 'x-casaos'?: Record<string, unknown> };
 /** KEY=value lists and maps alike. */
 const envOf = (s: Service): Record<string, string> =>
   Object.fromEntries(Array.isArray(s.environment) ? s.environment.map((e) => [e.split('=')[0]!, e.slice(e.indexOf('=') + 1)]) : Object.entries(s.environment ?? {}).map(([k, v]) => [k, v]));
@@ -46,7 +46,7 @@ describe('every template', () => {
 });
 
 describe.each(COMPOSE)('Compose: %s', (name, text, app) => {
-  const { services } = composeOf(text);
+  const { services, volumes } = composeOf(text);
   const env = envOf(services[app]!);
 
   it('starts the pinned release and an exact Postgres 17, each with its data in a volume', () => {
@@ -56,6 +56,8 @@ describe.each(COMPOSE)('Compose: %s', (name, text, app) => {
     expect(JSON.stringify(services.db!.volumes)).toContain('/var/lib/postgresql/data');
     expect(services.db!.healthcheck!.test[1]).toContain('pg_isready');
     expect(services.db!.ports).toBeUndefined();
+    const named = [app, 'db'].flatMap((s) => services[s]!.volumes!).flatMap((v) => (typeof v === 'string' && /^[\w-]+:/.test(v) ? [v.split(':')[0]!] : []));
+    expect(Object.keys(volumes ?? {}).toSorted()).toEqual(named.toSorted()); // Compose refuses a volume that is not declared
     for (const s of Object.values(services)) expect([s.build, s.container_name, s.networks]).toEqual([undefined, undefined, undefined]);
   });
 
