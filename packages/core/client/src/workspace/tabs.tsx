@@ -43,7 +43,7 @@ export function TabBar({ ws, pane, focused, multi, fullView, hiddenPanes, titleO
           ))}
         </div>
       </SortableContext>
-      <div ref={setNodeRef} className={`flex min-w-6 flex-1 items-center gap-0.5 px-1 ${isOver ? 'bg-indigo-50' : ''}`} onDoubleClick={(e) => e.target === e.currentTarget && ws.toggleFullView(pane.id)} data-testid="tab-bar-rest">
+      <div ref={setNodeRef} className={`flex min-w-6 flex-1 items-center gap-0.5 px-1 ${isOver ? 'bg-copper-50' : ''}`} onDoubleClick={(e) => e.target === e.currentTarget && ws.toggleFullView(pane.id)} data-testid="tab-bar-rest">
         <BarButton title="New tab" onClick={() => ws.openTab(newTabPath(), pane.id)} testId="pane-new-tab">
           ＋
         </BarButton>
@@ -53,7 +53,7 @@ export function TabBar({ ws, pane, focused, multi, fullView, hiddenPanes, titleO
             type="button"
             onClick={() => ws.toggleFullView(pane.id)}
             title={`Exit full view (${kbd.fullView()})`}
-            className="flex h-6 items-center gap-1.5 rounded-md border border-indigo-200 bg-indigo-50/60 px-2 text-[12px] font-medium text-indigo-700 hover:bg-indigo-50"
+            className="flex h-6 items-center gap-1.5 rounded-md border border-copper-200 bg-copper-50/60 px-2 text-[12px] font-medium text-copper-700 hover:bg-copper-50"
             data-testid="pane-exit-fullview"
           >
             ⤡ Exit full view
@@ -108,7 +108,7 @@ function TabItem({ ws, tab, paneId, active, focused, title }: { ws: Workspace; t
       data-path={tab.path}
       data-active={active ? 'true' : 'false'}
     >
-      {active && <span className={`absolute inset-x-0 top-0 h-[2px] ${focused ? 'bg-indigo-500' : 'bg-zinc-300'}`} />}
+      {active && <span className={`absolute inset-x-0 top-0 h-[2px] ${focused ? 'bg-copper-500' : 'bg-zinc-300'}`} />}
       {title.icon && <span className="shrink-0 text-[12px] opacity-80">{title.icon}</span>}
       <span className="min-w-0 flex-1 truncate" data-testid="tab-title">
         {title.title}

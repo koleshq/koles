@@ -69,7 +69,7 @@ export function ToastsProvider({ children }: { children: ReactNode }) {
                     dismiss(x.id);
                     x.action!.run();
                   }}
-                  className="rounded px-1.5 py-0.5 font-medium text-indigo-300 hover:bg-zinc-800"
+                  className="rounded px-1.5 py-0.5 font-medium text-copper-300 hover:bg-zinc-800"
                 >
                   {x.action.label}
                 </button>

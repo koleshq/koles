@@ -201,7 +201,7 @@ function ForwardDialog({ messageId, onClose }: { messageId: string; onClose: () 
           autoFocus
           placeholder="Forward to a channel, a DM or a person"
           aria-label="Forward to"
-          className="mb-1.5 w-full rounded-md border border-zinc-200 px-2.5 py-1.5 text-[13px] outline-none focus:border-indigo-400"
+          className="mb-1.5 w-full rounded-md border border-zinc-200 px-2.5 py-1.5 text-[13px] outline-none focus:border-copper-400"
           data-testid="forward-search"
         />
         <ul role="listbox" aria-label="Where to" className="mb-2 max-h-64 overflow-y-auto rounded-md border border-zinc-100" data-testid="forward-targets">
@@ -213,7 +213,7 @@ function ForwardDialog({ messageId, onClose }: { messageId: string; onClose: () 
                 aria-selected={i === index}
                 onMouseEnter={() => setIndex(i)}
                 onClick={() => pick(t)}
-                className={`flex h-8 w-full items-center gap-2 px-2.5 text-left text-[13px] ${i === index ? 'bg-indigo-50 text-indigo-900' : 'hover:bg-zinc-50'}`}
+                className={`flex h-8 w-full items-center gap-2 px-2.5 text-left text-[13px] ${i === index ? 'bg-copper-50 text-copper-900' : 'hover:bg-zinc-50'}`}
                 data-testid="forward-target"
                 data-label={t.label}
               >
@@ -230,7 +230,7 @@ function ForwardDialog({ messageId, onClose }: { messageId: string; onClose: () 
           onChange={(e) => setNote(e.target.value)}
           placeholder="Add a message (optional)"
           aria-label="Your message"
-          className="mb-3 w-full rounded-md border border-zinc-200 px-2.5 py-1.5 text-[13px] outline-none focus:border-indigo-400"
+          className="mb-3 w-full rounded-md border border-zinc-200 px-2.5 py-1.5 text-[13px] outline-none focus:border-copper-400"
           data-testid="forward-note"
         />
         <div className="flex items-center gap-2">
@@ -238,7 +238,7 @@ function ForwardDialog({ messageId, onClose }: { messageId: string; onClose: () 
           <button type="button" onClick={onClose} className="rounded-md px-3 py-1.5 text-[13px] text-zinc-500 hover:bg-zinc-100">
             Cancel
           </button>
-          <button type="submit" disabled={!targets.length} className="rounded-md bg-indigo-600 px-3 py-1.5 text-[13px] font-medium text-white hover:bg-indigo-700 disabled:opacity-50" data-testid="forward-submit">
+          <button type="submit" disabled={!targets.length} className="rounded-md bg-primary px-3 py-1.5 text-[13px] font-medium text-on-primary hover:bg-primary-hover disabled:opacity-50" data-testid="forward-submit">
             Forward
           </button>
         </div>
@@ -352,7 +352,7 @@ function Forwarded({ sourceId, sourceChannelId }: { sourceId: string; sourceChan
         <span>
           ↪ Forwarded from {where ? <span data-testid="forward-where">{where}</span> : 'a discussion'} · <span className="font-medium text-zinc-700" data-testid="forward-author">{people.name(d.authorId)}</span> · {timeLabel(d.createdAt)}
         </span>
-        <button type="button" onClick={() => host.open(src.e.id)} className="inline-flex items-center gap-0.5 text-indigo-700 hover:underline" data-testid="forward-open">
+        <button type="button" onClick={() => host.open(src.e.id)} className="inline-flex items-center gap-0.5 text-copper-700 hover:underline" data-testid="forward-open">
           View original ↗
         </button>
       </div>

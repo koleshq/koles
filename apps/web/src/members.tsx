@@ -170,7 +170,7 @@ export function MembersPanel() {
               <option value="admin">admin</option>
               <option value="guest">guest</option>
             </select>
-            <button type="submit" disabled={busy || !email.trim()} className="shrink-0 rounded-md bg-zinc-900 px-3 text-sm font-medium text-white hover:bg-zinc-800 disabled:opacity-50" data-testid="invite-send">
+            <button type="submit" disabled={busy || !email.trim()} className="shrink-0 rounded-md bg-primary px-3 text-sm font-medium text-on-primary hover:bg-primary-hover disabled:opacity-50" data-testid="invite-send">
               Invite
             </button>
           </form>
@@ -373,7 +373,7 @@ function FieldClassesSection() {
             </option>
           ))}
         </select>
-        <button type="submit" disabled={!type || !field.trim()} className="shrink-0 rounded-md bg-zinc-900 px-3 text-sm font-medium text-white hover:bg-zinc-800 disabled:opacity-50" data-testid="field-class-set">
+        <button type="submit" disabled={!type || !field.trim()} className="shrink-0 rounded-md bg-primary px-3 text-sm font-medium text-on-primary hover:bg-primary-hover disabled:opacity-50" data-testid="field-class-set">
           Set
         </button>
       </form>

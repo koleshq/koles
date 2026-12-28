@@ -38,7 +38,7 @@ const SCOPES: Array<{ scope: Scope; label: string; hint: string }> = [
 const DAYS = [7, 30, 90];
 
 const btn = 'h-8 rounded-lg px-3 text-[13px] font-medium disabled:opacity-50';
-const primary = `${btn} bg-accent text-on-accent hover:bg-accent-hover`;
+const primary = `${btn} bg-primary text-on-primary hover:bg-primary-hover`;
 const outline = `${btn} border border-line hover:bg-hover`;
 const field = 'h-8 min-w-0 rounded-lg border border-line bg-bg px-2.5 text-[13px] outline-none focus:border-accent';
 
@@ -237,7 +237,7 @@ function Create({ policy, onCreated }: { policy: Listing['policy']; onCreated: (
           <label key={scope} className="flex items-baseline gap-2 text-[13px]">
             <input
               type="checkbox"
-              className="translate-y-0.5 accent-indigo-600"
+              className="translate-y-0.5 accent-copper-600"
               checked={scopes.includes(scope)}
               disabled={scope === 'read'}
               onChange={(e) => setScopes((s) => (e.target.checked ? [...s, scope] : s.filter((x) => x !== scope)))}

@@ -72,7 +72,7 @@ export function TodayScreen() {
           <Rows tasks={s.today} listId="today:today" />
           {!s.today.length && !s.overdue.length && (
             <div className="mx-auto max-w-[420px] px-6 py-10 text-center">
-              <Icon.sun size={22} className="mx-auto text-indigo-500" />
+              <Icon.sun size={22} className="mx-auto text-copper-500" />
               <div className="mt-2 text-[14px] font-medium">Nothing planned for today</div>
               <p className="mt-1 text-[12.5px] text-zinc-500">Add one line above, or plan something from Upcoming. Tasks you plan for a day show up here on that day.</p>
             </div>
@@ -99,19 +99,19 @@ function DaySection({ day, tasks, children }: { day: string; tasks: Task[]; chil
   const [adding, setAdding] = useState(false);
   const name = dayName(day, data.today);
   return (
-    <section ref={setNodeRef} data-day={day} data-testid="upcoming-day" className={cx(isOver && dragging && 'bg-indigo-50/70')}>
+    <section ref={setNodeRef} data-day={day} data-testid="upcoming-day" className={cx(isOver && dragging && 'bg-copper-50/70')}>
       <div className="sticky top-0 z-[1] flex h-8 items-center gap-2 border-b border-zinc-100 bg-zinc-50/95 px-4 text-[12px] backdrop-blur">
         <span className="font-semibold text-zinc-800">{name}</span>
         <span className="text-zinc-500">{shortDay(day, data.today)}</span>
         <span className="text-zinc-400 tabular-nums">{tasks.length || ''}</span>
         <span className="flex-1" />
-        {dragging && <span className="text-[11px] text-indigo-500">drop to plan it for this day</span>}
+        {dragging && <span className="text-[11px] text-copper-500">drop to plan it for this day</span>}
         <button type="button" onClick={() => setAdding(true)} className="rounded p-0.5 text-zinc-400 hover:bg-zinc-200/60 hover:text-zinc-900" aria-label={`Add a task on ${name}`} data-testid="day-add">
           <Icon.plus size={13} />
         </button>
       </div>
       {adding && (
-        <div onBlur={(e) => !e.currentTarget.contains(e.relatedTarget) && setAdding(false)} className="border-b border-zinc-100 bg-indigo-50/40 px-4 py-1">
+        <div onBlur={(e) => !e.currentTarget.contains(e.relatedTarget) && setAdding(false)} className="border-b border-zinc-100 bg-copper-50/40 px-4 py-1">
           <QuickAdd variant="inline" defaults={{ startOn: day, assigneeId: data.me, projectId: null }} autoFocus testId="day-add-input" placeholder={`New task on ${name} — Enter to add, Esc to close`} templates={false} />
         </div>
       )}
@@ -313,7 +313,7 @@ export function TemplatesScreen({ onUsed }: { onUsed: (projectKey: string | null
                       actions.applyTemplate(tp.id);
                       onUsed(p?.key ?? null);
                     }}
-                    className="rounded-md bg-indigo-600 px-2.5 py-1 text-[12.5px] font-medium text-white hover:bg-indigo-500"
+                    className="rounded-md bg-primary px-2.5 py-1 text-[12.5px] font-medium text-on-primary hover:bg-primary-hover"
                   >
                     Use template
                   </button>

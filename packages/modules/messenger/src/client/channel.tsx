@@ -59,7 +59,7 @@ function useFooter(channel: Channel): ReactNode | undefined {
       <div className="flex items-center gap-3 border-t border-zinc-200 bg-zinc-50 px-4 py-3 text-[13px] text-zinc-600" data-testid="messenger-preview">
         <span className="flex-1">You are reading #{channel.name} without being in it.</span>
         {can('messenger.channel.join') && (
-          <button type="button" className="rounded-md bg-indigo-600 px-3 py-1 font-medium text-white hover:bg-indigo-700" onClick={() => command('messenger.channel.join', { id: channel.id }, `Joined #${channel.name}`)} data-testid="messenger-join">
+          <button type="button" className="rounded-md bg-primary px-3 py-1 font-medium text-on-primary hover:bg-primary-hover" onClick={() => command('messenger.channel.join', { id: channel.id }, `Joined #${channel.name}`)} data-testid="messenger-join">
             Join #{channel.name}
           </button>
         )}
@@ -178,10 +178,10 @@ function AskAiButton() {
       onClick={panel.toggle}
       aria-pressed={panel.open}
       title="Ask AI about this conversation (⌘J)"
-      className={`inline-flex h-7 items-center gap-1 rounded-md px-2 text-[12.5px] ${panel.open ? 'bg-indigo-50 text-indigo-700' : 'text-zinc-500 hover:bg-zinc-100 hover:text-zinc-900'}`}
+      className={`inline-flex h-7 items-center gap-1 rounded-md px-2 text-[12.5px] ${panel.open ? 'bg-copper-50 text-copper-700' : 'text-zinc-500 hover:bg-zinc-100 hover:text-zinc-900'}`}
       data-testid="messenger-ai-open"
     >
-      <span aria-hidden="true" className="text-indigo-500">
+      <span aria-hidden="true" className="text-copper-500">
         ✦
       </span>
       Ask AI
@@ -267,7 +267,7 @@ function ModeSwitcher({ channel }: { channel: Channel }) {
               key={m}
               type="button"
               onClick={() => setPick(m)}
-              className={`flex w-full items-start gap-2.5 rounded-md p-2 text-left ${pick === m ? 'bg-indigo-50 ring-1 ring-indigo-200' : 'hover:bg-zinc-50'}`}
+              className={`flex w-full items-start gap-2.5 rounded-md p-2 text-left ${pick === m ? 'bg-copper-50 ring-1 ring-copper-200' : 'hover:bg-zinc-50'}`}
               data-testid={`messenger-mode-${m}`}
               aria-pressed={pick === m}
             >
@@ -298,7 +298,7 @@ function ModeSwitcher({ channel }: { channel: Channel }) {
                     command('messenger.channel.setMode', { id: channel.id, mode: pick }, `#${channel.name} is now in ${pick} mode`);
                     setOpen(false);
                   }}
-                  className="rounded-md bg-indigo-600 px-2.5 py-1 text-[12.5px] font-medium text-white hover:bg-indigo-700"
+                  className="rounded-md bg-primary px-2.5 py-1 text-[12.5px] font-medium text-on-primary hover:bg-primary-hover"
                   data-testid="messenger-mode-apply"
                 >
                   Switch to {MODE_TEXT[pick].title.toLowerCase()}

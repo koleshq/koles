@@ -70,9 +70,9 @@ function Bar({ channel }: { channel: Channel }) {
   };
 
   return (
-    <div className="shrink-0 border-b border-indigo-100 bg-indigo-50/50" data-testid="catchup" data-open={open || undefined}>
+    <div className="shrink-0 border-b border-copper-100 bg-copper-50/50" data-testid="catchup" data-open={open || undefined}>
       <div className="flex h-9 items-center gap-2 px-4 text-[12.5px]">
-        <span className="text-indigo-500" aria-hidden="true">
+        <span className="text-copper-500" aria-hidden="true">
           ✦
         </span>
         <span className="truncate font-medium whitespace-nowrap" data-testid="catchup-count">
@@ -80,7 +80,7 @@ function Bar({ channel }: { channel: Channel }) {
         </span>
         <span className="text-zinc-400">·</span>
         {!open ? (
-          <button type="button" onClick={summarize} className="font-medium whitespace-nowrap text-indigo-700 hover:underline" data-testid="catchup-summarize">
+          <button type="button" onClick={summarize} className="font-medium whitespace-nowrap text-copper-700 hover:underline" data-testid="catchup-summarize">
             Summarize
           </button>
         ) : (
@@ -127,7 +127,7 @@ function Bar({ channel }: { channel: Channel }) {
                           data-testid="catchup-point"
                           data-message={m}
                         >
-                          <span aria-hidden="true" className="mt-px text-zinc-400 group-hover:text-indigo-600">
+                          <span aria-hidden="true" className="mt-px text-zinc-400 group-hover:text-copper-600">
                             ↳
                           </span>
                           <span className="flex-1">{p.text}</span>

@@ -196,7 +196,7 @@ export function StatusEditor({ current }: { current: StatusData | undefined }) {
           placeholder={away ? AWAY_TEXT : 'What’s your status?'}
           aria-label="Your status"
           autoFocus
-          className="min-w-0 flex-1 rounded-md border border-zinc-200 px-2.5 py-1.5 text-[13px] outline-none focus:border-indigo-400"
+          className="min-w-0 flex-1 rounded-md border border-zinc-200 px-2.5 py-1.5 text-[13px] outline-none focus:border-copper-400"
           data-testid="person-status-input"
         />
       </div>
@@ -221,7 +221,7 @@ export function StatusEditor({ current }: { current: StatusData | undefined }) {
         </div>
       )}
       <div className="flex gap-2">
-        <button type="submit" className="rounded-md bg-indigo-600 px-3 py-1.5 text-[13px] font-medium text-white hover:bg-indigo-700" data-testid="person-status-save">
+        <button type="submit" className="rounded-md bg-primary px-3 py-1.5 text-[13px] font-medium text-on-primary hover:bg-primary-hover" data-testid="person-status-save">
           Save
         </button>
         <button type="button" onClick={() => setEditing(false)} className="rounded-md px-3 py-1.5 text-[13px] text-zinc-500 hover:bg-zinc-100">

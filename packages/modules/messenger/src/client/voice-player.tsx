@@ -131,7 +131,7 @@ export function VoicePlayer({ file: f, readOnly }: { file: FileEntity; readOnly?
           type="button"
           onClick={toggle}
           disabled={!data}
-          className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-indigo-600 text-[11px] text-white hover:bg-indigo-700 disabled:bg-zinc-300"
+          className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-accent text-[11px] text-on-accent hover:bg-accent-hover disabled:bg-zinc-300"
           aria-label={playing ? 'Pause' : 'Play voice message'}
           data-testid="voice-play"
           data-playing={playing || undefined}
@@ -162,7 +162,7 @@ export function VoicePlayer({ file: f, readOnly }: { file: FileEntity; readOnly?
           }}
         >
           {bars.map((b, i) => (
-            <span key={i} className={`w-[3px] flex-1 rounded-full ${(i + 0.5) / bars.length <= progress ? 'bg-indigo-600' : 'bg-zinc-300'}`} style={{ height: `${Math.round(b * 100)}%` }} />
+            <span key={i} className={`w-[3px] flex-1 rounded-full ${(i + 0.5) / bars.length <= progress ? 'bg-copper-600' : 'bg-zinc-300'}`} style={{ height: `${Math.round(b * 100)}%` }} />
           ))}
         </div>
         <span className="w-10 shrink-0 text-right text-[11.5px] text-zinc-500 tabular-nums" data-testid="voice-time">
@@ -241,7 +241,7 @@ export function Transcript({ file: f, readOnly }: { file: FileEntity; readOnly?:
           </span>
         )}
         {open && mine && editing === null && (
-          <button type="button" onClick={() => setEditing(text ?? '')} className="text-[11.5px] text-indigo-700 hover:underline" data-testid="voice-transcript-edit">
+          <button type="button" onClick={() => setEditing(text ?? '')} className="text-[11.5px] text-copper-700 hover:underline" data-testid="voice-transcript-edit">
             {text ? 'Edit' : 'Write it'}
           </button>
         )}
@@ -265,7 +265,7 @@ export function Transcript({ file: f, readOnly }: { file: FileEntity; readOnly?:
               autoFocus
               rows={3}
               aria-label="Transcript"
-              className="block w-full max-w-[520px] resize-y rounded-md border border-indigo-400 px-2 py-1.5 text-[13px] leading-relaxed outline-none"
+              className="block w-full max-w-[520px] resize-y rounded-md border border-copper-400 px-2 py-1.5 text-[13px] leading-relaxed outline-none"
               data-testid="voice-transcript-input"
             />
             {error && (
@@ -278,7 +278,7 @@ export function Transcript({ file: f, readOnly }: { file: FileEntity; readOnly?:
               <button type="button" onClick={() => setEditing(null)} className="rounded px-1.5 py-0.5 hover:bg-zinc-100">
                 Cancel
               </button>
-              <button type="button" onClick={save} className="rounded bg-indigo-600 px-2 py-0.5 font-medium text-white" data-testid="voice-transcript-save">
+              <button type="button" onClick={save} className="rounded bg-primary px-2 py-0.5 font-medium text-on-primary" data-testid="voice-transcript-save">
                 Save
               </button>
             </div>

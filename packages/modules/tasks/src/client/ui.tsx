@@ -73,7 +73,7 @@ export function CatIcon({ cat, second, size = 15 }: { cat: StatusCategory; secon
     return svg(size, 'text-emerald-600', <><circle cx="8" cy="8" r="6" fill="currentColor" stroke="none" /><path d="M5.2 8.2l2 2 3.6-4.2" stroke="white" strokeWidth={1.8} /></>);
   if (cat === 'cancelled') return svg(size, 'text-zinc-400', <><circle cx="8" cy="8" r="6" /><path d="M5.5 10.5l5-5" /></>);
   if (cat === 'doing')
-    return second ? svg(size, 'text-amber-500', <><circle cx="8" cy="8" r="6" /><circle cx="8" cy="8" r="2.5" fill="currentColor" /></>) : svg(size, 'text-indigo-500', <><circle cx="8" cy="8" r="6" strokeDasharray="2.6 2" /><path d="M8 4.5a3.5 3.5 0 0 1 0 7z" fill="currentColor" stroke="none" /></>);
+    return second ? svg(size, 'text-amber-500', <><circle cx="8" cy="8" r="6" /><circle cx="8" cy="8" r="2.5" fill="currentColor" /></>) : svg(size, 'text-copper-500', <><circle cx="8" cy="8" r="6" strokeDasharray="2.6 2" /><path d="M8 4.5a3.5 3.5 0 0 1 0 7z" fill="currentColor" stroke="none" /></>);
   return svg(size, 'text-zinc-400', <circle cx="8" cy="8" r="6" />);
 }
 
@@ -355,12 +355,12 @@ export function PickList({
                 {it.sub && <span className="ml-1.5 text-[11.5px] text-zinc-400">{it.sub}</span>}
               </span>
               {it.hint && <span className="text-[11px] text-zinc-400 tabular-nums">{it.hint}</span>}
-              {it.checked && <Icon.check size={13} className="text-indigo-600" />}
+              {it.checked && <Icon.check size={13} className="text-copper-600" />}
             </button>
           </div>
         ))}
         {canCreate && (
-          <button type="button" data-pick="~create" onMouseEnter={() => setIdx(list.length)} onClick={() => pick(list.length)} className={cx('flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-[13px] text-indigo-600', idx === list.length && 'bg-zinc-100')}>
+          <button type="button" data-pick="~create" onMouseEnter={() => setIdx(list.length)} onClick={() => pick(list.length)} className={cx('flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-[13px] text-copper-600', idx === list.length && 'bg-zinc-100')}>
             <Icon.plus size={13} /> {createLabel ? createLabel(q.trim()) : `Create “${q.trim()}”`}
           </button>
         )}

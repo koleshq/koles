@@ -214,7 +214,7 @@ export function VoiceRecorder({ active, setActive, send, testId }: ComposerToolP
           <span className="flex h-5 min-w-0 flex-1 items-center gap-[2px] overflow-hidden" aria-hidden>
             {Array.from({ length: LEVELS }, (_, i) => {
               const v = levels[i - (LEVELS - levels.length)];
-              return <span key={i} className="w-[3px] shrink-0 rounded-full bg-indigo-500" style={{ height: `${Math.round((v ?? 0.12) * 100)}%`, opacity: v === undefined ? 0.25 : 1 }} />;
+              return <span key={i} className="w-[3px] shrink-0 rounded-full bg-copper-500" style={{ height: `${Math.round((v ?? 0.12) * 100)}%`, opacity: v === undefined ? 0.25 : 1 }} />;
             })}
           </span>
           <button type="button" onClick={() => stop(false)} className="h-7 shrink-0 rounded-md px-2 text-[12.5px] text-zinc-500 hover:bg-zinc-100" data-testid={`${testId}-record-cancel`}>
@@ -225,7 +225,7 @@ export function VoiceRecorder({ active, setActive, send, testId }: ComposerToolP
             type="button"
             onClick={() => stop(true)}
             disabled={phase !== 'recording'}
-            className="inline-flex h-7 shrink-0 items-center gap-1.5 rounded-md bg-indigo-600 px-2.5 text-[12.5px] font-medium text-white hover:bg-indigo-700 disabled:opacity-60"
+            className="inline-flex h-7 shrink-0 items-center gap-1.5 rounded-md bg-primary px-2.5 text-[12.5px] font-medium text-on-primary hover:bg-primary-hover disabled:opacity-60"
             data-testid={`${testId}-record-stop`}
           >
             ■ Stop and send

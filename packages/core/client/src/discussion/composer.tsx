@@ -296,15 +296,15 @@ export function Composer({ target, parentId, draftKey, placeholder, audience, au
         onDragLeave={() => setOver(null)}
         onDrop={onDrop}
         data-testid={`${testId}-drop`}
-        className={`relative rounded-lg border bg-white transition-colors focus-within:border-indigo-400 ${over ? 'border-dashed border-indigo-500 bg-indigo-50/40' : 'border-zinc-300'}`}
+        className={`relative rounded-lg border bg-white transition-colors focus-within:border-copper-400 ${over ? 'border-dashed border-copper-500 bg-copper-50/40' : 'border-zinc-300'}`}
       >
         {over && (
-          <div className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center text-[12.5px] font-medium text-indigo-700">{over === 'quote' ? 'Drop to quote' : 'Drop to attach'}</div>
+          <div className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center text-[12.5px] font-medium text-copper-700">{over === 'quote' ? 'Drop to quote' : 'Drop to attach'}</div>
         )}
         {mention && <MentionPicker matches={matches} index={mention.index} onPick={(p) => pick(p.name)} />}
         {holding === null && draft.quote && (
-          <div className="mx-2 mt-2 flex items-start gap-2 rounded-md border-l-2 border-indigo-400 bg-indigo-50/60 py-1.5 pr-1 pl-2 text-[12.5px]" data-testid={`${testId}-quote`}>
-            <span aria-hidden className="text-indigo-500">❝</span>
+          <div className="mx-2 mt-2 flex items-start gap-2 rounded-md border-l-2 border-copper-400 bg-copper-50/60 py-1.5 pr-1 pl-2 text-[12.5px]" data-testid={`${testId}-quote`}>
+            <span aria-hidden className="text-copper-500">❝</span>
             <span className="min-w-0 flex-1">
               <span className="font-semibold">{people.name(draft.quote.authorId)}</span>
               <span className="line-clamp-2 text-zinc-500">{excerpt(draft.quote.body, 200) || 'Attachment'}</span>
@@ -431,7 +431,7 @@ export function Composer({ target, parentId, draftKey, placeholder, audience, au
                 disabled={!can}
                 title="Send (Enter)"
                 data-testid={`${testId}-send`}
-                className="inline-flex h-7 items-center rounded-md bg-indigo-600 px-2.5 text-[12.5px] font-medium text-white hover:bg-indigo-700 disabled:bg-zinc-100 disabled:text-zinc-400"
+                className="inline-flex h-7 items-center rounded-md bg-primary px-2.5 text-[12.5px] font-medium text-on-primary hover:bg-primary-hover disabled:bg-zinc-100 disabled:text-zinc-400"
               >
                 Send
               </button>

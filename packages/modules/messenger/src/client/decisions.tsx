@@ -139,7 +139,7 @@ export function DecisionFields({ value, onChange }: { value: DecisionValue; onCh
           value={value.text}
           maxLength={DECISION_TEXT_MAX}
           onChange={(e) => onChange({ ...value, text: e.target.value })}
-          className="w-full resize-none rounded-md border border-zinc-200 px-2 py-1.5 outline-none focus:border-indigo-400"
+          className="w-full resize-none rounded-md border border-zinc-200 px-2 py-1.5 outline-none focus:border-copper-400"
           data-testid="decision-text"
         />
       </label>
@@ -154,7 +154,7 @@ export function DecisionFields({ value, onChange }: { value: DecisionValue; onCh
                 type="button"
                 aria-pressed={on}
                 onClick={() => onChange({ ...value, decidedBy: on ? value.decidedBy.filter((x) => x !== p.id) : [...value.decidedBy, p.id] })}
-                className={`inline-flex h-6 items-center gap-1.5 rounded-full border px-2 text-[12px] ${on ? 'border-indigo-300 bg-indigo-50 text-indigo-800' : 'border-zinc-200 text-zinc-500 hover:bg-zinc-50'}`}
+                className={`inline-flex h-6 items-center gap-1.5 rounded-full border px-2 text-[12px] ${on ? 'border-copper-300 bg-copper-50 text-copper-800' : 'border-zinc-200 text-zinc-500 hover:bg-zinc-50'}`}
                 data-testid="decision-by-person"
                 data-person={p.id}
               >
@@ -255,7 +255,7 @@ function DecisionDialog({ request, onClose }: { request: DecisionRequest; onClos
           <button type="button" onClick={onClose} className="rounded-md px-2.5 py-1 text-[12.5px] hover:bg-zinc-100">
             Cancel
           </button>
-          <button type="submit" className="rounded-md bg-indigo-600 px-3 py-1 text-[12.5px] font-medium text-white hover:bg-indigo-700" data-testid="decision-save">
+          <button type="submit" className="rounded-md bg-primary px-3 py-1 text-[12.5px] font-medium text-on-primary hover:bg-primary-hover" data-testid="decision-save">
             {request.mode === 'edit' ? 'Save' : 'Record'}
           </button>
         </div>
@@ -271,7 +271,7 @@ type Filter = 'all' | 'active' | 'superseded';
 /** The status pill of a decision. */
 export function StatusPill({ status }: { status: DecisionData['status'] }) {
   return (
-    <span className={`rounded px-1.5 py-px text-[11px] font-medium ${status === 'active' ? 'bg-indigo-50 text-indigo-700' : 'bg-zinc-100 text-zinc-500'}`} data-testid="decision-status">
+    <span className={`rounded px-1.5 py-px text-[11px] font-medium ${status === 'active' ? 'bg-copper-50 text-copper-700' : 'bg-zinc-100 text-zinc-500'}`} data-testid="decision-status">
       {status === 'active' ? 'Active' : 'Superseded'}
     </span>
   );
@@ -365,7 +365,7 @@ export function DecisionsScreen({ channelId, projectId, focus }: { channelId?: s
           ))}
         </div>
         {channel && canRecord && !channel.archived && (
-          <button type="button" onClick={() => decisionRequest.open({ mode: 'record', draft: { channelId: channel.id } })} className="h-7 rounded-md bg-indigo-600 px-2.5 text-[12.5px] font-medium text-white hover:bg-indigo-700" data-testid="decisions-record">
+          <button type="button" onClick={() => decisionRequest.open({ mode: 'record', draft: { channelId: channel.id } })} className="h-7 rounded-md bg-primary px-2.5 text-[12.5px] font-medium text-on-primary hover:bg-primary-hover" data-testid="decisions-record">
             Record decision
           </button>
         )}
@@ -433,7 +433,7 @@ function DecisionRow({ d, byId, showWhere, canChange, canRecord, scope }: { d: D
           )}
           {showWhere && where && <span className="text-zinc-400">{channelName(where, me)}</span>}
           {d.sourceMessageId && (
-            <button type="button" className="text-indigo-700 hover:underline" onClick={() => path.navigate(`go/${d.sourceMessageId}`)} data-testid="decision-source-link">
+            <button type="button" className="text-copper-700 hover:underline" onClick={() => path.navigate(`go/${d.sourceMessageId}`)} data-testid="decision-source-link">
               Source ↗
             </button>
           )}

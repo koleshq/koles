@@ -31,7 +31,7 @@ function PeoplePicker({ picked, onChange, testId }: { picked: string[]; onChange
   const others = me.members.filter((m) => m.id !== me.account.id && (m.name || m.email).toLowerCase().includes(q.trim().toLowerCase()));
   return (
     <div>
-      <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Find people" aria-label="Find people" className="mb-1.5 w-full rounded-md border border-zinc-200 px-2.5 py-1.5 text-[13px] outline-none focus:border-indigo-400" data-testid={`${testId}-search`} />
+      <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Find people" aria-label="Find people" className="mb-1.5 w-full rounded-md border border-zinc-200 px-2.5 py-1.5 text-[13px] outline-none focus:border-copper-400" data-testid={`${testId}-search`} />
       <ul className="max-h-48 overflow-y-auto rounded-md border border-zinc-100" data-testid={testId}>
         {others.map((m) => (
           <li key={m.id}>
@@ -72,7 +72,7 @@ export function NewChannelDialog({ onClose }: { onClose: () => void }) {
       <form onSubmit={submit} className="flex flex-col gap-3 text-[13px]">
         <label className="flex flex-col gap-1">
           <span className="font-medium">Name</span>
-          <span className="flex items-center rounded-md border border-zinc-200 px-2.5 focus-within:border-indigo-400">
+          <span className="flex items-center rounded-md border border-zinc-200 px-2.5 focus-within:border-copper-400">
             <span className="text-zinc-400">#</span>
             <input autoFocus value={name} onChange={(e) => setName(e.target.value)} maxLength={80} placeholder="e.g. launch" className="min-w-0 flex-1 px-1 py-1.5 outline-none" data-testid="messenger-new-channel-name" />
           </span>
@@ -83,7 +83,7 @@ export function NewChannelDialog({ onClose }: { onClose: () => void }) {
           <span className="font-medium">
             What is it about <span className="font-normal text-zinc-400">(optional)</span>
           </span>
-          <input value={topic} onChange={(e) => setTopic(e.target.value)} maxLength={250} className="rounded-md border border-zinc-200 px-2.5 py-1.5 outline-none focus:border-indigo-400" data-testid="messenger-new-channel-topic" />
+          <input value={topic} onChange={(e) => setTopic(e.target.value)} maxLength={250} className="rounded-md border border-zinc-200 px-2.5 py-1.5 outline-none focus:border-copper-400" data-testid="messenger-new-channel-topic" />
         </label>
         <fieldset className="flex flex-col gap-1">
           <legend className="mb-1 font-medium">Who sees it</legend>
@@ -115,7 +115,7 @@ export function NewChannelDialog({ onClose }: { onClose: () => void }) {
           <button type="button" onClick={onClose} className="rounded-md px-3 py-1.5 hover:bg-zinc-100">
             Cancel
           </button>
-          <button type="submit" disabled={!slug || taken} className="rounded-md bg-indigo-600 px-3 py-1.5 font-medium text-white hover:bg-indigo-700 disabled:opacity-40" data-testid="messenger-new-channel-create">
+          <button type="submit" disabled={!slug || taken} className="rounded-md bg-primary px-3 py-1.5 font-medium text-on-primary hover:bg-primary-hover disabled:opacity-40" data-testid="messenger-new-channel-create">
             Create
           </button>
         </div>
@@ -153,7 +153,7 @@ export function NewDmDialog({ onClose }: { onClose: () => void }) {
           <button type="button" onClick={onClose} className="rounded-md px-3 py-1.5 hover:bg-zinc-100">
             Cancel
           </button>
-          <button type="submit" disabled={!people.length} className="rounded-md bg-indigo-600 px-3 py-1.5 font-medium text-white hover:bg-indigo-700 disabled:opacity-40" data-testid="messenger-new-dm-open">
+          <button type="submit" disabled={!people.length} className="rounded-md bg-primary px-3 py-1.5 font-medium text-on-primary hover:bg-primary-hover disabled:opacity-40" data-testid="messenger-new-dm-open">
             {people.length > 1 ? 'Start a group' : 'Open'}
           </button>
         </div>

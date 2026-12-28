@@ -256,7 +256,7 @@ export function Feed({ top, page, editingId, flash, actions, empty = 'No message
           type="button"
           onClick={toBottom}
           data-testid="feed-new"
-          className="absolute bottom-3 left-1/2 z-10 -translate-x-1/2 rounded-full bg-indigo-600 px-3 py-1 text-[12px] font-medium text-white shadow-md hover:bg-indigo-700"
+          className="absolute bottom-3 left-1/2 z-10 -translate-x-1/2 rounded-full bg-accent px-3 py-1 text-[12px] font-medium text-on-accent shadow-md hover:bg-accent-hover"
         >
           ↓ {fresh} new {fresh === 1 ? 'message' : 'messages'}
         </button>

@@ -28,7 +28,10 @@ export function Card({ title, subtitle, children }: { title: string; subtitle?: 
   return (
     <div className="flex min-h-screen items-start justify-center px-4 pt-[18vh]">
       <div className="w-full max-w-sm">
-        <div className="mb-6 text-sm font-semibold tracking-tight text-zinc-400">Koles</div>
+        <div className="mb-6 flex items-center gap-2 text-sm font-semibold tracking-tight text-zinc-900">
+          <img src="/icons/icon.svg" alt="" width={28} height={28} />
+          Koles
+        </div>
         <h1 className="text-xl font-semibold tracking-tight">{title}</h1>
         {subtitle && <p className="mt-1 text-sm text-zinc-500">{subtitle}</p>}
         <div className="mt-6">{children}</div>
@@ -38,7 +41,7 @@ export function Card({ title, subtitle, children }: { title: string; subtitle?: 
 }
 
 export const inputCls = 'w-full rounded-md border border-zinc-300 bg-white px-3 py-2 text-sm outline-none focus:border-zinc-500 focus:ring-2 focus:ring-zinc-200';
-export const primaryCls = 'w-full rounded-md bg-zinc-900 px-3 py-2 text-sm font-medium text-white hover:bg-zinc-800 disabled:opacity-50';
+export const primaryCls = 'w-full rounded-md bg-primary px-3 py-2 text-sm font-medium text-on-primary hover:bg-primary-hover disabled:opacity-50';
 export const ghostCls = 'rounded-md px-2 py-1 text-sm text-zinc-500 hover:bg-zinc-100 hover:text-zinc-800 disabled:opacity-40';
 
 function fromHash() {

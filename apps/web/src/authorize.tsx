@@ -156,7 +156,7 @@ export function Authorize() {
         <Choice title="In one space">
           {ask.spaces!.map((s) => (
             <label key={s.slug} className={`flex items-baseline gap-2.5 px-3 py-2 text-sm ${s.no ? 'text-zinc-400' : 'cursor-pointer hover:bg-zinc-50'}`}>
-              <input type="radio" name="space" className="translate-y-0.5 accent-indigo-600" checked={space === s.slug} disabled={!!s.no} onChange={() => setSpace(s.slug)} data-testid={`authorize-space-${s.slug}`} />
+              <input type="radio" name="space" className="translate-y-0.5 accent-copper-600" checked={space === s.slug} disabled={!!s.no} onChange={() => setSpace(s.slug)} data-testid={`authorize-space-${s.slug}`} />
               <span className="min-w-0 break-words">
                 {s.name} <span className="text-zinc-500">{s.no ? WHY[s.no] : s.kind === 'personal' ? 'personal' : ''}</span>
               </span>
@@ -172,7 +172,7 @@ export function Authorize() {
               <label key={scope} className={`flex items-baseline gap-2.5 px-3 py-2 text-sm ${closed ? 'text-zinc-400' : 'cursor-pointer hover:bg-zinc-50'}`}>
                 <input
                   type="checkbox"
-                  className="translate-y-0.5 accent-indigo-600"
+                  className="translate-y-0.5 accent-copper-600"
                   checked={scopes.includes(scope) && !closed}
                   disabled={scope === 'read' || closed}
                   onChange={(e) => setScopes((v) => (e.target.checked ? [...v, scope] : v.filter((x) => x !== scope)))}

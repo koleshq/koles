@@ -107,7 +107,7 @@ export function FilterBar({
       data-filter={key}
       aria-pressed={active}
       onClick={(e) => setOpen(open?.key === key ? null : { key, el: e.currentTarget })}
-      className={cx('inline-flex h-6 items-center gap-0.5 rounded-full border px-2 whitespace-nowrap', active ? 'border-indigo-200 bg-indigo-50 text-indigo-700' : 'border-zinc-200 text-zinc-500 hover:text-zinc-900')}
+      className={cx('inline-flex h-6 items-center gap-0.5 rounded-full border px-2 whitespace-nowrap', active ? 'border-copper-200 bg-copper-50 text-copper-700' : 'border-zinc-200 text-zinc-500 hover:text-zinc-900')}
     >
       <span>
         {label}
@@ -212,7 +212,7 @@ export function FilterBar({
 
   return (
     <div className="flex shrink-0 flex-wrap items-center gap-1.5 border-b border-zinc-100 px-4 py-1.5 text-[12px]" data-testid="filter-bar">
-      <label className="inline-flex h-6 items-center gap-1 rounded-full border border-zinc-200 px-2 text-zinc-500 focus-within:border-indigo-300">
+      <label className="inline-flex h-6 items-center gap-1 rounded-full border border-zinc-200 px-2 text-zinc-500 focus-within:border-copper-300">
         <Icon.search size={11} />
         <input
           value={text}
@@ -245,7 +245,7 @@ export function FilterBar({
         data-filter="blocked"
         aria-pressed={!!q.blocked}
         onClick={() => setQ({ blocked: q.blocked ? undefined : true })}
-        className={cx('inline-flex h-6 items-center gap-1 rounded-full border px-2', q.blocked ? 'border-indigo-200 bg-indigo-50 text-indigo-700' : 'border-zinc-200 text-zinc-500 hover:text-zinc-900')}
+        className={cx('inline-flex h-6 items-center gap-1 rounded-full border px-2', q.blocked ? 'border-copper-200 bg-copper-50 text-copper-700' : 'border-zinc-200 text-zinc-500 hover:text-zinc-900')}
       >
         <Icon.ban size={11} /> Blocked
       </button>
@@ -312,11 +312,11 @@ function SaveView({ anchor, onClose, onSave, shareWith, suggested }: { anchor: H
             if (e.key === 'Enter') save();
           }}
           placeholder="e.g. My urgent bugs"
-          className="h-7 w-full rounded-md border border-zinc-200 px-2 outline-none focus:border-indigo-300"
+          className="h-7 w-full rounded-md border border-zinc-200 px-2 outline-none focus:border-copper-300"
         />
         {shareWith && (
           <label className="flex items-start gap-2 text-zinc-600">
-            <input type="checkbox" checked={share} onChange={(e) => setShare(e.target.checked)} className="mt-0.5 accent-indigo-600" data-testid="save-view-share" />
+            <input type="checkbox" checked={share} onChange={(e) => setShare(e.target.checked)} className="mt-0.5 accent-copper-600" data-testid="save-view-share" />
             <span>
               Share with {shareWith.name}
               <span className="block text-[11px] text-zinc-400">Its people see the view; each still sees only the tasks they can access.</span>
@@ -324,7 +324,7 @@ function SaveView({ anchor, onClose, onSave, shareWith, suggested }: { anchor: H
           </label>
         )}
         <div className="flex justify-end">
-          <button type="button" onClick={save} disabled={!name.trim()} data-testid="save-view-save" className="rounded-md bg-indigo-600 px-2.5 py-1 font-medium text-white disabled:opacity-50">
+          <button type="button" onClick={save} disabled={!name.trim()} data-testid="save-view-save" className="rounded-md bg-primary px-2.5 py-1 font-medium text-on-primary disabled:opacity-50">
             Save view
           </button>
         </div>

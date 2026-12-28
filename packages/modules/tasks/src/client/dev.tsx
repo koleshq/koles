@@ -94,7 +94,7 @@ export function CycleChip({ task, data }: { task: Task; data: TasksData }) {
   return (
     <span className="inline-flex shrink-0 items-center gap-1 text-[11px] whitespace-nowrap" data-testid="task-cycle-chip">
       {c && (
-        <span title={`${cycleName(c)} · ${shortDay(c.startOn, data.today)} – ${shortDay(c.endOn, data.today)}`} className={cx('inline-flex items-center gap-0.5', state === 'current' ? 'text-indigo-600' : 'text-zinc-400')}>
+        <span title={`${cycleName(c)} · ${shortDay(c.startOn, data.today)} – ${shortDay(c.endOn, data.today)}`} className={cx('inline-flex items-center gap-0.5', state === 'current' ? 'text-copper-600' : 'text-zinc-400')}>
           <CycleGlyph size={10} /> Cycle {c.number}
         </span>
       )}
@@ -197,7 +197,7 @@ export function DevProps({ task, activity }: { task: Task; activity: ReadonlyArr
                 'cycle',
                 cycle ? (
                   <>
-                    <span className={cx(cycleState(cycle, data.today) === 'current' ? 'text-indigo-600' : 'text-zinc-700')} data-testid="task-cycle">
+                    <span className={cx(cycleState(cycle, data.today) === 'current' ? 'text-copper-600' : 'text-zinc-700')} data-testid="task-cycle">
                       {cycleName(cycle)}
                     </span>
                     <span className="text-[11.5px] text-zinc-400">
@@ -282,7 +282,7 @@ export function EpicProgress({ task, data, onClose }: { task: Task; data: TasksD
         {unestimated ? ` ${unestimated} open item${unestimated === 1 ? ' is' : 's are'} not estimated.` : ''}
       </div>
       {allClosed && !isClosed(task.category) && (
-        <button type="button" data-testid="close-epic" onClick={onClose} className="mt-1 rounded-md border border-indigo-200 px-2 py-0.5 text-[12px] text-indigo-600 hover:bg-indigo-50">
+        <button type="button" data-testid="close-epic" onClick={onClose} className="mt-1 rounded-md border border-copper-200 px-2 py-0.5 text-[12px] text-copper-600 hover:bg-copper-50">
           Everything is done — close the epic
         </button>
       )}
@@ -334,7 +334,7 @@ export function CyclePicker({ tasks, data, onPick }: { tasks: Task[]; data: Task
         label: cycleName(c),
         sub: `${shortDay(c.startOn, data.today)} – ${shortDay(c.endOn, data.today)}`,
         hint: c.id === running?.id ? 'current' : c.id === next?.id ? 'next' : c.closedAt ? 'closed' : '',
-        icon: <CycleGlyph size={12} className={c.id === running?.id ? 'text-indigo-600' : 'text-zinc-400'} />,
+        icon: <CycleGlyph size={12} className={c.id === running?.id ? 'text-copper-600' : 'text-zinc-400'} />,
         checked: c.id === current,
       })),
     { key: '~backlog', label: 'Backlog — no cycle', icon: <Icon.archive size={12} />, checked: current === null },

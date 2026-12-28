@@ -92,7 +92,7 @@ export function MessengerApp() {
         <a href={path.href('browse')} onClick={(e) => {
             e.preventDefault();
             path.navigate('browse');
-          }} className="text-indigo-700 hover:underline">
+          }} className="text-copper-700 hover:underline">
           Browse channels
         </a>
       </div>

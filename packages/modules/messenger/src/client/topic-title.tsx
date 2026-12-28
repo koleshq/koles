@@ -38,12 +38,12 @@ function useSetTitle(channel: Channel, root: MessageEntity) {
 /** “✦ AI title · Accept · Edit” next to a suggested title. */
 export function AiTitleChip({ onAccept, onEdit }: { onAccept: () => void; onEdit: () => void }) {
   return (
-    <span className="inline-flex h-[22px] shrink-0 items-center gap-1 rounded-full border border-indigo-200 bg-indigo-50/70 pr-0.5 pl-1.5 text-[11px] text-zinc-500" data-testid="topic-ai-title">
-      <span aria-hidden="true" className="text-indigo-500">
+    <span className="inline-flex h-[22px] shrink-0 items-center gap-1 rounded-full border border-copper-200 bg-copper-50/70 pr-0.5 pl-1.5 text-[11px] text-zinc-500" data-testid="topic-ai-title">
+      <span aria-hidden="true" className="text-copper-500">
         ✦
       </span>
       AI title
-      <button type="button" onClick={onAccept} className="rounded-full px-1.5 font-medium text-indigo-700 hover:bg-indigo-100" data-testid="topic-ai-accept">
+      <button type="button" onClick={onAccept} className="rounded-full px-1.5 font-medium text-copper-700 hover:bg-copper-100" data-testid="topic-ai-accept">
         Accept
       </button>
       <button type="button" onClick={onEdit} className="rounded-full px-1.5 font-medium text-zinc-500 hover:bg-zinc-100 hover:text-zinc-900" data-testid="topic-ai-edit">
@@ -78,7 +78,7 @@ export function RowTitle({ channel, root, topic, unread, link }: { channel: Chan
           </span>
         </a>
         {topic.ai && (
-          <span className="shrink-0 text-[11px] text-indigo-400" title="Titled by AI, accepted by a person" aria-label="AI title">
+          <span className="shrink-0 text-[11px] text-copper-400" title="Titled by AI, accepted by a person" aria-label="AI title">
             ✦
           </span>
         )}
@@ -132,7 +132,7 @@ export function HeaderTitle({ channel, root, topic, startEditing }: { channel: C
         onFocus={(e) => e.currentTarget.select()}
         placeholder="Give the topic a title"
         aria-label="Topic title"
-        className="min-w-0 flex-1 rounded-md border border-indigo-300 px-2 py-0.5 text-[14px] font-semibold outline-none"
+        className="min-w-0 flex-1 rounded-md border border-copper-300 px-2 py-0.5 text-[14px] font-semibold outline-none"
         data-testid="messenger-topic-title-edit"
       />
     );
@@ -151,7 +151,7 @@ export function HeaderTitle({ channel, root, topic, startEditing }: { channel: C
         {title || <span className="text-zinc-500 italic">{suggestion || UNTITLED}</span>}
       </button>
       {title && topic?.ai && (
-        <span className="shrink-0 text-[11px] text-indigo-400" title="Titled by AI, accepted by a person" aria-label="AI title">
+        <span className="shrink-0 text-[11px] text-copper-400" title="Titled by AI, accepted by a person" aria-label="AI title">
           ✦
         </span>
       )}

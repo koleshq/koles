@@ -52,7 +52,7 @@ export function MentionPicker({ matches, index, onPick }: { matches: readonly Pe
             e.preventDefault();
             onPick(p);
           }}
-          className={`flex w-full items-center gap-2 rounded-md px-2 py-1 text-left text-[13px] ${i === active ? 'bg-indigo-50 text-indigo-900' : 'hover:bg-zinc-50'}`}
+          className={`flex w-full items-center gap-2 rounded-md px-2 py-1 text-left text-[13px] ${i === active ? 'bg-copper-50 text-copper-900' : 'hover:bg-zinc-50'}`}
         >
           <Avatar id={p.id} name={p.name} size={20} />
           <span className="truncate font-medium">{p.name}</span>

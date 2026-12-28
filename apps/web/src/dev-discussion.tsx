@@ -162,12 +162,12 @@ export function DevDiscussion() {
             onKeyDown={(e) => e.key === 'Enter' && create()}
             placeholder="Title"
             data-testid="dev-discussion-title"
-            className="w-full rounded border border-zinc-300 bg-white px-2 py-1 text-[13px] outline-none focus:border-indigo-400"
+            className="w-full rounded border border-zinc-300 bg-white px-2 py-1 text-[13px] outline-none focus:border-copper-400"
           />
           <label className="mt-1 flex items-center gap-1.5 text-[12px] text-zinc-600">
             <input type="checkbox" checked={onlyMe} onChange={(e) => setOnlyMe(e.target.checked)} data-testid="dev-discussion-only-me" /> Only me
           </label>
-          <button type="button" onClick={create} data-testid="dev-discussion-create" className="mt-1 w-full rounded bg-indigo-600 px-2 py-1 text-[12.5px] font-medium text-white hover:bg-indigo-700">
+          <button type="button" onClick={create} data-testid="dev-discussion-create" className="mt-1 w-full rounded bg-primary px-2 py-1 text-[12.5px] font-medium text-on-primary hover:bg-primary-hover">
             Create
           </button>
         </div>
@@ -178,7 +178,7 @@ export function DevDiscussion() {
               type="button"
               onClick={() => open(d.id)}
               data-testid="dev-discussion-item"
-              className={`flex w-full items-center gap-2 rounded px-2 py-1.5 text-left text-[13px] ${d.id === id ? 'bg-indigo-50 text-indigo-800' : 'hover:bg-zinc-100'}`}
+              className={`flex w-full items-center gap-2 rounded px-2 py-1.5 text-left text-[13px] ${d.id === id ? 'bg-copper-50 text-copper-800' : 'hover:bg-zinc-100'}`}
             >
               <span className="min-w-0 flex-1 truncate">{d.title}</span>
               {d.data.audience && <span title="Only its audience sees it">🔒</span>}
@@ -212,10 +212,10 @@ export function DevDiscussion() {
                       {fill}
                     </span>
                   )}
-                  {ai && <><button type="button" onClick={() => setPanel(panel === 'ask' ? null : 'ask')} data-testid="dev-ai-ask" aria-pressed={panel === 'ask'} className="shrink-0 rounded border border-indigo-300 px-2 py-0.5 text-[12px] whitespace-nowrap text-indigo-700 hover:bg-indigo-50">
+                  {ai && <><button type="button" onClick={() => setPanel(panel === 'ask' ? null : 'ask')} data-testid="dev-ai-ask" aria-pressed={panel === 'ask'} className="shrink-0 rounded border border-copper-300 px-2 py-0.5 text-[12px] whitespace-nowrap text-copper-700 hover:bg-copper-50">
                     ✦ Ask AI about this discussion
                   </button>
-                  <button type="button" onClick={() => setPanel(panel === 'catchup' ? null : 'catchup')} data-testid="dev-ai-catchup" aria-pressed={panel === 'catchup'} className="shrink-0 rounded border border-indigo-300 px-2 py-0.5 text-[12px] whitespace-nowrap text-indigo-700 hover:bg-indigo-50">
+                  <button type="button" onClick={() => setPanel(panel === 'catchup' ? null : 'catchup')} data-testid="dev-ai-catchup" aria-pressed={panel === 'catchup'} className="shrink-0 rounded border border-copper-300 px-2 py-0.5 text-[12px] whitespace-nowrap text-copper-700 hover:bg-copper-50">
                     ✦ Catch up
                   </button></>}
                   <button type="button" onClick={() => void fillWith()} data-testid="dev-fill" className="shrink-0 rounded border border-zinc-300 px-2 py-0.5 text-[12px] whitespace-nowrap hover:bg-zinc-100">
@@ -247,7 +247,7 @@ function DevAiPanel({ kind, discussionId, onOpen, onClose }: { kind: 'ask' | 'ca
   const submit = () => void ask.ask(question, { scope: discussionId, shared });
   const error = kind === 'ask' ? ask.error : catchup.error;
   return (
-    <div data-testid="dev-ai-panel" data-kind={kind} className="max-h-[45vh] shrink-0 overflow-y-auto border-b border-zinc-200 bg-indigo-50/30 px-4 py-2">
+    <div data-testid="dev-ai-panel" data-kind={kind} className="max-h-[45vh] shrink-0 overflow-y-auto border-b border-zinc-200 bg-copper-50/30 px-4 py-2">
       {kind === 'ask' && (
         <div className="flex items-center gap-2">
           <input
@@ -260,12 +260,12 @@ function DevAiPanel({ kind, discussionId, onOpen, onClose }: { kind: 'ask' | 'ca
             }}
             placeholder="Ask about this discussion…"
             data-testid="dev-ai-question"
-            className="min-w-0 flex-1 rounded border border-zinc-300 bg-white px-2 py-1 text-[13px] outline-none focus:border-indigo-400"
+            className="min-w-0 flex-1 rounded border border-zinc-300 bg-white px-2 py-1 text-[13px] outline-none focus:border-copper-400"
           />
           <label className="flex items-center gap-1 text-[12px] whitespace-nowrap text-zinc-600">
             <input type="checkbox" checked={shared} onChange={(e) => setShared(e.target.checked)} data-testid="dev-ai-shared" /> For everyone here
           </label>
-          <button type="button" onClick={submit} disabled={!question.trim() || ask.busy} data-testid="dev-ai-submit" className="rounded bg-indigo-600 px-2 py-1 text-[12px] font-medium text-white disabled:opacity-50">
+          <button type="button" onClick={submit} disabled={!question.trim() || ask.busy} data-testid="dev-ai-submit" className="rounded bg-primary px-2 py-1 text-[12px] font-medium text-on-primary disabled:opacity-50">
             Ask
           </button>
         </div>

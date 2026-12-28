@@ -77,7 +77,7 @@ export function ObjectTabs({ subjectId, tab, label, onTab }: { subjectId: string
       aria-selected={tab === key}
       onClick={() => onTab(key)}
       data-testid={`tab-${key}`}
-      className={cx('relative inline-flex h-8 items-center gap-1.5 px-0.5 text-[12.5px] font-medium', tab === key ? 'text-zinc-900 after:absolute after:inset-x-0 after:-bottom-px after:h-[2px] after:bg-indigo-500' : 'text-zinc-500 hover:text-zinc-900')}
+      className={cx('relative inline-flex h-8 items-center gap-1.5 px-0.5 text-[12.5px] font-medium', tab === key ? 'text-zinc-900 after:absolute after:inset-x-0 after:-bottom-px after:h-[2px] after:bg-copper-500' : 'text-zinc-500 hover:text-zinc-900')}
     >
       {icon}
       {text}
@@ -113,7 +113,7 @@ export function RecentMessages({ subjectId, onOpen }: { subjectId: string; onOpe
         <h3 className="flex items-center gap-1.5 text-[12px] font-semibold text-zinc-500">
           <Icon.chat size={12} /> Discussion
         </h3>
-        <button type="button" onClick={onOpen} className="text-[12px] text-indigo-700 hover:underline" data-testid="open-discussion">
+        <button type="button" onClick={onOpen} className="text-[12px] text-copper-700 hover:underline" data-testid="open-discussion">
           Open discussion
         </button>
       </div>
@@ -260,12 +260,12 @@ export function LinkedContext({ linked, onLink, onUnlink }: { linked: readonly L
           </span>
         )}
       </h3>
-      <div {...drop.props} className={cx('space-y-1.5 rounded-lg', drop.dragging && 'p-1.5 ring-1 ring-indigo-200', drop.over && 'bg-indigo-50/60 ring-indigo-400')} data-testid="linked-drop" data-over={drop.over || undefined}>
+      <div {...drop.props} className={cx('space-y-1.5 rounded-lg', drop.dragging && 'p-1.5 ring-1 ring-copper-200', drop.over && 'bg-copper-50/60 ring-copper-400')} data-testid="linked-drop" data-over={drop.over || undefined}>
         {linked.map((l) => (
           <LinkedRow key={l.messageId} link={l} onUnlink={() => onUnlink(l.messageId)} />
         ))}
         {(linked.length === 0 || drop.dragging) && (
-          <div className={cx('rounded-md border border-dashed px-3 py-2.5 text-[12px]', drop.dragging ? 'border-indigo-400 text-indigo-700' : 'border-zinc-200 text-zinc-400')} data-testid="linked-empty">
+          <div className={cx('rounded-md border border-dashed px-3 py-2.5 text-[12px]', drop.dragging ? 'border-copper-400 text-copper-700' : 'border-zinc-200 text-zinc-400')} data-testid="linked-empty">
             {drop.dragging ? 'Drop the message here to link it to this task' : 'Drag a message here from a conversation to keep it with the task.'}
           </div>
         )}
@@ -307,7 +307,7 @@ function LinkedRow({ link, onUnlink }: { link: Linked; onUnlink: () => void }) {
         <div className="line-clamp-2 text-zinc-600" data-testid="linked-text">
           {excerpt(m.body, 280)}
         </div>
-        <button type="button" onClick={() => host.open(link.messageId)} className="mt-0.5 inline-flex items-center gap-0.5 text-[12px] text-indigo-700 hover:underline" data-testid="linked-open">
+        <button type="button" onClick={() => host.open(link.messageId)} className="mt-0.5 inline-flex items-center gap-0.5 text-[12px] text-copper-700 hover:underline" data-testid="linked-open">
           Open source <Icon.arrowOut size={11} />
         </button>
       </div>

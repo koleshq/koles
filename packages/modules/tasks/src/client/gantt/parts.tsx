@@ -21,9 +21,11 @@ export interface Colour {
   h: number;
   s: number;
   l: number;
+  /** Dark text on the bar: the fill is too light for white. */
+  darkInk?: boolean;
 }
 export const hsl = (c: Colour, dl = 0) => `hsl(${c.h} ${c.s}% ${Math.min(c.l + dl, 80)}%)`;
-const fillOf = (c: Colour): CSSProperties => ({ background: `linear-gradient(135deg, ${hsl(c, 10)}, ${hsl(c)})`, color: c.l > 64 ? '#1c1a26' : '#fff' });
+const fillOf = (c: Colour): CSSProperties => ({ background: `linear-gradient(135deg, ${hsl(c, 10)}, ${hsl(c)})`, color: c.darkInk || c.l > 64 ? '#18181b' : '#fff' });
 
 export function colourOf(t: Task, by: ColourBy, projects: ReadonlyMap<string, Project>, personName: (id: string) => string): Colour {
   if (by === 'project') {
@@ -42,8 +44,8 @@ export function colourOf(t: Task, by: ColourBy, projects: ReadonlyMap<string, Pr
   const base = { key: `s:${['todo', 'doing', 'done', 'cancelled'].indexOf(t.category)}:${second ? 2 : 1}`, name };
   if (t.category === 'done') return { ...base, h: 153, s: 54, l: 40 };
   if (t.category === 'cancelled') return { ...base, h: 240, s: 5, l: 70 };
-  if (t.category === 'doing') return second ? { ...base, h: 38, s: 83, l: 43 } : { ...base, h: 240, s: 60, l: 60 };
-  return { ...base, h: 250, s: 9, l: 58 };
+  if (t.category === 'doing') return second ? { ...base, h: 45, s: 80, l: 50, darkInk: true } : { ...base, h: 24, s: 66, l: 42 };
+  return { ...base, h: 240, s: 5, l: 52 };
 }
 
 export const fmtSpan = (s: Span) => (s.from === s.to ? fmtDay(s.from) : `${fmtDay(s.from)} – ${fmtDay(s.to)}`);

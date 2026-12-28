@@ -212,7 +212,7 @@ test('(d) theme and density switch without a reload and stay (per account on thi
   await expect.poll(() => theme(alex)).toBe('dark');
   expect(await alex.evaluate(() => (window as unknown as { __noReload?: number }).__noReload)).toBe(1); // no reload
   const bg = () => alex.evaluate(() => getComputedStyle(document.body).backgroundColor);
-  expect(await bg()).toBe('rgb(27, 27, 31)');
+  expect(await bg()).toBe('rgb(28, 29, 34)');
   expect(await alex.evaluate((id) => JSON.parse(localStorage.getItem(`koles:ui:${id}`) ?? '{}').theme, alexId)).toBe('dark');
   await alex.reload();
   await expect(alex.getByTestId('conn')).toHaveText('online');

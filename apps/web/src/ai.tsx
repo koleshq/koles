@@ -130,7 +130,7 @@ function PlanScreen({ screen, setScreen, onApply, onClose }: { screen: Exclude<S
     <div className="fixed inset-0 z-50 flex items-start justify-center bg-zinc-900/20 px-4 pt-[14vh]" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
       <div ref={box} role="dialog" aria-modal="true" aria-labelledby="ai-plan-title" tabIndex={-1} data-testid="ai-plan" data-state={screen.kind} onKeyDown={onKeyDown} className="w-full max-w-xl overflow-hidden rounded-xl border border-zinc-200 bg-white text-sm shadow-2xl outline-none">
         <div className="flex items-baseline gap-2 border-b border-zinc-100 px-4 py-3">
-          <span className="text-indigo-500">✦</span>
+          <span className="text-copper-500">✦</span>
           <h2 id="ai-plan-title" className="font-medium">
             {screen.kind === 'thinking' ? 'Thinking…' : screen.kind === 'error' ? 'AI could not make a plan' : plan!.plan.steps.length ? 'Review the plan' : 'Nothing to apply'}
           </h2>
@@ -157,13 +157,13 @@ function PlanScreen({ screen, setScreen, onApply, onClose }: { screen: Exclude<S
               <ul className="max-h-[50vh] overflow-auto py-2" data-testid="ai-steps">
                 {plan.plan.steps.map((s, i) => (
                   <li key={i}>
-                    <label data-testid="ai-step" data-command={s.command} className="flex cursor-pointer items-center gap-2 px-4 py-1.5 hover:bg-zinc-50 has-[:focus-visible]:bg-indigo-50">
+                    <label data-testid="ai-step" data-command={s.command} className="flex cursor-pointer items-center gap-2 px-4 py-1.5 hover:bg-zinc-50 has-[:focus-visible]:bg-copper-50">
                       <input
                         type="checkbox"
                         checked={plan.keep[i]}
                         aria-label={s.summary}
                         onChange={() => setScreen({ ...plan, keep: plan.keep.map((k, j) => (j === i ? !k : k)) })}
-                        className="size-4 accent-indigo-600"
+                        className="size-4 accent-copper-600"
                       />
                       <span className={plan.keep[i] ? '' : 'text-zinc-400 line-through'}>{s.summary}</span>
                     </label>
@@ -185,8 +185,8 @@ function PlanScreen({ screen, setScreen, onApply, onClose }: { screen: Exclude<S
               {plan?.plan.steps.length ? 'Cancel' : 'Close'} <kbd className="text-zinc-400">Esc</kbd>
             </button>
             {!!plan?.plan.steps.length && (
-              <button ref={primary} type="button" data-testid="ai-apply" disabled={!kept || plan.applying} onClick={onApply} className="rounded bg-indigo-600 px-2.5 py-1 font-medium text-white disabled:opacity-50">
-                {plan.applying ? 'Applying…' : `Apply ${kept}`} <kbd className="text-indigo-200">↵</kbd>
+              <button ref={primary} type="button" data-testid="ai-apply" disabled={!kept || plan.applying} onClick={onApply} className="rounded bg-primary px-2.5 py-1 font-medium text-on-primary disabled:opacity-50">
+                {plan.applying ? 'Applying…' : `Apply ${kept}`} <kbd className="opacity-70">↵</kbd>
               </button>
             )}
           </div>
@@ -214,7 +214,7 @@ export function AiBar() {
   if (!ai) return <div className="h-full border-b border-zinc-200 bg-white" />; // the top controls keep their line
   return (
     <div className="flex items-center gap-2 border-b border-zinc-200 bg-white px-4 py-2">
-      <span className="text-sm text-indigo-500">✦</span>
+      <span className="text-sm text-copper-500">✦</span>
       <input
         data-testid="ai-input"
         value={prompt}

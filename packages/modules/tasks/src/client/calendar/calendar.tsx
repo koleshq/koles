@@ -155,7 +155,7 @@ export function CalendarView({ tasks: all, project, defaults, opts, setOpts }: L
             <span className="flex-1" />
             {mode !== 'day' && (
               <label className="flex h-7 cursor-pointer items-center gap-1.5 rounded-md px-2 text-zinc-500 hover:bg-zinc-50" title="Show Saturday and Sunday">
-                <input type="checkbox" checked={weekends} onChange={(e) => setCalPrefs({ weekends: e.target.checked })} className="accent-indigo-600" data-testid="cal-weekends" />
+                <input type="checkbox" checked={weekends} onChange={(e) => setCalPrefs({ weekends: e.target.checked })} className="accent-copper-600" data-testid="cal-weekends" />
                 Weekends
               </label>
             )}
@@ -298,8 +298,8 @@ function DayCell({ day, col, faded }: { day: string; col: number; faded: boolean
         'group/day min-w-0 cursor-cell border-l border-zinc-200 transition-colors first:border-l-0',
         faded && 'bg-zinc-50/80',
         isWeekend(day) && !faded && 'bg-zinc-50/40',
-        inRange && 'bg-indigo-50',
-        isOver && dragging && 'ring-1 ring-indigo-400 ring-inset',
+        inRange && 'bg-copper-50',
+        isOver && dragging && 'ring-1 ring-copper-400 ring-inset',
       )}
     >
       <div className="flex h-[25px] items-center gap-1 px-1.5">
@@ -308,7 +308,7 @@ function DayCell({ day, col, faded }: { day: string; col: number; faded: boolean
           onClick={(e) => (e.stopPropagation(), cal.openDay(day))}
           title="Open this day"
           data-testid="cal-daynum"
-          className={cx('flex h-5 min-w-5 items-center justify-center rounded-full px-1 text-[11.5px] tabular-nums hover:bg-zinc-200/70', isToday ? 'bg-indigo-600 font-semibold text-white hover:bg-indigo-700' : faded ? 'text-zinc-400' : 'font-medium text-zinc-600')}
+          className={cx('flex h-5 min-w-5 items-center justify-center rounded-full px-1 text-[11.5px] tabular-nums hover:bg-zinc-200/70', isToday ? 'bg-accent font-semibold text-on-accent hover:bg-accent-hover' : faded ? 'text-zinc-400' : 'font-medium text-zinc-600')}
         >
           {dayNum(day) === 1 ? fmtDay(day) : dayNum(day)}
         </button>
@@ -336,7 +336,7 @@ function Unscheduled({ tasks }: { tasks: Task[] }) {
   return (
     <aside
       ref={dropRef}
-      className={cx('flex shrink-0 flex-col border-l border-zinc-200 transition-colors', open ? 'w-[240px]' : 'w-10', dragging && 'bg-zinc-50', isOver && dragging && 'bg-indigo-50 ring-1 ring-indigo-300 ring-inset')}
+      className={cx('flex shrink-0 flex-col border-l border-zinc-200 transition-colors', open ? 'w-[240px]' : 'w-10', dragging && 'bg-zinc-50', isOver && dragging && 'bg-copper-50 ring-1 ring-copper-300 ring-inset')}
       data-testid="unscheduled"
       data-open={open ? 'true' : 'false'}
     >
@@ -353,7 +353,7 @@ function Unscheduled({ tasks }: { tasks: Task[] }) {
             </button>
           </div>
           <div className="px-2 pb-2">
-            <label className="flex h-7 items-center gap-1.5 rounded-md border border-zinc-200 bg-white px-2 focus-within:border-indigo-300">
+            <label className="flex h-7 items-center gap-1.5 rounded-md border border-zinc-200 bg-white px-2 focus-within:border-copper-300">
               <Icon.search size={12} className="text-zinc-400" />
               <input value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => (e.stopPropagation(), e.key === 'Escape' && setQ(''))} placeholder="Search unscheduled" className="min-w-0 flex-1 bg-transparent text-[12px] outline-none placeholder:text-zinc-400" data-testid="unscheduled-search" />
             </label>

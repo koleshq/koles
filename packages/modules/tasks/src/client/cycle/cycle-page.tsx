@@ -108,7 +108,7 @@ function Page({ cycle, projects, tab, onProject }: { cycle: Cycle; projects: Ret
           <button type="button" disabled={!prev} onClick={() => prev && openCycle(prev.id)} aria-label="Previous cycle" data-testid="cycle-page-prev" className="rounded p-0.5 text-zinc-400 hover:bg-zinc-100 hover:text-zinc-900 disabled:opacity-30">
             <Icon.chevron size={14} className="rotate-180" />
           </button>
-          <CycleGlyph size={18} className={st === 'current' ? 'text-indigo-600' : 'text-zinc-400'} />
+          <CycleGlyph size={18} className={st === 'current' ? 'text-copper-600' : 'text-zinc-400'} />
           <span className="text-[17px] font-semibold whitespace-nowrap" data-testid="cycle-page-number">
             Cycle {cycle.number}
           </span>
@@ -128,7 +128,7 @@ function Page({ cycle, projects, tab, onProject }: { cycle: Cycle; projects: Ret
             }}
             className="min-w-0 flex-1 rounded bg-transparent px-1 text-[15px] text-zinc-700 outline-none placeholder:text-zinc-300 focus:bg-zinc-50"
           />
-          <span className={cx('rounded px-1.5 py-0.5 text-[11px] font-medium', st === 'current' ? 'bg-indigo-50 text-indigo-600' : 'bg-zinc-100 text-zinc-500')} data-testid="cycle-page-state">
+          <span className={cx('rounded px-1.5 py-0.5 text-[11px] font-medium', st === 'current' ? 'bg-copper-50 text-copper-600' : 'bg-zinc-100 text-zinc-500')} data-testid="cycle-page-state">
             {stateLabel(cycle, data.today)}
           </span>
           <button type="button" disabled={!next} onClick={() => next && openCycle(next.id)} aria-label="Next cycle" data-testid="cycle-page-next" className="rounded p-0.5 text-zinc-400 hover:bg-zinc-100 hover:text-zinc-900 disabled:opacity-30">
@@ -161,7 +161,7 @@ function Page({ cycle, projects, tab, onProject }: { cycle: Cycle; projects: Ret
                   const v = e.currentTarget.value.trim();
                   if (v !== (cycle.goal ?? '')) actions.updateCycle(cycle.id, { goal: v || null });
                 }}
-                className="w-full resize-none rounded-md border border-zinc-200 bg-white px-2.5 py-1.5 text-[13.5px] outline-none focus:border-indigo-300 disabled:bg-zinc-50 disabled:text-zinc-600"
+                className="w-full resize-none rounded-md border border-zinc-200 bg-white px-2.5 py-1.5 text-[13.5px] outline-none focus:border-copper-300 disabled:bg-zinc-50 disabled:text-zinc-600"
               />
             </section>
 
@@ -186,7 +186,7 @@ function Page({ cycle, projects, tab, onProject }: { cycle: Cycle; projects: Ret
                   <span>{shortDay(cycle.startOn, data.today)}</span>
                   <span>{shortDay(cycle.endOn, data.today)}</span>
                 </div>
-                <p className="mt-0.5 text-[11px] text-zinc-400">grey — scope · indigo — done · dashed — the ideal line{closed ? ' · the lines are drawn from the tasks as they are now; the numbers are the frozen ones' : ''}</p>
+                <p className="mt-0.5 text-[11px] text-zinc-400">grey — scope · copper — done · dashed — the ideal line{closed ? ' · the lines are drawn from the tasks as they are now; the numbers are the frozen ones' : ''}</p>
               </section>
             )}
 
@@ -228,7 +228,7 @@ function Page({ cycle, projects, tab, onProject }: { cycle: Cycle; projects: Ret
                               if (e.key === 'Enter') e.currentTarget.blur();
                             }}
                             onBlur={(e) => saveCapacity(pid, e.currentTarget.value)}
-                            className="h-6 w-10 rounded border border-zinc-200 bg-white px-1 text-right outline-none placeholder:text-zinc-400 focus:border-indigo-300 disabled:bg-zinc-50"
+                            className="h-6 w-10 rounded border border-zinc-200 bg-white px-1 text-right outline-none placeholder:text-zinc-400 focus:border-copper-300 disabled:bg-zinc-50"
                           />
                           pts
                         </label>

@@ -34,9 +34,9 @@ export function DecisionCard({ id }: { id: string }) {
   const d = e.data;
   const active = d.status === 'active';
   return (
-    <div className={`max-w-[520px] rounded-lg border p-2.5 ${active ? 'border-indigo-200 bg-indigo-50/40' : 'border-zinc-200 bg-white'}`} data-testid="decision-card" data-decision={id} data-status={d.status}>
+    <div className={`max-w-[520px] rounded-lg border p-2.5 ${active ? 'border-copper-200 bg-copper-50/40' : 'border-zinc-200 bg-white'}`} data-testid="decision-card" data-decision={id} data-status={d.status}>
       <div className="flex items-start gap-2">
-        <span aria-hidden="true" className={`mt-0.5 text-[14px] ${active ? 'text-indigo-600' : 'text-zinc-400'}`}>
+        <span aria-hidden="true" className={`mt-0.5 text-[14px] ${active ? 'text-copper-600' : 'text-zinc-400'}`}>
           ⚖
         </span>
         <div className="min-w-0 flex-1">
@@ -63,11 +63,11 @@ export function DecisionCard({ id }: { id: string }) {
             ))}
             <span>· {shortDate(d.decidedAt)}</span>
             {d.sourceMessageId && (
-              <button type="button" className="text-indigo-700 hover:underline" onClick={() => host.open(d.sourceMessageId!)} data-testid="decision-card-source">
+              <button type="button" className="text-copper-700 hover:underline" onClick={() => host.open(d.sourceMessageId!)} data-testid="decision-card-source">
                 · Source ↗
               </button>
             )}
-            <button type="button" className="text-indigo-700 hover:underline" onClick={() => host.open(id)} data-testid="decision-card-log">
+            <button type="button" className="text-copper-700 hover:underline" onClick={() => host.open(id)} data-testid="decision-card-log">
               · Decision log
             </button>
           </div>

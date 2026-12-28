@@ -199,7 +199,7 @@ export function QuickAdd({
           setIgnore([...ignore, ...raws]);
           ref.current?.focus();
         }}
-        className="inline-flex h-5 items-center gap-1 rounded-full border border-indigo-200 bg-indigo-50 px-1.5 text-[11.5px] whitespace-nowrap text-indigo-700 hover:line-through"
+        className="inline-flex h-5 items-center gap-1 rounded-full border border-copper-200 bg-copper-50 px-1.5 text-[11.5px] whitespace-nowrap text-copper-700 hover:line-through"
       >
         <I size={11} /> {label}
       </button>,
@@ -234,7 +234,7 @@ export function QuickAdd({
   return (
     <div className={cx('shrink-0', variant === 'row' && 'border-b border-zinc-100 px-4 py-1.5')} data-testid={`${testId}-box`}>
       <form
-        className={cx('relative flex items-center gap-2 rounded-md border px-2 focus-within:border-indigo-300', inline ? 'border-transparent hover:border-zinc-200' : 'border-zinc-200 bg-white')}
+        className={cx('relative flex items-center gap-2 rounded-md border px-2 focus-within:border-copper-300', inline ? 'border-transparent hover:border-zinc-200' : 'border-zinc-200 bg-white')}
         onSubmit={(e) => {
           e.preventDefault();
           submit();
@@ -272,7 +272,7 @@ export function QuickAdd({
           </button>
         )}
         {v.trim() && !draft && (
-          <button type="submit" className="inline-flex h-6 shrink-0 items-center gap-1 rounded bg-indigo-600 px-2 text-[12px] font-medium text-white hover:bg-indigo-500" data-testid="quick-add-submit">
+          <button type="submit" className="inline-flex h-6 shrink-0 items-center gap-1 rounded bg-primary px-2 text-[12px] font-medium text-on-primary hover:bg-primary-hover" data-testid="quick-add-submit">
             ↵ Add
           </button>
         )}
@@ -306,7 +306,7 @@ export function QuickAdd({
           {chips}
           {quietChips}
           {ai && long && (
-            <button type="button" data-testid="split-ai" onClick={split} className="ml-auto inline-flex h-5 items-center gap-1 rounded-full border border-indigo-200 px-1.5 text-[11.5px] text-indigo-700 hover:bg-indigo-50">
+            <button type="button" data-testid="split-ai" onClick={split} className="ml-auto inline-flex h-5 items-center gap-1 rounded-full border border-copper-200 px-1.5 text-[11.5px] text-copper-700 hover:bg-copper-50">
               <Icon.sparkles size={11} /> Split into tasks
             </button>
           )}
@@ -315,9 +315,9 @@ export function QuickAdd({
       {draft && (
         <div className="mt-1.5 mb-1 rounded-md border border-zinc-200 bg-zinc-50 p-2" data-testid="quick-draft" data-source={draft.source}>
           <div className="flex items-center gap-2 text-[12px] text-zinc-500">
-            {draft.source === 'ai' ? <Icon.sparkles size={12} className="text-indigo-500" /> : <Icon.stack size={12} />}
+            {draft.source === 'ai' ? <Icon.sparkles size={12} className="text-copper-500" /> : <Icon.stack size={12} />}
             Draft — {draft.items.filter((x) => x.on).length} of {draft.items.length} selected
-            {draft.source === 'ai' && <span className="rounded bg-indigo-100 px-1 text-[10.5px] text-indigo-700">AI</span>}
+            {draft.source === 'ai' && <span className="rounded bg-copper-100 px-1 text-[10.5px] text-copper-700">AI</span>}
             {draft.busy && <span className="text-zinc-400">asking AI…</span>}
             {draft.note && <span className="truncate text-zinc-400">{draft.note}</span>}
             <span className="flex-1" />
@@ -331,10 +331,10 @@ export function QuickAdd({
               const set = (patch: Partial<DraftItem>) => setDraft({ ...draft, items: draft.items.map((x, j) => (j === i ? { ...x, ...patch } : x)) });
               return (
                 <li key={i} className="flex items-center gap-2" data-draft-item={i}>
-                  <input type="checkbox" checked={it.on} onChange={() => set({ on: !it.on })} className="accent-indigo-600" aria-label={it.text} data-testid="draft-check" />
+                  <input type="checkbox" checked={it.on} onChange={() => set({ on: !it.on })} className="accent-copper-600" aria-label={it.text} data-testid="draft-check" />
                   <input value={it.text} onChange={(e) => set({ text: e.target.value })} aria-label="Title" className={cx('h-7 min-w-0 flex-1 rounded border border-transparent bg-transparent px-1 text-[13px] outline-none focus:border-zinc-300 focus:bg-white', !it.on && 'text-zinc-400 line-through')} />
                   {p.parsed.tokens.slice(0, 3).map((t) => (
-                    <span key={t.start} className="hidden shrink-0 text-[11px] text-indigo-600 sm:inline">
+                    <span key={t.start} className="hidden shrink-0 text-[11px] text-copper-600 sm:inline">
                       {tokenLabel(t, data)}
                     </span>
                   ))}
@@ -345,7 +345,7 @@ export function QuickAdd({
             })}
           </ul>
           <div className="mt-1.5 flex items-center gap-2">
-            <button type="button" onClick={createDraft} data-testid="quick-draft-create" disabled={draft.busy || !draft.items.some((x) => x.on && x.text.trim())} className="inline-flex h-7 items-center rounded-md bg-indigo-600 px-2.5 text-[12.5px] font-medium text-white hover:bg-indigo-500 disabled:opacity-50">
+            <button type="button" onClick={createDraft} data-testid="quick-draft-create" disabled={draft.busy || !draft.items.some((x) => x.on && x.text.trim())} className="inline-flex h-7 items-center rounded-md bg-primary px-2.5 text-[12.5px] font-medium text-on-primary hover:bg-primary-hover disabled:opacity-50">
               Create {draft.items.filter((x) => x.on && x.text.trim()).length}
             </button>
             <span className="text-[11.5px] text-zinc-400">Nothing is created until you confirm · one Undo for all</span>

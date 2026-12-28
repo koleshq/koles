@@ -135,7 +135,7 @@ function RenameInput({ task, onDone }: { task: Task; onDone: () => void }) {
           onDone();
         }
       }}
-      className="h-7 min-w-0 flex-1 rounded border border-indigo-300 bg-white px-1.5 text-[13px] outline-none"
+      className="h-7 min-w-0 flex-1 rounded border border-copper-300 bg-white px-1.5 text-[13px] outline-none"
     />
   );
 }
@@ -306,8 +306,8 @@ export function TaskRow({ task, depth = 0, crumb, showProject, expandable, expan
         style={{ paddingLeft: 10 + depth * 22, transform: CSS.Translate.toString(sortable.transform), transition: sortable.transition }}
         className={cx(
           'group relative flex h-[var(--row-h,2.25rem)] cursor-default items-center gap-2 border-b border-zinc-100 pr-3 text-[13px] outline-none select-none',
-          sel ? 'bg-indigo-50' : isCursor ? 'bg-zinc-100/80' : 'hover:bg-zinc-50',
-          sortable.isDragging && 'z-10 bg-white opacity-80 shadow-md ring-1 ring-indigo-200',
+          sel ? 'bg-copper-50' : isCursor ? 'bg-zinc-100/80' : 'hover:bg-zinc-50',
+          sortable.isDragging && 'z-10 bg-white opacity-80 shadow-md ring-1 ring-copper-200',
         )}
       >
         <ListCtx.Provider value={live}>
@@ -329,7 +329,7 @@ const RowContent = memo(function RowContent({ v, live, toggle }: { v: RowView; l
   const closed = isClosed(task.category);
   return (
     <>
-      {v.isCursor && <span className="absolute inset-y-0 left-0 w-[2px] bg-indigo-500" />}
+      {v.isCursor && <span className="absolute inset-y-0 left-0 w-[2px] bg-copper-500" />}
       {!readOnly && (
         <span
           role="checkbox"
@@ -341,7 +341,7 @@ const RowContent = memo(function RowContent({ v, live, toggle }: { v: RowView; l
             live.toggleSelect(task.id, e.shiftKey);
           }}
           onPointerDown={(e) => e.stopPropagation()}
-          className={cx('flex size-3.5 shrink-0 items-center justify-center rounded-[4px] border', sel ? 'border-indigo-600 bg-indigo-600 text-white' : 'border-zinc-300 opacity-0 group-hover:opacity-100', v.anySelected && 'opacity-100')}
+          className={cx('flex size-3.5 shrink-0 items-center justify-center rounded-[4px] border', sel ? 'border-accent bg-accent text-on-accent' : 'border-zinc-300 opacity-0 group-hover:opacity-100', v.anySelected && 'opacity-100')}
         >
           {sel && <Icon.check size={10} />}
         </span>
@@ -374,7 +374,7 @@ const RowContent = memo(function RowContent({ v, live, toggle }: { v: RowView; l
           live.openTask(task);
         }}
         onPointerDown={(e) => e.stopPropagation()}
-        className="w-[58px] shrink-0 truncate font-mono text-[11px] text-zinc-400 hover:text-indigo-600 hover:underline"
+        className="w-[58px] shrink-0 truncate font-mono text-[11px] text-zinc-400 hover:text-copper-600 hover:underline"
         title={`Open ${task.key} (↵)`}
       >
         {task.key || '…'}
@@ -407,7 +407,7 @@ const RowContent = memo(function RowContent({ v, live, toggle }: { v: RowView; l
       {v.dev && <DevChips task={task} data={v.dev} part="tail" showEpic={v.crumb} onOpenEpic={(t) => live.openTask(t)} />}
       <RepeatChip task={task} />
       {v.reminder && (
-        <span className="inline-flex text-indigo-400" title="You have a reminder on it" data-testid="row-reminder">
+        <span className="inline-flex text-copper-400" title="You have a reminder on it" data-testid="row-reminder">
           <Icon.bell size={12} />
         </span>
       )}
@@ -437,7 +437,7 @@ const RowContent = memo(function RowContent({ v, live, toggle }: { v: RowView; l
           toggleIn(filesOpen, task.id);
         }}
         onPointerDown={(e) => e.stopPropagation()}
-        className={cx('shrink-0 rounded px-1 text-[11.5px] tabular-nums', v.open ? 'bg-indigo-100 text-indigo-700' : v.files ? 'text-zinc-500 hover:bg-zinc-100' : 'text-zinc-300 opacity-0 group-hover:opacity-100 hover:bg-zinc-100')}
+        className={cx('shrink-0 rounded px-1 text-[11.5px] tabular-nums', v.open ? 'bg-copper-100 text-copper-700' : v.files ? 'text-zinc-500 hover:bg-zinc-100' : 'text-zinc-300 opacity-0 group-hover:opacity-100 hover:bg-zinc-100')}
       >
         📎{v.files ? ` ${v.files}` : ''}
       </button>
@@ -483,7 +483,7 @@ export function GroupHeader({ label, count, right, tone, testId, category, hue }
   return (
     <div className={cx('sticky top-0 z-[1] flex h-8 items-center gap-2 border-b border-zinc-100 bg-zinc-50/95 px-4 text-[12px] font-medium backdrop-blur', tone === 'danger' ? 'text-red-600' : 'text-zinc-500')} data-testid={testId ?? 'group-header'}>
       {hue !== undefined && <span className="size-2 rounded-sm" style={{ background: `hsl(${hue} 60% 55%)` }} />}
-      {category && <span className={cx('size-2 rounded-full', category === 'done' ? 'bg-emerald-500' : category === 'doing' ? 'bg-indigo-400' : category === 'cancelled' ? 'bg-zinc-300' : 'border border-zinc-400')} />}
+      {category && <span className={cx('size-2 rounded-full', category === 'done' ? 'bg-emerald-500' : category === 'doing' ? 'bg-copper-400' : category === 'cancelled' ? 'bg-zinc-300' : 'border border-zinc-400')} />}
       {label} <span className={cx('tabular-nums', tone === 'danger' ? 'text-red-400' : 'text-zinc-400')}>{count}</span>
       <span className="flex-1" />
       {right}
@@ -522,9 +522,9 @@ function CycleGroupHeader({ group, right }: { group: Group<Task>; right?: ReactN
   const { setNodeRef, isOver } = useDroppable({ id: `cycle-group:${group.key}`, data: zone });
   const draggedIn = !!draggingId && (data.byId.get(draggingId)?.cycleId ?? null) === (group.cycleId ?? null);
   return (
-    <div ref={setNodeRef} data-testid="cycle-group-header" data-cycle-group={group.cycleId ?? 'backlog'} className={cx(isOver && dragging && !draggedIn && 'ring-1 ring-indigo-300 ring-inset')}>
+    <div ref={setNodeRef} data-testid="cycle-group-header" data-cycle-group={group.cycleId ?? 'backlog'} className={cx(isOver && dragging && !draggedIn && 'ring-1 ring-copper-300 ring-inset')}>
       <GroupHeader label={group.label} count={group.tasks.length} right={right} />
-      {!group.tasks.length && <div className={cx('px-4 py-2 text-[12px]', isOver && dragging ? 'bg-indigo-50 text-indigo-600' : 'text-zinc-400')}>{dragging ? 'Drop here to plan it' : group.cycleId ? 'Nothing planned yet — drag tasks here' : 'The backlog is empty'}</div>}
+      {!group.tasks.length && <div className={cx('px-4 py-2 text-[12px]', isOver && dragging ? 'bg-copper-50 text-copper-600' : 'text-zinc-400')}>{dragging ? 'Drop here to plan it' : group.cycleId ? 'Nothing planned yet — drag tasks here' : 'The backlog is empty'}</div>}
     </div>
   );
 }

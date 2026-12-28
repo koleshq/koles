@@ -1,13 +1,13 @@
 /* The widgets of MCP (ADR 0024). The palette is the web app's (apps/web/src/tokens.css); fonts are the reader's own. */
 :root {
   color-scheme: light;
-  --surface: #ffffff; --subtle: #f4f4f5; --hover: #ececef; --line: #e4e4e7; --fg: #18181b; --muted: #5b5b65; --accent: #4f46e5; --accent-soft: #eef2ff; --on-accent: #ffffff;
-  --red: #bb1e1e; --red-soft: #fef2f2; --amber: #a8500a; --amber-soft: #fffbeb; --green: #047857; --green-soft: #ecfdf5;
+  --surface: #ffffff; --subtle: #f4f4f5; --hover: #ececef; --line: #e4e4e7; --fg: #18181b; --muted: #5b5b65; --accent: #b45309; --accent-soft: #fdf4ec; --primary: #18181b; --primary-hover: #27272a; --on-primary: #ffffff;
+  --red: #bb1e1e; --red-soft: #fef2f2; --amber: #856000; --amber-soft: #fefbe8; --green: #047857; --green-soft: #ecfdf5;
 }
 :root[data-theme='dark'] {
   color-scheme: dark;
-  --surface: #1b1b1f; --subtle: #29292f; --hover: #34343b; --line: #34343b; --fg: #ededf0; --muted: #b1b1ba; --accent: #a5b4fc; --accent-soft: #2a2b4a; --on-accent: #18181b;
-  --red: #fca5a5; --red-soft: #3b1f22; --amber: #fcd34d; --amber-soft: #38290f; --green: #6ee7b7; --green-soft: #12332a;
+  --surface: #1c1d22; --subtle: #282a31; --hover: #34363f; --line: #2a2c34; --fg: #ededf0; --muted: #b1b1ba; --accent: #e2a066; --accent-soft: #2b2118; --primary: #ededf0; --primary-hover: #ffffff; --on-primary: #18181b;
+  --red: #fca5a5; --red-soft: #3b1f22; --amber: #f2d06b; --amber-soft: #2f2716; --green: #6ee7b7; --green-soft: #12332a;
 }
 * { box-sizing: border-box; }
 html, body { margin: 0; background: transparent; }
@@ -35,8 +35,8 @@ button, select, input { font: inherit; color: inherit; }
 button, select, input[type='text'] { min-height: 32px; border-radius: 8px; border: 1px solid var(--line); background: var(--surface); }
 button { padding: 0 12px; font-size: 13px; font-weight: 500; cursor: pointer; white-space: nowrap; }
 button:hover { background: var(--subtle); }
-button.main { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
-button.main:hover { filter: brightness(1.08); }
+button.main { background: var(--primary); border-color: var(--primary); color: var(--on-primary); }
+button.main:hover { background: var(--primary-hover); border-color: var(--primary-hover); }
 button.link { min-height: 0; padding: 0; border: 0; background: none; color: inherit; font: inherit; font-weight: 500; text-align: start; white-space: normal; overflow-wrap: anywhere; }
 button.link:hover { text-decoration: underline; text-underline-offset: 2px; }
 button:disabled, select:disabled { opacity: 0.55; cursor: default; }

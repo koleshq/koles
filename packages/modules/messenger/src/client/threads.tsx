@@ -101,7 +101,7 @@ export function ThreadsList({ channel, footer }: { channel: Channel; footer?: Re
                   data-topic={root.id}
                   data-unread={unread || undefined}
                 >
-                  <span className="mt-1.5 w-1.5 shrink-0">{unread > 0 && <span className="block h-1.5 w-1.5 rounded-full bg-indigo-600" />}</span>
+                  <span className="mt-1.5 w-1.5 shrink-0">{unread > 0 && <span className="block h-1.5 w-1.5 rounded-full bg-copper-600" />}</span>
                   <span className="min-w-0 flex-1">
                     <RowTitle
                       channel={channel}
@@ -132,7 +132,7 @@ export function ThreadsList({ channel, footer }: { channel: Channel; footer?: Re
                         {replies === 1 ? '1 reply' : `${replies} replies`}
                       </span>
                       {unread > 0 && (
-                        <span className="rounded-full bg-indigo-600 px-1.5 text-[10.5px] leading-4 font-semibold text-white" data-testid="messenger-topic-unread">
+                        <span className="rounded-full bg-accent px-1.5 text-[10.5px] leading-4 font-semibold text-on-accent" data-testid="messenger-topic-unread">
                           {unread}
                         </span>
                       )}
@@ -143,7 +143,7 @@ export function ThreadsList({ channel, footer }: { channel: Channel; footer?: Re
             })}
             {!done && (
               <div className="px-4 py-3 text-center text-[12px]">
-                <button type="button" disabled={loading} onClick={() => void loadMore().catch(() => undefined)} className="text-indigo-700 hover:underline disabled:text-zinc-400" data-testid="messenger-topics-more">
+                <button type="button" disabled={loading} onClick={() => void loadMore().catch(() => undefined)} className="text-copper-700 hover:underline disabled:text-zinc-400" data-testid="messenger-topics-more">
                   {loading ? 'Loading…' : 'Load older topics'}
                 </button>
               </div>
@@ -159,7 +159,7 @@ export function ThreadsList({ channel, footer }: { channel: Channel; footer?: Re
             maxLength={200}
             placeholder="Title (optional)"
             aria-label="Topic title (optional)"
-            className="mx-4 mt-2 w-[calc(100%-2rem)] rounded-md border border-zinc-200 bg-white px-2.5 py-1 text-[13px] font-medium outline-none focus:border-indigo-400"
+            className="mx-4 mt-2 w-[calc(100%-2rem)] rounded-md border border-zinc-200 bg-white px-2.5 py-1 text-[13px] font-medium outline-none focus:border-copper-400"
             data-testid="messenger-topic-title-input"
           />
           <Composer
