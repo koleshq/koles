@@ -30,11 +30,12 @@ docker run --rm --user 1000:1000 "$IMAGE" sh -c 'test "$(id -u)" = 1000 && touch
 say "kolesctl install, first start without a mail server"
 ctl install --dir "$AT" --url http://localhost:8080 --no-start
 dc up -d --wait --wait-timeout 120
-docker top "$(dc ps -q koles)" -eo user:20,args | tee "$WORK/top"
-grep 'src/main.ts' "$WORK/top" | grep -v 'docker-init\|^root' >/dev/null
+docker top "$(dc ps -q koles)" -eo pid,user:20,args | tee "$WORK/top"
+# by the init process (root, it only passes signals on) and by the server itself
+grep 'src/main.ts' "$WORK/top" | grep -v docker-init | awk '$2 == "root" { bad = 1 } END { exit bad || !NR }' && echo "ok: the server is not root"
 LINK="$(dc logs --no-log-prefix koles | grep -o 'http://localhost:8080/setup?token=[A-Za-z0-9_-]*')"
 TOKEN="${LINK#*token=}"
-curl -fsS "$LINK" | grep -q '<div id="root"'
+curl -fsS "$LINK" | grep '<div id="root"' >/dev/null
 claim() { curl -sS -o "$WORK/answer" -w '%{http_code}' -H 'origin: http://localhost:8080' -H 'content-type: application/json' -d "{\"token\":\"$TOKEN\",\"name\":\"Ada\",\"email\":\"ada@example.com\",\"space\":\"Lab\"}" http://localhost:8080/v1/auth/bootstrap; }
 test "$(claim)" = 201 && echo "ok: the link made the first administrator"
 test "$(claim)" = 403 && echo "ok: it works once"
@@ -65,7 +66,7 @@ docker compose -f deploy/umbrel/docker-compose.yml -f "$WORK/proxy.yml" config -
 say "CasaOS: secrets of its own, folders of root"
 docker compose -p koles-casaos -f deploy/casaos/docker-compose.yml up -d --wait --wait-timeout 120
 curl -fsS http://localhost:8247/v1/health
-docker compose -p koles-casaos -f deploy/casaos/docker-compose.yml logs koles | grep -q '/setup?token='
+docker compose -p koles-casaos -f deploy/casaos/docker-compose.yml logs koles | grep '/setup?token=' >/dev/null
 sudo sh -c 'cat /DATA/AppData/koles/secrets/auth /DATA/AppData/koles/secrets/postgres | wc -c' | grep -qx 128
 # a second start keeps them
 docker compose -p koles-casaos -f deploy/casaos/docker-compose.yml restart
