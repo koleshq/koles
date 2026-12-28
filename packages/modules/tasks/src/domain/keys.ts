@@ -23,13 +23,23 @@ export function aliasFor(aliases: ReadonlyArray<string>, prefix: string): string
 
 export const isProjectKey = (key: string) => PROJECT_KEY.test(key) && key !== LOOSE_KEY;
 
-/** A key for a new project from its name: initials (2–4 letters), numbered when taken (prototype store.ts createProject). */
-export function suggestProjectKey(name: string, taken: ReadonlySet<string>): string {
+/** The longest number a suggested key ends with: a key is at most six characters, the first of them a letter. */
+const MAX_SUFFIX = 99_999;
+
+/**
+ * A key for a new project from its name: initials (2–4 letters), numbered when taken (prototype store.ts createProject).
+ * Null when every numbered key is taken too — the search is finite whatever the space holds.
+ */
+export function suggestProjectKey(name: string, taken: ReadonlySet<string>): string | null {
   const words = name.replace(/[^a-zA-Z ]/g, ' ').split(/\s+/).filter(Boolean);
   let key = (words.length > 1 ? words.map((w) => w[0]).join('') : (words[0] ?? '')).toUpperCase().slice(0, 4);
   if (key.length < 2) key = name.toUpperCase().replace(/[^A-Z]/g, '').slice(0, 3);
   if (key.length < 2) key = 'PRJ';
   const base = key;
-  for (let n = 2; taken.has(key) || !isProjectKey(key); n++) key = `${base.slice(0, 3)}${n}`;
+  for (let n = 2; taken.has(key) || !isProjectKey(key); n++) {
+    if (n > MAX_SUFFIX) return null;
+    const suffix = String(n);
+    key = `${base.slice(0, Math.min(3, 6 - suffix.length))}${suffix}`;
+  }
   return key;
 }

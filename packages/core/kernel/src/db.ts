@@ -74,9 +74,14 @@ export const SYSTEM_ROLE = 'koles_system';
 
 export type Tx = pg.PoolClient;
 
+/** One statement of a request may run this long: a runaway query gives its connection back instead of holding the pool. */
+export const STATEMENT_TIMEOUT_MS = 15_000;
+
 export class Db {
   readonly pool: pg.Pool;
-  constructor(url: string, max = 20) {
+  private readonly statementTimeout: string;
+  constructor(url: string, max = 20, statementTimeoutMs = STATEMENT_TIMEOUT_MS) {
+    this.statementTimeout = String(statementTimeoutMs);
     this.pool = new pg.Pool({ connectionString: url, max });
   }
 
@@ -88,7 +93,7 @@ export class Db {
     const client = await this.pool.connect();
     try {
       await client.query('begin');
-      await client.query(`select set_config('app.tenant_id', $1, true), set_config('app.actor_id', $2, true)`, [tenantId, actorId]);
+      await client.query(`select set_config('app.tenant_id', $1, true), set_config('app.actor_id', $2, true), set_config('statement_timeout', $3, true)`, [tenantId, actorId, this.statementTimeout]);
       const out = await fn(client);
       await client.query('commit');
       return out;

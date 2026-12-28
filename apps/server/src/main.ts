@@ -19,6 +19,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
   aiLimitsFromEnv,
+  aiRateFromEnv,
   authEnv,
   blobStoreFromEnv,
   ConfigError,
@@ -32,6 +33,7 @@ import {
   hasPeople,
   installCore,
   installModule,
+  inviteRateFromEnv,
   Kernel,
   pickProvider,
   RealtimeHub,
@@ -89,7 +91,7 @@ async function main() {
   const db = new Db(cfg.appUrl);
   const undoMinutes = Math.max(30, Number(process.env.KOLES_UNDO_MINUTES) || 30);
   const mailer = smtp ? new SmtpMailer(smtp) : new DevMailer();
-  const k = new Kernel({ db, modules, remotes, internalSecret, mailer, publicUrl, blobs, files: fileLimitsFromEnv(), undoWindowMs: undoMinutes * 60_000 });
+  const k = new Kernel({ db, modules, remotes, internalSecret, mailer, publicUrl, blobs, files: fileLimitsFromEnv(), undoWindowMs: undoMinutes * 60_000, inviteRate: inviteRateFromEnv() });
   const ai = pickProvider();
   const auth = createAuth({ kernel: k, mailer: k.mailer, publicUrl, ...authEnv(dev) });
   const events = new EventBus(k, cfg.queueUrl);
@@ -104,7 +106,7 @@ async function main() {
   }
 
   const webDist = process.env.KOLES_WEB_DIST ?? path.resolve(here, '../../web/dist');
-  const http = createHttp(k, hub, { dev, auth, ai, aiLimits: aiLimitsFromEnv(), trustProxy: process.env.KOLES_TRUST_PROXY === '1', webDist: process.env.KOLES_SERVE_WEB === '1' ? webDist : undefined });
+  const http = createHttp(k, hub, { dev, auth, ai, aiLimits: aiLimitsFromEnv(), aiRate: dev ? null : aiRateFromEnv(), trustProxy: process.env.KOLES_TRUST_PROXY === '1', webDist: process.env.KOLES_SERVE_WEB === '1' ? webDist : undefined });
   http.listen(port, host);
   console.log(`koles server ${host}:${port} hosts [${hosted.join(', ')}] remote [${Object.keys(remoteSpec).join(', ')}] files [${blobs.kind}] ai [${ai ? `${ai.name}/${ai.model}` : 'off'}] registration [${auth.registration.mode}]`);
   if (dev) console.warn('development mode: sign-in codes are printed here and served at /v1/dev/mail — never expose this server');

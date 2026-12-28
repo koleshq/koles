@@ -77,6 +77,9 @@ describe('RichText: the prototype’s markup, parsed into a tree (never HTML)', 
     expect(safeHref('JAVASCRIPT:alert(1)')).toBeNull();
     expect(safeHref('//evil.example/x')).toBeNull();
     expect(safeHref('vbscript:x')).toBeNull();
+    // the sign-in screen reads an address and a code from its link: never from a message
+    for (const url of ['/login#email=a@b.co&code=123456', '/login', '/LOGIN?add=1', '/x/../login#code=1', '/%6cogin', '/login/']) expect(safeHref(url), url).toBeNull();
+    expect(safeHref('/login-team/m/tasks')).toBe('/login-team/m/tasks');
   });
 
   it('draws only the mentioned people as mentions (by name, longest first)', () => {

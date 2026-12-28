@@ -16,7 +16,7 @@ import { actionsOf, searchTextOf, type CommandContext, type DomainEvent, type En
 import { exportManifest, type ManifestJson } from './export.ts';
 import { DevMailer, type Mailer } from './mailer.ts';
 import { CORE_COMMANDS, type CoreCommandContext, type CoreCommandDef } from './spaces.ts';
-import { CORE_ENTITIES, FILE_COMMANDS, FILE_TYPE, fileLimits, refreshAttachments, type FileLimits } from './files.ts';
+import { CORE_ENTITIES, FILE_COMMANDS, FILE_TYPE, fileLimits, purgeFiles, refreshAttachments, spacesWithExpiredFiles, sweepUploads, type FileLimits } from './files.ts';
 import { checkJobs } from './jobs.ts';
 import { CORE_RELATIONS, GRAPH_COMMANDS, link, unlink, type GraphWriter } from './graph.ts';
 import { DISCUSSION_COMMANDS, discussionApi, purgeDeletedMessages, spacesToPurge } from './discussion.ts';
@@ -42,6 +42,7 @@ import {
   type FieldLens,
 } from './fields.ts';
 import type { BlobStore } from './blob/index.ts';
+import { INVITE_RATE, RateLimit, type InviteRate } from './rate-limit.ts';
 
 const digest = (v: string) => createHash('sha256').update(v).digest();
 
@@ -61,6 +62,8 @@ export type KolesErrorCode =
   | 'file_too_large'
   | 'quota_exceeded'
   | 'ai_disabled'
+  | 'rate_limited'
+  | 'body_too_large'
   | 'mail_failed';
 
 export class KolesError extends Error {
@@ -227,6 +230,8 @@ export interface KernelOptions {
   files?: Partial<FileLimits>;
   /** How long a command transaction (an applied AI plan) can be undone; default 30 minutes (ADR 0016 §4). */
   undoWindowMs?: number;
+  /** Invites per hour; default `INVITE_RATE`. */
+  inviteRate?: InviteRate;
   /** Transcription of uploaded recordings (ADR 0018 §4, M4); default `pickTranscriber()` — none unless the environment asks for one; null — none. */
   transcriber?: Transcriber | null;
 }
@@ -256,6 +261,8 @@ export const CORE_JOBS: Record<string, { schedule: string }> = {
   'file.transcribe': { schedule: '* * * * *' },
   // K6 (ADR 0018 §5): an admin changed a field's class — the stream and the search index follow; also kicked at once
   'field.reclass': { schedule: '* * * * *' },
+  // files past their restore window: the bytes and the row go for good, with uploads a crash left unfinished
+  'file.purge': { schedule: '37 * * * *' },
 };
 
 export class Kernel {
@@ -264,6 +271,7 @@ export class Kernel {
   private readonly commandOwner = new Map<string, string>();
   private readonly queryOwner = new Map<string, string>();
   private readonly secret: string | null;
+  private readonly invitesOf: { person: RateLimit; space: RateLimit };
   onOutbox?: () => void;
   readonly mailer: Mailer;
   readonly publicUrl: string;
@@ -290,6 +298,8 @@ export class Kernel {
     this.publicUrl = (opts.publicUrl ?? 'http://localhost:5210').replace(/\/$/, '');
     this.blobs = opts.blobs ?? null;
     this.fileLimits = fileLimits(opts.files);
+    const rate = opts.inviteRate ?? INVITE_RATE;
+    this.invitesOf = { person: new RateLimit(rate.perPerson, 3_600_000), space: new RateLimit(rate.perSpace, 3_600_000) };
     this.undoWindowMs = opts.undoWindowMs ?? UNDO_WINDOW_MS;
     this.transcriber = opts.transcriber === undefined ? pickTranscriber() : opts.transcriber;
     for (const m of opts.modules) {
@@ -327,6 +337,11 @@ export class Kernel {
       ...[...this.modules.values()].flatMap((m) => Object.entries(m.json.entities).flatMap(([t, d]) => (d.sync === 'lazy' ? [`${m.name}.${t}`] : []))),
     ];
     return this.lazy;
+  }
+
+  /** Counts one letter with an invite; 0 when it may go, otherwise the seconds until the next one may. */
+  takeInvite(accountId: string, tenantId: string): number {
+    return this.invitesOf.person.take(accountId) || this.invitesOf.space.take(tenantId);
   }
 
   private add(d: Descriptor) {
@@ -770,7 +785,9 @@ export class Kernel {
   /** One command inside a caller's transaction: the single write path every entry point (execute, batch, undo) shares. */
   private async runIn(tx: Tx, target: Exclude<Target, { kind: 'remote' }>, req: ExecuteRequest, input: unknown, key: string, acc: RunAcc): Promise<Omit<ExecuteResult, 'ms'>> {
     await as(tx, CORE_ROLE);
-    const cached = (await tx.query(`select result, seq from core.command_log where key = $1`, [key])).rows[0];
+    const cached = (await tx.query(`select result, seq, command from core.command_log where key = $1`, [key])).rows[0];
+    // A key stands for one command: another one under it is a mistake or an attempt to pass for it, never a retry.
+    if (cached && cached.command !== req.command) throw new KolesError('conflict', 'this idempotency key was used for another command');
     if (cached) return { result: cached.result, seq: cached.seq === null ? null : Number(cached.seq), replayed: true };
     const role = await this.roleOf(tx, req.actorId);
     let result: unknown;
@@ -1068,7 +1085,9 @@ export class Kernel {
           ? { spaces: async () => (this.transcriber ? spacesToTranscribe(this, now) : []), run: (t: string) => transcribeSweep(this, this.transcriber!, t, now) }
           : name === 'field.reclass'
             ? { spaces: () => spacesToReclass(this), run: (t: string) => reclass(this, t) }
-            : { spaces: () => spacesToPurge(this), run: (t: string) => purgeDeletedMessages(this, t, now) };
+            : name === 'file.purge'
+              ? { spaces: () => sweepUploads(this, now).then(() => spacesWithExpiredFiles(this, now)), run: (t: string) => purgeFiles(this, t, now) }
+              : { spaces: () => spacesToPurge(this), run: (t: string) => purgeDeletedMessages(this, t, now) };
     const tenants = (await job.spaces()).filter((t) => !opts.tenantId || t === opts.tenantId).toSorted();
     for (const tenantId of tenants) {
       try {

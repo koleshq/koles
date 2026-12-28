@@ -59,8 +59,10 @@ export default defineModule({
     roles: {
       // `task.purgeOwn` — delete for good what you created; `task.purge` — anyone's (`tasks.task.purge` asks ctx.can).
       // `view.share` — share a saved view with a project (asked by ctx.can in tasks.view.*).
+      // `project.manage` — who sees a project (private, its members), archive and Trash of anyone's project; without it only
+      // of the projects one created (asked by ctx.can in tasks.project.*).
       // `cadence.manage` — a rhythm and who shares it; `cycle.update` — a cycle's name, goal, capacity (ADR 0015).
-      owner: ['project.create', 'project.update', 'task.create', 'task.update', 'task.delete', 'task.purge', 'task.purgeOwn', 'task.follow', 'label.manage', 'reminder.manage', 'template.manage', 'view.manage', 'view.share', 'cadence.manage', 'cycle.update'],
+      owner: ['project.create', 'project.update', 'project.manage', 'task.create', 'task.update', 'task.delete', 'task.purge', 'task.purgeOwn', 'task.follow', 'label.manage', 'reminder.manage', 'template.manage', 'view.manage', 'view.share', 'cadence.manage', 'cycle.update'],
       member: ['project.create', 'project.update', 'task.create', 'task.update', 'task.delete', 'task.purgeOwn', 'task.follow', 'label.manage', 'reminder.manage', 'template.manage', 'view.manage', 'view.share', 'cadence.manage', 'cycle.update'],
       // plan §2: a guest creates tasks only where they can see — a visible project (the bus checks the target) or none;
       // reminders for themselves and personal views

@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Privacy Policy | Koles</title>
+<meta name="description" content="What koles.app and self-hosted Koles do with your data: no ads, no analytics, no telemetry.">
+<meta name="color-scheme" content="light dark">
+<link rel="canonical" href="https://koles.app/privacy">
+<link rel="icon" href="/assets/icon.svg" type="image/svg+xml">
+<style>
+:root{--bg:#fff;--panel:#f7f7f8;--line:#e4e4e8;--text:#17171c;--soft:#5d5d69;--accent:#4f46e5;--accent-hover:#4338ca;--link:#4338ca;--shadow:0 24px 60px -24px rgb(20 20 50/.28)}
+@media (prefers-color-scheme:dark){:root{--bg:#0c0c10;--panel:#15151b;--line:#292932;--text:#f1f1f4;--soft:#a3a3b0;--accent:#5b53ee;--accent-hover:#6d66f2;--link:#a5a0ff;--shadow:0 24px 70px -20px rgb(0 0 0/.8)}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:16px/1.6 Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-font-smoothing:antialiased}
+html{-webkit-text-size-adjust:100%}
+.wrap{width:min(1080px,100% - 40px);margin-inline:auto}
+a{color:var(--link);text-underline-offset:3px}
+:focus-visible{outline:2px solid var(--link);outline-offset:3px;border-radius:6px}
+header{display:flex;align-items:center;gap:24px;height:68px}
+.logo{display:flex;align-items:center;gap:10px;font-weight:650;color:var(--text);text-decoration:none;margin-right:auto}
+.logo img{width:26px;height:26px}
+nav{display:flex;gap:22px}
+nav a{color:var(--soft);text-decoration:none;font-size:15px}
+nav a:hover{color:var(--text)}
+h1,h2,h3{line-height:1.15;letter-spacing:-.022em;text-wrap:balance;margin:0}
+p{margin:0}
+.soft{color:var(--soft)}
+code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:.9em}
+footer{margin-top:clamp(80px,11vw,136px);padding:28px 0 44px;border-top:1px solid var(--line);display:flex;flex-wrap:wrap;gap:10px 24px;font-size:14px;color:var(--soft)}
+footer span{margin-right:auto}
+main{max-width:68ch;padding-top:clamp(40px,7vw,80px)}
+h1{font-size:clamp(2rem,5vw,2.9rem);font-weight:670;letter-spacing:-.03em}
+h2{font-size:1.3rem;font-weight:630;margin-top:44px}
+main p,main ul{margin-top:14px}
+main ul{padding-left:20px;margin-bottom:0}
+li{margin-top:8px}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <a class="logo" href="/"><img src="/assets/icon.svg" alt="" width="26" height="26">Koles</a>
+  <nav aria-label="Main">
+    <a href="https://github.com/koleshq/koles">GitHub</a>
+  </nav>
+</header>
+
+<main>
+  <h1>Privacy Policy</h1>
+  <p class="soft">Last updated: December 28, 2026</p>
+  <p>This policy covers the website koles.app and explains what the self-hosted Koles software does with data.</p>
+
+  <h2>The website</h2>
+  <p>koles.app is a set of static pages. It has no accounts, no advertising, no analytics and no tracking scripts, and we set no cookies.</p>
+  <p>The site is hosted on Cloudflare Pages. To deliver the pages and protect them from abuse, Cloudflare processes technical data of each request, such as your IP address, browser type and the page you asked for. Cloudflare handles it under its own <a href="https://www.cloudflare.com/privacypolicy/">privacy policy</a>.</p>
+  <p>Links to GitHub and other sites lead to services with their own policies.</p>
+
+  <h2>The waitlist and letters to us</h2>
+  <p>The waitlist form does not send anything to a server. It opens a ready letter in your mail app, and we receive it only if you send it: your address, team size and the tools you named.</p>
+  <p>We use what you write to answer you and, for the waitlist, to tell you when Managed Cloud opens. We do not sell it or use it for advertising. Our mail provider stores the letters. We keep them until they are no longer needed for this, or until you ask us to delete them.</p>
+
+  <h2>Self-hosted Koles</h2>
+  <p>Koles runs on your own server. Messages, tasks, files and accounts stay in your database and storage. The software sends us no telemetry, and we have no access to your server or its data.</p>
+  <p>Whoever runs the server decides what else it connects to:</p>
+  <ul>
+    <li>a mail server, to send sign-in codes and invites;</li>
+    <li>Google, if sign-in with Google is turned on;</li>
+    <li>the Anthropic API, if an AI key is added: the text of a request and the objects it is about are sent there;</li>
+    <li>S3-compatible storage, if files are kept there.</li>
+  </ul>
+  <p>If you use a Koles server run by your company or someone else, they are responsible for your data on it. Please send questions and requests about it to them.</p>
+
+  <h2>Your choices</h2>
+  <p>You can ask what we hold about you, or ask us to correct or delete it. Write to <a href="mailto:hello@koles.app">hello@koles.app</a>. Depending on where you live, you may also have the right to complain to a data protection authority.</p>
+
+  <h2>Changes</h2>
+  <p>If this policy changes, the new version appears on this page with a new date. Earlier versions stay in the <a href="https://github.com/koleshq/koles/commits/main/site/privacy.html">public history</a>.</p>
+
+  <h2>Contact</h2>
+  <p>Privacy and general questions: <a href="mailto:hello@koles.app">hello@koles.app</a>. Security problems: <a href="mailto:security@koles.app">security@koles.app</a>.</p>
+</main>
+
+<footer>
+  <span>Koles, AGPL-3.0</span>
+  <a href="https://github.com/koleshq/koles">Source</a>
+  <a href="https://github.com/koleshq/koles/blob/main/SECURITY.md">Security</a>
+  <a href="/privacy">Privacy</a>
+  <a href="/terms">Terms</a>
+</footer>
+</div>
+</body>
+</html>

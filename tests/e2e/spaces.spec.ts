@@ -54,7 +54,7 @@ test('a wrong code is refused and the code can be sent again after the timer', a
   await ctx.close();
 });
 
-test('the magic link in the letter signs in on this device', async ({ browser }) => {
+test('the magic link in the letter fills the code in and signs in after a click', async ({ browser }) => {
   const ctx = await browser.newContext();
   const page = await ctx.newPage();
   const since = new Date(Date.now() - 1000).toISOString();
@@ -64,6 +64,12 @@ test('the magic link in the letter signs in on this device', async ({ browser })
   await expect(page.getByTestId('login-code')).toBeVisible();
   const [link] = await waitForLetter(page.request, 'link.user@gmail.com', /http:\/\/localhost:\d+\/login#\S+/, since);
   await page.goto(link);
+  // a link alone never signs in: it names the account and waits for the person
+  await expect(page.getByTestId('login-confirm')).toHaveText('Sign in as link.user@gmail.com');
+  await page.waitForTimeout(500);
+  await expect(page).toHaveURL(/\/login$/);
+  expect((await page.request.get('/v1/me')).status()).toBe(401);
+  await page.getByTestId('login-confirm').click();
   await expect(page).toHaveURL(/\/p\/link-user\/m\/tasks$/);
   await ctx.close();
 });

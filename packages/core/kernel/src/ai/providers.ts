@@ -275,6 +275,9 @@ const INTENT: Record<AiIntent, string> = {
     'take the assignee from who is asked or who volunteers (a member id from the context) and the deadline from the text. Ignore chatter.',
 };
 
+/** One attempt of a request. A person is waiting for it: the SDK's own ten minutes only hold a connection. */
+const AI_TIMEOUT_MS = 60_000;
+
 /** Anthropic Messages API with tool use. Picked only with KOLES_ANTHROPIC_API_KEY; `fetch` is injectable for tests. */
 export class AnthropicProvider implements AiProvider {
   readonly name = 'anthropic';
@@ -284,7 +287,7 @@ export class AnthropicProvider implements AiProvider {
   constructor(opts: { apiKey: string; model?: string; baseURL?: string; fetch?: typeof fetch }) {
     this.model = opts.model ?? 'claude-sonnet-5';
     // baseURL is explicit: the SDK would otherwise take ANTHROPIC_BASE_URL from the environment of whoever runs the server.
-    this.client = new Anthropic({ apiKey: opts.apiKey, baseURL: opts.baseURL ?? 'https://api.anthropic.com', fetch: opts.fetch, maxRetries: opts.fetch ? 0 : 2 });
+    this.client = new Anthropic({ apiKey: opts.apiKey, baseURL: opts.baseURL ?? 'https://api.anthropic.com', fetch: opts.fetch, timeout: AI_TIMEOUT_MS, maxRetries: opts.fetch ? 0 : 1 });
   }
 
   async plan(req: AiPlanRequest): Promise<AiPlanResult> {

@@ -14,7 +14,7 @@ import { useMemo, useState, type ReactNode } from 'react';
 import { closestCenter, DndContext, PointerSensor, useSensor, useSensors, type DragEndEvent } from '@dnd-kit/core';
 import { arrayMove, SortableContext, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
-import { useAiEnabled } from '@koles/client';
+import { useAiEnabled, useMe } from '@koles/client';
 import { isProjectKey, suggestProjectKey } from '../domain/keys.ts';
 import { CATEGORY_LABEL } from '../domain/query.ts';
 import { DEFAULT_CADENCE } from '../domain/cycles.ts';
@@ -34,15 +34,22 @@ interface EditStatus {
   wipLimit: number | null;
 }
 
+/** Who sees a project and its archive are up to its creator and the space's owners and admins — the server checks the same. */
+function useManages(project: Project | undefined): boolean {
+  const me = useMe();
+  return !project || project.createdBy === me.account.id || me.role === 'owner' || me.role === 'admin';
+}
+
 export function ProjectDialog({ id, onClose, onCreated }: { id: string; onClose: () => void; onCreated: (key: string) => void }) {
   const { data, actions } = useList();
   const ai = useAiEnabled();
   const project = id === 'new' ? undefined : data.projectById.get(id);
   const creator = project?.createdBy ?? data.me;
+  const manages = useManages(project);
   const [name, setName] = useState(project?.name ?? '');
   const taken = useMemo(() => new Set([...data.projectById.values()].filter((p) => p.id !== project?.id).map((p) => p.key)), [data.projectById, project?.id]);
   const [keyTyped, setKeyTyped] = useState<string | null>(null);
-  const key = project?.key ?? keyTyped ?? (name.trim() ? suggestProjectKey(name, taken) : '');
+  const key = project?.key ?? keyTyped ?? (name.trim() ? (suggestProjectKey(name, taken) ?? '') : '');
   const [hue, setHue] = useState(project?.color ?? HUES[new Date().getSeconds() % HUES.length]!);
   const [priv, setPriv] = useState(!!project?.isPrivate);
   const [members, setMembers] = useState<ReadonlySet<string>>(() => new Set(project?.isPrivate ? project.memberIds : [data.me]));
@@ -59,7 +66,7 @@ export function ProjectDialog({ id, onClose, onCreated }: { id: string; onClose:
   const solo = data.people.length <= 1;
   const count = (sid: string) => data.tasks.filter((t) => t.statusId === sid).length;
 
-  const keyError = project ? null : !key ? null : !isProjectKey(key) ? 'Two to six capital letters or digits, starting with a letter' : taken.has(key) ? `${key} is taken` : null;
+  const keyError = project ? null : !key ? (name.trim() && keyTyped === null ? 'No free key for this name: type one' : null) : !isProjectKey(key) ? 'Two to six capital letters or digits, starting with a letter' : taken.has(key) ? `${key} is taken` : null;
   const wfError = project ? (workflowError(statuses) ?? (statuses.some((s) => !s.name.trim()) ? 'Every status needs a name' : null)) : null;
   const valid = !!name.trim() && !keyError && !wfError && !!key;
   const wfChanged = !!project && JSON.stringify(statuses.map((s) => [s.id, s.name.trim(), s.category, s.wipLimit])) !== JSON.stringify(project.statuses.map((s) => [s.id, s.name, s.category, s.wipLimit]));
@@ -164,12 +171,12 @@ export function ProjectDialog({ id, onClose, onCreated }: { id: string; onClose:
           {!solo && (
             <div>
               <label className="flex items-start gap-2">
-                <input type="checkbox" checked={priv} onChange={(e) => setPriv(e.target.checked)} className="mt-0.5 accent-indigo-600" data-testid="project-private" />
+                <input type="checkbox" checked={priv} disabled={!manages} onChange={(e) => setPriv(e.target.checked)} className="mt-0.5 accent-indigo-600" data-testid="project-private" />
                 <span>
                   <span className="inline-flex items-center gap-1 font-medium">
                     <Icon.lock size={12} /> Private project
                   </span>
-                  <span className="block text-[12px] text-zinc-500">Only its members see it and its tasks — everywhere, including search{ai && ' and AI'}.</span>
+                  <span className="block text-[12px] text-zinc-500">Only its members see it and its tasks — everywhere, including search{ai && ' and AI'}.{!manages && ' Only its creator, an owner or an admin changes this.'}</span>
                 </span>
               </label>
               {priv && (
@@ -183,7 +190,7 @@ export function ProjectDialog({ id, onClose, onCreated }: { id: string; onClose:
                         <input
                           type="checkbox"
                           checked={on}
-                          disabled={fixed}
+                          disabled={fixed || !manages}
                           aria-label={`Member: ${p.name}`}
                           onChange={() => {
                             const n = new Set(members);
@@ -456,6 +463,7 @@ export function ProjectMenu({ project, onSettings, onDuplicated }: { project: Pr
   const { actions } = useList();
   const [anchor, setAnchor] = useState<HTMLElement | null>(null);
   const can = actions.can('tasks.project.update');
+  const manages = useManages(project);
   if (!can) return null;
   const item = (label: string, icon: ReactNode, run: () => void, test: string) => (
     <button
@@ -479,7 +487,7 @@ export function ProjectMenu({ project, onSettings, onDuplicated }: { project: Pr
         <Floating anchor={anchor} onClose={() => setAnchor(null)} width={210} testId="project-menu-popover">
           {item('Settings…', <Icon.gear size={13} />, onSettings, 'settings')}
           {actions.can('tasks.project.duplicate') && item('Duplicate', <Icon.copy size={13} />, () => actions.duplicateProject(project.id, onDuplicated), 'duplicate')}
-          {project.key !== 'GEN' && item(project.archived ? 'Restore from archive' : 'Archive', <Icon.archive size={13} />, () => actions.archiveProject(project.id, !project.archived), 'archive')}
+          {manages && project.key !== 'GEN' && item(project.archived ? 'Restore from archive' : 'Archive', <Icon.archive size={13} />, () => actions.archiveProject(project.id, !project.archived), 'archive')}
         </Floating>
       )}
     </>

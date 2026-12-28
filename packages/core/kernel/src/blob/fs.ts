@@ -59,6 +59,19 @@ export class FsBlobStore implements BlobStore {
     await fsp.rm(this.pathOf(key), { force: true });
   }
 
+  async sweepTemp(before: Date): Promise<number> {
+    const dir = path.join(this.root, 'tmp');
+    let swept = 0;
+    for (const f of await fsp.readdir(dir).catch(() => [] as string[])) {
+      const p = path.join(dir, f);
+      const st = await fsp.lstat(p).catch(() => null);
+      if (!st?.isFile() || st.mtimeMs >= before.getTime()) continue;
+      await fsp.rm(p, { force: true });
+      swept++;
+    }
+    return swept;
+  }
+
   async commit(from: string, to: string): Promise<void> {
     const src = this.pathOf(from);
     const dest = this.pathOf(to);

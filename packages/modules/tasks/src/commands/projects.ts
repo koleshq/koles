@@ -4,7 +4,7 @@
  * project's tasks in the same transaction: their audience follows the project.
  */
 import { randomUUID } from 'node:crypto';
-import { and, eq, inArray, isNull, sql } from 'drizzle-orm';
+import { and, count, eq, inArray, isNull, sql } from 'drizzle-orm';
 import { defineCommand, type CommandContext } from '@koles/core';
 import { project, projectMember, status, task } from '../schema.ts';
 import { inputs, type StatusCategory } from '../shared.ts';
@@ -12,7 +12,7 @@ import { isProjectKey, suggestProjectKey } from '../domain/keys.ts';
 import { canSee, projectAudience } from '../domain/visibility.ts';
 import { completedAtFor, mapStatus, presetStatuses, workflowError, type StatusSpec } from '../domain/workflow.ts';
 import { ensureRhythm } from './cycles.ts';
-import { badInput, baselineIdsOf, cadenceFamily, conflict, logActivity, membersOf, notFound, nowIso, projectRow, Publisher, treeOrder, undoOnly, workflowOf, type StatusRow } from '../repo.ts';
+import { badInput, baselineIdsOf, cadenceFamily, conflict, forbidden, logActivity, membersOf, notFound, nowIso, projectRow, Publisher, treeOrder, undoOnly, workflowOf, type StatusRow } from '../repo.ts';
 import { hueOf } from './labels.ts';
 import { copyChildren, copyTask, projectTaskIds } from './tasks.ts';
 import { noticeBlockers } from './inbox.ts';
@@ -23,6 +23,42 @@ const sameSet = (a: readonly string[], b: readonly string[]) => a.length === b.l
 
 async function takenKeys(ctx: Ctx) {
   return new Set((await ctx.db.select({ key: project.key }).from(project)).map((r) => r.key));
+}
+
+/** Live projects of one space, archived ones included. */
+export const MAX_PROJECTS = 1000;
+
+async function checkProjectLimit(ctx: Ctx) {
+  const [r] = await ctx.db.select({ n: count() }).from(project).where(isNull(project.deletedAt));
+  if (r!.n >= MAX_PROJECTS) throw conflict(`a space holds at most ${MAX_PROJECTS} projects: delete the ones you no longer need`);
+}
+
+/** The given key when it is free, else one made from the name. */
+async function newKey(ctx: Ctx, name: string, given?: string): Promise<string> {
+  const taken = await takenKeys(ctx);
+  if (given) {
+    if (taken.has(given)) throw conflict(`the key ${given} is taken`);
+    if (!isProjectKey(given)) throw badInput('bad project key');
+    return given;
+  }
+  const key = suggestProjectKey(name, taken);
+  if (!key) throw conflict('no free key for this name: choose one yourself');
+  return key;
+}
+
+/** Who sees a project, its archive and its deletion are up to its creator and the holders of `project.manage`. */
+function checkManages(ctx: Ctx, p: { createdBy: string }) {
+  if (p.createdBy !== ctx.actorId && !ctx.can('project.manage')) throw forbidden('only the creator of a project or an owner or admin of the space may do this');
+}
+
+/**
+ * Owners and admins who see the project now and stay in it when the actor narrows its audience: a creator takes neither
+ * out, an admin takes no owner out.
+ */
+async function keptManagers(ctx: Ctx, p: { isPrivate: boolean }, before: readonly string[]): Promise<string[]> {
+  if (ctx.role === null || ctx.role === 'owner') return [];
+  const kept = (await ctx.members()).filter((m) => m.role === 'owner' || (m.role === 'admin' && !ctx.can('project.manage')));
+  return kept.map((m) => m.id).filter((id) => !p.isPrivate || before.includes(id));
 }
 
 async function setMembers(ctx: Ctx, projectId: string, people: readonly string[]) {
@@ -80,9 +116,8 @@ export const projectCommands = {
     description: 'Create a project that groups tasks; public projects are visible to the whole space, private ones to their members',
     action: 'project.create',
     handler: async (ctx, i) => {
-      const taken = await takenKeys(ctx);
-      if (i.key && (!isProjectKey(i.key) || taken.has(i.key))) throw i.key && taken.has(i.key) ? conflict(`the key ${i.key} is taken`) : badInput('bad project key');
-      const key = i.key ?? suggestProjectKey(i.name, taken);
+      await checkProjectLimit(ctx);
+      const key = await newKey(ctx, i.name, i.key);
       const id = i.id ?? randomUUID();
       const preset = i.preset ?? 'team';
       const isPrivate = i.isPrivate ?? false;
@@ -112,7 +147,10 @@ export const projectCommands = {
       if (i.archived !== undefined && i.archived !== !!p.archivedAt) set.archivedAt = i.archived ? nowIso() : null;
       const before = await membersOf(ctx.db, p.id);
       const isPrivate = i.isPrivate ?? p.isPrivate;
-      const members = membersFor(ctx, isPrivate, i.memberIds ?? before);
+      let members = membersFor(ctx, isPrivate, i.memberIds ?? before);
+      const changesAccess = isPrivate !== p.isPrivate || !sameSet(members, before);
+      if (changesAccess || set.archivedAt !== undefined) checkManages(ctx, p);
+      if (changesAccess && isPrivate) members = membersFor(ctx, true, [...members, ...(await keptManagers(ctx, p, before))]);
       if (isPrivate !== p.isPrivate) set.isPrivate = isPrivate;
       if (Object.keys(set).length) await ctx.db.update(project).set(set).where(eq(project.id, p.id));
       if (!sameSet(members, before)) await setMembers(ctx, p.id, members);
@@ -193,10 +231,11 @@ export const projectCommands = {
     target: (i) => i.id,
     handler: async (ctx, i) => {
       const src = await projectRow(ctx, i.id);
+      await checkProjectLimit(ctx);
       const now = nowIso();
       const id = i.newId ?? randomUUID();
       const name = `${src.name} (copy)`.slice(0, 80);
-      const key = suggestProjectKey(name, await takenKeys(ctx));
+      const key = await newKey(ctx, name);
       await ctx.db.insert(project).values({ id, tenantId: ctx.tenantId, key, name, color: (src.color + 40) % 360, isPrivate: src.isPrivate, development: false, createdBy: ctx.actorId });
       await setMembers(ctx, id, membersFor(ctx, src.isPrivate, await membersOf(ctx.db, src.id)));
       const statuses = await workflowOf(ctx, src.id);
@@ -230,6 +269,7 @@ export const projectCommands = {
     target: (i) => i.id,
     handler: async (ctx, i) => {
       const p = await projectRow(ctx, i.id);
+      checkManages(ctx, p);
       const now = nowIso();
       const ids = await projectTaskIds(ctx, p.id);
       await ctx.db.update(project).set({ deletedAt: now }).where(eq(project.id, p.id));
@@ -251,6 +291,7 @@ export const projectCommands = {
     handler: async (ctx, i) => {
       const p = await projectRow(ctx, i.id, { deleted: true });
       await visibleProject(ctx, p);
+      checkManages(ctx, p);
       const pub = new Publisher(ctx).project(p.id);
       if (p.deletedAt) {
         const ids = (
@@ -286,9 +327,10 @@ export const projectCommands = {
       if (i.archived !== undefined && i.archived !== !!p.archivedAt) set.archivedAt = i.archived ? now : null;
       const isPrivate = i.isPrivate ?? p.isPrivate;
       if (isPrivate !== p.isPrivate) set.isPrivate = isPrivate;
-      if (Object.keys(set).length) await ctx.db.update(project).set(set).where(eq(project.id, p.id));
       const before = await membersOf(ctx.db, p.id);
       const members = isPrivate ? (i.memberIds ?? before) : [];
+      if (isPrivate !== p.isPrivate || !sameSet(members, before) || set.archivedAt !== undefined) checkManages(ctx, p);
+      if (Object.keys(set).length) await ctx.db.update(project).set(set).where(eq(project.id, p.id));
       if (!sameSet(members, before)) await setMembers(ctx, p.id, members);
       const pub = new Publisher(ctx).project(p.id);
       if (isPrivate !== p.isPrivate || !sameSet(members, before)) pub.task(...(await projectTaskIds(ctx, p.id))).baseline(...(await baselineIdsOf(ctx.db, `project:${p.id}`)));

@@ -33,6 +33,18 @@ export const isPublicDomain = (email: string) => {
 };
 
 export const INVITE_DAYS = 7;
+/** Spaces one account may own: each brings its own file quota. */
+export const MAX_OWNED_SPACES = 50;
+
+/** Control and text-direction characters: a name goes into letters and must read there as it was typed. */
+// oxlint-disable-next-line no-control-regex -- finding control characters is the point
+const CONTROLS = /[\u0000-\u001f\u007f-\u009f\u2028-\u202e\u2066-\u2069]+/;
+export const hasControls = (s: string) => CONTROLS.test(s);
+/** A person's name is at most this long. */
+export const NAME_MAX = 80;
+/** A name from outside (Google) as this server keeps it. */
+export const plainName = (s: string | null | undefined) => (s ?? '').split(CONTROLS).join(' ').trim().slice(0, NAME_MAX);
+const SPACE_NAME = z.string().trim().min(1).max(80).refine((s) => !hasControls(s), 'a name is one line of plain text');
 /** First path segments the web app owns; a team slug never takes them. `p` is the personal prefix (`/p/alex`). */
 const RESERVED = new Set(['p', 'api', 'v1', 'login', 'invite', 'new', 'spaces', 'dev', 'assets', 'settings', 'auth', 'internal', 'www', 'app', 'admin']);
 
@@ -319,7 +331,7 @@ export const CORE_COMMANDS: Record<string, CoreCommandDef> = {
     description: 'Create a space; the caller becomes its owner and every installed module is enabled.',
     scope: 'account',
     roles: 'any',
-    input: z.object({ name: z.string().trim().min(1).max(80), kind: z.enum(['team', 'personal']).default('team') }),
+    input: z.object({ name: SPACE_NAME, kind: z.enum(['team', 'personal']).default('team') }),
     handler: async (ctx, input) => {
       const { tx } = ctx;
       const me = (await tx.query(`select email from core.account where id = $1`, [ctx.actorId])).rows[0] as { email: string } | undefined;
@@ -330,6 +342,10 @@ export const CORE_COMMANDS: Record<string, CoreCommandDef> = {
         await as(tx, CORE_ROLE);
         if (has) throw new KolesError('conflict', 'this account already has a personal space');
       }
+      await as(tx, SYSTEM_ROLE);
+      const owned = Number((await tx.query(`select count(*) as n from core.membership where account_id = $1 and role = 'owner'`, [ctx.actorId])).rows[0].n);
+      await as(tx, CORE_ROLE);
+      if (owned >= MAX_OWNED_SPACES) throw new KolesError('conflict', `one account owns at most ${MAX_OWNED_SPACES} spaces`);
       const slug = await uniqueSlug(tx, baseSlug(input.kind, input.kind === 'personal' ? me.email.split('@')[0]! : input.name));
       await tx.query(`insert into core.tenant (id, name, slug, kind) values ($1, $2, $3, $4)`, [ctx.tenantId, input.name, slug, input.kind]);
       await tx.query(`insert into core.membership (tenant_id, account_id, role) values ($1, $2, 'owner')`, [ctx.tenantId, ctx.actorId]);
@@ -354,6 +370,8 @@ export const CORE_COMMANDS: Record<string, CoreCommandDef> = {
       if (isSystemEmail(input.email)) throw new KolesError('forbidden', 'the system account cannot be invited');
       const already = (await tx.query(`select 1 from core.membership m join core.account a on a.id = m.account_id where lower(a.email) = $1`, [input.email])).rowCount;
       if (already) throw new KolesError('conflict', `${input.email} is already a member`);
+      const wait = ctx.kernel.takeInvite(ctx.actorId, ctx.tenantId);
+      if (wait) throw new KolesError('rate_limited', `Too many invites. Try again in ${Math.ceil(wait / 60)} min.`, { retryAfter: wait });
       // Inviting again replaces the pending invite (a fresh link, a fresh week).
       await tx.query(`update core.invite set revoked_at = now() where lower(email) = $1 and accepted_at is null and revoked_at is null`, [input.email]);
       const token = randomBytes(24).toString('base64url');
@@ -460,7 +478,7 @@ export const CORE_COMMANDS: Record<string, CoreCommandDef> = {
     description: 'Make this personal space a team space (one way): everything in it stays, then invite people.',
     scope: 'space',
     roles: ['owner'],
-    input: z.object({ name: z.string().trim().min(1).max(80) }),
+    input: z.object({ name: SPACE_NAME }),
     handler: async (ctx, input) => {
       const { tx } = ctx;
       const t = (await tx.query(`select kind from core.tenant where id = $1`, [ctx.tenantId])).rows[0] as { kind: string };

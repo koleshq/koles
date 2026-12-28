@@ -18,10 +18,10 @@ import { adminEmailOf, authSecretOf, DEV_AUTH_SECRET, registrationModeOf } from 
 import { CORE_ROLE } from './db.ts';
 import type { Kernel } from './kernel.ts';
 import type { Mailer } from './mailer.ts';
-import { RateLimit } from './rate-limit.ts';
+import { limitFromEnv, RateLimit } from './rate-limit.ts';
 import { hasAccount, mayRegister, type Registration } from './registration.ts';
 import * as schema from './schema.ts';
-import { onAccountCreated } from './spaces.ts';
+import { hasControls, NAME_MAX, onAccountCreated, plainName } from './spaces.ts';
 import { isSystemEmail, SYSTEM_ACTOR_ID } from './system.ts';
 
 /** Sign-in entry points that name an address in the body: the system actor's is refused there, before a code is sent. */
@@ -66,13 +66,7 @@ export function authEnv(dev: boolean, source: Record<string, string | undefined>
   const env: Record<string, string | undefined> = { ...source, KOLES_DEV: dev ? '1' : undefined };
   const id = env.KOLES_GOOGLE_CLIENT_ID;
   const secret = env.KOLES_GOOGLE_CLIENT_SECRET;
-  const limit = (name: string, dflt: number) => {
-    const v = env[name]?.trim();
-    if (!v) return dflt;
-    const n = Number(v);
-    if (!Number.isInteger(n) || n < 1) throw new Error(`${name} must be a whole number above 0, got ${JSON.stringify(v)}`);
-    return n;
-  };
+  const limit = (name: string, dflt: number) => limitFromEnv(env, name, dflt);
   return {
     dev,
     secret: authSecretOf(env),
@@ -154,6 +148,13 @@ export function createAuth(opts: AuthOptions) {
     // it — the second guard also covers Google, whose address comes from the provider rather than the request body.
     hooks: {
       before: createAuthMiddleware(async (ctx) => {
+        // The name goes into the letters this server sends and to everyone in the person's spaces.
+        if (ctx.path === '/update-user') {
+          const { name, image } = (ctx.body ?? {}) as { name?: unknown; image?: unknown };
+          if (image !== undefined) throw new APIError('BAD_REQUEST', { message: 'a profile picture cannot be set' });
+          if (name !== undefined && (typeof name !== 'string' || !name.trim() || name.length > NAME_MAX || hasControls(name))) throw new APIError('BAD_REQUEST', { message: `a name is 1 to ${NAME_MAX} characters of plain text` });
+          return;
+        }
         if (!ADDRESS_PATHS.has(ctx.path)) return;
         const email = (ctx.body as { email?: unknown } | undefined)?.email;
         if (typeof email !== 'string') return; // the endpoint's own validation answers
@@ -194,7 +195,7 @@ export function createAuth(opts: AuthOptions) {
             if (isSystemEmail(user.email)) return false;
             // The guard for every way in, Google included: a code or a provider proves the address, not the right to register.
             if (!(await mayRegister(k, registration, user.email))) throw new APIError('FORBIDDEN', { message: 'This server is invite-only: ask an administrator for an invite.' });
-            return { data: { ...user, email: user.email.toLowerCase(), name: user.name || user.email.split('@')[0]! } };
+            return { data: { ...user, email: user.email.toLowerCase(), name: plainName(user.name) || user.email.split('@')[0]!.slice(0, NAME_MAX) } };
           },
           // First sign-in of this address: the personal space rule (ADR 0012 §3).
           after: async (user) => {

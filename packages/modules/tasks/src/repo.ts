@@ -94,6 +94,9 @@ export async function membersOf(db: Db, projectId: string): Promise<string[]> {
   return (await db.select({ p: projectMember.personId }).from(projectMember).where(eq(projectMember.projectId, projectId))).map((r) => r.p).toSorted();
 }
 
+/** Deeper than any tree the hierarchy rules allow (domain/tree.ts): the recursive reads stop here even over a broken tree. */
+const TREE_READ_DEPTH = 16;
+
 /** Live ids of the subtree under `id` (not including it), parents before children. `deleted`: include trashed ones. */
 export async function descendantIds(db: Db, id: string, opts: { deleted?: boolean; deletedAt?: string } = {}): Promise<string[]> {
   const filter = opts.deletedAt !== undefined ? sql`and t.deleted_at = ${opts.deletedAt}` : opts.deleted ? sql`` : sql`and t.deleted_at is null`;
@@ -102,10 +105,10 @@ export async function descendantIds(db: Db, id: string, opts: { deleted?: boolea
     sql`with recursive d(id, depth) as (
           select t.id, 1 from mod_tasks.task t where t.parent_id = ${id} ${filter}
           union all
-          select t.id, d.depth + 1 from mod_tasks.task t join d on t.parent_id = d.id where true ${filter})
+          select t.id, d.depth + 1 from mod_tasks.task t join d on t.parent_id = d.id where d.depth < ${TREE_READ_DEPTH} ${filter})
         select id, depth from d order by depth`,
   );
-  return all.map((x) => x.id);
+  return [...new Set(all.map((x) => x.id))];
 }
 
 /**
@@ -118,9 +121,9 @@ export async function treeOrder(db: Db, ids: readonly string[]): Promise<string[
   if (!ids.length) return [];
   const depth = await rows<{ id: string; depth: number }>(
     db,
-    sql`with recursive up(id, anc) as (
-          select id, parent_id from mod_tasks.task where id = any(${uuids(ids)})
-          union all select up.id, t.parent_id from mod_tasks.task t join up on t.id = up.anc)
+    sql`with recursive up(id, anc, depth) as (
+          select id, parent_id, 1 from mod_tasks.task where id = any(${uuids(ids)})
+          union all select up.id, t.parent_id, up.depth + 1 from mod_tasks.task t join up on t.id = up.anc where up.depth < ${TREE_READ_DEPTH})
         select id, count(anc)::int as depth from up group by id`,
   );
   const d = new Map(depth.map((r) => [r.id, r.depth]));

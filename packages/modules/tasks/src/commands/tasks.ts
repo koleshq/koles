@@ -885,6 +885,12 @@ export const taskCommands = {
         cycleAt: pick('cycleAt', row.cycleAt),
         rolloverCount: pick('rolloverCount', row.rolloverCount),
       };
+      // the earlier parent may have moved under this task since: the undo keeps the rules of the tree like any other command
+      if (next.parentId && next.parentId !== row.parentId) {
+        const t = await tree(ctx, [row.id, next.parentId]);
+        const e = placementError(t.byId, t.children, { id: row.id, type: next.type }, next.parentId);
+        if (e) throw conflict(`${row.key} cannot go back under its earlier parent: ${e}`);
+      }
       // the aliases first: a key coming back from the alias table must leave it before the task takes it
       if (i.aliases !== undefined) await setAliases(ctx, row.id, i.aliases.filter((a) => a !== next.key));
       else await ctx.db.delete(taskKeyAlias).where(and(eq(taskKeyAlias.taskId, row.id), eq(taskKeyAlias.key, next.key)));

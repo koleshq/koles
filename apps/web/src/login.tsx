@@ -1,6 +1,7 @@
 /**
  * Sign-in (ADR 0012 §2): email → 6-digit code; Google only when the server says it is configured.
- * The letter's secondary link opens this screen as `/login#email=…&code=…` and signs in at once.
+ * The letter's secondary link opens this screen as `/login#email=…&code=…` with the code filled in; the person confirms the
+ * account with a button. A link never signs in by itself: anyone can send one with a code to their own account.
  * `/login?add=1` adds another account to the device (≤ 5) without signing the others out (ADR 0012 §6).
  * The code step is shared with the 7-day re-check of team spaces (`CodeStep`).
  */
@@ -42,7 +43,7 @@ function fromHash() {
   return { email: h.get('email') ?? '', code: (h.get('code') ?? '').replace(/\D/g, '').slice(0, 6) };
 }
 
-/** The code field: auto-submits on the 6th digit, resend with a timer. Sends the first code itself when `autoSend`. */
+/** The code field: auto-submits on the 6th digit typed (a code from a link waits for the button), resend with a timer. Sends the first code itself when `autoSend`. */
 export function CodeStep({ email, initialCode = '', autoSend = false, onSignedIn, onBack, inviteOnly = false, title = 'Check your email', note }: {
   email: string;
   initialCode?: string;
@@ -55,6 +56,7 @@ export function CodeStep({ email, initialCode = '', autoSend = false, onSignedIn
   note?: ReactNode;
 }) {
   const [code, setCode] = useState(initialCode);
+  const [linked, setLinked] = useState(!!initialCode);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [wait, setWait] = useState(autoSend ? RESEND_S : initialCode ? 0 : RESEND_S);
@@ -83,6 +85,7 @@ export function CodeStep({ email, initialCode = '', autoSend = false, onSignedIn
       const h = fromHash();
       if (!h.code) return;
       history.replaceState(null, '', location.pathname + location.search);
+      setLinked(true);
       setCode(h.code);
     };
     window.addEventListener('hashchange', onHash);
@@ -108,7 +111,7 @@ export function CodeStep({ email, initialCode = '', autoSend = false, onSignedIn
     }
   };
   useEffect(() => {
-    if (code.length === 6 && !busy) void verify(code);
+    if (code.length === 6 && !busy && !linked) void verify(code);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [code]);
 
@@ -130,11 +133,19 @@ export function CodeStep({ email, initialCode = '', autoSend = false, onSignedIn
         maxLength={6}
         value={code}
         disabled={busy}
-        onChange={(e) => setCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
+        onChange={(e) => {
+          setLinked(false);
+          setCode(e.target.value.replace(/\D/g, '').slice(0, 6));
+        }}
         placeholder="••••••"
         aria-label="6-digit code"
         className={`${inputCls} text-center font-mono text-2xl tracking-[0.5em]`}
       />
+      {linked && code.length === 6 && (
+        <button className={`${primaryCls} mt-3 break-words`} disabled={busy} onClick={() => void verify(code)} data-testid="login-confirm">
+          {busy ? 'Signing in…' : `Sign in as ${email.trim().toLowerCase()}`}
+        </button>
+      )}
       {error && (
         <p className="mt-2 text-sm text-red-600" data-testid="login-error">
           {error}

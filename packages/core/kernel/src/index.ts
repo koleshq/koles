@@ -77,7 +77,7 @@ export { createAuth, authEnv, signInLetter, CLIENT_IP_HEADER, CODE_LIMITS, CODE_
 export { DevMailer, SmtpMailer, smtpFromEnv, escapeHtml, type Mail, type Mailer, type SentMail, type SmtpConfig } from './mailer.ts';
 export { serverConfig, isDev, isLoopbackUrl, internalSecretOf, authSecretOf, ConfigError, DEFAULT_MODULES, type ServerConfig } from './config.ts';
 export { mayRegister, hasPeople, type Registration, type RegistrationMode } from './registration.ts';
-export { RateLimit } from './rate-limit.ts';
+export { RateLimit, AI_RATE, INVITE_RATE, aiRateFromEnv, inviteRateFromEnv, type AiRate, type InviteRate } from './rate-limit.ts';
 export {
   CORE_COMMANDS,
   canonicalTimeZone,

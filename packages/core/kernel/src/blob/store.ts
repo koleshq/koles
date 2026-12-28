@@ -48,6 +48,11 @@ export interface BlobStore {
   delete(key: string): Promise<void>;
   /** Moves an uploaded temporary object to its final key (the upload's commit step). Missing `from` → `not_found`. */
   commit(from: string, to: string): Promise<void>;
+  /**
+   * Removes unfinished uploads (`tmp/…`) last written before `before`; returns how many. Absent where the storage does it by
+   * itself: on S3 it is a lifecycle rule for the prefix `tmp/`.
+   */
+  sweepTemp?(before: Date): Promise<number>;
 }
 
 export class BlobError extends Error {

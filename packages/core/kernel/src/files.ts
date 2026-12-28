@@ -7,7 +7,8 @@
  *             entity + audit in one transaction, blob moved to its final key. Any refusal deletes the blob.
  *   download  GET /v1/files/:id — only with the parent's read rights (the audience predicate of bootstrap and search);
  *             another tenant's file and a file whose parent the caller cannot read both answer 404.
- *   delete    `core.file.delete` (soft, deleted_at) / `core.file.restore` within 30 days. Bytes stay until the S1 purge.
+ *   delete    `core.file.delete` (soft, deleted_at) / `core.file.restore` within 30 days. The core job
+ *             `file.purge` then removes the bytes and the row. Until then deleted files may take up to one more quota.
  *
  * Rights: a file is read with its parent's audience (the kernel copies it onto the file entity and re-journals the file
  * whenever the parent's audience or deletion changes), and changed with the parent's edit right — the action of the
@@ -21,13 +22,14 @@ import { type EntityChange, type EntityTypeDef, type Role } from './manifest.ts'
 import type { CoreCommandContext, CoreCommandDef } from './spaces.ts';
 import { BlobError, type BlobBody } from './blob/index.ts';
 import { holdsAction } from './fields.ts';
+import { SYSTEM_ACTOR_ID } from './system.ts';
 
 export const FILE_TYPE = 'core.file';
 export const MiB = 1024 * 1024;
 export const GiB = 1024 * MiB;
 /** ADR 0016 §1 defaults; an installation overrides them (KOLES_FILE_MAX_BYTES, KOLES_FILE_QUOTA_BYTES). */
 export const FILE_DEFAULTS = { maxBytes: 100 * MiB, quotaBytes: 1 * GiB } as const;
-/** A deleted file can be restored this long; afterwards it is gone for the client (the bytes go with the S1 purge). */
+/** A deleted file can be restored this long; afterwards it is gone for the client (the bytes go with `file.purge`). */
 export const RESTORE_DAYS = 30;
 
 export interface FileLimits {
@@ -199,6 +201,21 @@ async function lockQuota(tx: Tx, tenantId: string) {
   await tx.query(`select pg_advisory_xact_lock(hashtext('core.file.quota'), hashtext($1))`, [tenantId]);
 }
 
+/** Bytes of deleted files still kept for a restore. They are outside the quota, but not without end: at most one more quota. */
+async function keptBytes(tx: Tx): Promise<number> {
+  return Number((await tx.query(`select coalesce(sum(size), 0) as kept from core.file where deleted_at is not null`)).rows[0].kept);
+}
+
+/** Uploading and deleting in a circle must not fill the disk: live and deleted files together stay within two quotas. */
+async function checkSpace(tx: Tx, limits: FileLimits, size: number) {
+  const used = await usedBytes(tx);
+  checkQuota(limits, used, size);
+  const kept = await keptBytes(tx);
+  if (used + kept + size > 2 * limits.quotaBytes) {
+    throw new KolesError('quota_exceeded', `deleted files are kept for ${RESTORE_DAYS} days and take ${kept} bytes: no room for ${size} more until they expire`, { usedBytes: used, keptBytes: kept, quotaBytes: limits.quotaBytes, size });
+  }
+}
+
 function checkQuota(limits: FileLimits, used: number, size: number) {
   if (used + size > limits.quotaBytes) {
     throw new KolesError('quota_exceeded', `not enough space: ${used} of ${limits.quotaBytes} bytes used, the file needs ${size}`, { usedBytes: used, quotaBytes: limits.quotaBytes, size });
@@ -273,7 +290,7 @@ export const FILE_COMMANDS: Record<string, CoreCommandDef> = {
       const parent = await editableParent(ctx, i.parentId);
       if (i.size > k.fileLimits.maxBytes) tooLarge(k.fileLimits);
       await lockQuota(tx, ctx.tenantId);
-      checkQuota(k.fileLimits, await usedBytes(tx), i.size);
+      await checkSpace(tx, k.fileLimits, i.size);
       const storageKey = storageKeyOf(ctx.tenantId, i.id);
       const row = (
         await tx.query(
@@ -418,7 +435,7 @@ export async function uploadFile(k: Kernel, tenantId: string, actorId: string, r
     const role = await k.roleOf(tx, actorId);
     const ctx: CoreCommandContext = { tx, kernel: k, tenantId, actorId, source: req.source, role, after: () => {} };
     await editableParent(ctx, parentId.data);
-    if (req.length !== null) checkQuota(limits, await usedBytes(tx), req.length);
+    if (req.length !== null) await checkSpace(tx, limits, req.length);
   });
 
   const id = randomUUID();
@@ -447,6 +464,41 @@ export async function uploadFile(k: Kernel, tenantId: string, actorId: string, r
     await blobs.delete(tempKey).catch(() => {});
     await blobs.delete(storageKeyOf(tenantId, id)).catch(() => {});
     throw e;
+  }
+}
+
+/* ------------------------------------------------------------------ the job `file.purge` */
+
+const PURGE_BATCH = 200;
+/** An upload still in `tmp/` after this long was cut off by a crash: a live one is written to all the time. */
+const STALE_UPLOAD_MS = 24 * 3_600_000;
+const expiredBefore = (now: Date) => new Date(now.getTime() - RESTORE_DAYS * 86_400_000).toISOString();
+
+export async function sweepUploads(k: Kernel, now = new Date()): Promise<void> {
+  await k.blobs?.sweepTemp?.(new Date(now.getTime() - STALE_UPLOAD_MS)).catch((e: unknown) => console.error('[job] core.file.purge: tmp', e));
+}
+
+export async function spacesWithExpiredFiles(k: Kernel, now = new Date()): Promise<string[]> {
+  if (!k.blobs) return [];
+  return k.db.systemTx(async (tx) => (await tx.query(`select distinct tenant_id from core.file where deleted_at < $1`, [expiredBefore(now)])).rows.map((r) => r.tenant_id as string));
+}
+
+/** Removes the files of one space whose restore window has passed: the bytes first, so a failure leaves the row for the next run. */
+export async function purgeFiles(k: Kernel, tenantId: string, now = new Date()): Promise<{ purged: number }> {
+  const blobs = k.blobs;
+  if (!blobs) return { purged: 0 };
+  const inSpace = <T>(fn: (tx: Tx) => Promise<T>) =>
+    k.db.tx(tenantId, SYSTEM_ACTOR_ID, async (tx) => {
+      await as(tx, CORE_ROLE);
+      return fn(tx);
+    });
+  let purged = 0;
+  for (;;) {
+    const rows = (await inSpace((tx) => tx.query(`select id, storage_key from core.file where deleted_at < $1 order by deleted_at limit $2`, [expiredBefore(now), PURGE_BATCH]))).rows as Array<{ id: string; storage_key: string }>;
+    for (const f of rows) await blobs.delete(f.storage_key);
+    if (rows.length) await inSpace((tx) => tx.query(`delete from core.file where id = any($1::uuid[]) and deleted_at is not null`, [rows.map((f) => f.id)]));
+    purged += rows.length;
+    if (rows.length < PURGE_BATCH) return { purged };
   }
 }
 

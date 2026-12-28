@@ -123,11 +123,12 @@ interface Upload {
 /** A refusal in words a person can act on. */
 function explain(e: unknown, name: string, usage: FileUsage | null): string {
   const code = e instanceof ApiError ? e.code : 'network';
-  const details = (e instanceof ApiError ? e.details : undefined) as Partial<FileUsage> | undefined;
+  const details = (e instanceof ApiError ? e.details : undefined) as (Partial<FileUsage> & { size?: number; keptBytes?: number }) | undefined;
   if (code === 'file_too_large') return `“${name}” is too large: one file can be up to ${formatBytes(details?.maxBytes ?? usage?.maxBytes ?? 0)}.`;
   if (code === 'quota_exceeded') {
     const used = details?.usedBytes ?? usage?.usedBytes ?? 0;
     const quota = details?.quotaBytes ?? usage?.quotaBytes ?? 0;
+    if (used + (details?.size ?? 0) <= quota && details?.keptBytes) return `Not enough space for “${name}”: files deleted in the last 30 days still take ${formatBytes(details.keptBytes)}. Try again when they expire.`;
     return `Not enough space for “${name}”: this space uses ${formatBytes(used)} of ${formatBytes(quota)}. Delete some files first.`;
   }
   if (code === 'forbidden') return `You can’t add files here.`;

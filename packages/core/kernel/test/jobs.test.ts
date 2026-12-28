@@ -125,9 +125,10 @@ describe('a tick runs in every space where the module is enabled, as the system 
     try {
       const names = await bus.jobSchedules();
       // The module's job, and the core's own (ADR 0018 §2: the purge of deleted messages' text; §3: the inbox wake; §4 / M4:
-      // the sweep of recordings whose transcription was lost; §5 / K6: the re-journal after a field class change) — the stale one is gone.
+      // the sweep of recordings whose transcription was lost; §5 / K6: the re-journal after a field class change; the purge of deleted files) — the stale one is gone.
       expect(names.toSorted((a, b) => a.name.localeCompare(b.name))).toEqual([
         { name: 'job.core.field.reclass', cron: '* * * * *', timezone: 'UTC' },
+        { name: 'job.core.file.purge', cron: '37 * * * *', timezone: 'UTC' },
         { name: 'job.core.file.transcribe', cron: '* * * * *', timezone: 'UTC' },
         { name: 'job.core.inbox.wake', cron: '* * * * *', timezone: 'UTC' },
         { name: 'job.core.message-purge', cron: '*/5 * * * *', timezone: 'UTC' },

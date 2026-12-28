@@ -38,6 +38,7 @@ import { randomUUID } from 'node:crypto';
 import type { EventEmitter } from 'node:events';
 import type { Server } from 'node:http';
 import { Hono, type Context } from 'hono';
+import { bodyLimit } from 'hono/body-limit';
 import { createNodeWebSocket } from '@hono/node-ws';
 import { serve, type HttpBindings } from '@hono/node-server';
 import { serveStatic } from '@hono/node-server/serve-static';
@@ -59,6 +60,8 @@ import { BlobError } from './blob/index.ts';
 import { actionsOf, type Role, type Source } from './manifest.ts';
 import { declaredGroups, fieldReads, groupActions, readRestricted, sessionIdOf, typeDef } from './fields.ts';
 import { guardUpgrades } from './upgrade.ts';
+import { isLoopbackUrl } from './config.ts';
+import { AI_RATE, RateLimit, type AiRate } from './rate-limit.ts';
 import { z } from 'zod';
 
 export interface Account {
@@ -81,7 +84,7 @@ export const SPACE_HEADER = 'x-koles-space';
 /** Optional: which of the device's signed-in accounts a tab works as (ADR 0012 §6 — a tab lives in one space). */
 export const ACCOUNT_HEADER = 'x-koles-account';
 
-const STATUS: Record<KolesError['code'], 400 | 401 | 403 | 404 | 409 | 410 | 413 | 502> = {
+const STATUS: Record<KolesError['code'], 400 | 401 | 403 | 404 | 409 | 410 | 413 | 429 | 502> = {
   bad_input: 400,
   unauthenticated: 401,
   reauth_required: 401,
@@ -97,6 +100,8 @@ const STATUS: Record<KolesError['code'], 400 | 401 | 403 | 404 | 409 | 410 | 413
   invite_invalid: 410,
   file_too_large: 413,
   quota_exceeded: 413,
+  body_too_large: 413,
+  rate_limited: 429,
   mail_failed: 502,
 };
 
@@ -109,12 +114,33 @@ export interface HttpOptions {
   ai?: AiProvider | null;
   /** Context budget and plan size (ADR 0016 §4); default 8 000 tokens, 20 candidates, 20 steps. */
   aiLimits?: AiLimits;
+  /** How often AI may be asked; default `AI_RATE`, in development no limit. Null: no limit. */
+  aiRate?: AiRate | null;
   /** Sign-in; created from the kernel and env on first use when not given. */
   auth?: Auth;
   /** Behind a reverse proxy: the client's address is the last one in X-Forwarded-For (KOLES_TRUST_PROXY=1). */
   trustProxy?: boolean;
   /** The clock (ms) for the 7-day re-check of team spaces; tests move it. */
   now?: () => number;
+}
+
+const MiB = 1024 * 1024;
+/** The largest request body, read into memory whole. A file upload is streamed and has limits of its own. */
+export const BODY_MAX_BYTES = { auth: 64 * 1024, api: 4 * MiB, internal: 16 * MiB } as const;
+/** The largest message a client may send over the WebSocket: it only says hello and ping. */
+export const WS_MAX_BYTES = 1 * MiB;
+/** Open sockets of one account — tabs and devices. */
+export const WS_PER_ACCOUNT = 50;
+const IDEMPOTENCY_KEY_MAX = 200;
+
+/**
+ * A client's idempotency key in the space's log. The person's own prefix keeps it apart from other people's keys and from
+ * the ones the server makes for jobs, events and batches.
+ */
+function clientKey(accountId: string, key: string | undefined): string | undefined {
+  if (!key) return undefined;
+  if (key.length > IDEMPOTENCY_KEY_MAX) throw new KolesError('bad_input', `an idempotency key is at most ${IDEMPOTENCY_KEY_MAX} characters`);
+  return `c:${accountId}:${key}`;
 }
 
 const Focus = z.array(z.uuid()).max(20).optional();
@@ -144,6 +170,25 @@ function parseBody<T extends z.ZodType>(schema: T, body: unknown): z.infer<T> {
   return r.data;
 }
 
+/** Refuses a request whose body is larger, before it is read. */
+const limitBody = (maxSize: number) =>
+  bodyLimit({
+    maxSize,
+    onError: () => {
+      throw new KolesError('body_too_large', `a request body is at most ${maxSize} bytes`);
+    },
+  });
+
+/** What a client says over the WebSocket, or null when it is not a message of ours. */
+function parseMessage(raw: string): { type?: unknown; cursor?: number; epoch?: string } | null {
+  try {
+    const v: unknown = JSON.parse(raw);
+    return v && typeof v === 'object' ? v : null;
+  } catch {
+    return null;
+  }
+}
+
 const toAccount = (d: DeviceSession): Account => ({ id: d.accountId, email: d.email, emailVerified: d.emailVerified });
 
 export function createHttp(k: Kernel, hub: RealtimeHub | null, opts: HttpOptions = {}) {
@@ -153,6 +198,7 @@ export function createHttp(k: Kernel, hub: RealtimeHub | null, opts: HttpOptions
   const { injectWebSocket, upgradeWebSocket, wss } = createNodeWebSocket({ app });
   // An open socket that breaks the protocol or drops: `ws` closes it, but an `error` without a listener would end the process.
   wss.on('connection', (ws: EventEmitter) => ws.on('error', () => {}));
+  wss.options.maxPayload = WS_MAX_BYTES;
   const provider = opts.ai === undefined ? pickProvider() : opts.ai;
   const needAi = (): AiProvider => {
     if (!provider) throw new KolesError('ai_disabled', 'AI is off on this server: its administrator can turn it on with an API key');
@@ -167,6 +213,7 @@ export function createHttp(k: Kernel, hub: RealtimeHub | null, opts: HttpOptions
   const auth = () => opts.auth ?? (ownAuth ??= createAuth({ kernel: k, mailer: k.mailer, publicUrl: k.publicUrl, ...authEnv(!!opts.dev) }));
 
   app.onError((err, c) => {
+    if (err instanceof KolesError && err.code === 'rate_limited') c.header('retry-after', String((err.details as { retryAfter?: number } | undefined)?.retryAfter ?? 60));
     if (err instanceof KolesError) return c.json({ error: { code: err.code, message: err.message, details: err.details } }, STATUS[err.code]);
     // Metadata without bytes (storage lost the object) reads as a missing file, not as a server fault.
     if (err instanceof BlobError && err.code === 'not_found') return c.json({ error: { code: 'not_found', message: 'file not found' } }, 404);
@@ -175,6 +222,44 @@ export function createHttp(k: Kernel, hub: RealtimeHub | null, opts: HttpOptions
   });
 
   const now = opts.now ?? Date.now;
+
+  /* ------------------------------------------------------------ in front of every request */
+
+  /** A browser says which page a request comes from; only the app's own pages may change anything. Other clients send no Origin. */
+  const foreign = (origin: string | undefined) => !!origin && origin !== k.publicUrl && !(opts.dev && URL.canParse(origin) && isLoopbackUrl(origin));
+  const checkOrigin = (c: Context) => {
+    if (foreign(c.req.header('origin'))) throw new KolesError('forbidden', 'this request comes from another site');
+  };
+  const https = k.publicUrl.startsWith('https://');
+  /** The app's page: its own scripts only, never inside a frame. The API and files answer with their own rules. */
+  const PAGE_CSP = [
+    "default-src 'self'",
+    "script-src 'self'",
+    "style-src 'self' 'unsafe-inline'",
+    "img-src 'self' data: blob:",
+    "media-src 'self' blob:",
+    `connect-src 'self' ${k.publicUrl.replace(/^http/, 'ws')}`,
+    "object-src 'none'",
+    "base-uri 'self'",
+    "form-action 'self'",
+    "frame-ancestors 'none'",
+  ].join('; ');
+  app.use('*', async (c, next) => {
+    if (!['GET', 'HEAD', 'OPTIONS'].includes(c.req.method)) checkOrigin(c);
+    await next();
+    c.header('x-content-type-options', 'nosniff');
+    c.header('referrer-policy', 'strict-origin-when-cross-origin');
+    if (https) c.header('strict-transport-security', 'max-age=31536000');
+    if (!/^\/(?:v1|api|internal)(?:\/|$)/.test(c.req.path)) {
+      c.header('x-frame-options', 'DENY');
+      c.header('content-security-policy', PAGE_CSP);
+    }
+  });
+
+  const apiBody = limitBody(BODY_MAX_BYTES.api);
+  app.use('/api/*', limitBody(BODY_MAX_BYTES.auth));
+  app.use('/v1/*', (c, next) => (c.req.path === '/v1/files' ? next() : apiBody(c, next)));
+  app.use('/internal/*', limitBody(BODY_MAX_BYTES.internal));
 
   /** The account a request acts as: the pinned one (`x-koles-account`, must be signed in on this device) or the device default. */
   async function signedIn(headers: Headers, pin = headers.get(ACCOUNT_HEADER)): Promise<DeviceSession> {
@@ -245,7 +330,12 @@ export function createHttp(k: Kernel, hub: RealtimeHub | null, opts: HttpOptions
   /* ------------------------------------------------------------ sign-in */
 
   /** The socket's peer; the header is read only when the operator says a proxy of theirs sets it. */
+  let warned = false;
   const clientIp = (c: Context): string | null => {
+    if (!opts.trustProxy && !opts.dev && !warned && c.req.header('x-forwarded-for')) {
+      warned = true;
+      console.warn('requests come through a proxy (X-Forwarded-For), but KOLES_TRUST_PROXY is not 1: the sign-in limit per client address counts everyone behind it as one');
+    }
     const forwarded = opts.trustProxy ? c.req.header('x-forwarded-for')?.split(',').at(-1)?.trim() : undefined;
     return forwarded || ((c.env as Partial<HttpBindings> | undefined)?.incoming?.socket.remoteAddress ?? null);
   };
@@ -421,7 +511,7 @@ export function createHttp(k: Kernel, hub: RealtimeHub | null, opts: HttpOptions
     const source = (c.req.header('x-koles-source') as Source | undefined) === 'ui' ? 'ui' : 'api';
     const name = c.req.param('name');
     if (k.coreCommand(name)?.scope === 'account' || ENDPOINT_ONLY.has(name)) throw new KolesError('unknown_command', `${name} has its own endpoint`);
-    const r = await k.execute({ tenantId: s.tenantId, actorId: s.accountId, source, command: c.req.param('name'), input: body.input ?? {}, key: c.req.header('idempotency-key') });
+    const r = await k.execute({ tenantId: s.tenantId, actorId: s.accountId, source, command: c.req.param('name'), input: body.input ?? {}, key: clientKey(s.accountId, c.req.header('idempotency-key')) });
     return c.json(r);
   });
 
@@ -525,7 +615,7 @@ export function createHttp(k: Kernel, hub: RealtimeHub | null, opts: HttpOptions
       length: len && /^\d+$/.test(len) ? Number(len) : null,
       body: c.req.raw.body,
       source: c.req.header('x-koles-source') === 'ui' ? 'ui' : 'api',
-      key: c.req.header('idempotency-key'),
+      key: clientKey(s.accountId, c.req.header('idempotency-key')),
       // a recording's length (M4): its transcript job — `core.file.transcribe`, queued by the commit — says it
       durationMs: durationOf(c.req.query('durationMs')),
     });
@@ -571,6 +661,18 @@ export function createHttp(k: Kernel, hub: RealtimeHub | null, opts: HttpOptions
 
   // AI v0 (ADR 0016 §4): the plan is a draft — nothing is written until the person applies it; apply is one transaction.
   app.use('/v1/ai/*', authed);
+  const aiRate = opts.aiRate === undefined ? (opts.dev ? null : AI_RATE) : opts.aiRate;
+  if (aiRate && provider) {
+    const person = new RateLimit(aiRate.perPerson, 60_000, now);
+    const space = new RateLimit(aiRate.perSpace, 3_600_000, now);
+    for (const what of ['plan', 'ask', 'catchup', 'suggest'])
+      app.use(`/v1/ai/${what}`, async (c, next) => {
+        const s = c.get('session');
+        const wait = person.take(s.accountId) || space.take(s.tenantId);
+        if (wait) throw new KolesError('rate_limited', `Too many AI requests. Try again in ${wait < 120 ? `${wait} s` : `${Math.ceil(wait / 60)} min`}.`, { retryAfter: wait });
+        await next();
+      });
+  }
   app.get('/v1/ai/tools', async (c) => {
     const s = c.get('session');
     const { tools } = await toolsFor(k, s.tenantId, s.accountId);
@@ -644,12 +746,18 @@ export function createHttp(k: Kernel, hub: RealtimeHub | null, opts: HttpOptions
   /* ------------------------------------------------------------ realtime */
 
   if (hub) {
+    const sockets = new Map<string, number>();
+    app.use('/v1/ws', async (c, next) => {
+      checkOrigin(c);
+      await next();
+    });
     app.get(
       '/v1/ws',
       upgradeWebSocket(async (c) => {
         let session: Session | null = null;
         let detach: (() => void) | null = null;
         let greeting = false;
+        let counted = false;
         try {
           const headers = new Headers(c.req.raw.headers);
           const pin = c.req.query('account');
@@ -660,13 +768,18 @@ export function createHttp(k: Kernel, hub: RealtimeHub | null, opts: HttpOptions
         }
         return {
           onOpen(_e, ws) {
-            if (!session) ws.close(4001, 'unauthorized');
+            if (!session) return ws.close(4001, 'unauthorized');
+            const open = sockets.get(session.accountId) ?? 0;
+            if (open >= WS_PER_ACCOUNT) return ws.close(1013, 'too many connections');
+            counted = true;
+            sockets.set(session.accountId, open + 1);
           },
           onMessage(e, ws) {
-            if (!session) return;
-            // @hono/node-ws delivers text frames as a utf-8 string; a binary frame fails JSON.parse as before.
+            if (!session || !counted) return;
+            // @hono/node-ws delivers text frames as a utf-8 string; a binary frame does not parse.
             // eslint-disable-next-line typescript/no-base-to-string
-            const msg = JSON.parse(String(e.data)) as { type: string; cursor?: number; epoch?: string };
+            const msg = parseMessage(String(e.data));
+            if (!msg) return ws.close(1003, 'bad message');
             const s = session;
             // A membership change (e.g. this person was removed) arrives as `resync`: re-check before anything else flows.
             const send = (d: string) => {
@@ -707,6 +820,10 @@ export function createHttp(k: Kernel, hub: RealtimeHub | null, opts: HttpOptions
           },
           onClose() {
             detach?.();
+            if (!session || !counted) return;
+            const left = sockets.get(session.accountId)! - 1;
+            if (left) sockets.set(session.accountId, left);
+            else sockets.delete(session.accountId);
           },
         };
       }),

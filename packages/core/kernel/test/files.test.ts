@@ -237,7 +237,7 @@ describe.skipIf(!withTasks)('delete and restore', () => {
     expect(await filesOf(M, task)).toEqual([]);
     expect((await download(alex, up.body.id)).res.status).toBe(404);
     expect(await used()).toBe(u0 - bytes.byteLength);
-    expect(stored()).toContain(path.join('t', DEV.acme, up.body.id)); // bytes kept for restore (physical purge: S1)
+    expect(stored()).toContain(path.join('t', DEV.acme, up.body.id)); // bytes kept for restore (until file.purge)
     expect((await c.json(maria, 'POST', '/v1/commands/core.file.delete', { input: { id: up.body.id } }, 'acme')).status).toBe(404);
 
     const res = await c.json(alex, 'POST', '/v1/commands/core.file.restore', { input: { id: up.body.id } }, 'acme');
@@ -257,6 +257,56 @@ describe.skipIf(!withTasks)('delete and restore', () => {
     const up = await upload(null, alex, 'acme', task, 'nb.txt', text('n'));
     expect((await c.json(bob, 'POST', '/v1/commands/core.file.delete', { input: { id: up.body.id } }, 'globex')).status).toBe(404);
     expect((await download(alex, up.body.id)).res.status).toBe(200);
+  });
+});
+
+const purge = () => sys.k.runCoreJob('file.purge', { tenantId: DEV.acme });
+const blobOf = (id: string) => path.join('t', DEV.acme, id);
+
+describe.skipIf(!withTasks)('file.purge', () => {
+  it('erases the bytes and the row of a file deleted over 30 days ago, and nothing else', async () => {
+    const task = await newTask(A, 'Purge');
+    const ids: string[] = [];
+    for (const n of ['live', 'recent', 'old']) ids.push((await upload(null, alex, 'acme', task, `${n}.txt`, text(n))).body.id);
+    await run(A, 'core.file.delete', { id: ids[1] });
+    await run(A, 'core.file.delete', { id: ids[2] });
+    await sys.admin.query(`update core.file set deleted_at = now() - interval '29 days' where id = $1`, [ids[1]]);
+    await sys.admin.query(`update core.file set deleted_at = now() - interval '31 days' where id = $1`, [ids[2]]);
+    expect((await purge()).failed).toEqual([]);
+    expect(ids.map((id) => stored().includes(blobOf(id)))).toEqual([true, true, false]);
+    const left = new Set((await sys.admin.query(`select id from core.file where id = any($1)`, [ids])).rows.map((r) => r.id as string));
+    expect(ids.map((id) => left.has(id))).toEqual([true, true, false]);
+    expect((await download(alex, ids[2]!)).res.status).toBe(404);
+    await run(A, 'core.file.restore', { id: ids[1] });
+    expect((await download(alex, ids[1]!)).res.status).toBe(200);
+  });
+
+  it('removes an upload a crash left in tmp/, but not one that may still be running', async () => {
+    const tmp = path.join(root, 'tmp');
+    fs.mkdirSync(tmp, { recursive: true });
+    const [stale, fresh] = [path.join(tmp, `${randomUUID()}.part-x`), path.join(tmp, randomUUID())];
+    for (const f of [stale, fresh]) fs.writeFileSync(f, 'half');
+    fs.utimesSync(stale, new Date(Date.now() - 25 * 3_600_000), new Date(Date.now() - 25 * 3_600_000));
+    await purge();
+    expect([fs.existsSync(stale), fs.existsSync(fresh)]).toEqual([false, true]);
+    fs.rmSync(fresh);
+  });
+
+  it('uploading and deleting in a circle stops at one more quota', async () => {
+    const task = await newTask(A, 'Circle');
+    const sum = (await sys.admin.query(`select coalesce(sum(size) filter (where deleted_at is null), 0)::int as live, coalesce(sum(size), 0)::int as total from core.file where tenant_id = $1`, [DEV.acme])).rows[0] as { live: number; total: number };
+    const quotaBytes = 2 * sum.total + 1000;
+    const small = new Kernel({ db: sys.db, modules: sys.k.localModules, internalSecret: 'test-secret', blobs, files: { quotaBytes } });
+    const half = new Uint8Array(Math.floor(quotaBytes / 2));
+    let done = 0;
+    let refused: string | undefined;
+    while (done < 10 && !refused) {
+      const r = await upload(small, alex, 'acme', task, 'circle.bin', half);
+      if (r.status === 201) await run(A, 'core.file.delete', { id: r.body.id });
+      else refused = r.body.error?.code;
+      done++;
+    }
+    expect(refused).toBe('quota_exceeded');
   });
 });
 

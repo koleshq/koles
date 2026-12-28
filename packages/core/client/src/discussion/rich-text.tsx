@@ -28,9 +28,18 @@ export interface ParseOptions {
   linkify?: (text: string) => ReturnType<typeof linkifyText>;
 }
 
+/** The sign-in screen takes an address and a code from its link: a message must not lead a reader into someone else's account. */
+function opensSignIn(path: string): boolean {
+  try {
+    return /^\/+login(?:\/|$)/i.test(decodeURIComponent(new URL(path, 'http://koles.invalid').pathname));
+  } catch {
+    return true; // not an address a browser reads the way we do
+  }
+}
+
 /** An address a link may point to, or null: http(s), mailto, or a path of this site (`/acme/m/tasks/…`). */
 export function safeHref(url: string): string | null {
-  if (/^\/(?![/\\])/.test(url)) return /[\s<>"]/.test(url) ? null : url;
+  if (/^\/(?![/\\])/.test(url)) return /[\s<>"]/.test(url) || opensSignIn(url) ? null : url;
   try {
     const u = new URL(url);
     return u.protocol === 'http:' || u.protocol === 'https:' || u.protocol === 'mailto:' ? u.href : null;

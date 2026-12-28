@@ -46,7 +46,7 @@ Open `KOLES_PUBLIC_URL` (http://localhost:8080 by default), sign in with `KOLES_
 To try it without a mail server, uncomment the three `mailpit` lines in `.env` and read the letters at http://localhost:8025.
 
 This builds the image on your machine. To skip the build, use the ready image of a release (amd64): set
-`KOLES_IMAGE=ghcr.io/koleshq/koles:latest` in `.env`, or a fixed version such as `:v0.1.1`, then:
+`KOLES_IMAGE=ghcr.io/koleshq/koles:latest` in `.env`, or a fixed version such as `:v0.1.2`, then:
 
 ```sh
 docker compose pull && docker compose up -d --no-build
@@ -70,7 +70,8 @@ Every setting is described in [`.env.example`](.env.example).
   Docker Compose), the first person to sign in gets the first account.
 - `open` — anyone who can receive a code.
 
-Codes are limited to 5 per address and 30 per client IP in 15 minutes. The counters live in the memory of the server process.
+Codes are limited to 5 per address and 30 per client IP in 15 minutes, invites to 50 per person and 100 per space in an hour, AI
+requests to 20 per person in a minute and 600 per space in an hour. The counters live in the memory of the server process.
 
 ### AI: bring your own key
 
