@@ -1,0 +1,117 @@
+{
+  "specVersion": "0.9",
+  "host": {
+    "displayName": "Koles",
+    "identifier": "https://koles.app",
+    "documentationUrl": "https://github.com/koleshq/koles#readme",
+    "logoUrl": "https://koles.app/assets/koles-logo-512.png"
+  },
+  "entries": [
+    {
+      "identifier": "urn:air:koles.app:mcp:koles",
+      "type": "application/mcp-server-card+json",
+      "displayName": "Koles",
+      "description": "Self-hosted team chat and task tracker with a built-in MCP server. Agents read, create and change tasks and messages with the rights of the person who connected them, and no more.",
+      "version": "0.3.0",
+      "tags": ["mcp", "self-hosted", "open-source", "team-chat", "task-tracker", "project-management"],
+      "publisher": {
+        "identifier": "https://koles.app",
+        "displayName": "Koles"
+      },
+      "data": {
+        "$schema": "https://static.modelcontextprotocol.io/schemas/v1/server-card.schema.json",
+        "name": "io.github.koleshq/koles",
+        "title": "Koles",
+        "description": "Self-hosted team chat and task tracker: agents read and change both, within your own rights.",
+        "version": "0.3.0",
+        "websiteUrl": "https://koles.app",
+        "repository": {
+          "url": "https://github.com/koleshq/koles",
+          "source": "github",
+          "id": "1511880640"
+        },
+        "icons": [
+          { "src": "https://koles.app/assets/koles-logo-512.png", "mimeType": "image/png", "sizes": ["512x512"] }
+        ],
+        "remotes": [
+          {
+            "type": "streamable-http",
+            "url": "https://{host}/mcp",
+            "variables": {
+              "host": {
+                "description": "Host of your own Koles server. There is no shared public endpoint",
+                "isRequired": true,
+                "placeholder": "koles.example.com"
+              }
+            },
+            "headers": [
+              {
+                "name": "Authorization",
+                "description": "Only for a personal token (Bearer koles_pat_...). Leave it out to sign in with OAuth",
+                "isSecret": true
+              }
+            ]
+          }
+        ]
+      },
+      "extensions": {
+        "https://ai-catalog.org/extensions/policy-urls": {
+          "privacyPolicyUrl": "https://koles.app/privacy.html",
+          "termsOfServiceUrl": "https://koles.app/terms.html"
+        },
+        "https://ai-catalog.org/extensions/metadata": {
+          "tagline": "Team chat, tasks and AI agents on your own server",
+          "license": "AGPL-3.0-only",
+          "homepage": "https://koles.app",
+          "repository": "https://github.com/koleshq/koles",
+          "releaseUrl": "https://github.com/koleshq/koles/releases/tag/v0.3.0",
+          "supportUrl": "https://koles.app/support.html",
+          "dockerImage": "ghcr.io/koleshq/koles:v0.3.0",
+          "deployment": "self-hosted",
+          "transport": {
+            "type": "streamable-http",
+            "endpoint": "/mcp"
+          },
+          "authentication": [
+            {
+              "type": "oauth2.1",
+              "pkce": "S256",
+              "dynamicClientRegistration": true,
+              "clientIdMetadataDocuments": true
+            },
+            {
+              "type": "bearer",
+              "description": "Personal API token (koles_pat_...)"
+            }
+          ],
+          "capabilities": {
+            "tools": {
+              "max": 11,
+              "operations": 109,
+              "names": [
+                "koles_context",
+                "koles_discover",
+                "koles_query",
+                "koles_digest",
+                "koles_task",
+                "koles_board",
+                "koles_thread",
+                "koles_execute",
+                "koles_batch",
+                "koles_delete",
+                "koles_admin"
+              ]
+            },
+            "prompts": ["daily_brief", "triage_inbox", "thread_to_tasks"],
+            "widgets": [
+              "ui://koles/board.html",
+              "ui://koles/task.html",
+              "ui://koles/thread.html",
+              "ui://koles/digest.html"
+            ]
+          }
+        }
+      }
+    }
+  ]
+}

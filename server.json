@@ -1,0 +1,105 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.koleshq/koles",
+  "title": "Koles",
+  "description": "Self-hosted team chat and task tracker: agents read and change both, within your own rights.",
+  "version": "0.3.0",
+  "websiteUrl": "https://koles.app",
+  "repository": {
+    "url": "https://github.com/koleshq/koles",
+    "source": "github",
+    "id": "1511880640"
+  },
+  "icons": [
+    { "src": "https://koles.app/assets/koles-logo-512.png", "mimeType": "image/png", "sizes": ["512x512"] },
+    { "src": "https://koles.app/assets/icon.svg", "mimeType": "image/svg+xml", "sizes": ["any"] }
+  ],
+  "packages": [
+    {
+      "registryType": "oci",
+      "identifier": "ghcr.io/koleshq/koles:v0.3.0",
+      "runtimeHint": "docker",
+      "runtimeArguments": [
+        {
+          "type": "named",
+          "name": "-p",
+          "value": "127.0.0.1:8080:8080",
+          "description": "Publish the server on port 8080 of this machine"
+        },
+        {
+          "type": "named",
+          "name": "-v",
+          "value": "koles_files:/data",
+          "description": "Keep uploaded files in a Docker volume"
+        }
+      ],
+      "environmentVariables": [
+        {
+          "name": "KOLES_PUBLIC_URL",
+          "description": "The address people open: an origin without a path. Anything but localhost needs https for OAuth",
+          "isRequired": true,
+          "default": "http://localhost:8080",
+          "placeholder": "https://koles.example.com"
+        },
+        {
+          "name": "KOLES_AUTH_SECRET",
+          "description": "Signs the sessions, at least 32 characters: openssl rand -hex 32",
+          "isRequired": true,
+          "isSecret": true
+        },
+        {
+          "name": "DATABASE_URL",
+          "description": "Administrator's address of a Postgres 17 database that the container can reach. Koles creates its own roles and tables there",
+          "isRequired": true,
+          "isSecret": true,
+          "placeholder": "postgres://koles:password@db.example.com:5432/koles"
+        },
+        {
+          "name": "KOLES_ADMIN_EMAIL",
+          "description": "The first administrator: this address may register without an invite and creates the first space",
+          "isRequired": true,
+          "placeholder": "you@example.com"
+        },
+        {
+          "name": "KOLES_SMTP_HOST",
+          "description": "Mail server. Sign-in codes and invites go by email, so the server does not start without it",
+          "isRequired": true,
+          "placeholder": "smtp.example.com"
+        },
+        {
+          "name": "KOLES_SMTP_FROM",
+          "description": "The sender of the letters",
+          "isRequired": true,
+          "placeholder": "Koles <koles@example.com>"
+        },
+        {
+          "name": "KOLES_SMTP_PORT",
+          "description": "Port of the mail server: 587 with STARTTLS by default, 465 for TLS from the first byte",
+          "format": "number",
+          "default": "587"
+        },
+        {
+          "name": "KOLES_SMTP_USER",
+          "description": "Login of the mail server. Set it together with KOLES_SMTP_PASS or leave both out"
+        },
+        {
+          "name": "KOLES_SMTP_PASS",
+          "description": "Password of the mail server",
+          "isSecret": true
+        }
+      ],
+      "transport": {
+        "type": "streamable-http",
+        "url": "http://localhost:8080/mcp",
+        "headers": [
+          {
+            "name": "Authorization",
+            "description": "Only for a personal token from the profile menu, API tokens and MCP. Leave it out to sign in with OAuth",
+            "isSecret": true,
+            "placeholder": "Bearer koles_pat_..."
+          }
+        ]
+      }
+    }
+  ]
+}
