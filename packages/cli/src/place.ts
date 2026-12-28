@@ -45,8 +45,9 @@ export async function composePlace(dir: string, run: Run): Promise<Place> {
     database: 'koles',
     filesInBucket: env.KOLES_BLOB?.trim() === 's3',
     version: env.KOLES_VERSION ?? env.KOLES_IMAGE?.split(':').at(-1) ?? null,
-    // inside the container of the database: its own client programs, its own socket, no password
-    pg: (program, args, more) => ({ ...compose(dir, 'exec', '-T', 'db', program, '-U', 'koles', ...args), ...more }),
+    // inside the container of the database: its own client programs, its own socket, no password. The login goes last: --version is read
+    // only as the first argument
+    pg: (program, args, more) => ({ ...compose(dir, 'exec', '-T', 'db', program, ...args, '-U', 'koles'), ...more }),
     // a container of its own, so it works while the app is stopped; the entry point of the image gives it the right user
     files: (line, more) => ({ ...compose(dir, 'run', '--rm', '--no-deps', '-T', app, 'sh', '-c', `FILES=/data/files; ${line}`), ...more }),
     stop: compose(dir, 'stop', app),

@@ -318,11 +318,12 @@ describe('backup and restore', () => {
     fs.writeFileSync(path.join(dir, '.env'), 'KOLES_VERSION=v0.4.0\n');
     const c = world();
     await code(['backup', '--dir', dir, '--to', dir], c.w);
+    expect(c.commands()).toContain(`docker compose --project-directory ${dir} exec -T db pg_dump --version -U koles`); // elsewhere pg_dump refuses it
     const from = path.join(dir, fs.readdirSync(dir).find((f) => f.startsWith('koles-'))!);
     const r = world();
     expect(await code(['restore', from, '--dir', dir, '--yes'], r.w)).toBe(0);
-    const order = r.commands().map((x) => /pg_restore -U koles --exit|stop koles|rename to|mv "\$FILES"|up -d/.exec(x)?.[0]).filter(Boolean);
-    expect(order).toEqual(['pg_restore -U koles --exit', 'stop koles', 'rename to', 'mv "$FILES"', 'up -d']);
+    const order = r.commands().map((x) => /pg_restore --exit|stop koles|rename to|mv "\$FILES"|up -d/.exec(x)?.[0]).filter(Boolean);
+    expect(order).toEqual(['pg_restore --exit', 'stop koles', 'rename to', 'mv "$FILES"', 'up -d']);
   });
 
   it('roles can be made on a server that has them; others stay out', () => {
