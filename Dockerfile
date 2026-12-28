@@ -8,7 +8,7 @@
 FROM --platform=$BUILDPLATFORM node:24-bookworm-slim AS base
 ENV PNPM_HOME=/pnpm COREPACK_HOME=/corepack COREPACK_ENABLE_DOWNLOAD_PROMPT=0 CI=1
 WORKDIR /app
-COPY package.json pnpm-workspace.yaml pnpm-lock.yaml ./
+COPY package.json pnpm-workspace.yaml pnpm-lock.yaml .pnpmfile.cjs ./
 RUN corepack enable && corepack install && pnpm fetch
 COPY . .
 
@@ -18,8 +18,8 @@ RUN pnpm install --frozen-lockfile --offline --filter "@koles/web..." && pnpm --
 FROM base AS server
 # `pnpm fetch` above has unpacked the tools of the build too; the image takes what the server needs and nothing else
 RUN rm -rf node_modules && pnpm install --frozen-lockfile --offline --prod --filter "@koles/server..." --filter "@koles/cli..."
-# a dependency with a compiled part would be of the building machine: then this stage needs the target's platform
-RUN found="$(find node_modules packages apps/server \( -name '*.node' -o -name '*.so' \) -print -quit)"; [ -z "$found" ] || { echo "compiled for one processor: $found"; exit 1; }
+# machine code (an ELF file) would be of the building machine: then this stage needs the target's platform
+RUN found="$(LC_ALL=C grep -rlaP '^\x7fELF' node_modules packages apps/server || true)"; [ -z "$found" ] || { echo "compiled for one processor:"; echo "$found"; exit 1; }
 
 FROM node:24-bookworm-slim
 LABEL io.modelcontextprotocol.server.name="io.github.koleshq/koles"
