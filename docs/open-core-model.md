@@ -20,12 +20,13 @@ AGPL-3.0, Docker Compose, one app and one Postgres.
 - **Full task tracker**: projects, cycles, list, board, calendar and timeline, recurring tasks, saved views
 - **Spaces and permissions**: personal and team spaces, roles, guests, invites, private channels and projects
 - **Search** across chat and tasks, one inbox, **realtime** updates
-- **PWA**: an installable web app
-- **Sign-in**: codes by email through your own SMTP server, optional Google OAuth
+- **PWA**: an installable web app with web push notifications
+- **Sign-in**: codes by email through your own SMTP server, optional Google OAuth; the first administrator can start without a mail server
 - **MCP server**: built in and free, see below
 - **BYOK AI**: optional, with your own provider key; everything else works without it
 - **No telemetry**: by default the server talks only to its own Postgres and your SMTP server. AI, S3 storage, Google sign-in and
-  modules hosted by another process (`KOLES_REMOTE`) add connections only when you set them up.
+  modules hosted by another process (`KOLES_REMOTE`) add connections only when you set them up. When a person turns on notifications, their text
+  goes, encrypted, through the push service of that person's browser; `KOLES_PUSH=0` switches this off.
 
 Support is community-driven and as is, without an SLA.
 

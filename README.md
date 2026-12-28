@@ -13,7 +13,7 @@ A message can become a task, and both live under the same spaces and permissions
 
 - **Chat** — channels, direct messages, threads, mentions, reactions, files
 - **Tasks** — projects, cycles, list, board, calendar and timeline views, recurring tasks, quick add
-- **Shared** — spaces with roles and guests, search, one inbox, live updates, an installable web app (PWA)
+- **Shared** — spaces with roles and guests, search, one inbox, live updates, an installable web app (PWA) with notifications
 - **AI is optional** — bring your own key, or never see it
 - **MCP server** — let Claude, ChatGPT, Cursor or another agent work with your tasks and chat, with your rights and no more
 - **No artificial limits** — unlimited users and unlimited message history in the free self-hosted version
@@ -30,12 +30,12 @@ A message can become a task, and both live under the same spaces and permissions
 
 ![Gantt timeline with dependencies, today's line and a launch milestone](docs/screenshots/timeline.png)
 
-Koles is early software (0.x). Not there yet: push notifications, voice and video calls, native mobile apps. SSO is planned for
+Koles is early software (0.x). Not there yet: voice and video calls, native mobile apps. SSO is planned for
 Self-Hosted Pro, see [Open core](#open-core).
 
 ## Run it
 
-You need Docker with Compose and a mail server: people sign in with a code sent by email.
+You need Docker with Compose.
 
 ```sh
 git clone https://github.com/koleshq/koles.git && cd koles
@@ -43,11 +43,18 @@ cp .env.example .env   # fill in the "required" part
 docker compose up -d
 ```
 
-Open `KOLES_PUBLIC_URL` (http://localhost:8080 by default), sign in with `KOLES_ADMIN_EMAIL` and create the first space.
-To try it without a mail server, uncomment the three `mailpit` lines in `.env` and read the letters at http://localhost:8025.
+**Without a mail server** Koles prints a one-time link for the first administrator. It works for an hour; a restart prints a new one:
 
-This builds the image on your machine. To skip the build, use the ready image of a release (amd64): set
-`KOLES_IMAGE=ghcr.io/koleshq/koles:latest` in `.env`, or a fixed version such as `:v0.1.2`, then:
+```sh
+docker compose logs app
+```
+
+That is enough to use Koles alone. To invite people or sign in on another device you need one: sign-in codes go by email. Set
+`KOLES_SMTP_*` in `.env`, run `docker compose up -d`, and sign in at `KOLES_PUBLIC_URL` with `KOLES_ADMIN_EMAIL`. To see how that works on your
+machine, uncomment the `mailpit` lines in `.env` and read the letters at http://localhost:8025.
+
+This builds the image on your machine. To skip the build, use the ready image of a release (amd64 and arm64
+from v0.4.0): set `KOLES_IMAGE=ghcr.io/koleshq/koles:v0.4.0` in `.env`, then:
 
 ```sh
 docker compose pull && docker compose up -d --no-build
@@ -60,7 +67,30 @@ Back up two volumes: `koles_db` (Postgres) and `koles_files` (uploads), and keep
 Update: `git pull && docker compose up -d --build`, or `git pull && docker compose pull && docker compose up -d --no-build` with the
 ready image; migrations run at start.
 
-Every setting is described in [`.env.example`](.env.example).
+Every setting is described in [`.env.example`](.env.example). For Coolify, Dokploy, Umbrel, CasaOS, Portainer, Railway, Render and Fly.io there
+are templates in [`deploy/`](deploy/README.md).
+
+### kolesctl
+
+A small command line for a server of your own. It needs Node ≥ 22.18 and a checkout of this repository (`pnpm install`):
+
+```sh
+pnpm kolesctl install --url https://koles.example.com   # a folder ./koles with new secrets, started, and the setup link
+pnpm kolesctl doctor  --dir koles                       # what is wrong, and how to fix it
+pnpm kolesctl backup  --dir koles                       # the database and the files, with checksums, in ./backups
+pnpm kolesctl restore backups/koles-… --dir koles --dry-run
+pnpm kolesctl upgrade --dir koles --version vX.Y.Z      # a backup, then that release
+```
+
+The check is also in the image: `docker compose exec app kolesctl doctor`. `restore` keeps the data it replaces under another name.
+`backup` and `restore` work with this repository's Compose file too (`--dir .`); a server without Docker gives them `DATABASE_URL`.
+A backup does not contain `.env`: keep that apart.
+
+### Notifications
+
+In the profile menu (on a phone: **You**) a person turns on notifications for that browser: mentions and everything else that lands in their
+inbox. The text is encrypted for that browser and goes through its vendor's push service. They need HTTPS (or localhost); an iPhone gives them
+to an installed app only. `KOLES_PUSH=0` switches them off for the server.
 
 ### Who may register
 

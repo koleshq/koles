@@ -29,6 +29,7 @@ Test only on a server that is yours.
 ## If you run Koles
 
 - Put it behind HTTPS and keep Postgres off the public network.
+- Without a mail server the log of a new server shows the setup link of its first administrator: until it is used, whoever reads the log can use it.
 - Keep `.env` private; it holds the session secret and the database password.
 - Leave `KOLES_REGISTRATION_MODE=invite_only` unless you want open registration.
 - Set `KOLES_TRUST_PROXY=1` only behind your own reverse proxy.
