@@ -72,3 +72,7 @@ jobs:
           timeout 60 bash -c 'until docker exec "$PG" pg_isready -h 127.0.0.1 -U postgres; do sleep 1; done'
       - run: pnpm install --frozen-lockfile
       - run: pnpm test
+      # Community must work the same when a Pro license is over (ADR 0025)
+      - run: pnpm exec vitest run packages tests/contract
+        env:
+          KOLES_TEST_LICENSE: readonly

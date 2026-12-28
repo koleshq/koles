@@ -59,10 +59,15 @@ Planned features:
 How it is planned to work:
 
 - **License key.** A signed key that your server checks locally, without a call to us. A server without internet access can use it.
+- **An expired key does not lock your data.** After a grace period, data made with paid features stays readable and can be exported; it can
+  no longer be changed.
+- **Asking about a renewal is opt-in.** With `KOLES_LICENSE_REFRESH=1` a server sends its key, and nothing else, to `license.koles.app` once
+  a day. It is off by default, and no answer from there can shorten a license.
 - **Payment through Polar**, the merchant of record. The price is not announced yet.
 - **Community does not depend on the key.** Chat, tasks, files, search, the MCP server and sign-in by email code work without one.
 
-There is no license check in v0.2.0. If the code that verifies a key is added to this repository, Community will still not require a key.
+The code that verifies a key is in this repository, so anyone can read what it does: [ADR 0025](decisions/0025-license-and-pro-builds.md) (in
+Russian). No Community feature asks it anything, and Community does not require a key. The paid features themselves are not here.
 
 ## Managed hosting
 
