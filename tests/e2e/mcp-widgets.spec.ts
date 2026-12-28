@@ -128,7 +128,7 @@ test('a card, a board, the digest and a thread: read, change, in both themes and
       await expect(frame.getByRole('textbox')).toHaveValue('Draft the partner page by Thursday');
       await frame.getByRole('combobox', { name: 'Project' }).selectOption({ label: 'Widgets' });
       await frame.getByRole('button', { name: 'Create task' }).click();
-      await expect(frame.locator('.pill').filter({ hasText: 'WGT-6' })).toBeVisible();
+      await expect(frame.locator('.linked').filter({ hasText: 'WGT-6' })).toBeVisible();
     }
     expect(outside).toEqual([]);
   }

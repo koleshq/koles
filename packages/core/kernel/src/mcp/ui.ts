@@ -36,6 +36,7 @@ function assemble(name: Widget): { html: string; uri: string } {
 <style>${style}</style>
 </head>
 <body>
+<svg class="sprite" aria-hidden="true"></svg>
 <main aria-live="polite"><p class="empty">Loading…</p></main>
 <script>${script}</script>
 </body>

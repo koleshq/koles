@@ -30,24 +30,40 @@ function render(d) {
         redraw();
       }
     });
-    return el('div', { class: 'make' }, el('label', { class: 'field' }, el('h2', {}, 'Task'), title), el('label', { class: 'field' }, el('h2', {}, 'Project'), where), create);
+    return el('div', { class: 'make' }, el('label', {}, el('h2', {}, 'Task'), title), el('label', {}, el('h2', {}, 'Project'), where), create);
   };
 
-  const message = (m, n) => {
-    const from = d.tasks.filter((t) => t.from === m.id);
-    return el(
+  const linked = (t) => openLink(t.url, [statusIcon(d, t.category), el('span', { class: 'key' }, t.key ?? 'Task'), el('span', { class: 'grow cut', title: t.title }, t.title), el('span', { class: 'pill' }, titleOf(d, t.category)), icon('out')], 'linked');
+  const message = (m) =>
+    el(
       'li',
-      { class: `msg${n ? ' reply' : ''}${m.id === d.asked && n ? ' asked' : ''}` },
-      el('div', { class: 'by' }, el('strong', {}, m.author), el('span', { class: 'small muted num' }, m.at ? host.date(m.at, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '')),
-      el('div', { class: 'text' }, m.body),
-      from.length > 0 && el('div', { class: 'chips' }, from.map((t) => el('span', { class: `pill ${t.over ? 'green' : 'accent'}` }, openLink(t.url, `${t.key ?? 'Task'}  ${titleOf(d, t.category)}`)))),
-      offered && (making === m.id ? form(m) : el('div', { class: 'actions' }, el('button', { type: 'button', onclick: () => ((making = m.id), redraw(), document.querySelector('.make input')?.focus()) }, 'Turn into a task'))),
+      { class: `msg${m.id === d.asked ? ' asked' : ''}` },
+      avatar(m.author, 'big'),
+      el(
+        'div',
+        {},
+        el(
+          'div',
+          { class: 'by' },
+          el('strong', { class: 'cut' }, m.author),
+          when(d, m.at),
+          offered && making !== m.id && el('button', { class: 'quiet make-it', type: 'button', onclick: () => ((making = m.id), redraw(), document.querySelector('.make input')?.focus()) }, icon('plus'), 'Turn into a task'),
+        ),
+        el('div', { class: 'text' }, m.body),
+        d.tasks.filter((t) => t.from === m.id).map(linked),
+        offered && making === m.id && form(m),
+      ),
     );
-  };
+  const replies = d.messages.length - 1;
   document.querySelector('main').replaceChildren(
     problem,
-    el('div', { class: 'head' }, el('h1', { class: 'grow wrap' }, d.title ?? 'Thread'), d.url ? openLink(d.url, 'Open in Koles', '') : ''),
-    el('ul', {}, d.messages.map(message)),
+    el(
+      'div',
+      { class: 'head' },
+      el('div', { class: 'name' }, placeIcon(d.title), el('h1', { class: 'cut', title: d.title ?? '' }, placeName(d.title ?? 'Thread')), el('span', { class: 'count' }, `${replies}${d.more ? '+' : ''} ${replies === 1 && !d.more ? 'reply' : 'replies'}`)),
+      d.url ? openApp(d.url) : '',
+    ),
+    el('ul', { class: 'thread' }, d.messages.map(message)),
     d.more ? el('p', { class: 'empty small' }, 'Older replies are in Koles.') : '',
   );
 }

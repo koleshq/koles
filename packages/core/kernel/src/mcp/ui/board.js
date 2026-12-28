@@ -18,40 +18,57 @@ function render(d) {
     else Object.assign(i, { category: from, over: isOver(d, from) });
     redraw();
   };
-  const card = (i) =>
-    el(
+  const card = (i) => {
+    const person = nameOf(d, i.assigneeId);
+    return el(
       'li',
       { class: 'card' },
-      el('div', {}, el('span', { class: 'key' }, i.key ?? ''), ' ', openLink(i.url, i.title)),
-      el('div', { class: 'meta' }, priority(i.priority), due(d, i), el('span', { class: 'small muted cut' }, nameOf(d, i.assigneeId))),
-      may(d, 'category') && pick(`Status of ${i.key ?? i.title}`, i.category, d.categories.map((c) => [c.id, c.title]), (v, c) => void move(i, v, c)),
+      el(
+        'div',
+        { class: 'line' },
+        may(d, 'category') && el('span', { class: 'tap', title: `${titleOf(d, i.category)}: change the status` }, statusIcon(d, i.category), options(`Status of ${i.key ?? i.title}`, i.category, d.categories.map((c) => [c.id, c.title]), (v, c) => void move(i, v, c))),
+        el('span', { class: 'key cut' }, i.key ?? ''),
+        el('span', { class: 'end', title: person }, avatar(i.assigneeId && person), aloud(person)),
+      ),
+      openLink(i.url, el('span', { class: 'two', title: i.title }, i.title)),
+      el('div', { class: 'line' }, priority(i.priority), due(d, i)),
     );
-  const choose = (name, label, options) =>
-    pick(label, filter[name], [['', label], ...options], (v) => {
+  };
+  const choose = (name, label, list) =>
+    pick(label, filter[name], [['', label], ...list], (v) => {
       filter[name] = v;
       redraw();
-    });
+    }, null, filter[name] && 'on');
+  const total = `${d.items.length}${d.more ? '+' : ''}`;
+
+  const board = el(
+    'div',
+    { class: 'board', tabindex: '0', role: 'region', 'aria-label': 'Tasks by status' },
+    columns.map((c) => {
+      const of = shown.filter((i) => i.category === c.id);
+      return el('div', { class: 'col' }, el('h2', {}, statusIcon(d, c.id), el('span', { class: 'cut' }, c.title), el('span', { class: 'count end' }, String(of.length))), of.length ? el('ul', {}, of.map(card)) : el('p', { class: 'small muted' }, 'Nothing here'));
+    }),
+  );
+  // the right edge fades while there is more behind it
+  const edge = () => board.classList.toggle('more', board.scrollWidth - board.clientWidth - board.scrollLeft > 4);
+  board.addEventListener('scroll', edge, { passive: true });
+  new ResizeObserver(edge).observe(board);
 
   document.querySelector('main').replaceChildren(
     problem,
-    el('div', { class: 'head' }, el('h1', { class: 'grow wrap' }, d.title), el('span', { class: 'small muted num' }, `${shown.length} of ${d.items.length}${d.more ? '+' : ''} tasks`)),
     el(
       'div',
-      { class: 'filters' },
-      choose('category', 'Any status', d.categories.map((c) => [c.id, c.title])),
-      choose('priority', 'Any priority', [...d.priorities.map((p) => [p, word(p)]), ['none', 'No priority']]),
-      choose('assignee', 'Anyone', [...people.map((p) => [p, p === d.me ? `${nameOf(d, p)} (you)` : nameOf(d, p)]), ['none', 'Nobody']]),
+      { class: 'head' },
+      el('div', { class: 'name' }, el('h1', { class: 'wrap' }, d.title), el('span', { class: 'count' }, shown.length === d.items.length ? total : `${shown.length} of ${total}`, aloud(' tasks'))),
+      el(
+        'div',
+        { class: 'filters' },
+        choose('category', 'Any status', d.categories.map((c) => [c.id, c.title])),
+        choose('priority', 'Any priority', [...d.priorities.map((p) => [p, word(p)]), ['none', 'No priority']]),
+        choose('assignee', 'Anyone', [...people.map((p) => [p, p === d.me ? `${nameOf(d, p)} (you)` : nameOf(d, p)]), ['none', 'Unassigned']]),
+      ),
     ),
-    shown.length
-      ? el(
-          'div',
-          { class: 'board', tabindex: '0', role: 'region', 'aria-label': 'Tasks by status' },
-          columns.map((c) => {
-            const of = shown.filter((i) => i.category === c.id);
-            return el('div', { class: 'col' }, el('h2', {}, el('span', {}, c.title), el('span', { class: 'num' }, String(of.length))), of.length ? el('ul', {}, of.map(card)) : el('p', { class: 'small muted' }, 'Nothing here'));
-          }),
-        )
-      : el('p', { class: 'empty' }, d.items.length ? 'No task matches these filters.' : 'There are no tasks here yet.'),
+    shown.length ? board : el('p', { class: 'empty' }, d.items.length ? 'No task matches these filters.' : 'There are no tasks here yet.'),
   );
 }
 void host.start(render);
