@@ -16,6 +16,7 @@ FROM base AS server
 RUN pnpm install --frozen-lockfile --offline --prod --filter "@koles/server..."
 
 FROM node:24-bookworm-slim
+LABEL io.modelcontextprotocol.server.name="io.github.koleshq/koles"
 ENV NODE_ENV=production PORT=8080 KOLES_SERVE_WEB=1 KOLES_FILES_DIR=/data/files
 WORKDIR /app
 COPY --from=server /app/package.json ./
