@@ -5,6 +5,8 @@ import { defineConfig } from '@playwright/test';
 const stack = Number(process.env.KOLES_E2E_STACK ?? 0);
 const api = `http://localhost:${4020 + stack}`;
 const web = `http://localhost:${5220 + stack}`;
+// Vite refuses a second dev server of one project; stacks are several on purpose.
+const bypassLock = stack ? ' --bypass-lock' : '';
 
 export default defineConfig({
   outputDir: stack ? `test-results/stack-${stack}` : 'test-results',
@@ -23,6 +25,6 @@ export default defineConfig({
   },
   webServer: [
     { command: `KOLES_E2E_STACK=${stack} bash scripts/e2e-server.sh`, url: `${api}/v1/health`, reuseExistingServer: false, timeout: 60_000 },
-    { command: `KOLES_API=${api} PORT=${5220 + stack} pnpm --filter @koles/web dev`, url: web, reuseExistingServer: false, timeout: 60_000 },
+    { command: `KOLES_API=${api} PORT=${5220 + stack} pnpm --filter @koles/web dev${bypassLock}`, url: web, reuseExistingServer: false, timeout: 60_000 },
   ],
 });

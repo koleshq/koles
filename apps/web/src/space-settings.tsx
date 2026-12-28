@@ -327,7 +327,7 @@ function Domains({ manager }: { manager: boolean }) {
         </p>
       )}
       <p className="mt-3 text-[11.5px] text-muted">
-        ✓ Only a domain you have a verified address on; never a public one like gmail.com. Verifying a domain with DNS (managed accounts, SSO) comes later.
+        ✓ Only a domain you have a verified address on; never a public one like gmail.com.
       </p>
     </Section>
   );

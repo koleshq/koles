@@ -35,6 +35,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { randomUUID } from 'node:crypto';
+import type { EventEmitter } from 'node:events';
+import type { Server } from 'node:http';
 import { Hono, type Context } from 'hono';
 import { createNodeWebSocket } from '@hono/node-ws';
 import { serve, type HttpBindings } from '@hono/node-server';
@@ -56,6 +58,7 @@ import { downloadHeaders, ENDPOINT_ONLY, fileSpace, fileUsage, parseRange, reada
 import { BlobError } from './blob/index.ts';
 import { actionsOf, type Role, type Source } from './manifest.ts';
 import { declaredGroups, fieldReads, groupActions, readRestricted, sessionIdOf, typeDef } from './fields.ts';
+import { guardUpgrades } from './upgrade.ts';
 import { z } from 'zod';
 
 export interface Account {
@@ -147,7 +150,9 @@ export function createHttp(k: Kernel, hub: RealtimeHub | null, opts: HttpOptions
   const app = new Hono<{ Variables: { session: Session; account: Account } }>();
   // Closures returned by @hono/node-ws, not `this`-bound methods.
   // eslint-disable-next-line typescript/unbound-method
-  const { injectWebSocket, upgradeWebSocket } = createNodeWebSocket({ app });
+  const { injectWebSocket, upgradeWebSocket, wss } = createNodeWebSocket({ app });
+  // An open socket that breaks the protocol or drops: `ws` closes it, but an `error` without a listener would end the process.
+  wss.on('connection', (ws: EventEmitter) => ws.on('error', () => {}));
   const provider = opts.ai === undefined ? pickProvider() : opts.ai;
   const needAi = (): AiProvider => {
     if (!provider) throw new KolesError('ai_disabled', 'AI is off on this server: its administrator can turn it on with an API key');
@@ -666,11 +671,19 @@ export function createHttp(k: Kernel, hub: RealtimeHub | null, opts: HttpOptions
             // A membership change (e.g. this person was removed) arrives as `resync`: re-check before anything else flows.
             const send = (d: string) => {
               if (d.includes('"resync"')) {
-                void stillMember(s).then((ok) => {
-                  if (ok) return ws.send(d);
-                  detach?.();
-                  return ws.close(4003, 'not_a_member');
-                });
+                void stillMember(s).then(
+                  (ok) => {
+                    if (ok) return ws.send(d);
+                    detach?.();
+                    return ws.close(4003, 'not_a_member');
+                  },
+                  (err: unknown) => {
+                    // Membership is unknown (the database is away): close, and the client comes back through the full check.
+                    console.error('[ws] membership', err);
+                    detach?.();
+                    ws.close(1011, 'internal');
+                  },
+                );
               } else ws.send(d);
             };
             // hello(cursor, epoch): a cache of another life of the data (new epoch, or a cursor ahead of the journal after a
@@ -766,7 +779,7 @@ export function createHttp(k: Kernel, hub: RealtimeHub | null, opts: HttpOptions
     auth,
     listen(port: number, hostname?: string) {
       const server = serve({ fetch: app.fetch, port, hostname });
-      injectWebSocket(server);
+      guardUpgrades(server as Server, injectWebSocket);
       return server;
     },
     /** Closes the sign-in pool this surface created (none when `auth` was passed in). */
