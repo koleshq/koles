@@ -1,0 +1,91 @@
+/**
+ * Where a Koles lives: a folder with a Compose file (`--dir`), or this machine itself — `DATABASE_URL` and a folder of
+ * files, as with a server run by Node. Backup and restore are written once over what differs: how a program reaches the
+ * database and the files.
+ */
+import fs from 'node:fs';
+import path from 'node:path';
+import { dbConfigFromEnv } from '@koles/core/db';
+import { readEnv, type Env } from './env.ts';
+import { Fail, type Cmd, type Run } from './run.ts';
+
+export interface Place {
+  kind: 'compose' | 'here';
+  /** For people: «Docker Compose in /opt/koles». */
+  title: string;
+  database: string;
+  /** The files are in a bucket (KOLES_BLOB=s3): not ours to copy. */
+  filesInBucket: boolean;
+  version: string | null;
+  /** A Postgres client program against the server; `database` — another one than Koles's. */
+  pg(program: 'pg_dump' | 'pg_dumpall' | 'pg_restore' | 'psql', args: string[], io?: Pick<Cmd, 'stdin' | 'stdout'>): Cmd;
+  /** A shell line where the files are; `$FILES` in it is their folder. */
+  files(line: string, io?: Pick<Cmd, 'stdin' | 'stdout'>): Cmd;
+  /** Before the data is replaced, and after. Null: the person does it. */
+  stop: Cmd | null;
+  start: Cmd | null;
+}
+
+export const compose = (dir: string, ...args: string[]): Cmd => ({ cmd: 'docker', args: ['compose', '--project-directory', dir, ...args] });
+
+/** The service of the app: `koles` in the files of kolesctl and `deploy/`, `app` in the repository's own Compose file. */
+export async function appService(dir: string, run: Run): Promise<string> {
+  const services = (await run(compose(dir, 'config', '--services'))).split('\n').map((s) => s.trim());
+  const app = ['koles', 'app'].find((s) => services.includes(s));
+  if (!app || !services.includes('db')) throw new Fail(`the Compose project in ${dir} has no services koles (or app) and db: it is not a Koles of kolesctl or of the repository`);
+  return app;
+}
+
+export async function composePlace(dir: string, run: Run): Promise<Place> {
+  const env = readEnv(path.join(dir, '.env'));
+  const app = await appService(dir, run);
+  return {
+    kind: 'compose',
+    title: `Docker Compose in ${dir}`,
+    database: 'koles',
+    filesInBucket: env.KOLES_BLOB?.trim() === 's3',
+    version: env.KOLES_VERSION ?? env.KOLES_IMAGE?.split(':').at(-1) ?? null,
+    // inside the container of the database: its own client programs, its own socket, no password
+    pg: (program, args, more) => ({ ...compose(dir, 'exec', '-T', 'db', program, '-U', 'koles', ...args), ...more }),
+    // a container of its own, so it works while the app is stopped; the entry point of the image gives it the right user
+    files: (line, more) => ({ ...compose(dir, 'run', '--rm', '--no-deps', '-T', app, 'sh', '-c', `FILES=/data/files; ${line}`), ...more }),
+    stop: compose(dir, 'stop', app),
+    start: compose(dir, 'up', '-d', '--no-build', app),
+  };
+}
+
+export function herePlace(env: Env): Place {
+  if (!env.DATABASE_URL && !env.KOLES_DB_ADMIN_URL && !env.KOLES_PG_HOST) throw new Fail('no database is named: set DATABASE_URL (or KOLES_PG_*), give --env-file, or --dir for an installation with Docker Compose', 2);
+  let url: URL;
+  try {
+    url = new URL(dbConfigFromEnv(undefined, env).adminUrl);
+  } catch (e) {
+    throw new Fail((e as Error).message, 2);
+  }
+  const database = decodeURIComponent(url.pathname.slice(1));
+  const ssl = url.searchParams.get('sslmode');
+  const login = { PGHOST: decodeURIComponent(url.hostname), PGPORT: url.port || '5432', PGUSER: decodeURIComponent(url.username), ...(url.password && { PGPASSWORD: decodeURIComponent(url.password) }), ...(ssl && { PGSSLMODE: ssl }) };
+  const files = path.resolve(env.KOLES_FILES_DIR?.trim() || '.local/files');
+  const program = (name: string) => (env.PG_BIN ? path.join(env.PG_BIN, name) : name);
+  return {
+    kind: 'here',
+    title: `${url.host}/${database}`,
+    database,
+    filesInBucket: env.KOLES_BLOB?.trim() === 's3',
+    version: env.KOLES_VERSION ?? null,
+    pg: (name, args, io) => ({ cmd: program(name), args, env: login, ...io }),
+    files: (line, io) => ({ cmd: 'sh', args: ['-c', line], env: { FILES: files }, ...io }),
+    stop: null,
+    start: null,
+  };
+}
+
+export async function placeOf(opts: { dir?: string; envFile?: string }, env: Env, run: Run): Promise<Place> {
+  if (opts.dir && opts.envFile) throw new Fail('--dir and --env-file do not go together: the folder has its own .env', 2);
+  if (opts.dir) {
+    const dir = path.resolve(opts.dir);
+    if (!fs.existsSync(dir)) throw new Fail(`${dir} does not exist`, 2);
+    return composePlace(dir, run);
+  }
+  return herePlace(opts.envFile ? { ...env, ...readEnv(opts.envFile) } : env);
+}
