@@ -1,0 +1,3383 @@
+{
+  "version": "8",
+  "dialect": "postgres",
+  "id": "c2bda3ed-c3a2-4043-8009-40012251c67f",
+  "prevIds": [
+    "c837c383-11c2-45cc-a064-2ccb02097cb9"
+  ],
+  "ddl": [
+    {
+      "isRlsEnabled": false,
+      "name": "activity",
+      "entityType": "tables",
+      "schema": "mod_tasks"
+    },
+    {
+      "isRlsEnabled": false,
+      "name": "baseline",
+      "entityType": "tables",
+      "schema": "mod_tasks"
+    },
+    {
+      "isRlsEnabled": false,
+      "name": "cadence",
+      "entityType": "tables",
+      "schema": "mod_tasks"
+    },
+    {
+      "isRlsEnabled": false,
+      "name": "cycle",
+      "entityType": "tables",
+      "schema": "mod_tasks"
+    },
+    {
+      "isRlsEnabled": false,
+      "name": "dependency",
+      "entityType": "tables",
+      "schema": "mod_tasks"
+    },
+    {
+      "isRlsEnabled": false,
+      "name": "digest_day",
+      "entityType": "tables",
+      "schema": "mod_tasks"
+    },
+    {
+      "isRlsEnabled": false,
+      "name": "label",
+      "entityType": "tables",
+      "schema": "mod_tasks"
+    },
+    {
+      "isRlsEnabled": false,
+      "name": "project",
+      "entityType": "tables",
+      "schema": "mod_tasks"
+    },
+    {
+      "isRlsEnabled": false,
+      "name": "project_member",
+      "entityType": "tables",
+      "schema": "mod_tasks"
+    },
+    {
+      "isRlsEnabled": false,
+      "name": "reminder",
+      "entityType": "tables",
+      "schema": "mod_tasks"
+    },
+    {
+      "isRlsEnabled": false,
+      "name": "status",
+      "entityType": "tables",
+      "schema": "mod_tasks"
+    },
+    {
+      "isRlsEnabled": false,
+      "name": "task",
+      "entityType": "tables",
+      "schema": "mod_tasks"
+    },
+    {
+      "isRlsEnabled": false,
+      "name": "task_key_alias",
+      "entityType": "tables",
+      "schema": "mod_tasks"
+    },
+    {
+      "isRlsEnabled": false,
+      "name": "task_label",
+      "entityType": "tables",
+      "schema": "mod_tasks"
+    },
+    {
+      "isRlsEnabled": false,
+      "name": "task_message",
+      "entityType": "tables",
+      "schema": "mod_tasks"
+    },
+    {
+      "isRlsEnabled": false,
+      "name": "task_view",
+      "entityType": "tables",
+      "schema": "mod_tasks"
+    },
+    {
+      "isRlsEnabled": false,
+      "name": "task_watcher",
+      "entityType": "tables",
+      "schema": "mod_tasks"
+    },
+    {
+      "isRlsEnabled": false,
+      "name": "template",
+      "entityType": "tables",
+      "schema": "mod_tasks"
+    },
+    {
+      "isRlsEnabled": false,
+      "name": "tenant_counter",
+      "entityType": "tables",
+      "schema": "mod_tasks"
+    },
+    {
+      "type": "uuid",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "id",
+      "entityType": "columns",
+      "schema": "mod_tasks",
+      "table": "activity"
+    },
+    {
+      "type": "uuid",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "tenant_id",
+      "entityType": "columns",
+      "schema": "mod_tasks",
+      "table": "activity"
+    },
+    {
+      "type": "uuid",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "task_id",
+      "entityType": "columns",
+      "schema": "mod_tasks",
+      "table": "activity"
+    },
+    {
+      "type": "timestamp with time zone",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": "now()",
+      "generated": null,
+      "identity": null,
+      "name": "at",
+      "entityType": "columns",
+      "schema": "mod_tasks",
+      "table": "activity"
+    },
+    {
+      "type": "uuid",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "actor_id",
+      "entityType": "columns",
+      "schema": "mod_tasks",
+      "table": "activity"
+    },
+    {
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": "'user'",
+      "generated": null,
+      "identity": null,
+      "name": "via",
+      "entityType": "columns",
+      "schema": "mod_tasks",
+      "table": "activity"
+    },
+    {
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "kind",
+      "entityType": "columns",
+      "schema": "mod_tasks",
+      "table": "activity"
+    },
+    {
+      "type": "jsonb",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": "'{}'",
+      "generated": null,
+      "identity": null,
+      "name": "payload",
+      "entityType": "columns",
+      "schema": "mod_tasks",
+      "table": "activity"
+    },
+    {
+      "type": "uuid",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "id",
+      "entityType": "columns",
+      "schema": "mod_tasks",
+      "table": "baseline"
+    },
+    {
+      "type": "uuid",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "tenant_id",
+      "entityType": "columns",
+      "schema": "mod_tasks",
+      "table": "baseline"
+    },
+    {
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "scope",
+      "entityType": "columns",
+      "schema": "mod_tasks",
+      "table": "baseline"
+    },
+    {
+      "type": "timestamp with time zone",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": "now()",
+      "generated": null,
+      "identity": null,
+      "name": "taken_at",
+      "entityType": "columns",
+      "schema": "mod_tasks",
+      "table": "baseline"
+    },
+    {
+      "type": "uuid",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "taken_by",
+      "entityType": "columns",
+      "schema": "mod_tasks",
+      "table": "baseline"
+    },
+    {
+      "type": "jsonb",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": "'{}'",
+      "generated": null,
+      "identity": null,
+      "name": "dates",
+      "entityType": "columns",
+      "schema": "mod_tasks",
+      "table": "baseline"
+    },
+    {
+      "type": "timestamp with time zone",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "deleted_at",
+      "entityType": "columns",
+      "schema": "mod_tasks",
+      "table": "baseline"
+    },
+    {
+      "type": "uuid",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "id",
+      "entityType": "columns",
+      "schema": "mod_tasks",
+      "table": "cadence"
+    },
+    {
+      "type": "uuid",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "tenant_id",
+      "entityType": "columns",
+      "schema": "mod_tasks",
+      "table": "cadence"
+    },
+    {
+      "type": "smallint",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": "2",
+      "generated": null,
+      "identity": null,
+      "name": "weeks",
+      "entityType": "columns",
+      "schema": "mod_tasks",
+      "table": "cadence"
+    },
+    {
+      "type": "smallint",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": "1",
+      "generated": null,
+      "identity": null,
+      "name": "start_day",
+      "entityType": "columns",
+      "schema": "mod_tasks",
+      "table": "cadence"
+    },
+    {
+      "type": "smallint",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": "0",
+      "generated": null,
+      "identity": null,
+      "name": "cooldown_weeks",
+      "entityType": "columns",
+      "schema": "mod_tasks",
+      "table": "cadence"
+    },
+    {
+      "type": "smallint",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": "2",
+      "generated": null,
+      "identity": null,
+      "name": "ahead",
+      "entityType": "columns",
+      "schema": "mod_tasks",
+      "table": "cadence"
+    },
+    {
+      "type": "timestamp with time zone",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": "now()",
+      "generated": null,
+      "identity": null,
+      "name": "created_at",
+      "entityType": "columns",
+      "schema": "mod_tasks",
+      "table": "cadence"
+    },
+    {
+      "type": "uuid",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "id",
+      "entityType": "columns",
+      "schema": "mod_tasks",
+      "table": "cycle"
+    },
+    {
+      "type": "uuid",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "tenant_id",
+      "entityType": "columns",
+      "schema": "mod_tasks",
+      "table": "cycle"
+    },
+    {
+      "type": "uuid",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "cadence_id",
+      "entityType": "columns",
+      "schema": "mod_tasks",
+      "table": "cycle"
+    },
+    {
+      "type": "integer",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "number",
+      "entityType": "columns",
+      "schema": "mod_tasks",
+      "table": "cycle"
+    },
+    {
+      "type": "date",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "start_on",
+      "entityType": "columns",
+      "schema": "mod_tasks",
+      "table": "cycle"
+    },
+    {
+      "type": "date",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "end_on",
+      "entityType": "columns",
+      "schema": "mod_tasks",
+      "table": "cycle"
+    },
+    {
+      "type": "timestamp with time zone",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "close_at",
+      "entityType": "columns",
+      "schema": "mod_tasks",
+      "table": "cycle"
+    },
+    {
+      "type": "text",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "name",
+      "entityType": "columns",
+      "schema": "mod_tasks",
+      "table": "cycle"
+    },
+    {
+      "type": "text",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "goal",
+      "entityType": "columns",
+      "schema": "mod_tasks",
+      "table": "cycle"
+    },
+    {
+      "type": "timestamp with time zone",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "closed_at",
+      "entityType": "columns",
+      "schema": "mod_tasks",
+      "table": "cycle"
+    },
+    {
+      "type": "jsonb",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "rolled_out",
+      "entityType": "columns",
+      "schema": "mod_tasks",
+      "table": "cycle"
+    },
+    {
+      "type": "jsonb",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "capacity",
+      "entityType": "columns",
+      "schema": "mod_tasks",
+      "table": "cycle"
+    },
+    {
+      "type": "jsonb",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "closed_stats",
+      "entityType": "columns",
+      "schema": "mod_tasks",
+      "table": "cycle"
+    },
+    {
+      "type": "uuid",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "tenant_id",
+      "entityType": "columns",
+      "schema": "mod_tasks",
+      "table": "dependency"
+    },
+    {
+      "type": "uuid",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "from_task",
+      "entityType": "columns",
+      "schema": "mod_tasks",
+      "table": "dependency"
+    },
+    {
+      "type": "uuid",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "to_task",
+      "entityType": "columns",
+      "schema": "mod_tasks",
+      "table": "dependency"
+    },
+    {
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "type",
+      "entityType": "columns",
+      "schema": "mod_tasks",
+      "table": "dependency"
+    },
+    {
+      "type": "uuid",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "tenant_id",
+      "entityType": "columns",
+      "schema": "mod_tasks",
+      "table": "digest_day"
+    },
+    {
+      "type": "uuid",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "person_id",
+      "entityType": "columns",
+      "schema": "mod_tasks",
+      "table": "digest_day"
+    },
+    {
+      "type": "date",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "day",
+      "entityType": "columns",
+      "schema": "mod_tasks",
+      "table": "digest_day"
+    },
+    {
+      "type": "uuid",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "id",
+      "entityType": "columns",
+      "schema": "mod_tasks",
+      "table": "label"
+    },
+    {
+      "type": "uuid",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "tenant_id",
+      "entityType": "columns",
+      "schema": "mod_tasks",
+      "table": "label"
+    },
+    {
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "name",
+      "entityType": "columns",
+      "schema": "mod_tasks",
+      "table": "label"
+    },
+    {
+      "type": "integer",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": "220",
+      "generated": null,
+      "identity": null,
+      "name": "color",
+      "entityType": "columns",
+      "schema": "mod_tasks",
+      "table": "label"
+    },
+    {
+      "type": "timestamp with time zone",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": "now()",
+      "generated": null,
+      "identity": null,
+      "name": "created_at",
+      "entityType": "columns",
+      "schema": "mod_tasks",
+      "table": "label"
+    },
+    {
+      "type": "timestamp with time zone",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "deleted_at",
+      "entityType": "columns",
+      "schema": "mod_tasks",
+      "table": "label"
+    },
+    {
+      "type": "uuid",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "id",
+      "entityType": "columns",
+      "schema": "mod_tasks",
+      "table": "project"
+    },
+    {
+      "type": "uuid",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "tenant_id",
+      "entityType": "columns",
+      "schema": "mod_tasks",
+      "table": "project"
+    },
+    {
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "key",
+      "entityType": "columns",
+      "schema": "mod_tasks",
+      "table": "project"
+    },
+    {
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "name",
+      "entityType": "columns",
+      "schema": "mod_tasks",
+      "table": "project"
+    },
+    {
+      "type": "integer",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": "220",
+      "generated": null,
+      "identity": null,
+      "name": "color",
+      "entityType": "columns",
+      "schema": "mod_tasks",
+      "table": "project"
+    },
+    {
+      "type": "boolean",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": "false",
+      "generated": null,
+      "identity": null,
+      "name": "is_private",
+      "entityType": "columns",
+      "schema": "mod_tasks",
+      "table": "project"
+    },
+    {
+      "type": "boolean",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": "false",
+      "generated": null,
+      "identity": null,
+      "name": "development",
+      "entityType": "columns",
+      "schema": "mod_tasks",
+      "table": "project"
+    },
+    {
+      "type": "uuid",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "cadence_id",
+      "entityType": "columns",
+      "schema": "mod_tasks",
+      "table": "project"
+    },
+    {
+      "type": "integer",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": "1",
+      "generated": null,
+      "identity": null,
+      "name": "next_number",
+      "entityType": "columns",
+      "schema": "mod_tasks",
+      "table": "project"
+    },
+    {
+      "type": "uuid",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "created_by",
+      "entityType": "columns",
+      "schema": "mod_tasks",
+      "table": "project"
+    },
+    {
+      "type": "timestamp with time zone",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": "now()",
+      "generated": null,
+      "identity": null,
+      "name": "created_at",
+      "entityType": "columns",
+      "schema": "mod_tasks",
+      "table": "project"
+    },
+    {
+      "type": "timestamp with time zone",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "archived_at",
+      "entityType": "columns",
+      "schema": "mod_tasks",
+      "table": "project"
+    },
+    {
+      "type": "timestamp with time zone",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "deleted_at",
+      "entityType": "columns",
+      "schema": "mod_tasks",
+      "table": "project"
+    },
+    {
+      "type": "uuid",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "tenant_id",
+      "entityType": "columns",
+      "schema": "mod_tasks",
+      "table": "project_member"
+    },
+    {
+      "type": "uuid",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "project_id",
+      "entityType": "columns",
+      "schema": "mod_tasks",
+      "table": "project_member"
+    },
+    {
+      "type": "uuid",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "person_id",
+      "entityType": "columns",
+      "schema": "mod_tasks",
+      "table": "project_member"
+    },
+    {
+      "type": "uuid",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "id",
+      "entityType": "columns",
+      "schema": "mod_tasks",
+      "table": "reminder"
+    },
+    {
+      "type": "uuid",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "tenant_id",
+      "entityType": "columns",
+      "schema": "mod_tasks",
+      "table": "reminder"
+    },
+    {
+      "type": "uuid",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "task_id",
+      "entityType": "columns",
+      "schema": "mod_tasks",
+      "table": "reminder"
+    },
+    {
+      "type": "uuid",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "person_id",
+      "entityType": "columns",
+      "schema": "mod_tasks",
+      "table": "reminder"
+    },
+    {
+      "type": "timestamp with time zone",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "remind_at",
+      "entityType": "columns",
+      "schema": "mod_tasks",
+      "table": "reminder"
+    },
+    {
+      "type": "timestamp with time zone",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "fired_at",
+      "entityType": "columns",
+      "schema": "mod_tasks",
+      "table": "reminder"
+    },
+    {
+      "type": "timestamp with time zone",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "deleted_at",
+      "entityType": "columns",
+      "schema": "mod_tasks",
+      "table": "reminder"
+    },
+    {
+      "type": "uuid",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "id",
+      "entityType": "columns",
+      "schema": "mod_tasks",
+      "table": "status"
+    },
+    {
+      "type": "uuid",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "tenant_id",
+      "entityType": "columns",
+      "schema": "mod_tasks",
+      "table": "status"
+    },
+    {
+      "type": "uuid",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "project_id",
+      "entityType": "columns",
+      "schema": "mod_tasks",
+      "table": "status"
+    },
+    {
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "name",
+      "entityType": "columns",
+      "schema": "mod_tasks",
+      "table": "status"
+    },
+    {
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "category",
+      "entityType": "columns",
+      "schema": "mod_tasks",
+      "table": "status"
+    },
+    {
+      "type": "integer",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": "0",
+      "generated": null,
+      "identity": null,
+      "name": "position",
+      "entityType": "columns",
+      "schema": "mod_tasks",
+      "table": "status"
+    },
+    {
+      "type": "integer",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "wip_limit",
+      "entityType": "columns",
+      "schema": "mod_tasks",
+      "table": "status"
+    },
+    {
+      "type": "timestamp with time zone",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "archived_at",
+      "entityType": "columns",
+      "schema": "mod_tasks",
+      "table": "status"
+    },
+    {
+      "type": "uuid",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "id",
+      "entityType": "columns",
+      "schema": "mod_tasks",
+      "table": "task"
+    },
+    {
+      "type": "uuid",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "tenant_id",
+      "entityType": "columns",
+      "schema": "mod_tasks",
+      "table": "task"
+    },
+    {
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "key",
+      "entityType": "columns",
+      "schema": "mod_tasks",
+      "table": "task"
+    },
+    {
+      "type": "uuid",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "project_id",
+      "entityType": "columns",
+      "schema": "mod_tasks",
+      "table": "task"
+    },
+    {
+      "type": "uuid",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "parent_id",
+      "entityType": "columns",
+      "schema": "mod_tasks",
+      "table": "task"
+    },
+    {
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "title",
+      "entityType": "columns",
+      "schema": "mod_tasks",
+      "table": "task"
+    },
+    {
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": "''",
+      "generated": null,
+      "identity": null,
+      "name": "description",
+      "entityType": "columns",
+      "schema": "mod_tasks",
+      "table": "task"
+    },
+    {
+      "type": "uuid",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "status_id",
+      "entityType": "columns",
+      "schema": "mod_tasks",
+      "table": "task"
+    },
+    {
+      "type": "text",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "priority",
+      "entityType": "columns",
+      "schema": "mod_tasks",
+      "table": "task"
+    },
+    {
+      "type": "uuid",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "assignee_id",
+      "entityType": "columns",
+      "schema": "mod_tasks",
+      "table": "task"
+    },
+    {
+      "type": "uuid",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "created_by",
+      "entityType": "columns",
+      "schema": "mod_tasks",
+      "table": "task"
+    },
+    {
+      "type": "date",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "start_on",
+      "entityType": "columns",
+      "schema": "mod_tasks",
+      "table": "task"
+    },
+    {
+      "type": "text",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "start_time",
+      "entityType": "columns",
+      "schema": "mod_tasks",
+      "table": "task"
+    },
+    {
+      "type": "date",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "due_on",
+      "entityType": "columns",
+      "schema": "mod_tasks",
+      "table": "task"
+    },
+    {
+      "type": "text",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "recurrence",
+      "entityType": "columns",
+      "schema": "mod_tasks",
+      "table": "task"
+    },
+    {
+      "type": "boolean",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": "false",
+      "generated": null,
+      "identity": null,
+      "name": "recur_from_completion",
+      "entityType": "columns",
+      "schema": "mod_tasks",
+      "table": "task"
+    },
+    {
+      "type": "uuid",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "repeat_of",
+      "entityType": "columns",
+      "schema": "mod_tasks",
+      "table": "task"
+    },
+    {
+      "type": "integer",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "occurrence",
+      "entityType": "columns",
+      "schema": "mod_tasks",
+      "table": "task"
+    },
+    {
+      "type": "boolean",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": "false",
+      "generated": null,
+      "identity": null,
+      "name": "milestone",
+      "entityType": "columns",
+      "schema": "mod_tasks",
+      "table": "task"
+    },
+    {
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "rank",
+      "entityType": "columns",
+      "schema": "mod_tasks",
+      "table": "task"
+    },
+    {
+      "type": "timestamp with time zone",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "completed_at",
+      "entityType": "columns",
+      "schema": "mod_tasks",
+      "table": "task"
+    },
+    {
+      "type": "timestamp with time zone",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "deleted_at",
+      "entityType": "columns",
+      "schema": "mod_tasks",
+      "table": "task"
+    },
+    {
+      "type": "timestamp with time zone",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": "now()",
+      "generated": null,
+      "identity": null,
+      "name": "created_at",
+      "entityType": "columns",
+      "schema": "mod_tasks",
+      "table": "task"
+    },
+    {
+      "type": "timestamp with time zone",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": "now()",
+      "generated": null,
+      "identity": null,
+      "name": "updated_at",
+      "entityType": "columns",
+      "schema": "mod_tasks",
+      "table": "task"
+    },
+    {
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": "'ui'",
+      "generated": null,
+      "identity": null,
+      "name": "source",
+      "entityType": "columns",
+      "schema": "mod_tasks",
+      "table": "task"
+    },
+    {
+      "type": "uuid",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "from_template",
+      "entityType": "columns",
+      "schema": "mod_tasks",
+      "table": "task"
+    },
+    {
+      "type": "uuid",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "source_message_id",
+      "entityType": "columns",
+      "schema": "mod_tasks",
+      "table": "task"
+    },
+    {
+      "type": "text",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "type",
+      "entityType": "columns",
+      "schema": "mod_tasks",
+      "table": "task"
+    },
+    {
+      "type": "smallint",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "estimate",
+      "entityType": "columns",
+      "schema": "mod_tasks",
+      "table": "task"
+    },
+    {
+      "type": "uuid",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "cycle_id",
+      "entityType": "columns",
+      "schema": "mod_tasks",
+      "table": "task"
+    },
+    {
+      "type": "date",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "cycle_at",
+      "entityType": "columns",
+      "schema": "mod_tasks",
+      "table": "task"
+    },
+    {
+      "type": "integer",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": "0",
+      "generated": null,
+      "identity": null,
+      "name": "rollover_count",
+      "entityType": "columns",
+      "schema": "mod_tasks",
+      "table": "task"
+    },
+    {
+      "type": "uuid",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "tenant_id",
+      "entityType": "columns",
+      "schema": "mod_tasks",
+      "table": "task_key_alias"
+    },
+    {
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "key",
+      "entityType": "columns",
+      "schema": "mod_tasks",
+      "table": "task_key_alias"
+    },
+    {
+      "type": "uuid",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "task_id",
+      "entityType": "columns",
+      "schema": "mod_tasks",
+      "table": "task_key_alias"
+    },
+    {
+      "type": "uuid",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "tenant_id",
+      "entityType": "columns",
+      "schema": "mod_tasks",
+      "table": "task_label"
+    },
+    {
+      "type": "uuid",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "task_id",
+      "entityType": "columns",
+      "schema": "mod_tasks",
+      "table": "task_label"
+    },
+    {
+      "type": "uuid",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "label_id",
+      "entityType": "columns",
+      "schema": "mod_tasks",
+      "table": "task_label"
+    },
+    {
+      "type": "uuid",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "tenant_id",
+      "entityType": "columns",
+      "schema": "mod_tasks",
+      "table": "task_message"
+    },
+    {
+      "type": "uuid",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "task_id",
+      "entityType": "columns",
+      "schema": "mod_tasks",
+      "table": "task_message"
+    },
+    {
+      "type": "uuid",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "message_id",
+      "entityType": "columns",
+      "schema": "mod_tasks",
+      "table": "task_message"
+    },
+    {
+      "type": "uuid",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "added_by",
+      "entityType": "columns",
+      "schema": "mod_tasks",
+      "table": "task_message"
+    },
+    {
+      "type": "timestamp with time zone",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": "now()",
+      "generated": null,
+      "identity": null,
+      "name": "added_at",
+      "entityType": "columns",
+      "schema": "mod_tasks",
+      "table": "task_message"
+    },
+    {
+      "type": "uuid",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "id",
+      "entityType": "columns",
+      "schema": "mod_tasks",
+      "table": "task_view"
+    },
+    {
+      "type": "uuid",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "tenant_id",
+      "entityType": "columns",
+      "schema": "mod_tasks",
+      "table": "task_view"
+    },
+    {
+      "type": "uuid",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "owner_id",
+      "entityType": "columns",
+      "schema": "mod_tasks",
+      "table": "task_view"
+    },
+    {
+      "type": "uuid",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "shared_project_id",
+      "entityType": "columns",
+      "schema": "mod_tasks",
+      "table": "task_view"
+    },
+    {
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "name",
+      "entityType": "columns",
+      "schema": "mod_tasks",
+      "table": "task_view"
+    },
+    {
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "scope",
+      "entityType": "columns",
+      "schema": "mod_tasks",
+      "table": "task_view"
+    },
+    {
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": "'list'",
+      "generated": null,
+      "identity": null,
+      "name": "layout",
+      "entityType": "columns",
+      "schema": "mod_tasks",
+      "table": "task_view"
+    },
+    {
+      "type": "jsonb",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": "'{}'",
+      "generated": null,
+      "identity": null,
+      "name": "query",
+      "entityType": "columns",
+      "schema": "mod_tasks",
+      "table": "task_view"
+    },
+    {
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": "'none'",
+      "generated": null,
+      "identity": null,
+      "name": "group_by",
+      "entityType": "columns",
+      "schema": "mod_tasks",
+      "table": "task_view"
+    },
+    {
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": "'manual'",
+      "generated": null,
+      "identity": null,
+      "name": "sort_by",
+      "entityType": "columns",
+      "schema": "mod_tasks",
+      "table": "task_view"
+    },
+    {
+      "type": "jsonb",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "board",
+      "entityType": "columns",
+      "schema": "mod_tasks",
+      "table": "task_view"
+    },
+    {
+      "type": "jsonb",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "cycle_board",
+      "entityType": "columns",
+      "schema": "mod_tasks",
+      "table": "task_view"
+    },
+    {
+      "type": "timestamp with time zone",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": "now()",
+      "generated": null,
+      "identity": null,
+      "name": "created_at",
+      "entityType": "columns",
+      "schema": "mod_tasks",
+      "table": "task_view"
+    },
+    {
+      "type": "timestamp with time zone",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "deleted_at",
+      "entityType": "columns",
+      "schema": "mod_tasks",
+      "table": "task_view"
+    },
+    {
+      "type": "uuid",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "tenant_id",
+      "entityType": "columns",
+      "schema": "mod_tasks",
+      "table": "task_watcher"
+    },
+    {
+      "type": "uuid",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "task_id",
+      "entityType": "columns",
+      "schema": "mod_tasks",
+      "table": "task_watcher"
+    },
+    {
+      "type": "uuid",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "person_id",
+      "entityType": "columns",
+      "schema": "mod_tasks",
+      "table": "task_watcher"
+    },
+    {
+      "type": "uuid",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "id",
+      "entityType": "columns",
+      "schema": "mod_tasks",
+      "table": "template"
+    },
+    {
+      "type": "uuid",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "tenant_id",
+      "entityType": "columns",
+      "schema": "mod_tasks",
+      "table": "template"
+    },
+    {
+      "type": "uuid",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "owner_id",
+      "entityType": "columns",
+      "schema": "mod_tasks",
+      "table": "template"
+    },
+    {
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "name",
+      "entityType": "columns",
+      "schema": "mod_tasks",
+      "table": "template"
+    },
+    {
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "title",
+      "entityType": "columns",
+      "schema": "mod_tasks",
+      "table": "template"
+    },
+    {
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": "''",
+      "generated": null,
+      "identity": null,
+      "name": "description",
+      "entityType": "columns",
+      "schema": "mod_tasks",
+      "table": "template"
+    },
+    {
+      "type": "text",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "priority",
+      "entityType": "columns",
+      "schema": "mod_tasks",
+      "table": "template"
+    },
+    {
+      "type": "uuid",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 1,
+      "default": "'{}'",
+      "generated": null,
+      "identity": null,
+      "name": "label_ids",
+      "entityType": "columns",
+      "schema": "mod_tasks",
+      "table": "template"
+    },
+    {
+      "type": "uuid",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "project_id",
+      "entityType": "columns",
+      "schema": "mod_tasks",
+      "table": "template"
+    },
+    {
+      "type": "jsonb",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": "'[]'",
+      "generated": null,
+      "identity": null,
+      "name": "subtasks",
+      "entityType": "columns",
+      "schema": "mod_tasks",
+      "table": "template"
+    },
+    {
+      "type": "timestamp with time zone",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": "now()",
+      "generated": null,
+      "identity": null,
+      "name": "created_at",
+      "entityType": "columns",
+      "schema": "mod_tasks",
+      "table": "template"
+    },
+    {
+      "type": "timestamp with time zone",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "deleted_at",
+      "entityType": "columns",
+      "schema": "mod_tasks",
+      "table": "template"
+    },
+    {
+      "type": "uuid",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "tenant_id",
+      "entityType": "columns",
+      "schema": "mod_tasks",
+      "table": "tenant_counter"
+    },
+    {
+      "type": "integer",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": "1",
+      "generated": null,
+      "identity": null,
+      "name": "next_number",
+      "entityType": "columns",
+      "schema": "mod_tasks",
+      "table": "tenant_counter"
+    },
+    {
+      "nameExplicit": true,
+      "columns": [
+        {
+          "value": "task_id",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        },
+        {
+          "value": "at",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "with": "",
+      "method": "btree",
+      "concurrently": false,
+      "name": "activity_task",
+      "entityType": "indexes",
+      "schema": "mod_tasks",
+      "table": "activity"
+    },
+    {
+      "nameExplicit": true,
+      "columns": [
+        {
+          "value": "tenant_id",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        },
+        {
+          "value": "scope",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        }
+      ],
+      "isUnique": true,
+      "where": "deleted_at is null",
+      "with": "",
+      "method": "btree",
+      "concurrently": false,
+      "name": "baseline_scope",
+      "entityType": "indexes",
+      "schema": "mod_tasks",
+      "table": "baseline"
+    },
+    {
+      "nameExplicit": true,
+      "columns": [
+        {
+          "value": "cadence_id",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        },
+        {
+          "value": "number",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        }
+      ],
+      "isUnique": true,
+      "where": null,
+      "with": "",
+      "method": "btree",
+      "concurrently": false,
+      "name": "cycle_cadence_number",
+      "entityType": "indexes",
+      "schema": "mod_tasks",
+      "table": "cycle"
+    },
+    {
+      "nameExplicit": true,
+      "columns": [
+        {
+          "value": "to_task",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "with": "",
+      "method": "btree",
+      "concurrently": false,
+      "name": "dependency_to",
+      "entityType": "indexes",
+      "schema": "mod_tasks",
+      "table": "dependency"
+    },
+    {
+      "nameExplicit": true,
+      "columns": [
+        {
+          "value": "tenant_id",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        },
+        {
+          "value": "lower(\"name\")",
+          "isExpression": true,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        }
+      ],
+      "isUnique": true,
+      "where": null,
+      "with": "",
+      "method": "btree",
+      "concurrently": false,
+      "name": "label_tenant_name",
+      "entityType": "indexes",
+      "schema": "mod_tasks",
+      "table": "label"
+    },
+    {
+      "nameExplicit": true,
+      "columns": [
+        {
+          "value": "tenant_id",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        },
+        {
+          "value": "key",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        }
+      ],
+      "isUnique": true,
+      "where": null,
+      "with": "",
+      "method": "btree",
+      "concurrently": false,
+      "name": "project_tenant_key",
+      "entityType": "indexes",
+      "schema": "mod_tasks",
+      "table": "project"
+    },
+    {
+      "nameExplicit": true,
+      "columns": [
+        {
+          "value": "remind_at",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        }
+      ],
+      "isUnique": false,
+      "where": "fired_at is null and deleted_at is null",
+      "with": "",
+      "method": "btree",
+      "concurrently": false,
+      "name": "reminder_due",
+      "entityType": "indexes",
+      "schema": "mod_tasks",
+      "table": "reminder"
+    },
+    {
+      "nameExplicit": true,
+      "columns": [
+        {
+          "value": "task_id",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "with": "",
+      "method": "btree",
+      "concurrently": false,
+      "name": "reminder_task",
+      "entityType": "indexes",
+      "schema": "mod_tasks",
+      "table": "reminder"
+    },
+    {
+      "nameExplicit": true,
+      "columns": [
+        {
+          "value": "tenant_id",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        },
+        {
+          "value": "project_id",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "with": "",
+      "method": "btree",
+      "concurrently": false,
+      "name": "status_project",
+      "entityType": "indexes",
+      "schema": "mod_tasks",
+      "table": "status"
+    },
+    {
+      "nameExplicit": true,
+      "columns": [
+        {
+          "value": "tenant_id",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        },
+        {
+          "value": "category",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        }
+      ],
+      "isUnique": true,
+      "where": "project_id is null",
+      "with": "",
+      "method": "btree",
+      "concurrently": false,
+      "name": "status_loose_category",
+      "entityType": "indexes",
+      "schema": "mod_tasks",
+      "table": "status"
+    },
+    {
+      "nameExplicit": true,
+      "columns": [
+        {
+          "value": "tenant_id",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        },
+        {
+          "value": "key",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        }
+      ],
+      "isUnique": true,
+      "where": null,
+      "with": "",
+      "method": "btree",
+      "concurrently": false,
+      "name": "task_tenant_key",
+      "entityType": "indexes",
+      "schema": "mod_tasks",
+      "table": "task"
+    },
+    {
+      "nameExplicit": true,
+      "columns": [
+        {
+          "value": "tenant_id",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        },
+        {
+          "value": "project_id",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        }
+      ],
+      "isUnique": false,
+      "where": "deleted_at is null",
+      "with": "",
+      "method": "btree",
+      "concurrently": false,
+      "name": "task_tenant_project_live",
+      "entityType": "indexes",
+      "schema": "mod_tasks",
+      "table": "task"
+    },
+    {
+      "nameExplicit": true,
+      "columns": [
+        {
+          "value": "tenant_id",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        },
+        {
+          "value": "parent_id",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "with": "",
+      "method": "btree",
+      "concurrently": false,
+      "name": "task_tenant_parent",
+      "entityType": "indexes",
+      "schema": "mod_tasks",
+      "table": "task"
+    },
+    {
+      "nameExplicit": true,
+      "columns": [
+        {
+          "value": "tenant_id",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        },
+        {
+          "value": "assignee_id",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "with": "",
+      "method": "btree",
+      "concurrently": false,
+      "name": "task_tenant_assignee",
+      "entityType": "indexes",
+      "schema": "mod_tasks",
+      "table": "task"
+    },
+    {
+      "nameExplicit": true,
+      "columns": [
+        {
+          "value": "repeat_of",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        }
+      ],
+      "isUnique": true,
+      "where": null,
+      "with": "",
+      "method": "btree",
+      "concurrently": false,
+      "name": "task_repeat_of",
+      "entityType": "indexes",
+      "schema": "mod_tasks",
+      "table": "task"
+    },
+    {
+      "nameExplicit": true,
+      "columns": [
+        {
+          "value": "tenant_id",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        },
+        {
+          "value": "deleted_at",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        }
+      ],
+      "isUnique": false,
+      "where": "deleted_at is not null",
+      "with": "",
+      "method": "btree",
+      "concurrently": false,
+      "name": "task_deleted",
+      "entityType": "indexes",
+      "schema": "mod_tasks",
+      "table": "task"
+    },
+    {
+      "nameExplicit": true,
+      "columns": [
+        {
+          "value": "cycle_id",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "with": "",
+      "method": "btree",
+      "concurrently": false,
+      "name": "task_cycle",
+      "entityType": "indexes",
+      "schema": "mod_tasks",
+      "table": "task"
+    },
+    {
+      "nameExplicit": true,
+      "columns": [
+        {
+          "value": "task_id",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "with": "",
+      "method": "btree",
+      "concurrently": false,
+      "name": "task_key_alias_task",
+      "entityType": "indexes",
+      "schema": "mod_tasks",
+      "table": "task_key_alias"
+    },
+    {
+      "nameExplicit": true,
+      "columns": [
+        {
+          "value": "label_id",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "with": "",
+      "method": "btree",
+      "concurrently": false,
+      "name": "task_label_label",
+      "entityType": "indexes",
+      "schema": "mod_tasks",
+      "table": "task_label"
+    },
+    {
+      "nameExplicit": true,
+      "columns": [
+        {
+          "value": "tenant_id",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        },
+        {
+          "value": "owner_id",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "with": "",
+      "method": "btree",
+      "concurrently": false,
+      "name": "task_view_owner",
+      "entityType": "indexes",
+      "schema": "mod_tasks",
+      "table": "task_view"
+    },
+    {
+      "nameExplicit": true,
+      "columns": [
+        {
+          "value": "tenant_id",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        },
+        {
+          "value": "owner_id",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "with": "",
+      "method": "btree",
+      "concurrently": false,
+      "name": "template_owner",
+      "entityType": "indexes",
+      "schema": "mod_tasks",
+      "table": "template"
+    },
+    {
+      "nameExplicit": true,
+      "columns": [
+        "task_id"
+      ],
+      "schemaTo": "mod_tasks",
+      "tableTo": "task",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "CASCADE",
+      "name": "activity_task_id_fkey",
+      "entityType": "fks",
+      "schema": "mod_tasks",
+      "table": "activity"
+    },
+    {
+      "nameExplicit": true,
+      "columns": [
+        "cadence_id"
+      ],
+      "schemaTo": "mod_tasks",
+      "tableTo": "cadence",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "CASCADE",
+      "name": "cycle_cadence_id_fkey",
+      "entityType": "fks",
+      "schema": "mod_tasks",
+      "table": "cycle"
+    },
+    {
+      "nameExplicit": true,
+      "columns": [
+        "from_task"
+      ],
+      "schemaTo": "mod_tasks",
+      "tableTo": "task",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "CASCADE",
+      "name": "dependency_from_task_fkey",
+      "entityType": "fks",
+      "schema": "mod_tasks",
+      "table": "dependency"
+    },
+    {
+      "nameExplicit": true,
+      "columns": [
+        "to_task"
+      ],
+      "schemaTo": "mod_tasks",
+      "tableTo": "task",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "CASCADE",
+      "name": "dependency_to_task_fkey",
+      "entityType": "fks",
+      "schema": "mod_tasks",
+      "table": "dependency"
+    },
+    {
+      "nameExplicit": true,
+      "columns": [
+        "cadence_id"
+      ],
+      "schemaTo": "mod_tasks",
+      "tableTo": "cadence",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "SET NULL",
+      "name": "project_cadence_id_fkey",
+      "entityType": "fks",
+      "schema": "mod_tasks",
+      "table": "project"
+    },
+    {
+      "nameExplicit": true,
+      "columns": [
+        "project_id"
+      ],
+      "schemaTo": "mod_tasks",
+      "tableTo": "project",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "CASCADE",
+      "name": "project_member_project_id_fkey",
+      "entityType": "fks",
+      "schema": "mod_tasks",
+      "table": "project_member"
+    },
+    {
+      "nameExplicit": true,
+      "columns": [
+        "task_id"
+      ],
+      "schemaTo": "mod_tasks",
+      "tableTo": "task",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "CASCADE",
+      "name": "reminder_task_id_fkey",
+      "entityType": "fks",
+      "schema": "mod_tasks",
+      "table": "reminder"
+    },
+    {
+      "nameExplicit": true,
+      "columns": [
+        "project_id"
+      ],
+      "schemaTo": "mod_tasks",
+      "tableTo": "project",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "CASCADE",
+      "name": "status_project_id_fkey",
+      "entityType": "fks",
+      "schema": "mod_tasks",
+      "table": "status"
+    },
+    {
+      "nameExplicit": true,
+      "columns": [
+        "project_id"
+      ],
+      "schemaTo": "mod_tasks",
+      "tableTo": "project",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "NO ACTION",
+      "name": "task_project_id_fkey",
+      "entityType": "fks",
+      "schema": "mod_tasks",
+      "table": "task"
+    },
+    {
+      "nameExplicit": true,
+      "columns": [
+        "parent_id"
+      ],
+      "schemaTo": "mod_tasks",
+      "tableTo": "task",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "CASCADE",
+      "name": "task_parent_id_fkey",
+      "entityType": "fks",
+      "schema": "mod_tasks",
+      "table": "task"
+    },
+    {
+      "nameExplicit": true,
+      "columns": [
+        "status_id"
+      ],
+      "schemaTo": "mod_tasks",
+      "tableTo": "status",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "NO ACTION",
+      "name": "task_status_id_fkey",
+      "entityType": "fks",
+      "schema": "mod_tasks",
+      "table": "task"
+    },
+    {
+      "nameExplicit": true,
+      "columns": [
+        "repeat_of"
+      ],
+      "schemaTo": "mod_tasks",
+      "tableTo": "task",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "SET NULL",
+      "name": "task_repeat_of_fkey",
+      "entityType": "fks",
+      "schema": "mod_tasks",
+      "table": "task"
+    },
+    {
+      "nameExplicit": true,
+      "columns": [
+        "from_template"
+      ],
+      "schemaTo": "mod_tasks",
+      "tableTo": "template",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "SET NULL",
+      "name": "task_from_template_fkey",
+      "entityType": "fks",
+      "schema": "mod_tasks",
+      "table": "task"
+    },
+    {
+      "nameExplicit": true,
+      "columns": [
+        "cycle_id"
+      ],
+      "schemaTo": "mod_tasks",
+      "tableTo": "cycle",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "SET NULL",
+      "name": "task_cycle_id_fkey",
+      "entityType": "fks",
+      "schema": "mod_tasks",
+      "table": "task"
+    },
+    {
+      "nameExplicit": true,
+      "columns": [
+        "task_id"
+      ],
+      "schemaTo": "mod_tasks",
+      "tableTo": "task",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "CASCADE",
+      "name": "task_key_alias_task_id_fkey",
+      "entityType": "fks",
+      "schema": "mod_tasks",
+      "table": "task_key_alias"
+    },
+    {
+      "nameExplicit": true,
+      "columns": [
+        "task_id"
+      ],
+      "schemaTo": "mod_tasks",
+      "tableTo": "task",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "CASCADE",
+      "name": "task_label_task_id_fkey",
+      "entityType": "fks",
+      "schema": "mod_tasks",
+      "table": "task_label"
+    },
+    {
+      "nameExplicit": true,
+      "columns": [
+        "label_id"
+      ],
+      "schemaTo": "mod_tasks",
+      "tableTo": "label",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "CASCADE",
+      "name": "task_label_label_id_fkey",
+      "entityType": "fks",
+      "schema": "mod_tasks",
+      "table": "task_label"
+    },
+    {
+      "nameExplicit": true,
+      "columns": [
+        "task_id"
+      ],
+      "schemaTo": "mod_tasks",
+      "tableTo": "task",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "CASCADE",
+      "name": "task_message_task_id_fkey",
+      "entityType": "fks",
+      "schema": "mod_tasks",
+      "table": "task_message"
+    },
+    {
+      "nameExplicit": true,
+      "columns": [
+        "shared_project_id"
+      ],
+      "schemaTo": "mod_tasks",
+      "tableTo": "project",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "SET NULL",
+      "name": "task_view_shared_project_id_fkey",
+      "entityType": "fks",
+      "schema": "mod_tasks",
+      "table": "task_view"
+    },
+    {
+      "nameExplicit": true,
+      "columns": [
+        "task_id"
+      ],
+      "schemaTo": "mod_tasks",
+      "tableTo": "task",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "CASCADE",
+      "name": "task_watcher_task_id_fkey",
+      "entityType": "fks",
+      "schema": "mod_tasks",
+      "table": "task_watcher"
+    },
+    {
+      "nameExplicit": true,
+      "columns": [
+        "project_id"
+      ],
+      "schemaTo": "mod_tasks",
+      "tableTo": "project",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "SET NULL",
+      "name": "template_project_id_fkey",
+      "entityType": "fks",
+      "schema": "mod_tasks",
+      "table": "template"
+    },
+    {
+      "columns": [
+        "from_task",
+        "to_task",
+        "type"
+      ],
+      "nameExplicit": true,
+      "name": "dependency_pkey",
+      "entityType": "pks",
+      "schema": "mod_tasks",
+      "table": "dependency"
+    },
+    {
+      "columns": [
+        "tenant_id",
+        "person_id"
+      ],
+      "nameExplicit": true,
+      "name": "digest_day_pkey",
+      "entityType": "pks",
+      "schema": "mod_tasks",
+      "table": "digest_day"
+    },
+    {
+      "columns": [
+        "project_id",
+        "person_id"
+      ],
+      "nameExplicit": true,
+      "name": "project_member_pkey",
+      "entityType": "pks",
+      "schema": "mod_tasks",
+      "table": "project_member"
+    },
+    {
+      "columns": [
+        "tenant_id",
+        "key"
+      ],
+      "nameExplicit": true,
+      "name": "task_key_alias_pkey",
+      "entityType": "pks",
+      "schema": "mod_tasks",
+      "table": "task_key_alias"
+    },
+    {
+      "columns": [
+        "task_id",
+        "label_id"
+      ],
+      "nameExplicit": true,
+      "name": "task_label_pkey",
+      "entityType": "pks",
+      "schema": "mod_tasks",
+      "table": "task_label"
+    },
+    {
+      "columns": [
+        "task_id",
+        "message_id"
+      ],
+      "nameExplicit": true,
+      "name": "task_message_pkey",
+      "entityType": "pks",
+      "schema": "mod_tasks",
+      "table": "task_message"
+    },
+    {
+      "columns": [
+        "task_id",
+        "person_id"
+      ],
+      "nameExplicit": true,
+      "name": "task_watcher_pkey",
+      "entityType": "pks",
+      "schema": "mod_tasks",
+      "table": "task_watcher"
+    },
+    {
+      "columns": [
+        "id"
+      ],
+      "nameExplicit": false,
+      "name": "activity_pkey",
+      "schema": "mod_tasks",
+      "table": "activity",
+      "entityType": "pks"
+    },
+    {
+      "columns": [
+        "id"
+      ],
+      "nameExplicit": false,
+      "name": "baseline_pkey",
+      "schema": "mod_tasks",
+      "table": "baseline",
+      "entityType": "pks"
+    },
+    {
+      "columns": [
+        "id"
+      ],
+      "nameExplicit": false,
+      "name": "cadence_pkey",
+      "schema": "mod_tasks",
+      "table": "cadence",
+      "entityType": "pks"
+    },
+    {
+      "columns": [
+        "id"
+      ],
+      "nameExplicit": false,
+      "name": "cycle_pkey",
+      "schema": "mod_tasks",
+      "table": "cycle",
+      "entityType": "pks"
+    },
+    {
+      "columns": [
+        "id"
+      ],
+      "nameExplicit": false,
+      "name": "label_pkey",
+      "schema": "mod_tasks",
+      "table": "label",
+      "entityType": "pks"
+    },
+    {
+      "columns": [
+        "id"
+      ],
+      "nameExplicit": false,
+      "name": "project_pkey",
+      "schema": "mod_tasks",
+      "table": "project",
+      "entityType": "pks"
+    },
+    {
+      "columns": [
+        "id"
+      ],
+      "nameExplicit": false,
+      "name": "reminder_pkey",
+      "schema": "mod_tasks",
+      "table": "reminder",
+      "entityType": "pks"
+    },
+    {
+      "columns": [
+        "id"
+      ],
+      "nameExplicit": false,
+      "name": "status_pkey",
+      "schema": "mod_tasks",
+      "table": "status",
+      "entityType": "pks"
+    },
+    {
+      "columns": [
+        "id"
+      ],
+      "nameExplicit": false,
+      "name": "task_pkey",
+      "schema": "mod_tasks",
+      "table": "task",
+      "entityType": "pks"
+    },
+    {
+      "columns": [
+        "id"
+      ],
+      "nameExplicit": false,
+      "name": "task_view_pkey",
+      "schema": "mod_tasks",
+      "table": "task_view",
+      "entityType": "pks"
+    },
+    {
+      "columns": [
+        "id"
+      ],
+      "nameExplicit": false,
+      "name": "template_pkey",
+      "schema": "mod_tasks",
+      "table": "template",
+      "entityType": "pks"
+    },
+    {
+      "columns": [
+        "tenant_id"
+      ],
+      "nameExplicit": false,
+      "name": "tenant_counter_pkey",
+      "schema": "mod_tasks",
+      "table": "tenant_counter",
+      "entityType": "pks"
+    },
+    {
+      "value": "\"via\" in ('user', 'ai', 'recurrence', 'template', 'cycle', 'system')",
+      "name": "activity_via_check",
+      "entityType": "checks",
+      "schema": "mod_tasks",
+      "table": "activity"
+    },
+    {
+      "value": "\"weeks\" between 1 and 4",
+      "name": "cadence_weeks_check",
+      "entityType": "checks",
+      "schema": "mod_tasks",
+      "table": "cadence"
+    },
+    {
+      "value": "\"start_day\" between 0 and 6",
+      "name": "cadence_start_day_check",
+      "entityType": "checks",
+      "schema": "mod_tasks",
+      "table": "cadence"
+    },
+    {
+      "value": "\"cooldown_weeks\" between 0 and 1",
+      "name": "cadence_cooldown_check",
+      "entityType": "checks",
+      "schema": "mod_tasks",
+      "table": "cadence"
+    },
+    {
+      "value": "\"ahead\" between 1 and 4",
+      "name": "cadence_ahead_check",
+      "entityType": "checks",
+      "schema": "mod_tasks",
+      "table": "cadence"
+    },
+    {
+      "value": "\"end_on\" > \"start_on\"",
+      "name": "cycle_dates_check",
+      "entityType": "checks",
+      "schema": "mod_tasks",
+      "table": "cycle"
+    },
+    {
+      "value": "\"type\" in ('blocks', 'relates', 'duplicate')",
+      "name": "dependency_type_check",
+      "entityType": "checks",
+      "schema": "mod_tasks",
+      "table": "dependency"
+    },
+    {
+      "value": "\"from_task\" <> \"to_task\"",
+      "name": "dependency_not_self",
+      "entityType": "checks",
+      "schema": "mod_tasks",
+      "table": "dependency"
+    },
+    {
+      "value": "\"color\" between 0 and 359",
+      "name": "label_color_check",
+      "entityType": "checks",
+      "schema": "mod_tasks",
+      "table": "label"
+    },
+    {
+      "value": "\"key\" ~ '^[A-Z][A-Z0-9]{1,5}$'",
+      "name": "project_key_check",
+      "entityType": "checks",
+      "schema": "mod_tasks",
+      "table": "project"
+    },
+    {
+      "value": "\"color\" between 0 and 359",
+      "name": "project_color_check",
+      "entityType": "checks",
+      "schema": "mod_tasks",
+      "table": "project"
+    },
+    {
+      "value": "\"next_number\" > 0",
+      "name": "project_next_number_check",
+      "entityType": "checks",
+      "schema": "mod_tasks",
+      "table": "project"
+    },
+    {
+      "value": "\"category\" in ('todo', 'doing', 'done', 'cancelled')",
+      "name": "status_category_check",
+      "entityType": "checks",
+      "schema": "mod_tasks",
+      "table": "status"
+    },
+    {
+      "value": "\"wip_limit\" is null or \"wip_limit\" > 0",
+      "name": "status_wip_limit_check",
+      "entityType": "checks",
+      "schema": "mod_tasks",
+      "table": "status"
+    },
+    {
+      "value": "\"parent_id\" is null or \"parent_id\" <> \"id\"",
+      "name": "task_not_own_parent",
+      "entityType": "checks",
+      "schema": "mod_tasks",
+      "table": "task"
+    },
+    {
+      "value": "\"priority\" is null or \"priority\" in ('urgent', 'high', 'medium', 'low')",
+      "name": "task_priority_check",
+      "entityType": "checks",
+      "schema": "mod_tasks",
+      "table": "task"
+    },
+    {
+      "value": "\"start_time\" is null or \"start_time\" ~ '^([01][0-9]|2[0-3]):[0-5][0-9]$'",
+      "name": "task_start_time_check",
+      "entityType": "checks",
+      "schema": "mod_tasks",
+      "table": "task"
+    },
+    {
+      "value": "\"source\" in ('ui', 'api', 'ai', 'template', 'recurrence', 'import', 'event')",
+      "name": "task_source_check",
+      "entityType": "checks",
+      "schema": "mod_tasks",
+      "table": "task"
+    },
+    {
+      "value": "\"type\" is null or \"type\" in ('epic', 'story', 'task', 'bug', 'spike')",
+      "name": "task_type_check",
+      "entityType": "checks",
+      "schema": "mod_tasks",
+      "table": "task"
+    },
+    {
+      "value": "\"estimate\" is null or \"estimate\" in (1, 2, 3, 5, 8, 13)",
+      "name": "task_estimate_check",
+      "entityType": "checks",
+      "schema": "mod_tasks",
+      "table": "task"
+    },
+    {
+      "value": "\"occurrence\" is null or \"occurrence\" > 0",
+      "name": "task_occurrence_check",
+      "entityType": "checks",
+      "schema": "mod_tasks",
+      "table": "task"
+    },
+    {
+      "value": "\"rollover_count\" >= 0",
+      "name": "task_rollover_check",
+      "entityType": "checks",
+      "schema": "mod_tasks",
+      "table": "task"
+    },
+    {
+      "value": "\"layout\" in ('list', 'board', 'calendar', 'gantt', 'cycle')",
+      "name": "task_view_layout_check",
+      "entityType": "checks",
+      "schema": "mod_tasks",
+      "table": "task_view"
+    },
+    {
+      "value": "\"priority\" is null or \"priority\" in ('urgent', 'high', 'medium', 'low')",
+      "name": "template_priority_check",
+      "entityType": "checks",
+      "schema": "mod_tasks",
+      "table": "template"
+    },
+    {
+      "value": "\"next_number\" > 0",
+      "name": "tenant_counter_next_number_check",
+      "entityType": "checks",
+      "schema": "mod_tasks",
+      "table": "tenant_counter"
+    }
+  ],
+  "renames": []
+}

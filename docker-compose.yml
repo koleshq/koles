@@ -1,0 +1,61 @@
+# Koles and Postgres 17. Copy .env.example to .env, fill in the required values, then: docker compose up -d
+name: koles
+
+services:
+  app:
+    build: .
+    image: koles:local
+    restart: unless-stopped
+    init: true
+    depends_on:
+      db:
+        condition: service_healthy
+    # Every KOLES_* variable of .env reaches the server; the ones below are fixed or required.
+    env_file: .env
+    environment:
+      KOLES_PUBLIC_URL: ${KOLES_PUBLIC_URL:?set it in .env - the address people open, e.g. https://koles.example.com}
+      KOLES_AUTH_SECRET: ${KOLES_AUTH_SECRET:?set it in .env - openssl rand -hex 32}
+      KOLES_ADMIN_EMAIL: ${KOLES_ADMIN_EMAIL:?set it in .env - the address of the first administrator}
+      KOLES_SMTP_HOST: ${KOLES_SMTP_HOST:?set it in .env - sign-in codes are sent by email}
+      KOLES_SMTP_FROM: ${KOLES_SMTP_FROM:?set it in .env - the sender of the letters}
+      KOLES_PG_HOST: db
+      KOLES_PG_PORT: "5432"
+      KOLES_PG_USER: koles
+      KOLES_PG_PASSWORD: ${POSTGRES_PASSWORD:?set it in .env - openssl rand -hex 24}
+      KOLES_DB_NAME: koles
+      KOLES_FILES_DIR: /data/files
+      KOLES_SERVE_WEB: "1"
+      KOLES_HOST: 0.0.0.0
+      PORT: "8080"
+    ports:
+      - "${KOLES_BIND:-127.0.0.1}:${KOLES_PORT:-8080}:8080"
+    volumes:
+      - files:/data
+
+  db:
+    image: postgres:17
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: koles
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set it in .env - openssl rand -hex 24}
+      POSTGRES_DB: koles
+    volumes:
+      - db:/var/lib/postgresql/data
+    healthcheck:
+      # over TCP: while the image initialises, its temporary server answers only on the socket
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U koles -d koles"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  # A mailbox for trying Koles without a mail server: COMPOSE_PROFILES=mailpit in .env, letters at http://localhost:8025
+  mailpit:
+    image: axllent/mailpit:v1.27
+    profiles: [mailpit]
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8025:8025"
+
+volumes:
+  db:
+  files:

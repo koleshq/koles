@@ -1,0 +1,58 @@
+import { readFileSync, writeFileSync } from 'node:fs';
+import { join, resolve } from 'node:path';
+import { defineConfig, type Plugin } from 'vite';
+import react from '@vitejs/plugin-react';
+import tailwind from '@tailwindcss/vite';
+
+const api = process.env.KOLES_API ?? 'http://localhost:4010';
+
+/**
+ * The installable app (MB1, D44) without a plugin from outside: the page links the manifest (`public/manifest.webmanifest`,
+ * served and copied by Vite as it is), its icons and the colour of the browser's chrome, and lets the page run under the
+ * phone's notch (`viewport-fit=cover`, the shell pads by `env(safe-area-inset-*)`). A build stamps the service worker
+ * (`public/sw.js`) with its own version and the list of its files, so the first visit keeps the whole shell — lazy module
+ * chunks too — and the next build's worker replaces this one's cache.
+ */
+function pwa(): Plugin {
+  let outDir = 'dist';
+  let publicDir = 'public';
+  return {
+    name: 'koles-pwa',
+    configResolved(c) {
+      outDir = resolve(c.root, c.build.outDir);
+      publicDir = c.publicDir;
+    },
+    transformIndexHtml: {
+      order: 'pre',
+      handler: (html) => ({
+        html: html.replace('content="width=device-width, initial-scale=1.0"', 'content="width=device-width, initial-scale=1.0, viewport-fit=cover"'),
+        tags: [
+          { tag: 'link', attrs: { rel: 'manifest', href: '/manifest.webmanifest' }, injectTo: 'head' },
+          { tag: 'link', attrs: { rel: 'icon', href: '/icons/icon.svg', type: 'image/svg+xml' }, injectTo: 'head' },
+          { tag: 'link', attrs: { rel: 'apple-touch-icon', href: '/icons/apple-touch-icon.png' }, injectTo: 'head' },
+          { tag: 'meta', attrs: { name: 'theme-color', content: '#ffffff' }, injectTo: 'head' },
+          { tag: 'meta', attrs: { name: 'apple-mobile-web-app-capable', content: 'yes' }, injectTo: 'head' },
+        ],
+      }),
+    },
+    writeBundle(_options, bundle) {
+      const assets = Object.keys(bundle)
+        .filter((f) => !f.endsWith('.map') && f !== 'index.html' && f !== 'sw.js')
+        .map((f) => `/${f}`);
+      const version = `${Date.now().toString(36)}-${assets.length}`;
+      const sw = readFileSync(join(publicDir, 'sw.js'), 'utf8')
+        .replace("const VERSION = 'dev';", `const VERSION = '${version}';`)
+        .replace(/const PRECACHE = \[([^\]]*)\];/, (_m, list: string) => `const PRECACHE = [${list}, ${assets.map((a) => JSON.stringify(a)).join(', ')}];`);
+      writeFileSync(join(outDir, 'sw.js'), sw);
+    },
+  };
+}
+
+export default defineConfig({
+  plugins: [react(), tailwind(), pwa()],
+  server: {
+    port: Number(process.env.PORT ?? 5210),
+    // Same origin for the browser: the session cookie Better Auth sets on /api/auth is sent to /v1 and the WebSocket.
+    proxy: { '/v1': { target: api, ws: true }, '/api/auth': { target: api } },
+  },
+});

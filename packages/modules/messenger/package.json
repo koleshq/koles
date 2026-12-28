@@ -1,0 +1,30 @@
+{
+  "name": "@koles/mod-messenger",
+  "version": "0.0.1",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./server": "./src/server.ts",
+    "./seed": "./src/seed.ts",
+    "./shared": "./src/shared.ts",
+    "./client": "./src/client.tsx"
+  },
+  "scripts": {
+    "typecheck": "tsc -p ."
+  },
+  "dependencies": {
+    "@koles/client": "workspace:*",
+    "@koles/core": "workspace:*",
+    "drizzle-orm": "1.0.0-rc.4",
+    "zod": "^4.6.5"
+  },
+  "peerDependencies": {
+    "react": "^19.3.0"
+  },
+  "devDependencies": {
+    "@types/react": "^19.3.0",
+    "@types/react-dom": "^19.3.0",
+    "react": "^19.3.0",
+    "react-dom": "^19.3.0"
+  }
+}

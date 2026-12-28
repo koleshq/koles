@@ -1,0 +1,263 @@
+/*
+ * Koles design tokens (W2, prototype styles/tokens.css): restrained monochrome + one accent, two themes
+ * (`<html data-theme="light|dark">`) and two densities (`data-density="compact|comfortable"`), switched live by
+ * `theme.tsx`. Every colour is a CSS variable, so a switch is a repaint, not a reload.
+ *
+ *  - The screens are written in Tailwind's palette (`bg-white`, `text-zinc-500`, `bg-indigo-50`). Instead of rewriting
+ *    them, the palette itself is the token: `@theme` pins its light values (the muted greys and the 500/600 inks are a
+ *    step darker than Tailwind's, so text on white, zinc-50/100 and its own tint is ≥ 4.5:1 — ux-principles §11), and
+ *    `[data-theme='dark']` re-points the same variables — zinc inverted, `white` = the surface, tints dark.
+ *  - What a variable cannot express (one Tailwind colour used both as a fill under white text and as text) is fixed by
+ *    class rules below («dark ink»): coloured text classes get a light ink, solid fills stay deep.
+ *  - The shell's own UI uses semantic tokens (`bg-bg`, `bg-subtle`, `bg-rail`, `text-fg`, `text-muted`, `border-line`,
+ *    `bg-hover`, `bg-active`, `bg-accent`, `text-on-accent`, `bg-elevated`) — `@theme inline` below.
+ *
+ * Contrast of every text class on its surfaces, both themes: `python3 ` (0 failures).
+ * The colours below are hex so that script (and a reader) can check them without a browser.
+ */
+
+@theme {
+  --color-white: #ffffff;
+  --color-zinc-50: #fafafa;
+  --color-zinc-100: #f4f4f5;
+  --color-zinc-200: #e4e4e7;
+  --color-zinc-300: #d4d4d8;
+  --color-zinc-400: #6b6b75;
+  --color-zinc-500: #5b5b65;
+  --color-zinc-600: #4a4a53;
+  --color-zinc-700: #3f3f46;
+  --color-zinc-800: #27272a;
+  --color-zinc-900: #18181b;
+  --color-zinc-950: #09090b;
+
+  --color-indigo-50: #eef2ff;
+  --color-indigo-100: #e0e7ff;
+  --color-indigo-200: #c7d2fe;
+  --color-indigo-300: #a5b4fc;
+  --color-indigo-400: #818cf8;
+  --color-indigo-500: #5153e0;
+  --color-indigo-600: #4f46e5;
+  --color-indigo-700: #4338ca;
+  --color-indigo-800: #3730a3;
+  --color-indigo-900: #312e81;
+
+  --color-red-50: #fef2f2;
+  --color-red-100: #fee2e2;
+  --color-red-200: #fecaca;
+  --color-red-300: #fca5a5;
+  --color-red-400: #f87171;
+  --color-red-500: #c92525;
+  --color-red-600: #bb1e1e;
+  --color-red-700: #b91c1c;
+  --color-red-800: #991b1b;
+  --color-red-900: #7f1d1d;
+
+  --color-amber-50: #fffbeb;
+  --color-amber-100: #fef3c7;
+  --color-amber-200: #fde68a;
+  --color-amber-300: #fcd34d;
+  --color-amber-400: #fbbf24;
+  --color-amber-500: #f59e0b;
+  --color-amber-600: #a8500a;
+  --color-amber-700: #92400e;
+  --color-amber-800: #7c3a0e;
+  --color-amber-900: #6b300c;
+
+  --color-emerald-50: #ecfdf5;
+  --color-emerald-100: #d1fae5;
+  --color-emerald-200: #a7f3d0;
+  --color-emerald-300: #6ee7b7;
+  --color-emerald-400: #34d399;
+  --color-emerald-500: #10b981;
+  --color-emerald-600: #047857;
+  --color-emerald-700: #046c4e;
+  --color-emerald-800: #065f46;
+  --color-emerald-900: #064e3b;
+}
+
+[data-theme='dark'] {
+  --color-white: #1b1b1f;
+  --color-zinc-50: #202025;
+  --color-zinc-100: #29292f;
+  --color-zinc-200: #34343b;
+  --color-zinc-300: #46464e;
+  --color-zinc-400: #a0a0aa;
+  --color-zinc-500: #b1b1ba;
+  --color-zinc-600: #c3c3cb;
+  --color-zinc-700: #d3d3d9;
+  --color-zinc-800: #e2e2e6;
+  --color-zinc-900: #ededf0;
+  --color-zinc-950: #f7f7f8;
+
+  --color-indigo-50: #24253d;
+  --color-indigo-100: #2d2f55;
+  --color-indigo-200: #3d4178;
+
+  --color-red-50: #33201f;
+  --color-red-100: #472524;
+  --color-red-200: #5c2b29;
+
+  --color-amber-50: #2f2716;
+  --color-amber-100: #40321a;
+  --color-amber-200: #54401c;
+
+  --color-emerald-50: #16291f;
+  --color-emerald-100: #1b3a2a;
+  --color-emerald-200: #215036;
+
+  /* inks: coloured text on the dark surfaces */
+  --ink-indigo: #a9b1ff;
+  --ink-red: #ff8f87;
+  --ink-amber: #f5c26b;
+  --ink-emerald: #5fd4a4;
+  --ink-violet: #c9b0ff;
+  /* raised dark surfaces that stay dark (a toast, a tooltip, a primary black button) */
+  --inverse: #3a3a42;
+  --inverse-hover: #46464f;
+}
+
+/* ------------------------------------------------------------------ semantic tokens of the shell */
+
+:root {
+  color-scheme: light;
+  --bg: var(--color-white);
+  --bg-subtle: #f7f7f8;
+  --bg-rail: #efeff1;
+  --bg-elevated: var(--color-white);
+  --bg-hover: rgba(15, 15, 20, 0.05);
+  --bg-active: rgba(15, 15, 20, 0.085);
+  --fg: #18181b;
+  --fg-muted: #5b5b65;
+  --fg-faint: #6b6b75;
+  --fg-on-accent: #ffffff;
+  --line: #e4e4e7;
+  --line-strong: #d3d3d9;
+  --accent: #4f46e5;
+  --accent-hover: #4338ca;
+  --accent-soft: rgba(79, 70, 229, 0.1);
+  --accent-ink: #4338ca;
+  --shadow-pop: 0 1px 2px rgba(0, 0, 0, 0.06), 0 8px 24px rgba(0, 0, 0, 0.1);
+  --avatar-l: 86%;
+  --avatar-fg-l: 26%;
+
+  /* density: compact (the default) — the sizes every screen was built with */
+  --rail-w: 60px;
+  --sidebar-w: 216px;
+  --nav-row-h: 28px;
+  --row-h: 36px;
+}
+
+[data-density='comfortable'] {
+  --sidebar-w: 232px;
+  --nav-row-h: 32px;
+  --row-h: 42px;
+}
+
+[data-theme='dark'] {
+  color-scheme: dark;
+  --bg: #1b1b1f;
+  --bg-subtle: #17171b;
+  --bg-rail: #121215;
+  --bg-elevated: #232328;
+  --bg-hover: rgba(255, 255, 255, 0.055);
+  --bg-active: rgba(255, 255, 255, 0.1);
+  --fg: #ededf0;
+  --fg-muted: #b1b1ba;
+  --fg-faint: #a0a0aa;
+  --line: #2e2e35;
+  --line-strong: #3d3d45;
+  --accent: #5b54e8;
+  --accent-hover: #6a64f0;
+  --accent-soft: rgba(123, 123, 242, 0.18);
+  --accent-ink: #a9b1ff;
+  --shadow-pop: 0 1px 2px rgba(0, 0, 0, 0.4), 0 10px 30px rgba(0, 0, 0, 0.5);
+  --avatar-l: 28%;
+  --avatar-fg-l: 84%;
+}
+
+@theme inline {
+  --color-bg: var(--bg);
+  --color-subtle: var(--bg-subtle);
+  --color-rail: var(--bg-rail);
+  --color-elevated: var(--bg-elevated);
+  --color-hover: var(--bg-hover);
+  --color-active: var(--bg-active);
+  --color-fg: var(--fg);
+  --color-muted: var(--fg-muted);
+  --color-faint: var(--fg-faint);
+  --color-on-accent: var(--fg-on-accent);
+  --color-line: var(--line);
+  --color-line-strong: var(--line-strong);
+  --color-accent: var(--accent);
+  --color-accent-hover: var(--accent-hover);
+  --color-accent-soft: var(--accent-soft);
+  --color-accent-ink: var(--accent-ink);
+  --shadow-pop: var(--shadow-pop);
+}
+
+/* ------------------------------------------------------------------ what a variable cannot say (unlayered: wins over utilities) */
+
+/* A readability floor, both themes: text drawn in the border grey (a “·”, a cancelled title) or a pale 400 is a
+   step darker — its icons too. */
+.text-zinc-300 {
+  color: var(--color-zinc-400);
+}
+.text-red-400 {
+  color: var(--color-red-600);
+}
+.text-indigo-400 {
+  color: var(--color-indigo-500);
+}
+.text-amber-500 {
+  color: var(--color-amber-600);
+}
+.text-orange-500 {
+  color: #b54708;
+}
+
+/* dark ink: coloured text on dark surfaces — light; white text stays white (`--color-white` is the surface now) */
+[data-theme='dark'] {
+  & :is(.text-white, .hover\:text-white:hover) {
+    color: #ffffff;
+  }
+  & :is(.text-indigo-400, .text-indigo-500, .text-indigo-600, .text-indigo-700, .text-indigo-800, .text-indigo-900, .hover\:text-indigo-600:hover, .hover\:text-indigo-700:hover, .hover\:text-indigo-800:hover) {
+    color: var(--ink-indigo);
+  }
+  & :is(.text-red-400, .text-red-500, .text-red-600, .text-red-700, .text-red-800, .hover\:text-red-600:hover, .hover\:text-red-700:hover) {
+    color: var(--ink-red);
+  }
+  & :is(.text-amber-500, .text-amber-600, .text-amber-700, .text-amber-800, .text-amber-900, .hover\:text-amber-800:hover) {
+    color: var(--ink-amber);
+  }
+  & :is(.text-emerald-600, .text-emerald-700) {
+    color: var(--ink-emerald);
+  }
+  & .text-violet-700 {
+    color: var(--ink-violet);
+  }
+  & .bg-violet-100 {
+    background-color: #2f2548;
+  }
+  & .text-orange-500 {
+    color: #ffa36b;
+  }
+  /* fills that carry white text keep their depth */
+  & :is(.bg-zinc-900, .bg-zinc-800) {
+    background-color: var(--inverse);
+  }
+  & .hover\:bg-zinc-800:hover {
+    background-color: var(--inverse-hover);
+  }
+  & :is(.bg-zinc-900\/20, .bg-zinc-900\/25, .bg-zinc-900\/15) {
+    background-color: rgba(0, 0, 0, 0.55);
+  }
+  /* the undo / notice toasts: their muted text is on the dark chip */
+  & .bg-zinc-900 .text-zinc-500 {
+    color: #b8b8c2;
+  }
+}
+
+/* on a dark chip (toast) in the light theme: the muted grey of a white page does not read — the chip's own grey */
+.bg-zinc-900 .text-zinc-500 {
+  color: #a8a8b2;
+}

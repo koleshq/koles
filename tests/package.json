@@ -1,0 +1,11 @@
+{
+  "name": "@koles/tests",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@koles/core": "workspace:*",
+    "@koles/mod-tasks": "workspace:*",
+    "drizzle-orm": "1.0.0-rc.4",
+    "zod": "^4.6.5"
+  }
+}

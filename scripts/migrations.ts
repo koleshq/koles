@@ -1,0 +1,148 @@
+/**
+ * Drizzle schema → SQL migrations (principle 12, ADR 0016 §5). The schema file is the only source of table DDL;
+ * the up-migration is generated from it, the down is written by hand (principle 11).
+ *
+ *   pnpm migrations gen <core|module> <name>   next NNNN_<name>.up.sql + a failing .down.sql stub + meta snapshot
+ *   pnpm migrations check                      exit 1 on schema ↔ migrations drift or an unwritten down
+ *
+ * Targets: `core` (packages/core/kernel, schema `core`) and every packages/modules/<m> with src/schema.ts (schema
+ * `mod_<m>`). drizzle-kit 1.0 writes one folder per migration (`<timestamp>_<name>/{migration.sql,snapshot.json}`)
+ * and diffs against the newest snapshot it finds in `out`; we keep our own flat layout — `migrations/NNNN_x.up.sql`
+ * + `migrations/meta/NNNN_x.snapshot.json` — and run the kit in a temp dir seeded with the latest snapshot.
+ * Non-table DDL (RLS, grants, roles, functions, extensions) is not modelled by drizzle: modules get it from the
+ * runner's contract, core from hand-written migrations that have no snapshot.
+ */
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { spawnSync } from 'node:child_process';
+import { createRequire } from 'node:module';
+
+const root = path.resolve(import.meta.dirname, '..');
+const KIT = path.join(path.dirname(createRequire(import.meta.url).resolve('drizzle-kit')), 'bin.cjs');
+export const TODO_DOWN = '-- TODO down';
+
+interface Target {
+  name: string;
+  schemaFile: string;
+  dbSchema: string;
+  migrations: string;
+}
+
+function targets(): Target[] {
+  const out: Target[] = [{ name: 'core', schemaFile: path.join(root, 'packages/core/kernel/src/schema.ts'), dbSchema: 'core', migrations: path.join(root, 'packages/core/kernel/migrations') }];
+  const modules = path.join(root, 'packages/modules');
+  for (const m of fs.readdirSync(modules).toSorted()) {
+    const schemaFile = path.join(modules, m, 'src/schema.ts');
+    if (fs.existsSync(schemaFile)) out.push({ name: m, schemaFile, dbSchema: `mod_${m}`, migrations: path.join(modules, m, 'migrations') });
+  }
+  return out;
+}
+
+const rel = (p: string) => path.relative(root, p);
+const metaDir = (t: Target) => path.join(t.migrations, 'meta');
+const ups = (t: Target) => (fs.existsSync(t.migrations) ? fs.readdirSync(t.migrations).filter((f) => f.endsWith('.up.sql')).toSorted() : []);
+const snapshots = (t: Target) => (fs.existsSync(metaDir(t)) ? fs.readdirSync(metaDir(t)).filter((f) => f.endsWith('.snapshot.json')).toSorted() : []);
+
+type KitResult = { status: 'ok'; sql: string; snapshot: string } | { status: 'no_changes' } | { status: 'error'; message: string };
+
+/** One drizzle-kit `generate` in a throwaway dir, diffing the target's schema against its latest snapshot. */
+function kitGenerate(t: Target, name: string): KitResult {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), `koles-mig-${t.name}-`));
+  try {
+    const out = path.join(tmp, 'out');
+    const last = snapshots(t).at(-1);
+    if (last) {
+      const seed = path.join(out, '00000000000000_prev');
+      fs.mkdirSync(seed, { recursive: true });
+      fs.copyFileSync(path.join(metaDir(t), last), path.join(seed, 'snapshot.json'));
+      fs.writeFileSync(path.join(seed, 'migration.sql'), '');
+    }
+    const config = path.join(tmp, 'drizzle.config.mjs');
+    fs.writeFileSync(config, `export default ${JSON.stringify({ dialect: 'postgresql', schema: t.schemaFile, out, schemaFilter: [t.dbSchema], breakpoints: false })};\n`);
+    const r = spawnSync(process.execPath, [KIT, 'generate', '--config', config, '--name', name, '--output', 'json'], { cwd: root, encoding: 'utf8' });
+    const line = r.stdout.trim().split('\n').findLast((l) => l.startsWith('{'));
+    if (!line) return { status: 'error', message: `drizzle-kit exited ${r.status}: ${r.stderr || r.stdout}`.trim() };
+    const res = JSON.parse(line) as { status: string; migration_path?: string; error?: unknown; unresolved?: unknown };
+    if (res.status === 'no_changes') return { status: 'no_changes' };
+    if (res.status === 'ok' && res.migration_path) {
+      const dir = path.dirname(res.migration_path);
+      return { status: 'ok', sql: fs.readFileSync(res.migration_path, 'utf8'), snapshot: fs.readFileSync(path.join(dir, 'snapshot.json'), 'utf8') };
+    }
+    return { status: 'error', message: `drizzle-kit: ${JSON.stringify(res.error ?? res.unresolved ?? res)}` };
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+}
+
+/** kit SQL → our up file: module schemas are created by the runner (migrate.ts), so CREATE SCHEMA is dropped there. */
+function normalize(t: Target, sql: string, id: string) {
+  let body = sql.replaceAll('--> statement-breakpoint', '');
+  if (t.name !== 'core') body = body.replace(new RegExp(`^CREATE SCHEMA "${t.dbSchema}";\\s*$`, 'm'), '');
+  body = body.replace(/\n{3,}/g, '\n\n').trim();
+  return `-- ${id}: generated by \`pnpm migrations gen ${t.name}\` from ${rel(t.schemaFile)} — do not edit, change the schema and regenerate.\n${body}\n`;
+}
+
+function gen(targetName: string | undefined, name: string | undefined) {
+  const t = targets().find((x) => x.name === targetName);
+  if (!t || !name) fail(`usage: pnpm migrations gen <${targets().map((x) => x.name).join('|')}> <name>`);
+  if (!/^[a-z0-9_]+$/.test(name)) fail(`migration name must be snake_case: ${name}`);
+  const r = kitGenerate(t, name);
+  if (r.status === 'no_changes') {
+    console.log(`${t.name}: schema matches the latest snapshot — nothing to generate`);
+    return;
+  }
+  if (r.status === 'error') fail(r.message);
+  const last = ups(t).at(-1);
+  const next = String((last ? Number.parseInt(last, 10) : 0) + 1).padStart(4, '0');
+  const id = `${next}_${name}`;
+  fs.mkdirSync(metaDir(t), { recursive: true });
+  fs.writeFileSync(path.join(t.migrations, `${id}.up.sql`), normalize(t, r.sql, id));
+  fs.writeFileSync(
+    path.join(t.migrations, `${id}.down.sql`),
+    `${TODO_DOWN}: reverse ${id}.up.sql by hand (principle 11). \`pnpm migrations check\` fails while this marker is here.\nDO $$ BEGIN RAISE EXCEPTION 'down not written: ${t.name}/${id}'; END $$;\n`,
+  );
+  fs.writeFileSync(path.join(metaDir(t), `${id}.snapshot.json`), r.snapshot);
+  console.log(`${t.name}: wrote ${rel(path.join(t.migrations, id))}.{up,down}.sql + meta/${id}.snapshot.json — write the down by hand`);
+}
+
+function* downFiles(dir: string): Generator<string> {
+  for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
+    if (e.name === 'node_modules' || e.name === 'dist') continue;
+    const p = path.join(dir, e.name);
+    if (e.isDirectory()) yield* downFiles(p);
+    else if (e.name.endsWith('.down.sql')) yield p;
+  }
+}
+
+function check() {
+  const problems: string[] = [];
+  for (const t of targets()) {
+    const upIds = new Set(ups(t).map((f) => f.replace(/\.up\.sql$/, '')));
+    for (const s of snapshots(t)) {
+      const id = s.replace(/\.snapshot\.json$/, '');
+      if (!upIds.has(id)) problems.push(`${t.name}: snapshot meta/${s} has no ${id}.up.sql`);
+    }
+    const r = kitGenerate(t, 'drift_check');
+    if (r.status === 'ok') {
+      const hint = snapshots(t).length ? `${rel(t.schemaFile)} changed since meta/${snapshots(t).at(-1)}` : `no snapshot yet in ${rel(metaDir(t))}`;
+      problems.push(`${t.name}: schema drifted from migrations (${hint}) — run \`pnpm migrations gen ${t.name} <name>\`. Pending DDL:\n${r.sql.replaceAll('--> statement-breakpoint', '').trim().replace(/^/gm, '    ')}`);
+    } else if (r.status === 'error') problems.push(`${t.name}: ${r.message}`);
+    else console.log(`${t.name}: in sync (${upIds.size} migration(s))`);
+  }
+  for (const f of downFiles(path.join(root, 'packages'))) {
+    if (fs.readFileSync(f, 'utf8').includes(TODO_DOWN)) problems.push(`${rel(f)}: down not written (${TODO_DOWN} marker)`);
+  }
+  if (problems.length) fail(`${problems.join('\n')}\n\nmigrations check failed: ${problems.length} problem(s)`);
+  console.log('migrations ok');
+}
+
+function fail(msg: string): never {
+  console.error(msg);
+  process.exit(1);
+}
+
+const [cmd, ...args] = process.argv.slice(2);
+if (cmd === 'gen') gen(args[0], args[1]);
+else if (cmd === 'check') check();
+else fail('usage: pnpm migrations gen <core|module> <name> | pnpm migrations check');

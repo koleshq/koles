@@ -1,0 +1,133 @@
+/**
+ * Start-up configuration of a server: environment → checked settings. Everything unsafe is refused here, before the
+ * database is touched, with a message that names the variable. Pure — the tests call it with their own `env`.
+ *
+ * Development mode (KOLES_DEV=1) prints sign-in codes, serves the dev mailbox and accepts a fixed session secret, so it
+ * runs only on this machine: never with NODE_ENV=production, never with a public KOLES_PUBLIC_URL.
+ */
+import type { RegistrationMode } from './registration.ts';
+import { smtpFromEnv, type SmtpConfig } from './mailer.ts';
+
+export type Env = Record<string, string | undefined>;
+
+export const DEFAULT_MODULES = ['tasks', 'messenger'] as const;
+/** The value earlier versions fell back to: known to everyone who read the source. */
+const KNOWN_INTERNAL_SECRET = 'dev-internal-secret';
+export const DEV_AUTH_SECRET = 'koles-dev-only-secret-never-use-in-production-0000';
+const MIN_AUTH_SECRET = 32;
+const MIN_INTERNAL_SECRET = 16;
+
+export interface ServerConfig {
+  dev: boolean;
+  /** Demo data and its accounts (KOLES_SEED=1, development only). */
+  seed: boolean;
+  publicUrl: string;
+  host: string;
+  port: number;
+  modules: string[];
+  /** Module → URL of the process that hosts it. */
+  remotes: Record<string, string>;
+  /** Null: this process has no `/internal/*` endpoints. */
+  internalSecret: string | null;
+  /** Null: development mode, letters go to the dev mailbox. */
+  smtp: SmtpConfig | null;
+}
+
+export class ConfigError extends Error {
+  override name = 'ConfigError';
+}
+
+const list = (v: string | undefined) => (v ?? '').split(',').map((x) => x.trim()).filter(Boolean);
+export const isDev = (env: Env = process.env) => env.KOLES_DEV === '1';
+
+/** This machine only: `localhost`, `*.localhost`, 127.0.0.0/8, `[::1]`. */
+export function isLoopbackUrl(url: string): boolean {
+  const h = new URL(url).hostname.toLowerCase();
+  return h === 'localhost' || h.endsWith('.localhost') || h === '[::1]' || /^127\.\d{1,3}\.\d{1,3}\.\d{1,3}$/.test(h);
+}
+
+function publicUrlOf(env: Env): string {
+  const raw = env.KOLES_PUBLIC_URL?.trim() || 'http://localhost:5210';
+  const url = URL.canParse(raw) ? new URL(raw) : null;
+  if (!url || !/^https?:$/.test(url.protocol)) throw new ConfigError(`KOLES_PUBLIC_URL must be an http(s) address, got ${JSON.stringify(raw)}`);
+  if (url.pathname !== '/' || url.search || url.hash) throw new ConfigError('KOLES_PUBLIC_URL is an origin such as https://koles.example.com, without a path');
+  return url.origin;
+}
+
+function portOf(v: string | undefined): number {
+  const n = Number(v?.trim() || 4010);
+  if (!Number.isInteger(n) || n < 1 || n > 65_535) throw new ConfigError(`PORT must be a number from 1 to 65535, got ${JSON.stringify(v)}`);
+  return n;
+}
+
+/** The secret of the process-to-process endpoints; null switches them off. */
+export function internalSecretOf(env: Env = process.env): string | null {
+  const s = env.KOLES_INTERNAL_SECRET?.trim();
+  if (!s) return null;
+  if (isDev(env)) return s;
+  if (s === KNOWN_INTERNAL_SECRET) throw new ConfigError('KOLES_INTERNAL_SECRET has the well-known development value: set your own (openssl rand -hex 32)');
+  if (s.length < MIN_INTERNAL_SECRET) throw new ConfigError(`KOLES_INTERNAL_SECRET must be at least ${MIN_INTERNAL_SECRET} characters (openssl rand -hex 32)`);
+  return s;
+}
+
+/** The secret that signs sessions. Only development mode has a default. */
+export function authSecretOf(env: Env = process.env): string | undefined {
+  const s = env.KOLES_AUTH_SECRET?.trim();
+  if (isDev(env)) return s || undefined;
+  if (!s) throw new ConfigError('KOLES_AUTH_SECRET is required (openssl rand -hex 32); a default exists only with KOLES_DEV=1');
+  if (s === DEV_AUTH_SECRET) throw new ConfigError('KOLES_AUTH_SECRET has the well-known development value: set your own (openssl rand -hex 32)');
+  if (s.length < MIN_AUTH_SECRET) throw new ConfigError(`KOLES_AUTH_SECRET must be at least ${MIN_AUTH_SECRET} characters (openssl rand -hex 32)`);
+  return s;
+}
+
+export function registrationModeOf(env: Env = process.env): RegistrationMode {
+  const v = env.KOLES_REGISTRATION_MODE?.trim();
+  if (!v) return isDev(env) ? 'open' : 'invite_only';
+  if (v !== 'open' && v !== 'invite_only') throw new ConfigError(`KOLES_REGISTRATION_MODE must be open or invite_only, got ${JSON.stringify(v)}`);
+  return v;
+}
+
+export function adminEmailOf(env: Env = process.env): string | null {
+  const v = env.KOLES_ADMIN_EMAIL?.trim().toLowerCase();
+  if (!v) return null;
+  if (!/^\S+@\S+$/.test(v)) throw new ConfigError(`KOLES_ADMIN_EMAIL must be an email address, got ${JSON.stringify(v)}`);
+  return v;
+}
+
+function checked<T>(read: () => T): T {
+  try {
+    return read();
+  } catch (e) {
+    throw new ConfigError((e as Error).message);
+  }
+}
+
+export function serverConfig(env: Env = process.env): ServerConfig {
+  const dev = isDev(env);
+  const publicUrl = publicUrlOf(env);
+  if (dev && env.NODE_ENV === 'production') throw new ConfigError('KOLES_DEV=1 cannot run with NODE_ENV=production: development mode shows sign-in codes to anyone who can reach the server');
+  if (dev && !isLoopbackUrl(publicUrl)) throw new ConfigError(`KOLES_DEV=1 works only on this machine, but KOLES_PUBLIC_URL is ${publicUrl}: unset KOLES_DEV or use a localhost address`);
+  const seed = env.KOLES_SEED === '1';
+  if (seed && !dev) throw new ConfigError('KOLES_SEED=1 creates demo accounts and needs KOLES_DEV=1');
+  if (env.KOLES_AI_FAKE === '1' && !dev) throw new ConfigError('KOLES_AI_FAKE=1 is a test stand-in and needs KOLES_DEV=1; set KOLES_ANTHROPIC_API_KEY to use AI');
+
+  const smtp = dev ? null : checked(() => smtpFromEnv(env));
+  if (!dev && !smtp) throw new ConfigError('email is not configured: sign-in codes are sent by email, so set KOLES_SMTP_HOST and KOLES_SMTP_FROM (for local development only, KOLES_DEV=1 prints the codes instead)');
+  authSecretOf(env);
+  registrationModeOf(env);
+  adminEmailOf(env);
+
+  const remotes: Record<string, string> = {};
+  for (const x of list(env.KOLES_REMOTE)) {
+    const at = x.indexOf('=');
+    if (at < 1 || !URL.canParse(x.slice(at + 1))) throw new ConfigError(`KOLES_REMOTE is a list of module=url, got ${JSON.stringify(x)}`);
+    remotes[x.slice(0, at)] = x.slice(at + 1);
+  }
+  const internalSecret = internalSecretOf(env);
+  if (Object.keys(remotes).length && !internalSecret) throw new ConfigError('KOLES_REMOTE needs KOLES_INTERNAL_SECRET, the same value in both processes');
+  const named = list(env.KOLES_MODULES);
+  const modules = named.length ? named : DEFAULT_MODULES.filter((m) => !remotes[m]);
+
+  // Development mode listens on this machine only unless told otherwise: the dev mailbox must not be on the local network.
+  return { dev, seed, publicUrl, host: env.KOLES_HOST?.trim() || (dev ? '127.0.0.1' : '0.0.0.0'), port: portOf(env.PORT), modules, remotes, internalSecret, smtp };
+}

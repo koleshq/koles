@@ -1,0 +1,28 @@
+import { defineConfig } from '@playwright/test';
+
+// A stack is a server, a web server and a database of its own. Spec files do not depend on each other, so a full run can be
+// split: `KOLES_E2E_STACK=1 playwright test --shard=1/3`, `KOLES_E2E_STACK=2 … --shard=2/3` and so on, at the same time.
+const stack = Number(process.env.KOLES_E2E_STACK ?? 0);
+const api = `http://localhost:${4020 + stack}`;
+const web = `http://localhost:${5220 + stack}`;
+
+export default defineConfig({
+  outputDir: stack ? `test-results/stack-${stack}` : 'test-results',
+  testDir: 'tests/e2e',
+  timeout: 60_000,
+  workers: 1, // scenarios share one space on purpose: they are about people seeing each other
+  reporter: [['list']],
+  use: {
+    baseURL: web,
+    channel: 'chrome',
+    headless: true,
+    trace: 'retain-on-failure',
+    // voice messages (M4, D40): a fake microphone (a steady tone) that needs no permission prompt
+    launchOptions: { args: ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream'] },
+    permissions: ['microphone'],
+  },
+  webServer: [
+    { command: `KOLES_E2E_STACK=${stack} bash scripts/e2e-server.sh`, url: `${api}/v1/health`, reuseExistingServer: false, timeout: 60_000 },
+    { command: `KOLES_API=${api} PORT=${5220 + stack} pnpm --filter @koles/web dev`, url: web, reuseExistingServer: false, timeout: 60_000 },
+  ],
+});

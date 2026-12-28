@@ -1,0 +1,48 @@
+/**
+ * Who may create an account on this server (KOLES_REGISTRATION_MODE).
+ *
+ *   open         anyone who can receive a code at their address
+ *   invite_only  the default outside development. An address gets in when it is KOLES_ADMIN_EMAIL, has a pending invite, or
+ *                belongs to a mail domain that a team space has opened (ADR 0012 §4). Without KOLES_ADMIN_EMAIL the very first
+ *                account is free to register, so a fresh server is not locked — set the variable on a public server.
+ *
+ * Existing accounts always sign in. The sign-in screen answers the same for a refused address: it only says that codes go
+ * to invited addresses, never whether this one is known.
+ */
+import type { Kernel } from './kernel.ts';
+import { domainSpacesFor, pendingInvitesFor } from './spaces.ts';
+import { as, CORE_ROLE } from './db.ts';
+import { isSystemEmail } from './system.ts';
+
+export type RegistrationMode = 'open' | 'invite_only';
+
+export interface Registration {
+  mode: RegistrationMode;
+  /** The first administrator: may always register. */
+  adminEmail: string | null;
+}
+
+const NOBODY = '00000000-0000-0000-0000-000000000000';
+
+export async function mayRegister(k: Kernel, reg: Registration, address: string): Promise<boolean> {
+  const email = address.trim().toLowerCase();
+  if (isSystemEmail(email)) return false;
+  if (reg.mode === 'open' || email === reg.adminEmail) return true;
+  if ((await pendingInvitesFor(k, email)).length || (await domainSpacesFor(k, NOBODY, email)).length) return true;
+  return !reg.adminEmail && !(await hasPeople(k));
+}
+
+export function hasAccount(k: Kernel, address: string): Promise<boolean> {
+  return k.db.systemTx(async (tx) => {
+    await as(tx, CORE_ROLE);
+    return !!(await tx.query(`select 1 from core.account where lower(email) = $1`, [address.trim().toLowerCase()])).rowCount;
+  });
+}
+
+/** Whether anyone has registered yet (the system actor is not a person). */
+export function hasPeople(k: Kernel): Promise<boolean> {
+  return k.db.systemTx(async (tx) => {
+    await as(tx, CORE_ROLE);
+    return !!(await tx.query(`select 1 from core.account where kind = 'person' limit 1`)).rowCount;
+  });
+}

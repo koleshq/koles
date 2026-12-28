@@ -1,0 +1,18 @@
+@import 'tailwindcss';
+@import './tokens.css';
+@source '../../../packages';
+
+/* `dark:` follows the app's theme switch (theme.tsx), not only the OS */
+@custom-variant dark (&:where([data-theme='dark'], [data-theme='dark'] *));
+
+html,
+body {
+  background-color: var(--bg);
+  color: var(--fg);
+}
+
+/* a theme / density switch repaints at once (theme.tsx) */
+.theme-switching,
+.theme-switching * {
+  transition: none !important;
+}

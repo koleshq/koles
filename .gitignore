@@ -1,0 +1,27 @@
+.DS_Store
+.idea/
+.vscode/
+.obsidian/
+.playwright-mcp/
+.claude/
+.mcp.json
+
+# dependencies / build output
+node_modules/
+dist/
+build/
+.vite/
+.turbo/
+coverage/
+*.tsbuildinfo
+test-results/
+playwright-report/
+
+# secrets
+.env
+.env.*
+!.env.example
+.secrets*
+
+# local Postgres and files for dev/tests
+.local/

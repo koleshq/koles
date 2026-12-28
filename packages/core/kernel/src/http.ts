@@ -1,0 +1,777 @@
+/**
+ * HTTP + WebSocket surface generated from the registry (principle 9: the SPA is the first consumer of this API).
+ *   POST /v1/commands/:name   POST /v1/queries/:name   (module commands and the space-scoped core.* commands)
+ *   GET  /v1/sync/bootstrap   GET  /v1/sync/changes?since=   WS /v1/ws?space=<slug>
+ *   GET  /v1/openapi.json     GET  /v1/ai/tools
+ *   POST /v1/ai/plan  POST /v1/ai/apply  POST /v1/ai/undo  POST /v1/ai/suggest   (AI v0: draft → confirm → one transaction → undo)
+ *   POST /v1/ai/ask   POST /v1/ai/catchup   (AI v1, ADR 0018 §4: an answer with citations, in the viewers' shared rights; a catch-up)
+ *                     (`/v1/ai/ask { post: true, discussionId, messageId }` — `@ai`: the server posts the answer, `source: ai`, D52)
+ *   POST /v1/batch            POST /v1/undo                 (command transaction of several commands; undo it as one, ADR 0016 §4)
+ *   GET  /v1/me               PUT  /v1/modules/:name        (owner/admin: enable/disable for the space)
+ *   PUT  /v1/me/time-zone     (the account's IANA time zone, ADR 0017 §2 — the client sends the browser's)
+ *   GET  /v1/search?q=&types=&limit=                         (entities of the space the caller may read, ADR 0016 §2)
+ *   GET  /v1/entities/page?type=&aclRef=&parent=&before=&limit=   GET /v1/entities?owner=&type=&cursor=   (pages, ADR 0018 §1)
+ *   GET  /v1/entities/:id/restricted?fields=               (the audited read of restricted fields, ADR 0018 §5; channel ui | api)
+ *   GET  /v1/entities/:id/reads?field=&before=&limit=      (the audit of those reads for one object and what is seen through it,
+ *   GET  /v1/reads?types=&field=&before=&limit=            and for the space — owners/admins and the type's `readAudit`, ADR 0021)
+ *   GET  /v1/messages/:id/revisions                         (earlier texts of a message, to its viewers — ADR 0018 §2, D42)
+ *   GET  /v1/inbox/signals                                  ("not for me" per producer and kind — owners/admins, ADR 0018 §3)
+ *   POST /v1/files?parent=&name=[&durationMs=]   GET /v1/files/usage     GET /v1/files/:id[?download=1&account=]   (files, ADR 0016 §1;
+ *     an audio upload is queued for its transcript — the job `core.file.transcribe`, ADR 0018 §4 / D40)
+ *   POST /v1/spaces           GET  /v1/space/invites        GET /v1/invites/:token   POST /v1/invites/accept
+ *   POST /v1/join             (join a team space through your mail domain, ADR 0012 §4 — at once or as a request)
+ *   GET  /v1/auth-config      /api/auth/*                   (Better Auth: email code, Google, device sessions)
+ *   GET  /v1/accounts         POST /v1/accounts/active      POST /v1/accounts/sign-out   (accounts signed in on this device)
+ *   GET  /v1/dev/mail?to=     POST /v1/dev/age-session      (KOLES_DEV=1 only: the dev mailbox, the 7-day re-check hook)
+ *   POST /v1/dev/reset-space  (KOLES_DEV=1 only: recreate the space's data with a new epoch — clients drop their caches)
+ *   POST /internal/commands/:name  POST /internal/queries/:name  GET /internal/manifest   (process-to-process)
+ *
+ * Who: the device's Better Auth session cookies (≤ 5 accounts) → the account that is a member of the space, or the one
+ * pinned by `x-koles-account`. Where: the space slug in `x-koles-space` (WebSocket: `?space=&account=`) → tenant,
+ * checked against core.membership on every request (ADR 0012, grill R6). No session → 401 `unauthenticated`; none of
+ * the accounts is a member (or no such space — a link never tells which) → 403 `not_a_member`; a team space whose last
+ * sign-in proof is older than 7 days → 401 `reauth_required`.
+ */
+import fs from 'node:fs';
+import path from 'node:path';
+import { randomUUID } from 'node:crypto';
+import { Hono, type Context } from 'hono';
+import { createNodeWebSocket } from '@hono/node-ws';
+import { serve, type HttpBindings } from '@hono/node-server';
+import { serveStatic } from '@hono/node-server/serve-static';
+import { as, CORE_ROLE } from './db.ts';
+import { Kernel, KolesError } from './kernel.ts';
+import { bootstrap, changes, needsReset, syncHead } from './sync.ts';
+import { entityById, page } from './graph.ts';
+import { revisions } from './discussion.ts';
+import { inboxSignals } from './inbox.ts';
+import { search } from './search.ts';
+import { RealtimeHub } from './realtime.ts';
+import { openapi } from './openapi.ts';
+import { AI_LIMITS, applyPlan, askFor, catchupOf, postAnswer, CATCHUP_LIMIT, planFor, pickProvider, QUESTION_MAX, suggestFor, toolsFor, type AiLimits, type AiProvider } from './ai.ts';
+import { authEnv, createAuth, MAX_DEVICE_SESSIONS, REAUTH_DAYS, type Auth, type DeviceSession } from './auth.ts';
+import { DevMailer } from './mailer.ts';
+import { domainSpacesFor, inviteByToken, inviteTenant, pendingInvitesFor, spacesOf, tenantBySlug } from './spaces.ts';
+import { downloadHeaders, ENDPOINT_ONLY, fileSpace, fileUsage, parseRange, readableFile, uploadFile } from './files.ts';
+import { BlobError } from './blob/index.ts';
+import { actionsOf, type Role, type Source } from './manifest.ts';
+import { declaredGroups, fieldReads, groupActions, readRestricted, sessionIdOf, typeDef } from './fields.ts';
+import { z } from 'zod';
+
+export interface Account {
+  id: string;
+  email: string;
+  emailVerified: boolean;
+}
+
+/** The request context every space-scoped endpoint gets: who, in which space, as what. */
+export interface Session {
+  accountId: string;
+  tenantId: string;
+  slug: string;
+  role: Role;
+  /** The device session's id for the audit of restricted reads (a hash, never the token); '' outside a session. */
+  sid: string;
+}
+
+export const SPACE_HEADER = 'x-koles-space';
+/** Optional: which of the device's signed-in accounts a tab works as (ADR 0012 §6 — a tab lives in one space). */
+export const ACCOUNT_HEADER = 'x-koles-account';
+
+const STATUS: Record<KolesError['code'], 400 | 401 | 403 | 404 | 409 | 410 | 413 | 502> = {
+  bad_input: 400,
+  unauthenticated: 401,
+  reauth_required: 401,
+  forbidden: 403,
+  not_a_member: 403,
+  invite_email_mismatch: 403,
+  not_found: 404,
+  unknown_command: 404,
+  module_disabled: 409,
+  conflict: 409,
+  last_owner: 409,
+  ai_disabled: 409,
+  invite_invalid: 410,
+  file_too_large: 413,
+  quota_exceeded: 413,
+  mail_failed: 502,
+};
+
+export interface HttpOptions {
+  /** Serve the built SPA from here (production image). */
+  webDist?: string;
+  /** Dev conveniences: the dev mailbox endpoint and the fixed dev auth secret (never in production). */
+  dev?: boolean;
+  /** The AI provider; default `pickProvider()` — null (AI is off) unless KOLES_ANTHROPIC_API_KEY is set. */
+  ai?: AiProvider | null;
+  /** Context budget and plan size (ADR 0016 §4); default 8 000 tokens, 20 candidates, 20 steps. */
+  aiLimits?: AiLimits;
+  /** Sign-in; created from the kernel and env on first use when not given. */
+  auth?: Auth;
+  /** Behind a reverse proxy: the client's address is the last one in X-Forwarded-For (KOLES_TRUST_PROXY=1). */
+  trustProxy?: boolean;
+  /** The clock (ms) for the 7-day re-check of team spaces; tests move it. */
+  now?: () => number;
+}
+
+const Focus = z.array(z.uuid()).max(20).optional();
+const Today = z.iso.date().optional();
+const PlanBody = z
+  .object({ text: z.string().max(20_000).default(''), focus: Focus, intent: z.enum(['auto', 'items', 'breakdown', 'extract']).optional(), sources: z.array(z.uuid()).min(1).max(20).optional(), today: Today })
+  .refine((b) => b.text.trim() || b.sources?.length, { message: 'text or sources', path: ['text'] });
+const AskBody = z.object({ question: z.string().min(1).max(QUESTION_MAX), scope: z.uuid().optional(), shared: z.boolean().optional(), today: Today });
+/** D52: `@ai` in a discussion — the server answers the caller's `@ai` message and posts the answer (`source: 'ai'`). */
+const AskPostBody = z.object({ post: z.literal(true), discussionId: z.uuid(), messageId: z.uuid(), thread: z.boolean().optional(), today: Today });
+const CatchupBody = z.object({ discussionId: z.uuid().optional(), since: z.iso.datetime({ offset: true }).optional(), limit: z.number().int().min(1).max(CATCHUP_LIMIT.max).optional() });
+const Step = z.object({ command: z.string().min(1).max(200), input: z.unknown() });
+const ApplyBody = z.object({ runId: z.uuid(), steps: z.array(Step).min(1) });
+const SuggestBody = z.object({ text: z.string().min(1).max(20_000), action: z.enum(['rephrase']), focus: Focus, today: Today });
+/** `txId` — the client's own (ADR 0017 §4): a retry of the same txId by the same person returns the first result. */
+const BatchBody = z.object({ txId: z.uuid().optional(), steps: z.array(Step).min(1) });
+
+/** `?durationMs=` of an upload: a whole number of ms under a day, else none. */
+const durationOf = (v: string | undefined) => {
+  const ms = Number(v);
+  return Number.isFinite(ms) && ms > 0 && ms < 86_400_000 ? Math.round(ms) : undefined;
+};
+
+function parseBody<T extends z.ZodType>(schema: T, body: unknown): z.infer<T> {
+  const r = schema.safeParse(body);
+  if (!r.success) throw new KolesError('bad_input', 'invalid request body', z.treeifyError(r.error));
+  return r.data;
+}
+
+const toAccount = (d: DeviceSession): Account => ({ id: d.accountId, email: d.email, emailVerified: d.emailVerified });
+
+export function createHttp(k: Kernel, hub: RealtimeHub | null, opts: HttpOptions = {}) {
+  const app = new Hono<{ Variables: { session: Session; account: Account } }>();
+  // Closures returned by @hono/node-ws, not `this`-bound methods.
+  // eslint-disable-next-line typescript/unbound-method
+  const { injectWebSocket, upgradeWebSocket } = createNodeWebSocket({ app });
+  const provider = opts.ai === undefined ? pickProvider() : opts.ai;
+  const needAi = (): AiProvider => {
+    if (!provider) throw new KolesError('ai_disabled', 'AI is off on this server: its administrator can turn it on with an API key');
+    return provider;
+  };
+  const aiLimits = opts.aiLimits ?? AI_LIMITS;
+  /** AI traffic reaches the console only in dev, and only as counters plus the caller's own words — never context objects. */
+  const aiLog = (what: string, fields: Record<string, unknown>) => {
+    if (opts.dev) console.log(`[ai] ${what}`, JSON.stringify(fields));
+  };
+  let ownAuth: Auth | undefined;
+  const auth = () => opts.auth ?? (ownAuth ??= createAuth({ kernel: k, mailer: k.mailer, publicUrl: k.publicUrl, ...authEnv(!!opts.dev) }));
+
+  app.onError((err, c) => {
+    if (err instanceof KolesError) return c.json({ error: { code: err.code, message: err.message, details: err.details } }, STATUS[err.code]);
+    // Metadata without bytes (storage lost the object) reads as a missing file, not as a server fault.
+    if (err instanceof BlobError && err.code === 'not_found') return c.json({ error: { code: 'not_found', message: 'file not found' } }, 404);
+    console.error('[http]', err);
+    return c.json({ error: { code: 'internal', message: err.message } }, 500);
+  });
+
+  const now = opts.now ?? Date.now;
+
+  /** The account a request acts as: the pinned one (`x-koles-account`, must be signed in on this device) or the device default. */
+  async function signedIn(headers: Headers, pin = headers.get(ACCOUNT_HEADER)): Promise<DeviceSession> {
+    const active = await auth().active(headers);
+    if (active && (!pin || pin === active.accountId)) return active;
+    const all = await auth().device(headers);
+    const d = pin ? all.find((x) => x.accountId === pin) : all[0];
+    if (!d) throw new KolesError('unauthenticated', pin ? 'that account is not signed in on this device' : 'sign in first');
+    return d;
+  }
+
+  const stale = (d: DeviceSession, kind: string) => kind === 'team' && now() - d.verifiedAt > REAUTH_DAYS * 86_400_000;
+
+  /**
+   * Account × space → role. The space opens through any account signed in on this device that is a member of it
+   * (the pinned one, else the default, else any other) — the switcher changes the space, the account follows.
+   * No member among them → 403 not_a_member (an unknown slug answers the same). A team space whose last sign-in
+   * proof is older than 7 days → 401 reauth_required with the account's email.
+   */
+  async function inSpace(headers: Headers, slug: string | undefined): Promise<Session> {
+    if (!slug) throw new KolesError('bad_input', `the ${SPACE_HEADER} header names the space`);
+    const pin = headers.get(ACCOUNT_HEADER);
+    const t = await tenantBySlug(k, slug);
+    const rolesOf = async (ids: string[]) =>
+      t
+        ? await k.db.tx(t.id, ids[0]!, async (tx) => {
+            await as(tx, CORE_ROLE);
+            const rows = (await tx.query(`select account_id, role from core.membership where account_id = any($1)`, [ids])).rows;
+            return new Map(rows.map((r) => [r.account_id as string, r.role as Role]));
+          })
+        : new Map<string, Role>();
+    const active = await auth().active(headers);
+    let cands: DeviceSession[] = active && (!pin || pin === active.accountId) ? [active] : [];
+    let roles = cands.length ? await rolesOf([cands[0]!.accountId]) : new Map<string, Role>();
+    if (!t || !roles.size || stale(cands[0]!, t.kind)) {
+      const all = await auth().device(headers);
+      if (!all.length) throw new KolesError('unauthenticated', 'sign in first');
+      cands = pin ? all.filter((d) => d.accountId === pin) : all;
+      if (!cands.length) throw new KolesError('unauthenticated', 'that account is not signed in on this device');
+      roles = await rolesOf(cands.map((d) => d.accountId));
+    }
+    const members = cands.filter((d) => roles.has(d.accountId));
+    if (!t || !members.length) throw new KolesError('not_a_member', 'none of your accounts is a member of this space', { accounts: cands.map((d) => d.email) });
+    const d = members.find((m) => !stale(m, t.kind));
+    if (!d) throw new KolesError('reauth_required', 'confirm it is you: enter the code we email you', { accountId: members[0]!.accountId, email: members[0]!.email });
+    return { accountId: d.accountId, tenantId: t.id, slug: t.slug, role: roles.get(d.accountId)!, sid: d.token ? sessionIdOf(d.token) : '' };
+  }
+
+  const withAccount = async (c: Context, next: () => Promise<void>) => {
+    c.set('account', toAccount(await signedIn(c.req.raw.headers)));
+    await next();
+  };
+  const authed = async (c: Context, next: () => Promise<void>) => {
+    const s = await inSpace(c.req.raw.headers, c.req.header(SPACE_HEADER));
+    c.set('session', s);
+    await next();
+  };
+  // Hono middleware: return a Response to short-circuit, otherwise fall through to next().
+  // eslint-disable-next-line typescript/consistent-return
+  const internal = async (c: Context, next: () => Promise<void>) => {
+    if (!k.checkInternal(c.req.header('x-koles-internal'))) return c.json({ error: { code: 'forbidden', message: 'internal only' } }, 403);
+    await next();
+  };
+  const manager = (s: Session) => {
+    if (s.role !== 'owner' && s.role !== 'admin') throw new KolesError('forbidden', 'only an owner or admin may do this');
+  };
+
+  /* ------------------------------------------------------------ sign-in */
+
+  /** The socket's peer; the header is read only when the operator says a proxy of theirs sets it. */
+  const clientIp = (c: Context): string | null => {
+    const forwarded = opts.trustProxy ? c.req.header('x-forwarded-for')?.split(',').at(-1)?.trim() : undefined;
+    return forwarded || ((c.env as Partial<HttpBindings> | undefined)?.incoming?.socket.remoteAddress ?? null);
+  };
+  app.on(['GET', 'POST'], '/api/auth/*', (c) => auth().handler(c.req.raw, clientIp(c)));
+  app.get('/v1/auth-config', (c) => c.json({ google: auth().google, emailCode: true, dev: !!opts.dev, registration: auth().registration.mode }));
+
+  /* ------------------------------------------------------------ public API */
+
+  app.get('/v1/health', (c) => c.json({ ok: true, modules: k.moduleNames, realtime: hub?.connections ?? null, ai: provider?.name ?? 'off' }));
+  app.get('/v1/openapi.json', (c) => c.json(openapi(k.manifests())));
+
+  const accountRow = (id: string) =>
+    k.db.systemTx(async (tx) => {
+      await as(tx, CORE_ROLE);
+      return (await tx.query(`select id, email, name, image, email_verified as "emailVerified", time_zone as "timeZone" from core.account where id = $1`, [id])).rows[0] as {
+        id: string;
+        email: string;
+        name: string;
+        emailVerified: boolean;
+        timeZone: string | null;
+      };
+    });
+  const accountView = async (id: string, email: string, verified: boolean) => ({
+    account: await accountRow(id),
+    spaces: await spacesOf(k, id),
+    invites: verified ? await pendingInvitesFor(k, email) : [],
+    // team spaces bound to the address's domain (grill S8): only for a verified address
+    domainSpaces: verified ? await domainSpacesFor(k, id, email) : [],
+  });
+
+  app.get('/v1/me', async (c) => {
+    const slug = c.req.header(SPACE_HEADER);
+    if (!slug) {
+      const a = toAccount(await signedIn(c.req.raw.headers));
+      return c.json(await accountView(a.id, a.email, a.emailVerified));
+    }
+    const s = await inSpace(c.req.raw.headers, slug); // the account follows the space
+    const acc = await accountRow(s.accountId);
+    const data = await k.db.tx(s.tenantId, s.accountId, async (tx) => {
+      const enabled = [...(await k.enabledModules(tx))];
+      await as(tx, CORE_ROLE);
+      const tenant = (await tx.query(`select id, name, kind, slug from core.tenant where id = $1`, [s.tenantId])).rows[0];
+      const members = (await tx.query(`select a.id, a.name, a.email, m.role, a.time_zone as "timeZone" from core.membership m join core.account a on a.id = m.account_id order by a.name`)).rows;
+      // mail domains bound to the space and their policy (ADR 0012 §4) — every member sees how people get in
+      const domains = (await tx.query(`select domain, policy from core.tenant_domain order by created_at, domain`)).rows;
+      // Groups of modules (ADR 0018 §6): who is in which — every member sees who holds them; the caller's acting groups.
+      const inGroups = (await tx.query(`select group_id as "group", account_id as "accountId" from core.group_member order by added_at, account_id`)).rows as Array<{ group: string; accountId: string }>;
+      const acting = new Map<string, string[]>();
+      for (const m of enabled) acting.set(m, await groupActions(k, tx, m, s.accountId, s.role));
+      await as(tx, CORE_ROLE);
+      // Field classes (ADR 0018 §5) for the owners and admins who set them: the declared non-public fields and the overrides.
+      const overrides =
+        s.role === 'owner' || s.role === 'admin'
+          ? ((await tx.query(`select type, field, class, (applied_at is null or applied_at < changed_at) as pending from core.field_class_override order by type, field`)).rows as Array<{
+              type: string;
+              field: string;
+              class: string;
+              pending: boolean;
+            }>)
+          : null;
+      return { tenant, members, domains, enabled, inGroups, acting, overrides };
+    });
+    const view = await accountView(acc.id, acc.email, acc.emailVerified);
+    // Commands of the enabled modules this role (or one of the caller's groups, ADR 0018 §6) may run — what the palette
+    // offers (ADR 0016 §3); the bus re-checks on every call.
+    const { inGroups, acting, overrides, ...rest } = data;
+    const commands = k
+      .manifests()
+      .filter((m) => data.enabled.includes(m.name))
+      .flatMap((m) =>
+        Object.entries(m.commands)
+          .filter(([, cmd]) => !cmd.system && (actionsOf(m.permissions.roles, s.role).includes(cmd.action) || (acting.get(m.name) ?? []).includes(cmd.action)))
+          .map(([name, cmd]) => ({ name, module: m.name, description: cmd.description, needsInput: ((cmd.input as { required?: unknown[] }).required?.length ?? 0) > 0 })),
+      );
+    const groups = [...declaredGroups(k)]
+      .filter(([, g]) => data.enabled.includes(g.module))
+      .map(([name, g]) => ({ name, module: g.module, actions: g.actions, members: inGroups.filter((x) => x.group === name).map((x) => x.accountId) }));
+    const fields = overrides && {
+      // Every entity type of the enabled modules with its declared non-public fields; the admins' classes over them.
+      types: k
+        .manifests()
+        .filter((m) => data.enabled.includes(m.name))
+        .flatMap((m) => Object.entries(m.entities).map(([t, d]) => ({ type: `${m.name}.${t}`, title: d.title, declared: d.fields ?? {} }))),
+      overrides: overrides.filter((o) => typeDef(k, o.type)),
+    };
+    return c.json({ ...view, ...rest, role: s.role, ai: { enabled: !!provider, transcripts: !!k.transcriber }, commands, groups, ...(fields ? { fields } : {}), installed: k.manifests().map((m) => ({ name: m.name, title: m.title })) });
+  });
+
+  // The account's time zone (ADR 0017 §2): an account-level core command — there is no space, so it is journalled under
+  // the account's own id. Pinned by `x-koles-account` like every account request; 400 unless an IANA name.
+  app.use('/v1/me/time-zone', withAccount);
+  app.put('/v1/me/time-zone', async (c) => {
+    const a = c.get('account');
+    const body = (await c.req.json().catch(() => ({}))) as { timeZone?: unknown };
+    const r = await k.execute({ tenantId: a.id, actorId: a.id, source: 'ui', command: 'core.account.setTimeZone', input: { timeZone: body.timeZone } });
+    return c.json(r.result as { timeZone: string });
+  });
+
+  /* ------------------------------------------------------------ accounts on this device (ADR 0012 §6) */
+
+  app.get('/v1/accounts', async (c) => {
+    const all = await auth().device(c.req.raw.headers);
+    const accounts = [];
+    for (const d of all) accounts.push({ ...(await accountView(d.accountId, d.email, d.emailVerified)), active: d.active });
+    return c.json({ accounts, max: MAX_DEVICE_SESSIONS });
+  });
+  const deviceSession = async (c: Context) => {
+    const { accountId } = (await c.req.json().catch(() => ({}))) as { accountId?: string };
+    const d = (await auth().device(c.req.raw.headers)).find((x) => x.accountId === accountId);
+    if (!d) throw new KolesError('unauthenticated', 'that account is not signed in on this device');
+    return d;
+  };
+  app.post('/v1/accounts/active', async (c) => auth().setActive(c.req.raw.headers, (await deviceSession(c)).token));
+  app.post('/v1/accounts/sign-out', async (c) => auth().revoke(c.req.raw.headers, (await deviceSession(c)).token));
+
+  /* ------------------------------------------------------------ spaces */
+
+  app.use('/v1/spaces', withAccount);
+  app.post('/v1/spaces', async (c) => {
+    const a = c.get('account');
+    const body = (await c.req.json().catch(() => ({}))) as { name?: unknown; kind?: unknown };
+    const r = await k.execute({ tenantId: randomUUID(), actorId: a.id, source: 'ui', command: 'core.space.create', input: body });
+    return c.json(r);
+  });
+
+  app.get('/v1/invites/:token', async (c) => {
+    const inv = await inviteByToken(k, c.req.param('token'));
+    if (!inv) throw new KolesError('invite_invalid', 'this invite does not exist');
+    const { tenantId: _t, ...pub } = inv;
+    return c.json(pub);
+  });
+  app.use('/v1/invites/accept', withAccount);
+  app.post('/v1/invites/accept', async (c) => {
+    const a = c.get('account');
+    const body = (await c.req.json().catch(() => ({}))) as { token?: string; id?: string };
+    const tenantId = body.token ? (await inviteByToken(k, body.token))?.tenantId : body.id ? await inviteTenant(k, body.id) : null;
+    if (!tenantId) throw new KolesError('invite_invalid', 'this invite does not exist');
+    const input = body.token ? { token: body.token } : { id: body.id };
+    return c.json(await k.execute({ tenantId, actorId: a.id, source: 'ui', command: 'core.invite.accept', input }));
+  });
+
+  // Join a team space through the address's domain (ADR 0012 §4). The space is named by its id (from `domainSpaces`); one
+  // the account may not join this way — or none at all — answers 404 not_found alike: the answer never tells it exists.
+  app.use('/v1/join', withAccount);
+  app.post('/v1/join', async (c) => {
+    const a = c.get('account');
+    const body = (await c.req.json().catch(() => ({}))) as { spaceId?: unknown };
+    const spaceId = z.uuid().safeParse(body.spaceId);
+    if (!spaceId.success) throw new KolesError('not_found', 'no such space');
+    return c.json(await k.execute({ tenantId: spaceId.data, actorId: a.id, source: 'ui', command: 'core.join.request', input: {} }));
+  });
+
+  app.use('/v1/space/*', authed);
+  app.get('/v1/space/invites', async (c) => {
+    const s = c.get('session');
+    manager(s);
+    const rows = await k.db.tx(s.tenantId, s.accountId, async (tx) => {
+      await as(tx, CORE_ROLE);
+      return (
+        await tx.query(
+          `select i.id, i.email, i.role, i.created_at as "createdAt", i.expires_at as "expiresAt", a.name as "invitedBy" from core.invite i
+           join core.account a on a.id = i.invited_by where i.accepted_at is null and i.revoked_at is null and i.expires_at > now() order by i.created_at desc`,
+        )
+      ).rows;
+    });
+    return c.json({ invites: rows });
+  });
+
+  app.use('/v1/commands/*', authed);
+  app.post('/v1/commands/:name', async (c) => {
+    const s = c.get('session');
+    const body = (await c.req.json().catch(() => ({}))) as { input?: unknown };
+    const source = (c.req.header('x-koles-source') as Source | undefined) === 'ui' ? 'ui' : 'api';
+    const name = c.req.param('name');
+    if (k.coreCommand(name)?.scope === 'account' || ENDPOINT_ONLY.has(name)) throw new KolesError('unknown_command', `${name} has its own endpoint`);
+    const r = await k.execute({ tenantId: s.tenantId, actorId: s.accountId, source, command: c.req.param('name'), input: body.input ?? {}, key: c.req.header('idempotency-key') });
+    return c.json(r);
+  });
+
+  app.use('/v1/queries/*', authed);
+  app.post('/v1/queries/:name', async (c) => {
+    const s = c.get('session');
+    const body = (await c.req.json().catch(() => ({}))) as { input?: unknown };
+    return c.json({ result: await k.query({ tenantId: s.tenantId, actorId: s.accountId, command: c.req.param('name'), input: body.input ?? {} }) });
+  });
+
+  app.use('/v1/sync/*', authed);
+  app.get('/v1/sync/bootstrap', async (c) => {
+    const s = c.get('session');
+    return c.json(await bootstrap(k, s.tenantId, s.accountId));
+  });
+  app.get('/v1/sync/changes', async (c) => {
+    const s = c.get('session');
+    return c.json(await changes(k, s.tenantId, s.accountId, Number(c.req.query('since') ?? 0)));
+  });
+
+  // The graph (ADR 0018 §1): pages of entities newest first — a lazy type's history, a root's children, a thread — and a
+  // person's objects. Both with the stream's read rule; relations of the page's entities come with it.
+  app.use('/v1/entities', authed);
+  app.use('/v1/entities/*', authed);
+  app.get('/v1/entities/page', async (c) => {
+    const s = c.get('session');
+    const q = c.req.query();
+    return c.json(await page(k, s.tenantId, s.accountId, { type: q.type || undefined, aclRef: q.aclRef || undefined, parent: q.parent || undefined, before: q.before || undefined, limit: q.limit }));
+  });
+  // ADR 0018 §5: restricted fields are never streamed — a screen that needs one reads it here, and the read is audited
+  // (`core.field.read`, channel `ui` from the web app's `x-koles-source: ui`, else `api`).
+  app.get('/v1/entities/:id/restricted', async (c) => {
+    const s = c.get('session');
+    const fields = (c.req.query('fields') ?? '').split(',').map((f) => f.trim()).filter(Boolean);
+    const channel = c.req.header('x-koles-source') === 'ui' ? 'ui' : 'api';
+    return c.json(await readRestricted(k, { tenantId: s.tenantId, actorId: s.accountId, id: c.req.param('id'), fields: fields.length ? fields : undefined, channel, sid: s.sid || null }));
+  });
+  // ADR 0021: who read the restricted fields of an object (and of the objects seen through it) — never the values; the
+  // read of the audit is not itself audited
+  app.get('/v1/entities/:id/reads', async (c) => {
+    const s = c.get('session');
+    const q = c.req.query();
+    return c.json(await fieldReads(k, { tenantId: s.tenantId, actorId: s.accountId, entityId: c.req.param('id'), field: q.field || undefined, before: q.before || undefined, limit: q.limit }));
+  });
+  app.use('/v1/reads', authed);
+  app.get('/v1/reads', async (c) => {
+    const s = c.get('session');
+    const q = c.req.query();
+    const types = (q.types ?? '').split(',').map((t) => t.trim()).filter(Boolean);
+    return c.json(await fieldReads(k, { tenantId: s.tenantId, actorId: s.accountId, types: types.length ? types : undefined, field: q.field || undefined, before: q.before || undefined, limit: q.limit }));
+  });
+  app.get('/v1/entities/:id', async (c) => {
+    const s = c.get('session');
+    const e = await entityById(k, s.tenantId, s.accountId, c.req.param('id'));
+    if (!e) throw new KolesError('not_found', 'entity not found');
+    return c.json({ entity: e });
+  });
+  app.get('/v1/entities', async (c) => {
+    const s = c.get('session');
+    const q = c.req.query();
+    if (!q.owner) throw new KolesError('bad_input', 'owner=<accountId> is required');
+    return c.json(await page(k, s.tenantId, s.accountId, { owner: q.owner, type: q.type || undefined, before: q.cursor || q.before || undefined, limit: q.limit }));
+  });
+
+  // Discussions (ADR 0018 §2): the commands are core.discussion.* / core.message.* on /v1/commands; messages are read in
+  // pages (`/v1/entities/page?type=core.message&aclRef=<discussion>`); the earlier texts of an edited message here.
+  app.use('/v1/messages/*', authed);
+  app.get('/v1/messages/:id/revisions', async (c) => {
+    const s = c.get('session');
+    return c.json(await revisions(k, s.tenantId, s.accountId, c.req.param('id')));
+  });
+
+  // Inbox (ADR 0018 §3): items ride the sync (core.inbox_item), actions are core.inbox.* on /v1/commands; the producers'
+  // quality signal — how often their items were "not for me" — here.
+  app.use('/v1/inbox/*', authed);
+  app.get('/v1/inbox/signals', async (c) => {
+    const s = c.get('session');
+    return c.json(await inboxSignals(k, s.tenantId, s.accountId));
+  });
+
+  app.use('/v1/search', authed);
+  app.get('/v1/search', async (c) => {
+    const s = c.get('session');
+    const t0 = performance.now();
+    const types = (c.req.query('types') ?? '').split(',').map((t) => t.trim()).filter(Boolean);
+    const results = await search(k, s.tenantId, s.accountId, { q: c.req.query('q') ?? '', types, limit: c.req.query('limit') });
+    return c.json({ results, ms: performance.now() - t0 });
+  });
+
+  /* ------------------------------------------------------------ files (ADR 0016 §1) */
+
+  // Upload: the body is the file, streamed (never buffered whole); the type is the request's Content-Type.
+  app.use('/v1/files', authed);
+  app.post('/v1/files', async (c) => {
+    const s = c.get('session');
+    const len = c.req.header('content-length');
+    const r = await uploadFile(k, s.tenantId, s.accountId, {
+      parent: c.req.query('parent'),
+      name: c.req.query('name'),
+      mime: c.req.header('content-type'),
+      length: len && /^\d+$/.test(len) ? Number(len) : null,
+      body: c.req.raw.body,
+      source: c.req.header('x-koles-source') === 'ui' ? 'ui' : 'api',
+      key: c.req.header('idempotency-key'),
+      // a recording's length (M4): its transcript job — `core.file.transcribe`, queued by the commit — says it
+      durationMs: durationOf(c.req.query('durationMs')),
+    });
+    return c.json(r, 201);
+  });
+  app.use('/v1/files/usage', authed);
+  app.get('/v1/files/usage', async (c) => {
+    const s = c.get('session');
+    return c.json(await fileUsage(k, s.tenantId, s.accountId));
+  });
+  // Download by link: the link carries only the file id (an <a href> cannot send the space header), so the space is the
+  // file's own; the caller must be signed in, a member there and a reader of the parent. Any "no" is 404 (not 403).
+  app.get('/v1/files/:id', async (c) => {
+    const id = c.req.param('id');
+    const headers = new Headers(c.req.raw.headers);
+    const pin = c.req.query('account');
+    if (pin) headers.set(ACCOUNT_HEADER, pin);
+    await signedIn(headers); // 401 before anything about the file is looked up
+    const where = await fileSpace(k, id);
+    if (!where) throw new KolesError('not_found', 'file not found');
+    const s = await inSpace(headers, where.slug).catch((e: unknown) => {
+      throw e instanceof KolesError && e.code === 'not_a_member' ? new KolesError('not_found', 'file not found') : e;
+    });
+    const f = await readableFile(k, s.tenantId, s.accountId, id);
+    const h = downloadHeaders(f, c.req.query('download') === '1');
+    if (c.req.header('if-none-match') === h.etag) return new Response(null, { status: 304, headers: h });
+    const range = parseRange(c.req.header('range'), f.size);
+    if (range === 'invalid') return new Response(null, { status: 416, headers: { ...h, 'content-range': `bytes */${f.size}` } });
+    if (!k.blobs) throw new KolesError('conflict', 'file storage is not configured');
+    const body = await k.blobs.get(f.storageKey, range ?? undefined);
+    if (!range) return new Response(body, { status: 200, headers: { ...h, 'content-length': String(f.size) } });
+    return new Response(body, { status: 206, headers: { ...h, 'content-length': String(range.end - range.start + 1), 'content-range': `bytes ${range.start}-${range.end}/${f.size}` } });
+  });
+
+  app.use('/v1/modules/*', authed);
+  app.put('/v1/modules/:name', async (c) => {
+    const s = c.get('session');
+    manager(s);
+    const { enabled } = (await c.req.json()) as { enabled: boolean };
+    await k.setEnabled(s.tenantId, s.accountId, c.req.param('name'), enabled);
+    return c.json({ ok: true });
+  });
+
+  // AI v0 (ADR 0016 §4): the plan is a draft — nothing is written until the person applies it; apply is one transaction.
+  app.use('/v1/ai/*', authed);
+  app.get('/v1/ai/tools', async (c) => {
+    const s = c.get('session');
+    const { tools } = await toolsFor(k, s.tenantId, s.accountId);
+    return c.json({ provider: provider?.name ?? null, model: provider?.model ?? null, tools: provider ? tools : [] });
+  });
+  app.post('/v1/ai/plan', async (c) => {
+    const s = c.get('session');
+    const body = parseBody(PlanBody, await c.req.json().catch(() => ({})));
+    const plan = await planFor(k, needAi(), { tenantId: s.tenantId, actorId: s.accountId, ...body }, aiLimits);
+    aiLog('plan', { runId: plan.runId, provider: plan.provider, model: plan.model, text: body.text.slice(0, 200), steps: plan.steps.map((x) => x.summary), dropped: plan.dropped.length, context: plan.context, usage: plan.usage });
+    return c.json(plan);
+  });
+  app.post('/v1/ai/apply', async (c) => {
+    const s = c.get('session');
+    const body = parseBody(ApplyBody, await c.req.json().catch(() => ({})));
+    const r = await applyPlan(k, needAi(), { tenantId: s.tenantId, actorId: s.accountId, runId: body.runId, steps: body.steps }, aiLimits);
+    aiLog('apply', { runId: body.runId, steps: body.steps.length, ms: Math.round(r.ms) });
+    return c.json({ ...r, runId: body.runId });
+  });
+  app.post('/v1/ai/undo', async (c) => {
+    const s = c.get('session');
+    const { runId } = parseBody(z.object({ runId: z.uuid() }), await c.req.json().catch(() => ({})));
+    return c.json(await k.undo({ tenantId: s.tenantId, actorId: s.accountId, txId: runId }));
+  });
+  // AI v1 (ADR 0018 §4): answers with citations and catch-ups — they write nothing, except `@ai` (D52): `{ post: true }` posts the answer.
+  app.post('/v1/ai/ask', async (c) => {
+    const s = c.get('session');
+    const raw = (await c.req.json().catch(() => ({}))) as { post?: unknown };
+    if (raw && typeof raw === 'object' && raw.post !== undefined) {
+      const body = parseBody(AskPostBody, raw);
+      const r = await postAnswer(k, needAi(), { tenantId: s.tenantId, actorId: s.accountId, discussionId: body.discussionId, messageId: body.messageId, thread: body.thread, today: body.today }, aiLimits);
+      aiLog('ask.post', { source: r.source, viewers: r.viewers, found: r.found, citations: r.citations.length, question: body.messageId, answer: r.posted.messageId, replayed: r.replayed, usage: r.usage });
+      return c.json(r);
+    }
+    const body = parseBody(AskBody, raw);
+    const r = await askFor(k, needAi(), { tenantId: s.tenantId, actorId: s.accountId, ...body }, aiLimits);
+    aiLog('ask', { source: r.source, shared: r.shared, viewers: r.viewers, found: r.found, citations: r.citations.length, question: body.question.slice(0, 200), context: r.context, usage: r.usage });
+    return c.json(r);
+  });
+  app.post('/v1/ai/catchup', async (c) => {
+    const s = c.get('session');
+    const body = parseBody(CatchupBody, await c.req.json().catch(() => ({})));
+    const r = await catchupOf(k, needAi(), { tenantId: s.tenantId, actorId: s.accountId, ...body });
+    aiLog('catchup', { source: r.source, discussionId: r.discussionId, count: r.count, points: r.points.length, usage: r.usage });
+    return c.json(r);
+  });
+  app.post('/v1/ai/suggest', async (c) => {
+    const s = c.get('session');
+    const body = parseBody(SuggestBody, await c.req.json().catch(() => ({})));
+    const r = await suggestFor(k, needAi(), { tenantId: s.tenantId, actorId: s.accountId, ...body }, aiLimits);
+    aiLog('suggest', { provider: r.provider, action: body.action, usage: r.usage });
+    return c.json(r);
+  });
+
+  // A command transaction of several commands (bulk actions) and its undo — the same mechanism an AI plan uses.
+  app.use('/v1/batch', authed);
+  app.post('/v1/batch', async (c) => {
+    const s = c.get('session');
+    const body = parseBody(BatchBody, await c.req.json().catch(() => ({})));
+    for (const st of body.steps) if (k.coreCommand(st.command)?.scope === 'account' || ENDPOINT_ONLY.has(st.command)) throw new KolesError('unknown_command', `${st.command} has its own endpoint`);
+    const source = c.req.header('x-koles-source') === 'ui' ? 'ui' : 'api';
+    return c.json(await k.executeBatch({ tenantId: s.tenantId, actorId: s.accountId, source, steps: body.steps, txId: body.txId, replay: body.txId !== undefined }));
+  });
+  app.use('/v1/undo', authed);
+  app.post('/v1/undo', async (c) => {
+    const s = c.get('session');
+    const { txId } = parseBody(z.object({ txId: z.uuid() }), await c.req.json().catch(() => ({})));
+    return c.json(await k.undo({ tenantId: s.tenantId, actorId: s.accountId, txId }));
+  });
+
+  /* ------------------------------------------------------------ realtime */
+
+  if (hub) {
+    app.get(
+      '/v1/ws',
+      upgradeWebSocket(async (c) => {
+        let session: Session | null = null;
+        let detach: (() => void) | null = null;
+        let greeting = false;
+        try {
+          const headers = new Headers(c.req.raw.headers);
+          const pin = c.req.query('account');
+          if (pin) headers.set(ACCOUNT_HEADER, pin);
+          session = await inSpace(headers, c.req.query('space'));
+        } catch {
+          session = null;
+        }
+        return {
+          onOpen(_e, ws) {
+            if (!session) ws.close(4001, 'unauthorized');
+          },
+          onMessage(e, ws) {
+            if (!session) return;
+            // @hono/node-ws delivers text frames as a utf-8 string; a binary frame fails JSON.parse as before.
+            // eslint-disable-next-line typescript/no-base-to-string
+            const msg = JSON.parse(String(e.data)) as { type: string; cursor?: number; epoch?: string };
+            const s = session;
+            // A membership change (e.g. this person was removed) arrives as `resync`: re-check before anything else flows.
+            const send = (d: string) => {
+              if (d.includes('"resync"')) {
+                void stillMember(s).then((ok) => {
+                  if (ok) return ws.send(d);
+                  detach?.();
+                  return ws.close(4003, 'not_a_member');
+                });
+              } else ws.send(d);
+            };
+            // hello(cursor, epoch): a cache of another life of the data (new epoch, or a cursor ahead of the journal after a
+            // restore) is told to reset — the client bootstraps and says hello again; nothing streams to it before that.
+            if (msg.type === 'hello' && !detach && !greeting) {
+              greeting = true;
+              void syncHead(k, s.tenantId, s.accountId).then(
+                (head) => {
+                  greeting = false;
+                  if (detach) return;
+                  if (needsReset(head, msg)) return ws.send(JSON.stringify({ type: 'reset', epoch: head.epoch, cursor: head.cursor }));
+                  detach = hub.attach(s.tenantId, s.accountId, msg.cursor ?? 0, { send, close: () => ws.close() });
+                },
+                (err: unknown) => {
+                  greeting = false;
+                  console.error('[ws] hello', err);
+                },
+              );
+            }
+            if (msg.type === 'ping') ws.send(JSON.stringify({ type: 'pong' }));
+          },
+          onClose() {
+            detach?.();
+          },
+        };
+      }),
+    );
+  }
+
+  async function stillMember(s: Session) {
+    return k.db.tx(s.tenantId, s.accountId, async (tx) => {
+      await as(tx, CORE_ROLE);
+      return !!(await tx.query(`select 1 from core.membership where account_id = $1`, [s.accountId])).rowCount;
+    });
+  }
+
+  /* ------------------------------------------------------------ dev mailbox */
+
+  if (opts.dev) {
+    // Test hook: age the sign-in proof of this device's sessions (all, or one account's) to exercise the 7-day re-check.
+    app.post('/v1/dev/age-session', async (c) => {
+      const { days, accountId } = (await c.req.json().catch(() => ({}))) as { days?: number; accountId?: string };
+      const all = (await auth().device(c.req.raw.headers)).filter((d) => !accountId || d.accountId === accountId);
+      await auth().age(
+        all.map((d) => d.token),
+        days ?? 8,
+      );
+      return c.json({ aged: all.map((d) => d.email) });
+    });
+    // Test hook: the space's data starts a new life with a new epoch — as after the database was recreated.
+    app.use('/v1/dev/reset-space', authed);
+    app.post('/v1/dev/reset-space', async (c) => {
+      const s = c.get('session');
+      manager(s);
+      const r = await k.resetSpaceData(s.tenantId, s.accountId);
+      return c.json({ ...r, ...(await syncHead(k, s.tenantId, s.accountId)) });
+    });
+    app.get('/v1/dev/mail', (c) => {
+      const to = c.req.query('to') ?? '';
+      return c.json({ mail: k.mailer instanceof DevMailer ? k.mailer.inbox(to) : [] });
+    });
+  }
+
+  /* ------------------------------------------------------------ process-to-process */
+
+  // Off unless KOLES_INTERNAL_SECRET is set: without it the paths do not exist.
+  if (k.internalEnabled) {
+    app.use('/internal/*', internal);
+    app.get('/internal/manifest', (c) => c.json(k.manifests().filter((m) => k.localModules.some((l) => l.name === m.name))));
+    app.post('/internal/commands/:name', async (c) => {
+      const req = (await c.req.json()) as { tenantId: string; actorId: string; source: Source; input: unknown; key?: string };
+      return c.json(await k.execute({ ...req, command: c.req.param('name') }));
+    });
+    app.post('/internal/queries/:name', async (c) => {
+      const req = (await c.req.json()) as { tenantId: string; actorId: string; input: unknown };
+      return c.json({ result: await k.query({ ...req, command: c.req.param('name') }) });
+    });
+  }
+
+  /* ------------------------------------------------------------ SPA */
+
+  // An unknown API path is a 404, not the web app's page.
+  for (const p of ['/v1/*', '/internal/*', '/api/*']) app.all(p, (c) => c.json({ error: { code: 'not_found', message: 'no such endpoint' } }, 404));
+
+  if (opts.webDist && fs.existsSync(opts.webDist)) {
+    const root = path.relative(process.cwd(), opts.webDist);
+    app.use('/*', serveStatic({ root }));
+    app.get('*', serveStatic({ path: path.join(root, 'index.html') }));
+  }
+
+  return {
+    app,
+    auth,
+    listen(port: number, hostname?: string) {
+      const server = serve({ fetch: app.fetch, port, hostname });
+      injectWebSocket(server);
+      return server;
+    },
+    /** Closes the sign-in pool this surface created (none when `auth` was passed in). */
+    close: async () => {
+      await ownAuth?.close();
+    },
+  };
+}

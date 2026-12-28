@@ -1,0 +1,1329 @@
+/**
+ * The kernel: module registry + command bus + query bus + outbox + sync journal.
+ *
+ * One write path (ADR 0003): validate → permissions (declared, checked here) → one transaction in which
+ * the module writes its own schema under its own role and the core writes the graph (core.entity),
+ * the sync journal (realtime), the outbox (events), audit and idempotency under the core role.
+ *
+ * Where a module lives is invisible to its callers (ADR 0007): a command of a remote module is forwarded
+ * over HTTP to the process hosting it, and the full checks run there.
+ */
+import { createHash, randomUUID, timingSafeEqual } from 'node:crypto';
+import { drizzle } from 'drizzle-orm/node-postgres';
+import { z } from 'zod';
+import { as, CORE_ROLE, Db, ident, moduleRole, type Tx } from './db.ts';
+import { actionsOf, searchTextOf, type CommandContext, type DomainEvent, type EntityChange, type EntityRow, type MemberInfo, type ModuleManifest, type NotifyInput, type RelationTypeDef, type Role, type Source } from './manifest.ts';
+import { exportManifest, type ManifestJson } from './export.ts';
+import { DevMailer, type Mailer } from './mailer.ts';
+import { CORE_COMMANDS, type CoreCommandContext, type CoreCommandDef } from './spaces.ts';
+import { CORE_ENTITIES, FILE_COMMANDS, FILE_TYPE, fileLimits, refreshAttachments, type FileLimits } from './files.ts';
+import { checkJobs } from './jobs.ts';
+import { CORE_RELATIONS, GRAPH_COMMANDS, link, unlink, type GraphWriter } from './graph.ts';
+import { DISCUSSION_COMMANDS, discussionApi, purgeDeletedMessages, spacesToPurge } from './discussion.ts';
+import { pickTranscriber, spacesToTranscribe, transcribeSweep, type Transcriber, type TranscribeJob } from './ai/transcribe.ts';
+import { derivedSql, INBOX_COMMANDS, inboxFollowing, notify, openItems, resolveItems, spacesToWake, wakeInbox } from './inbox.ts';
+import { AUDIENCE_MEMBERS, SYSTEM_ACTOR_ID } from './system.ts';
+import {
+  checkClassAudience,
+  checkEventPayload,
+  checkFieldWrite,
+  checkFields,
+  eventPayloadIn,
+  fieldClassesIn,
+  FIELD_COMMANDS,
+  fieldLens,
+  groupsOf,
+  reclass,
+  redactQueryResult,
+  searchTextIn,
+  spacesToReclass,
+  syncData,
+  type FieldClasses,
+  type FieldLens,
+} from './fields.ts';
+import type { BlobStore } from './blob/index.ts';
+
+const digest = (v: string) => createHash('sha256').update(v).digest();
+
+export type KolesErrorCode =
+  | 'bad_input'
+  | 'unauthenticated'
+  | 'reauth_required'
+  | 'forbidden'
+  | 'not_a_member'
+  | 'not_found'
+  | 'module_disabled'
+  | 'unknown_command'
+  | 'conflict'
+  | 'last_owner'
+  | 'invite_email_mismatch'
+  | 'invite_invalid'
+  | 'file_too_large'
+  | 'quota_exceeded'
+  | 'ai_disabled'
+  | 'mail_failed';
+
+export class KolesError extends Error {
+  readonly code: KolesErrorCode;
+  readonly details?: unknown;
+  constructor(code: KolesErrorCode, message: string, details?: unknown) {
+    super(message);
+    this.code = code;
+    this.details = details;
+  }
+}
+
+export interface ExecuteRequest {
+  tenantId: string;
+  actorId: string;
+  source: Source;
+  command: string;
+  input: unknown;
+  /** Idempotency key; a retry with the same key returns the stored result without re-running. */
+  key?: string;
+}
+
+export interface ExecuteResult {
+  result: unknown;
+  /** Sync journal position after this command (null if it changed no entity). The client drops its optimistic layer at this cursor. */
+  seq: number | null;
+  replayed?: boolean;
+  ms: number;
+}
+
+/** One tick of a job (`Kernel.runJob`): what ran in which space, and where it failed — a failure never stops the others. */
+export interface JobRun {
+  job: string;
+  tick: string;
+  ran: Array<{ tenantId: string; result: unknown; replayed: boolean }>;
+  failed: Array<{ tenantId: string; error: { code: string; message: string } }>;
+}
+
+/** One command of a batch. */
+export interface BatchStep {
+  command: string;
+  input: unknown;
+}
+
+export interface BatchRequest {
+  tenantId: string;
+  actorId: string;
+  source: Source;
+  steps: BatchStep[];
+  /** The command transaction id (an AI plan passes its runId); a second apply of the same id is refused. */
+  txId?: string;
+  /**
+   * A client retry (`POST /v1/batch` with the client's txId, ADR 0017 §4): the same txId from the same actor returns the
+   * stored result (`replayed: true`) instead of running the steps again. Off for an AI plan: its second apply is a 409.
+   */
+  replay?: boolean;
+  /** Attribution written to the audit of every step, e.g. `{runId, provider, model}` for an AI plan. */
+  meta?: Record<string, unknown>;
+}
+
+export interface BatchResult {
+  txId: string;
+  /** Each step's result, in order. */
+  results: unknown[];
+  seq: number | null;
+  ms: number;
+  /** The batch had already been applied (a retry of the same txId): nothing ran, this is the stored result. */
+  replayed?: boolean;
+}
+
+/** What a command transaction changed about one entity (core.command_tx.changes). */
+export interface TxChange {
+  id: string;
+  type: string;
+  module: string;
+  /** The title after the batch — what the person who ran it saw. */
+  title: string;
+  /** The entity version after the batch's last change of it: a different version at undo time means someone changed it since. */
+  version: number;
+  /** The snapshot before the batch; null = the batch created the entity. */
+  prev: { title: string; state: string; audience: string[] | null; data: Record<string, unknown>; deleted: boolean; version: number } | null;
+  /**
+   * A relation (ADR 0018 §1) rather than an entity: `id` is the relation's; undo unlinks what the batch linked and links back
+   * what it unlinked. `inverse` — a change of the space that is not an entity (a group's member, a field's class, ADR 0018
+   * §5–6): undo runs `inverse` through the bus; a refusal (someone changed it since) is reported as a conflict.
+   */
+  kind?: 'relation' | 'inverse';
+  relation?: { type: string; fromId: string; toId: string; meta: Record<string, unknown> | null };
+  inverse?: { command: string; input: Record<string, unknown> };
+}
+
+export interface UndoEntry {
+  id: string;
+  type: string;
+  title: string;
+}
+
+export interface UndoResult {
+  txId: string;
+  /** The command transaction of the undo itself. */
+  undoTxId: string;
+  undone: UndoEntry[];
+  /** Entities left as they are, with why: changed by someone after the batch, or no inverse command. */
+  conflicts: Array<UndoEntry & { reason: string }>;
+  seq: number | null;
+  ms: number;
+}
+
+/** A batch is a unit of undo, not a bulk import: past this, split it. An AI plan is capped lower (ADR 0016 §4: 20). */
+export const MAX_BATCH_STEPS = 100;
+/** How long a command transaction can be undone by default (ADR 0016 §4: at least 30 minutes). */
+export const UNDO_WINDOW_MS = 30 * 60_000;
+
+type Target =
+  | { kind: 'core'; def: CoreCommandDef }
+  | { kind: 'local'; module: string; manifest: ModuleManifest; def: ModuleManifest['commands'][string] }
+  | { kind: 'remote'; remote: RemoteModule };
+
+interface RunAcc {
+  events: Array<{ name: string; payload: unknown }>;
+  after: Array<() => Promise<void>>;
+  /**
+   * The system actor on an internal entry point (a job tick, a subscriber of an event it caused): role, action and
+   * object-visibility checks are skipped; RLS, the module switch and input validation are not (ADR 0017 §1).
+   */
+  system?: boolean;
+  /** Present in a command transaction: collects what the steps change, for undo. */
+  journal?: TxChange[];
+  txId?: string;
+  meta?: unknown;
+  /** Entities a derived write of this transaction touched, with their version before it (an undo's own counters are not a conflict). */
+  touched?: Map<string, number>;
+  /** An undo: each entity's data before the undone batch — a field set back to it passes the write check (D61). */
+  restores?: Map<string, Record<string, unknown>>;
+}
+
+function stepError(e: unknown, i: number, command: string): KolesError {
+  if (e instanceof KolesError) return new KolesError(e.code, `step ${i + 1} (${command}): ${e.message}`, { step: i, details: e.details });
+  return new KolesError('conflict', `step ${i + 1} (${command}) failed: ${(e as Error).message}`, { step: i });
+}
+
+export interface RemoteModule {
+  url: string;
+  manifest: ManifestJson;
+}
+
+type Descriptor = { name: string; local: ModuleManifest; remote?: undefined; json: ManifestJson } | { name: string; local?: undefined; remote: RemoteModule; json: ManifestJson };
+
+export interface KernelOptions {
+  db: Db;
+  modules: ModuleManifest[];
+  remotes?: RemoteModule[];
+  /** Shared by the processes of one installation; absent — this one has no `/internal/*` endpoints. */
+  internalSecret?: string | null;
+  /** Called after a commit that wrote outbox events (wakes the in-process dispatcher). */
+  onOutbox?: () => void;
+  /** Letters (sign-in codes, invites). Default: the dev mailbox (console + memory). */
+  mailer?: Mailer;
+  /** Where the web app is served — links in letters point here. */
+  publicUrl?: string;
+  /** Where file bytes live (ADR 0016 §1). Without it the file endpoints answer 409 `conflict`. */
+  blobs?: BlobStore;
+  /** Per-file limit and per-tenant quota; default 100 MiB / 1 GiB (ADR 0016 §1). */
+  files?: Partial<FileLimits>;
+  /** How long a command transaction (an applied AI plan) can be undone; default 30 minutes (ADR 0016 §4). */
+  undoWindowMs?: number;
+  /** Transcription of uploaded recordings (ADR 0018 §4, M4); default `pickTranscriber()` — none unless the environment asks for one; null — none. */
+  transcriber?: Transcriber | null;
+}
+
+/** What a core command handler gets from the kernel: the core context plus graph registration (core.file). */
+export interface KernelCommandContext extends CoreCommandContext {
+  /** Register/refresh a core-owned entity (`core.<type>`) in core.entity + the sync journal, same transaction. */
+  entity(change: EntityChange): void;
+  /** Relation writes of this command (graph.ts `link` / `unlink`): its transaction, undo journal and events. */
+  graph: GraphWriter;
+}
+
+// Built on first use: spaces.ts and files.ts import this module, so their tables may not exist yet while it evaluates.
+let coreCommands: Record<string, CoreCommandDef> | undefined;
+const allCoreCommands = () => (coreCommands ??= { ...CORE_COMMANDS, ...FILE_COMMANDS, ...GRAPH_COMMANDS, ...DISCUSSION_COMMANDS, ...INBOX_COMMANDS, ...FIELD_COMMANDS });
+
+/**
+ * Internal jobs of the core (ADR 0017 §1 mechanism, ADR 0018 §2–3): run in every space that needs them as the system actor,
+ * not through the bus. `message-purge` erases what the undo window kept of deleted messages; `inbox.wake` (`core.inbox.wake`)
+ * brings `later` inbox items back when their time comes and archives handled ones after 30 days; `field.reclass` re-journals
+ * the entities of a type whose field class an admin changed (ADR 0018 §5).
+ */
+export const CORE_JOBS: Record<string, { schedule: string }> = {
+  'message-purge': { schedule: '*/5 * * * *' },
+  'inbox.wake': { schedule: '* * * * *' },
+  // M4 (D40): recordings whose queued transcription was lost (a restart between the commit and the queue) — the sweep
+  'file.transcribe': { schedule: '* * * * *' },
+  // K6 (ADR 0018 §5): an admin changed a field's class — the stream and the search index follow; also kicked at once
+  'field.reclass': { schedule: '* * * * *' },
+};
+
+export class Kernel {
+  readonly db: Db;
+  private readonly modules = new Map<string, Descriptor>();
+  private readonly commandOwner = new Map<string, string>();
+  private readonly queryOwner = new Map<string, string>();
+  private readonly secret: string | null;
+  onOutbox?: () => void;
+  readonly mailer: Mailer;
+  readonly publicUrl: string;
+  readonly blobs: BlobStore | null;
+  readonly fileLimits: FileLimits;
+  /** Undo window of command transactions (mutable for tests). */
+  undoWindowMs: number;
+  /** Who transcribes uploaded recordings (the job `core.file.transcribe`, ADR 0018 §4; mutable for tests). */
+  transcriber: Transcriber | null;
+  /**
+   * Put a recording's transcription into the queue (`core.file.transcribe`) — set by the process's `EventBus`; called after
+   * the upload commits. Without it (a process with no queue) the sweep takes the file.
+   */
+  onTranscribe?: (job: TranscribeJob) => void;
+  /** Inbox notifications of this process (ADR 0018 §3): items created, repeats folded into one, recipients skipped (not seeing the subject). */
+  readonly inboxMetrics = { created: 0, repeated: 0, skipped: 0, resolved: 0 };
+
+  constructor(opts: KernelOptions) {
+    this.db = opts.db;
+    this.secret = opts.internalSecret || null;
+    if (opts.remotes?.length && !this.secret) throw new Error('modules in another process need an internal secret (KOLES_INTERNAL_SECRET)');
+    this.onOutbox = opts.onOutbox;
+    this.mailer = opts.mailer ?? new DevMailer();
+    this.publicUrl = (opts.publicUrl ?? 'http://localhost:5210').replace(/\/$/, '');
+    this.blobs = opts.blobs ?? null;
+    this.fileLimits = fileLimits(opts.files);
+    this.undoWindowMs = opts.undoWindowMs ?? UNDO_WINDOW_MS;
+    this.transcriber = opts.transcriber === undefined ? pickTranscriber() : opts.transcriber;
+    for (const m of opts.modules) {
+      checkJobs(m); // a bad job declaration stops the server here, naming the module and the job
+      const json = exportManifest(m);
+      checkFields(json); // so does a searchable field that is not public, or a group granting a foreign action (ADR 0018 §5–6)
+      this.add({ name: m.name, local: m, json });
+    }
+    for (const r of opts.remotes ?? []) {
+      checkFields(r.manifest);
+      this.add({ name: r.manifest.name, remote: r, json: r.manifest });
+    }
+  }
+
+  /* ---------------------------------------------------------------- graph (ADR 0018 §1) */
+
+  private relationTypes?: Map<string, { module: string; def: RelationTypeDef }>;
+  private lazy?: string[];
+
+  /** A relation type by its full name (`<module>.<name>`, or the core's `core.related`) and the module that declares it. */
+  relationType(name: string): { module: string; def: RelationTypeDef } | undefined {
+    if (!this.relationTypes) {
+      const all = new Map<string, { module: string; def: RelationTypeDef }>();
+      for (const [n, d] of Object.entries(CORE_RELATIONS)) all.set(`core.${n}`, { module: 'core', def: d });
+      for (const m of this.modules.values()) for (const [n, d] of Object.entries(m.json.relations ?? {})) all.set(`${m.name}.${n}`, { module: m.name, def: d });
+      this.relationTypes = all;
+    }
+    return this.relationTypes.get(name);
+  }
+
+  /** Entity types declared `sync: 'lazy'` (ADR 0018 §1): never in the bootstrap, read in pages. */
+  lazyTypes(): string[] {
+    this.lazy ??= [
+      ...Object.entries(CORE_ENTITIES).flatMap(([t, d]) => (d.sync === 'lazy' ? [`core.${t}`] : [])),
+      ...[...this.modules.values()].flatMap((m) => Object.entries(m.json.entities).flatMap(([t, d]) => (d.sync === 'lazy' ? [`${m.name}.${t}`] : []))),
+    ];
+    return this.lazy;
+  }
+
+  private add(d: Descriptor) {
+    if (this.modules.has(d.name)) throw new Error(`module ${d.name} registered twice`);
+    this.modules.set(d.name, d);
+    for (const c of Object.keys(d.json.commands)) this.commandOwner.set(c, d.name);
+    for (const q of Object.keys(d.json.queries)) this.queryOwner.set(q, d.name);
+  }
+
+  /* ---------------------------------------------------------------- registry */
+
+  get moduleNames() {
+    return [...this.modules.keys()];
+  }
+  get localModules() {
+    return [...this.modules.values()].flatMap((d) => (d.local ? [d.local] : []));
+  }
+  manifests(): ManifestJson[] {
+    return [...this.modules.values()].map((d) => d.json);
+  }
+  manifestJson(name: string) {
+    return this.modules.get(name)?.json;
+  }
+  /** Modules subscribed to an event, with where they live. */
+  subscribersOf(event: string) {
+    return [...this.modules.values()].filter((d) => d.json.subscribes.includes(event)).map((d) => d.name);
+  }
+
+  async enabledModules(tx: Tx): Promise<Set<string>> {
+    await as(tx, CORE_ROLE);
+    const rows = (await tx.query(`select module from core.tenant_module where enabled`)).rows;
+    return new Set(rows.map((r) => r.module as string).filter((m) => this.modules.has(m)));
+  }
+
+  /** Whether a new space of this kind gets the module switched on (`ModuleManifest.spaces`, D37). */
+  switchesOnIn(module: string, kind: 'personal' | 'team'): boolean {
+    const spaces = this.modules.get(module)?.json.spaces;
+    return !spaces || spaces.includes(kind);
+  }
+
+  /** Tenant-level enable: a flag + the module's onEnable seed through its own commands. No DDL (ADR 0004). */
+  async setEnabled(tenantId: string, actorId: string, module: string, enabled: boolean) {
+    if (!this.modules.has(module)) throw new KolesError('not_found', `module ${module} is not installed`);
+    const firstTime = await this.db.tx(tenantId, actorId, async (tx) => {
+      await as(tx, CORE_ROLE);
+      const prev = (await tx.query(`select enabled from core.tenant_module where module = $1`, [module])).rows[0];
+      await tx.query(
+        `insert into core.tenant_module (tenant_id, module, enabled) values ($1, $2, $3)
+         on conflict (tenant_id, module) do update set enabled = excluded.enabled, changed_at = now()`,
+        [tenantId, module, enabled],
+      );
+      await tx.query(`select pg_notify('koles_tenant', $1)`, [tenantId]);
+      return enabled && !prev;
+    });
+    if (firstTime) await this.seedModule(tenantId, actorId, module);
+  }
+
+  /** A module's onEnable seed through its own commands, idempotent by command key. */
+  private async seedModule(tenantId: string, actorId: string, module: string) {
+    const local = this.modules.get(module)?.local;
+    if (!local?.onEnable) return;
+    await local.onEnable((command, input) =>
+      this.execute({ tenantId, actorId, source: 'system', command, input, key: `enable:${module}:${command}:${JSON.stringify(input)}` }).then((r) => r.result),
+    );
+  }
+
+  /**
+   * Dev only (`POST /v1/dev/reset-space`, KOLES_DEV=1): the space's data starts a new life, as after the
+   * database was recreated. Every entity, module row, file row, journal and log of the tenant goes, the journal counter
+   * restarts from 0, `core.tenant.data_epoch` changes, and the enabled modules seed again through onEnable. Accounts,
+   * membership, invites and module switches stay; command transactions stay too (the core role cannot delete them — an
+   * undo of one reports its objects as conflicts). Connected clients get `resync`; a client with a cache of the old life
+   * sees the new epoch and bootstraps from scratch.
+   */
+  async resetSpaceData(tenantId: string, actorId: string): Promise<{ modules: string[] }> {
+    const modules = await this.db.tx(tenantId, actorId, async (tx) => {
+      const enabled = [...(await this.enabledModules(tx))];
+      for (const m of this.localModules) {
+        const schema = moduleRole(m.name);
+        await as(tx, schema);
+        const tables = (await tx.query(`select tablename from pg_tables where schemaname = $1`, [schema])).rows.map((r) => ident(r.tablename as string));
+        // Foreign keys between a module's tables: delete in passes; a table still referenced waits for the next pass.
+        let left = tables;
+        for (let pass = 0; left.length && pass <= tables.length; pass++) {
+          const next: string[] = [];
+          for (const t of left) {
+            await tx.query('savepoint reset_table');
+            try {
+              await tx.query(`delete from ${schema}.${t}`);
+              await tx.query('release savepoint reset_table');
+            } catch {
+              await tx.query('rollback to savepoint reset_table');
+              next.push(t);
+            }
+          }
+          left = next;
+        }
+        if (left.length) throw new KolesError('conflict', `could not clear ${schema}: ${left.join(', ')}`);
+      }
+      await as(tx, CORE_ROLE);
+      // Order matters (no retry pass here, unlike the module loop above): message_reaction/message_revision and
+      // discussion.subject_id reference entity.id, message.discussion_id references discussion.id — so reactions and
+      // revisions go first, then messages, then discussions, and only then entity.
+      for (const t of ['file', 'relation', 'inbox_item', 'join_request', 'message_reaction', 'message_revision', 'message', 'discussion', 'entity', 'sync_log', 'command_log', 'audit_log', 'outbox', 'tenant_sync'])
+        await tx.query(`delete from core.${t}`);
+      await tx.query(`update core.tenant set data_epoch = gen_random_uuid() where id = $1`, [tenantId]);
+      return enabled;
+    });
+    for (const m of modules) await this.seedModule(tenantId, actorId, m);
+    await this.db.tx(tenantId, actorId, (tx) => tx.query(`select pg_notify('koles_tenant', $1)`, [tenantId]));
+    return { modules };
+  }
+
+  /* ---------------------------------------------------------------- commands */
+
+  /** Core commands (spaces, invites, membership, files) — same bus, same checks, audit and idempotency as module commands. */
+  coreCommand(name: string): CoreCommandDef | undefined {
+    const all = allCoreCommands();
+    return Object.hasOwn(all, name) ? all[name] : undefined;
+  }
+
+  async execute(req: ExecuteRequest): Promise<ExecuteResult> {
+    return this.run(req, {});
+  }
+
+  /** The single-command entry points: `execute` (everyone) and the system actor's internal ones (jobs, its events). */
+  private async run(req: ExecuteRequest, how: { system?: boolean; meta?: unknown }): Promise<ExecuteResult> {
+    const t0 = performance.now();
+    const target = this.resolve(req.command);
+    if (target.kind === 'remote') return this.forward(target.remote, req, t0);
+    const input = this.parse(target, req.command, req.input);
+    const acc: RunAcc = { events: [], after: [], system: how.system === true && req.actorId === SYSTEM_ACTOR_ID, meta: how.meta, touched: new Map() };
+    const out = await this.db.tx(req.tenantId, req.actorId, (tx) => this.runIn(tx, target, req, input, req.key ?? randomUUID(), acc));
+    await this.afterCommit(acc, !!out.replayed);
+    return { ...out, ms: performance.now() - t0 };
+  }
+
+  /**
+   * One tick of a module job (ADR 0017 §1): in every space where the module is enabled (or only `tenantId`), separately,
+   * the job's system command runs through the ordinary bus as the system actor (`source: 'system'`, audit meta
+   * `{job, tick}`), keyed `job:<module>.<name>:<tenant>:<tick>` — a second delivery of the same tick is a replay from
+   * core.command_log. A failure in one space is logged and the others still run. Called by the pg-boss worker with the
+   * tick of the delivered job; tests call it directly (no tick → now, with a fresh key: never a replay).
+   */
+  async runJob(module: string, name: string, opts: { tenantId?: string; tick?: string } = {}): Promise<JobRun> {
+    const m = this.modules.get(module)?.local;
+    const job = m?.jobs && Object.hasOwn(m.jobs, name) ? m.jobs[name]! : undefined;
+    if (!job) throw new KolesError('not_found', `no job ${module}.${name} in this process`);
+    const tick = opts.tick ?? new Date().toISOString();
+    const label = `${module}.${name}`;
+    const tenants = await this.db.systemTx(async (tx) => {
+      const rows = (await tx.query(`select tenant_id from core.tenant_module where module = $1 and enabled order by tenant_id`, [module])).rows;
+      return rows.map((r) => r.tenant_id as string).filter((t) => !opts.tenantId || t === opts.tenantId);
+    });
+    const out: JobRun = { job: label, tick, ran: [], failed: [] };
+    const fresh = opts.tick ? '' : `:${randomUUID()}`;
+    for (const tenantId of tenants) {
+      try {
+        const r = await this.run(
+          { tenantId, actorId: SYSTEM_ACTOR_ID, source: 'system', command: job.command, input: job.input ?? {}, key: `job:${label}:${tenantId}:${tick}${fresh}` },
+          { system: true, meta: { job: label, tick } },
+        );
+        out.ran.push({ tenantId, result: r.result, replayed: !!r.replayed });
+      } catch (e) {
+        const error = e instanceof KolesError ? { code: e.code, message: e.message } : { code: 'internal', message: (e as Error).message };
+        console.error(`[job] ${label} tick ${tick} failed in tenant ${tenantId}: ${error.code} ${error.message}`);
+        out.failed.push({ tenantId, error });
+      }
+    }
+    return out;
+  }
+
+  /**
+   * A command transaction (ADR 0016 §4): the steps run through the ordinary bus — validation, role, module switch,
+   * object visibility, audit — but in ONE database transaction: a failing step rolls back every step before it. What the
+   * batch changed in the graph is journalled in core.command_tx (each entity's snapshot before the batch), so `undo`
+   * reverts it as one operation. Steps of a remote module cannot join (S0: no distributed transaction).
+   */
+  async executeBatch(req: BatchRequest): Promise<BatchResult> {
+    const t0 = performance.now();
+    if (!req.steps.length) throw new KolesError('bad_input', 'a batch needs at least one step');
+    if (req.steps.length > MAX_BATCH_STEPS) throw new KolesError('bad_input', `a batch has at most ${MAX_BATCH_STEPS} steps`);
+    const prepared = req.steps.map((st, i) => {
+      try {
+        const target = this.resolve(st.command);
+        if (target.kind === 'remote') throw new KolesError('conflict', `${st.command} runs in another process and cannot join a batch`);
+        if (target.kind === 'core' && target.def.scope !== 'space') throw new KolesError('unknown_command', `${st.command} has its own endpoint`);
+        return { target, input: this.parse(target, st.command, st.input), command: st.command };
+      } catch (e) {
+        throw stepError(e, i, st.command);
+      }
+    });
+    const txId = req.txId ?? randomUUID();
+    const acc: RunAcc = { events: [], after: [], journal: [], txId, meta: req.meta ?? null, touched: new Map() };
+    const out = await this.db.tx(req.tenantId, req.actorId, async (tx): Promise<{ results: unknown[]; seq: number | null; replayed?: boolean }> => {
+      await as(tx, CORE_ROLE);
+      const fresh = await tx.query(`insert into core.command_tx (id, tenant_id, actor_id, source, meta) values ($1, $2, $3, $4, $5) on conflict (id) do nothing returning id`, [
+        txId,
+        req.tenantId,
+        req.actorId,
+        req.source,
+        JSON.stringify(req.meta ?? null),
+      ]);
+      if (!fresh.rowCount) {
+        const prior = req.replay ? await this.priorBatch(tx, txId, req.actorId) : null;
+        if (!prior) throw new KolesError('conflict', 'this batch has already been applied');
+        return { ...prior, replayed: true };
+      }
+      const results: unknown[] = [];
+      let seq: number | null = null;
+      for (const [i, st] of prepared.entries()) {
+        try {
+          const r = await this.runIn(tx, st.target, { tenantId: req.tenantId, actorId: req.actorId, source: req.source, command: st.command, input: st.input }, st.input, `${txId}:${i}`, acc);
+          results.push(r.result);
+          if (r.seq !== null) seq = r.seq;
+        } catch (e) {
+          throw stepError(e, i, st.command);
+        }
+      }
+      await as(tx, CORE_ROLE);
+      await tx.query(`update core.command_tx set changes = $2 where id = $1`, [txId, JSON.stringify(acc.journal)]);
+      return { results, seq };
+    });
+    await this.afterCommit(acc, !!out.replayed);
+    return { txId, ...out, ms: performance.now() - t0 };
+  }
+
+  /** The stored result of an applied batch of this actor (its steps' command_log rows `${txId}:${i}`), or null. */
+  private async priorBatch(tx: Tx, txId: string, actorId: string): Promise<{ results: unknown[]; seq: number | null } | null> {
+    const row = (await tx.query(`select actor_id from core.command_tx where id = $1`, [txId])).rows[0] as { actor_id: string } | undefined;
+    if (!row || row.actor_id !== actorId) return null; // another space's or another person's transaction: never replayed to them
+    const rows = (await tx.query(`select key, result, seq from core.command_log where key like $1 || ':%'`, [txId])).rows as Array<{ key: string; result: unknown; seq: string | number | null }>;
+    const byStep = rows.map((r) => ({ i: Number(r.key.slice(txId.length + 1)), result: r.result, seq: r.seq === null ? null : Number(r.seq) })).toSorted((a, b) => a.i - b.i);
+    const seqs = byStep.flatMap((r) => (r.seq === null ? [] : [r.seq]));
+    return { results: byStep.map((r) => r.result), seq: seqs.length ? Math.max(...seqs) : null };
+  }
+
+  /**
+   * Undo a command transaction as one operation (ADR 0016 §4): for every entity it changed, the inverse command runs
+   * through the ordinary bus with the caller's rights (`source=undo`) — created → deleted, changed → back to the earlier
+   * snapshot, deleted → restored — all in one transaction. An entity someone changed after the batch is left alone and
+   * reported as a conflict: an undo never silently drops another person's edit. Only the person who ran the batch may
+   * undo it, within `undoWindowMs`.
+   */
+  async undo(req: { tenantId: string; actorId: string; txId: string }): Promise<UndoResult> {
+    const t0 = performance.now();
+    const undoTxId = randomUUID();
+    const acc: RunAcc = { events: [], after: [], journal: [], txId: undoTxId, meta: { undoOf: req.txId }, touched: new Map() };
+    const out = await this.db.tx(req.tenantId, req.actorId, async (tx) => {
+      await as(tx, CORE_ROLE);
+      const row = (await tx.query(`select actor_id, created_at, undone_at, changes from core.command_tx where id = $1 for update`, [req.txId])).rows[0] as
+        | { actor_id: string; created_at: Date; undone_at: Date | null; changes: TxChange[] }
+        | undefined;
+      if (!row || row.actor_id !== req.actorId) throw new KolesError('not_found', 'nothing to undo');
+      acc.restores = new Map(row.changes.flatMap((c) => (!c.kind && c.prev ? [[c.id, c.prev.data] as const] : [])));
+      if (row.undone_at) throw new KolesError('conflict', 'already undone');
+      if (Date.now() - new Date(row.created_at).getTime() > this.undoWindowMs) throw new KolesError('conflict', 'the undo window has passed');
+      if (!(await this.roleOf(tx, req.actorId))) throw new KolesError('forbidden', 'not a member of this space');
+      await tx.query(`insert into core.command_tx (id, tenant_id, actor_id, source, meta) values ($1, $2, $3, 'undo', $4)`, [undoTxId, req.tenantId, req.actorId, JSON.stringify(acc.meta)]);
+      const undone: UndoEntry[] = [];
+      const conflicts: Array<UndoEntry & { reason: string }> = [];
+      let seq: number | null = null;
+      let i = 0;
+      for (const ch of row.changes.toReversed()) {
+        await as(tx, CORE_ROLE);
+        if (ch.kind === 'relation' || ch.kind === 'inverse') {
+          const r = ch.kind === 'relation' ? await this.undoRelation(tx, req, ch, `${undoTxId}:${i}`, acc) : await this.undoInverse(tx, req, ch, `${undoTxId}:${i}`, acc);
+          if (r === null) continue;
+          i++;
+          if ('reason' in r) conflicts.push({ id: ch.id, type: ch.type, title: ch.title, reason: r.reason });
+          else {
+            if (r.seq !== null) seq = r.seq;
+            undone.push({ id: ch.id, type: ch.type, title: ch.title });
+          }
+          continue;
+        }
+        const cur = (await tx.query(`select version, deleted_at from core.entity where id = $1`, [ch.id])).rows[0] as { version: number; deleted_at: string | null } | undefined;
+        const entry: UndoEntry = { id: ch.id, type: ch.type, title: ch.title };
+        // A derived write of this very undo (a discussion's counters after its message went) is not someone else's change.
+        if (!cur || (acc.touched!.get(ch.id) ?? cur.version) !== ch.version) {
+          conflicts.push({ ...entry, reason: 'changed after it was applied' });
+          continue;
+        }
+        const inv = this.inverse(ch, cur.deleted_at !== null);
+        if (inv === null) continue; // already in its earlier state
+        if ('reason' in inv) {
+          conflicts.push({ ...entry, reason: inv.reason });
+          continue;
+        }
+        const target = this.resolve(inv.command);
+        if (target.kind === 'remote') {
+          conflicts.push({ ...entry, reason: 'its module runs in another process' });
+          continue;
+        }
+        const input = this.parse(target, inv.command, inv.input);
+        const r = await this.runIn(tx, target, { tenantId: req.tenantId, actorId: req.actorId, source: 'undo', command: inv.command, input }, input, `${undoTxId}:${i++}`, acc);
+        if (r.seq !== null) seq = r.seq;
+        undone.push(entry);
+      }
+      await as(tx, CORE_ROLE);
+      await tx.query(`update core.command_tx set undone_at = now(), undone_by = $2 where id = $1`, [req.txId, undoTxId]);
+      await tx.query(`update core.command_tx set changes = $2 where id = $1`, [undoTxId, JSON.stringify(acc.journal)]);
+      return { undone, conflicts, seq };
+    });
+    await this.afterCommit(acc, false);
+    return { txId: req.txId, undoTxId, ...out, ms: performance.now() - t0 };
+  }
+
+  /**
+   * Undo of one journalled relation (ADR 0018 §1): linked by the batch and still live → `core.relation.unlink`; unlinked by
+   * it and not live again → `core.relation.link` of the same ends — through the bus with the caller's rights. A refusal
+   * (an end gone or hidden, the right lost) rolls back to a savepoint and is reported as a conflict. null = nothing to do.
+   */
+  private async undoRelation(tx: Tx, req: { tenantId: string; actorId: string }, ch: TxChange, key: string, acc: RunAcc): Promise<{ seq: number | null } | { reason: string } | null> {
+    const cur = (await tx.query(`select deleted_at from core.relation where id = $1`, [ch.id])).rows[0] as { deleted_at: string | null } | undefined;
+    const liveNow = !!cur && cur.deleted_at === null;
+    const rel = ch.relation!;
+    let inv: { command: string; input: Record<string, unknown> };
+    if (ch.prev === null) {
+      if (!liveNow) return null;
+      inv = { command: 'core.relation.unlink', input: { id: ch.id } };
+    } else {
+      if (liveNow) return null;
+      const again = (await tx.query(`select 1 from core.relation where type = $1 and from_id = $2 and to_id = $3 and deleted_at is null`, [rel.type, rel.fromId, rel.toId])).rowCount;
+      if (again) return null;
+      inv = { command: 'core.relation.link', input: { type: rel.type, fromId: rel.fromId, toId: rel.toId, meta: rel.meta } };
+    }
+    const target = this.resolve(inv.command) as Extract<Target, { kind: 'core' }>;
+    const input = this.parse(target, inv.command, inv.input);
+    await tx.query('savepoint undo_relation');
+    try {
+      const r = await this.runIn(tx, target, { tenantId: req.tenantId, actorId: req.actorId, source: 'undo', command: inv.command, input }, input, key, acc);
+      await tx.query('release savepoint undo_relation');
+      return { seq: r.seq };
+    } catch (e) {
+      if (!(e instanceof KolesError)) throw e;
+      await tx.query('rollback to savepoint undo_relation');
+      return { reason: e.code === 'not_found' ? 'an end of the relation is gone' : e.message };
+    }
+  }
+
+  /**
+   * Undo of a journalled change of the space that is not an entity (a group's member, a field's class): its inverse core
+   * command through the bus with the caller's rights; a refusal rolls back to a savepoint and is reported as a conflict.
+   */
+  private async undoInverse(tx: Tx, req: { tenantId: string; actorId: string }, ch: TxChange, key: string, acc: RunAcc): Promise<{ seq: number | null } | { reason: string }> {
+    const inv = ch.inverse!;
+    const target = this.resolve(inv.command);
+    if (target.kind !== 'core') return { reason: 'cannot be changed back automatically' };
+    await tx.query('savepoint undo_inverse');
+    try {
+      const input = this.parse(target, inv.command, inv.input);
+      const r = await this.runIn(tx, target, { tenantId: req.tenantId, actorId: req.actorId, source: 'undo', command: inv.command, input }, input, key, acc);
+      await tx.query('release savepoint undo_inverse');
+      return { seq: r.seq };
+    } catch (e) {
+      if (!(e instanceof KolesError)) throw e;
+      await tx.query('rollback to savepoint undo_inverse');
+      return { reason: e.code === 'conflict' ? 'changed after it was applied' : e.message };
+    }
+  }
+
+  /** The command that brings one journalled entity back to its snapshot before the batch; null = nothing to do. */
+  private inverse(ch: TxChange, deletedNow: boolean): { command: string; input: Record<string, unknown> } | { reason: string } | null {
+    const module = ch.module;
+    const local = ch.type.slice(module.length + 1);
+    const def = module === 'core' ? CORE_ENTITIES[local] : this.modules.get(module)?.json.entities[local];
+    const names = { update: `${ch.type}.update`, delete: `${ch.type}.delete`, restore: `${ch.type}.restore`, ...def?.undo };
+    const exists = (c: string) => this.commandOwner.has(c) || !!this.coreCommand(c);
+    const wasThere = ch.prev !== null && !ch.prev.deleted;
+    if (!wasThere) {
+      if (deletedNow) return null;
+      return exists(names.delete) ? { command: names.delete, input: { id: ch.id } } : { reason: 'cannot be deleted automatically' };
+    }
+    const prev = ch.prev!;
+    const back = (command: string) => {
+      const input: Record<string, unknown> = { id: ch.id };
+      for (const key of this.inputKeys(command)) {
+        if (key === 'id') continue;
+        if (Object.hasOwn(prev.data, key)) input[key] = prev.data[key];
+        else if (key === 'title') input[key] = prev.title;
+      }
+      return { command, input };
+    };
+    if (deletedNow) {
+      if (!exists(names.restore)) return { reason: 'cannot be restored automatically' };
+      // One command that is both the update and the restore takes the earlier snapshot for both (an inbox item withdrawn
+      // by its producer comes back in its earlier state, ADR 0020 §1); a separate restore command takes the id alone.
+      return names.restore === names.update ? back(names.restore) : { command: names.restore, input: { id: ch.id } };
+    }
+    if (!exists(names.update)) return { reason: 'cannot be changed back automatically' };
+    return back(names.update);
+  }
+
+  /** Top-level input fields of a command (its zod object for local and core commands, its JSON Schema for remote ones). */
+  private inputKeys(command: string): string[] {
+    const core = this.coreCommand(command);
+    const owner = this.commandOwner.get(command);
+    const local = owner ? this.modules.get(owner)?.local?.commands[command] : undefined;
+    const zod = core?.input ?? local?.input;
+    if (zod instanceof z.ZodObject) return Object.keys(zod.shape);
+    const json = owner ? (this.modules.get(owner)?.json.commands[command]?.input as { properties?: Record<string, unknown> } | undefined) : undefined;
+    return Object.keys(json?.properties ?? {});
+  }
+
+  /** Where a command runs: a core command, a local module command, or a remote module. */
+  private resolve(command: string): Target {
+    const core = this.coreCommand(command);
+    if (core) return { kind: 'core', def: core };
+    const moduleName = this.commandOwner.get(command);
+    if (!moduleName) throw new KolesError('unknown_command', `unknown command ${command}`);
+    const d = this.modules.get(moduleName)!;
+    if (d.remote) return { kind: 'remote', remote: d.remote };
+    return { kind: 'local', module: moduleName, manifest: d.local, def: d.local.commands[command]! };
+  }
+
+  private parse(target: Exclude<Target, { kind: 'remote' }>, command: string, raw: unknown): unknown {
+    const parsed = target.def.input.safeParse(raw);
+    if (!parsed.success) throw new KolesError('bad_input', `invalid input for ${command}`, z.treeifyError(parsed.error));
+    return parsed.data;
+  }
+
+  /** Validate a command's input without running it (an AI plan is checked before it is shown). Remote commands pass. */
+  validate(command: string, input: unknown): { ok: true } | { ok: false; error: KolesError } {
+    try {
+      const target = this.resolve(command);
+      if (target.kind !== 'remote') this.parse(target, command, input);
+      return { ok: true };
+    } catch (e) {
+      if (e instanceof KolesError) return { ok: false, error: e };
+      throw e;
+    }
+  }
+
+  private async afterCommit(acc: RunAcc, replayed: boolean) {
+    if (replayed) return;
+    for (const fn of acc.after) await fn();
+    if (acc.events.length) this.onOutbox?.();
+  }
+
+  /** One command inside a caller's transaction: the single write path every entry point (execute, batch, undo) shares. */
+  private async runIn(tx: Tx, target: Exclude<Target, { kind: 'remote' }>, req: ExecuteRequest, input: unknown, key: string, acc: RunAcc): Promise<Omit<ExecuteResult, 'ms'>> {
+    await as(tx, CORE_ROLE);
+    const cached = (await tx.query(`select result, seq from core.command_log where key = $1`, [key])).rows[0];
+    if (cached) return { result: cached.result, seq: cached.seq === null ? null : Number(cached.seq), replayed: true };
+    const role = await this.roleOf(tx, req.actorId);
+    let result: unknown;
+    let seq: number | null;
+    let audited: unknown = input;
+    const system = target.kind === 'local' && acc.system === true;
+    const graph: GraphWriter = { tx, kernel: this, tenantId: req.tenantId, actorId: req.actorId, system, journal: acc.journal, events: [], lastSeq: null, touched: acc.touched };
+    if (target.kind === 'core') {
+      const def = target.def;
+      if (def.roles !== 'any') {
+        if (!role) throw new KolesError('not_a_member', 'not a member of this space');
+        if (!def.roles.includes(role)) throw new KolesError('forbidden', `${role} may not ${req.command}`);
+      }
+      const entities: EntityChange[] = [];
+      const ctx: KernelCommandContext = {
+        tx,
+        kernel: this,
+        tenantId: req.tenantId,
+        actorId: req.actorId,
+        source: req.source,
+        role,
+        after: (fn) => acc.after.push(fn),
+        entity: (e) => {
+          if (!e.type.startsWith('core.')) throw new Error(`a core command may only register core entity types, got ${e.type}`);
+          entities.push(e);
+        },
+        graph,
+      };
+      result = (await def.handler(ctx, input)) ?? null;
+      await as(tx, CORE_ROLE);
+      seq = maxSeq(await this.writeEntities(tx, req.tenantId, 'core', entities, acc.journal, req.actorId), graph.lastSeq);
+      if (def.audit) audited = def.audit(input);
+    } else {
+      const { module: moduleName, manifest, def } = target;
+      if (def.system && !system) throw new KolesError('forbidden', `${req.command} is run only by the system`);
+      if (!system && !role) throw new KolesError('forbidden', 'not a member of this space');
+      if (!(await this.enabledModules(tx)).has(moduleName)) throw new KolesError('module_disabled', `module ${moduleName} is not enabled`);
+      // The space's field classes and the actor's groups, read once before the module runs (ADR 0018 §5–6): `ctx.getEntity`
+      // cuts with them and never switches roles under the module's code (a module may read the graph concurrently).
+      const lens = await fieldLens(this, tx, system ? [] : [req.actorId]);
+      // The role's actions or any of the actor's groups' in this module; a guest's groups do not act (fieldLens drops them).
+      const mine = lens.groupsOf(req.actorId);
+      const byGroups = Object.entries(manifest.permissions.groups ?? {}).flatMap(([g, actions]) => (mine.has(`${moduleName}.${g}`) ? actions : []));
+      const can = (action: string) => system || (!!role && (actionsOf(manifest.permissions.roles, role).includes(action) || byGroups.includes(action)));
+      if (!def.system && !can(def.action ?? '')) throw new KolesError('forbidden', `${role} may not ${def.action}`);
+      // D65: the module says what of the input the audit keeps (an anonymous answer — only what identifies the act)
+      if (def.audit) audited = def.audit(input);
+      const targetId = def.target?.(input);
+      if (targetId) {
+        // The system actor needs the target to exist in this space; a person needs to see it as well.
+        const t = (await tx.query(`select ${visibleSql('$2')} as vis from core.entity where id = $1 and deleted_at is null`, [targetId, req.actorId])).rows[0] as { vis: boolean } | undefined;
+        if (!t || (!system && !t.vis)) throw new KolesError('not_found', 'object not found');
+      }
+      const entities: EntityChange[] = [];
+      const events: Array<{ name: string; payload: unknown }> = [];
+      // Relation writes wait for the command's entities: a relation may point at an entity this command creates.
+      const relations: Array<{ op: 'link'; id: string; type: string; fromId: string; toId: string; meta?: Record<string, unknown> | null } | { op: 'unlink'; sel: { id: string } | { type: string; fromId: string; toId: string } }> = [];
+      // Notifications wait for the command's entities and relations: an item may be about an object this command creates.
+      const notices: NotifyInput[] = [];
+      const ownType = (type: string) => {
+        if (type !== 'core.related' && !(type.startsWith(`${moduleName}.`) && Object.hasOwn(manifest.relations ?? {}, type.slice(moduleName.length + 1)))) {
+          throw new Error(`${moduleName} may only write its own relation types or core.related, got ${type}`);
+        }
+      };
+      await as(tx, moduleRole(moduleName));
+      const ctx: CommandContext = {
+        tenantId: req.tenantId,
+        actorId: req.actorId,
+        source: req.source,
+        role: system ? null : role,
+        can,
+        timeZoneOf: (accountId) => timeZoneOf(tx, accountId),
+        db: drizzle({ client: tx }),
+        entity: (e) => {
+          if (!e.type.startsWith(`${moduleName}.`)) throw new Error(`${moduleName} may only register its own entity types, got ${e.type}`);
+          entities.push(e);
+        },
+        emit: (name, payload) => {
+          const schema = manifest.events?.publishes[name];
+          if (!schema) throw new Error(`${moduleName} does not declare event ${name}`);
+          const parsed = schema.parse(payload);
+          checkEventPayload(manifest, name, parsed); // public fields only (ADR 0018 §5)
+          events.push({ name, payload: parsed });
+        },
+        getEntity: async (id) => {
+          const row = (await tx.query(`select *, ${visibleSql('$2')} as koles_visible from core.entity where id = $1 and deleted_at is null`, [id, req.actorId])).rows[0] as
+            | (EntityRow & { koles_visible?: boolean; class_audience?: unknown })
+            | undefined;
+          if (!row || !(system || row.koles_visible)) return null;
+          delete row.koles_visible;
+          // Cut like any read (ADR 0018 §5): the system actor is in no audience — its module reads its own tables instead.
+          row.data = lens.view(row.type, row.data, row.class_audience, req.actorId);
+          delete row.class_audience;
+          return row;
+        },
+        discussion: discussionApi({ w: graph, role: system ? null : role, source: req.source }, moduleName, () => as(tx, moduleRole(moduleName))),
+        relate: (r) => {
+          ownType(r.type);
+          const id = randomUUID();
+          relations.push({ op: 'link', id, ...r });
+          return id;
+        },
+        unrelate: (r) => {
+          if (!('id' in r)) ownType(r.type);
+          relations.push({ op: 'unlink', sel: r });
+        },
+        notify: (n) => void notices.push(n),
+        // ADR 0020 §1: in the command's transaction, at once (the core role for the write, the module's back after it)
+        inbox: {
+          resolve: async (r) => {
+            try {
+              return await resolveItems(graph, moduleName, r, req.source);
+            } finally {
+              await as(tx, moduleRole(moduleName));
+            }
+          },
+          open: async (f) => {
+            try {
+              return await openItems(graph, moduleName, f);
+            } finally {
+              await as(tx, moduleRole(moduleName));
+            }
+          },
+        },
+        ...directoryOf(this, tx, moduleName),
+      };
+      result = (await def.handler(ctx, input)) ?? null;
+      await as(tx, CORE_ROLE);
+      // D61: a person changes only the fields they read; the system actor is not checked.
+      const writer = system ? undefined : { lens, actorId: req.actorId, restores: acc.restores };
+      seq = await this.writeEntities(tx, req.tenantId, moduleName, entities, acc.journal, req.actorId, { classes: lens.classes, writer });
+      for (const r of relations) {
+        if (r.op === 'link') await link(graph, r);
+        else {
+          if ('id' in r.sel) {
+            // By id: the relation must be of this module's types (or core.related) — a module never unlinks another's.
+            const t = (await tx.query(`select type from core.relation where id = $1`, [r.sel.id])).rows[0] as { type: string } | undefined;
+            if (!t) continue;
+            ownType(t.type);
+          }
+          await unlink(graph, r.sel);
+        }
+      }
+      for (const n of notices) await notify(graph, moduleName, n);
+      seq = maxSeq(seq, graph.lastSeq);
+      // A field an admin made non-public leaves the payload on its way out (the declared ones were refused by `emit`).
+      for (const e of events) e.payload = eventPayloadIn(lens.classes, manifest, e.payload);
+      for (const e of events) {
+        await tx.query(`insert into core.outbox (id, tenant_id, name, actor_id, payload) values ($1, $2, $3, $4, $5)`, [randomUUID(), req.tenantId, e.name, req.actorId, e.payload]);
+      }
+      if (events.length) await tx.query(`select pg_notify('koles_outbox', '')`);
+      acc.events.push(...events);
+    }
+    // The core's own events of this command (core.relation.linked / unlinked), same outbox, same transaction.
+    await as(tx, CORE_ROLE);
+    for (const e of graph.events) {
+      await tx.query(`insert into core.outbox (id, tenant_id, name, actor_id, payload) values ($1, $2, $3, $4, $5)`, [randomUUID(), req.tenantId, e.name, req.actorId, e.payload]);
+    }
+    if (graph.events.length) await tx.query(`select pg_notify('koles_outbox', '')`);
+    acc.events.push(...graph.events);
+    await tx.query(`insert into core.audit_log (tenant_id, command, actor_id, source, input, tx_id, meta) values ($1, $2, $3, $4, $5, $6, $7)`, [
+      req.tenantId,
+      req.command,
+      req.actorId,
+      req.source,
+      JSON.stringify(audited),
+      acc.txId ?? null,
+      acc.meta == null ? null : JSON.stringify(acc.meta),
+    ]);
+    await tx.query(`insert into core.command_log (tenant_id, key, command, result, seq) values ($1, $2, $3, $4, $5)`, [req.tenantId, key, req.command, JSON.stringify(result), seq]);
+    if (seq !== null) await tx.query(`select pg_notify('koles_sync', $1)`, [req.tenantId]);
+    return { result, seq, replayed: false };
+  }
+
+  /**
+   * Graph registration + sync journal, same transaction as the module write. Realtime is a core property: no module code involved.
+   * When an entity's audience or deletion changes, the files attached to it follow in the same transaction (a file is read
+   * with its parent's rights, ADR 0016 §1) — their snapshots are re-journalled, so clients drop or regain them live.
+   */
+  private async writeEntities(
+    tx: Tx,
+    tenantId: string,
+    module: string,
+    entities: EntityChange[],
+    journal?: TxChange[],
+    actorId?: string,
+    opts: {
+      derived?: boolean;
+      touched?: Map<string, number>;
+      classes?: FieldClasses;
+      /** A person's write of a module's entities: a changed field they may not read is refused (D61, `checkFieldWrite`). */
+      writer?: { lens: FieldLens; actorId: string; restores?: Map<string, Record<string, unknown>> };
+    } = {},
+  ): Promise<number | null> {
+    if (!entities.length) return null;
+    const types = module === 'core' ? CORE_ENTITIES : (this.modules.get(module)?.local?.entities ?? {});
+    // Field classes of this space (ADR 0018 §5): restricted fields never reach the journal, non-public ones never the index.
+    const classes = module === 'core' ? null : (opts.classes ?? (await this.fieldClasses(tx, [...new Set(entities.map((e) => e.type))])));
+    const moved: string[] = [];
+    const last = Number(
+      (
+        await tx.query(
+          `insert into core.tenant_sync (tenant_id, seq) values ($1, $2)
+           on conflict (tenant_id) do update set seq = core.tenant_sync.seq + excluded.seq returning seq`,
+          [tenantId, entities.length],
+        )
+      ).rows[0].seq,
+    );
+    let seq = last - entities.length;
+    for (const e of entities) {
+      seq += 1;
+      const prev = (await tx.query(`select title, state, audience, data, version, module, deleted_at, owner_id, acl_ref, class_audience from core.entity where id = $1`, [e.id])).rows[0];
+      if (prev && prev.module !== module) throw new KolesError('conflict', `entity ${e.id} belongs to ${prev.module}`);
+      if (opts.writer) checkFieldWrite(opts.writer.lens, opts.writer.actorId, e.type, prev, e.data, opts.writer.restores?.get(e.id));
+      const g = await this.graphFields(tx, e, prev, actorId);
+      // Files follow their parent — a module's entity or a core message (ADR 0018 §2: attachments are files of the message).
+      if (e.type !== FILE_TYPE && prev && (!sameAudience(prev.audience, e.audience) || (prev.deleted_at !== null) !== !!e.deleted || prev.acl_ref !== g.aclRef)) moved.push(e.id);
+      const version = (prev?.version ?? 0) + 1;
+      if (journal) {
+        // A command transaction keeps the snapshot before its first change of the entity and the version after its last.
+        // A derived write (a discussion's counters, a reactions summary) keeps an entry current but never opens one.
+        const seen = journal.find((j) => j.id === e.id);
+        if (seen) Object.assign(seen, { version, title: e.title });
+        else if (!opts.derived)
+          journal.push({
+            id: e.id,
+            type: e.type,
+            module,
+            title: e.title,
+            version,
+            prev: prev ? { title: prev.title, state: prev.state, audience: prev.audience, data: prev.data, deleted: prev.deleted_at !== null, version: prev.version } : null,
+          });
+      }
+      if (opts.derived && prev && opts.touched && !opts.touched.has(e.id)) opts.touched.set(e.id, prev.version);
+      await tx.query(
+        `insert into core.entity (id, tenant_id, type, module, title, state, audience, data, version, deleted_at, search_text, owner_id, acl_ref, class_audience)
+         values ($1, $2, $3, $4, $5, $6, $7, $8, $9, case when $10 then now() end, $11, $12, $13, $14)
+         on conflict (id) do update set title = excluded.title, state = excluded.state, audience = excluded.audience,
+           data = excluded.data, version = excluded.version, updated_at = now(), deleted_at = excluded.deleted_at, search_text = excluded.search_text,
+           owner_id = excluded.owner_id, acl_ref = excluded.acl_ref, class_audience = excluded.class_audience`,
+        // The search document is the core's: collected from the snapshot by the manifest's `searchable`, never by module code.
+        [e.id, tenantId, e.type, module, e.title, e.state, g.audience, e.data, version, !!e.deleted, classes ? searchTextIn(classes, e.type, e) : searchTextOf(types[e.type.slice(module.length + 1)], e), g.ownerId, g.aclRef, g.classAudience],
+      );
+      await tx.query(
+        `insert into core.sync_log (tenant_id, seq, entity_id, type, module, op, audience, prev_audience, title, state, data, version, acl_ref, prev_acl_ref, prev_deleted)
+         values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)`,
+        [
+          tenantId,
+          seq,
+          e.id,
+          e.type,
+          module,
+          e.deleted ? 'delete' : 'upsert',
+          g.audience,
+          prev ? prev.audience : g.audience,
+          e.title,
+          e.state,
+          classes ? syncData(classes, e.type, e.data) : e.data,
+          version,
+          g.aclRef,
+          prev ? prev.acl_ref : g.aclRef,
+          prev ? prev.deleted_at !== null : false,
+        ],
+      );
+    }
+    // Files follow their parent; inbox items follow their subject and its root (ADR 0018 §3: re-read for their recipient).
+    const follow = moved.length ? [...(await refreshAttachments(tx, moved)), ...(await inboxFollowing(tx, moved))] : [];
+    return follow.length ? ((await this.writeEntities(tx, tenantId, 'core', follow)) ?? last) : last;
+  }
+
+  /**
+   * A core-owned entity write of a core handler or `ctx.discussion` (discussion.ts), at once, in the command's transaction:
+   * journalled for undo unless `derived` (counters and summaries that follow another change), its sync position kept on
+   * the writer. Not for modules — they write through `ctx.entity`.
+   */
+  async writeCore(w: GraphWriter, entities: EntityChange[], opts: { derived?: boolean } = {}): Promise<void> {
+    for (const e of entities) if (!e.type.startsWith('core.')) throw new Error(`writeCore writes core entity types only, got ${e.type}`);
+    await as(w.tx, CORE_ROLE);
+    const seq = await this.writeEntities(w.tx, w.tenantId, 'core', entities, w.journal, w.actorId, { derived: opts.derived, touched: w.touched });
+    w.lastSeq = maxSeq(w.lastSeq, seq);
+  }
+
+  /**
+   * One tick of an internal job of the core (`CORE_JOBS`): every space that has work for it, separately, as the system
+   * actor; a failure in one space is logged and the others still run. Called by the pg-boss worker; tests call it directly.
+   */
+  async runCoreJob(name: string, opts: { tenantId?: string; now?: Date } = {}): Promise<JobRun> {
+    if (!Object.hasOwn(CORE_JOBS, name)) throw new KolesError('not_found', `no core job ${name}`);
+    const now = opts.now ?? new Date();
+    const out: JobRun = { job: `core.${name}`, tick: now.toISOString(), ran: [], failed: [] };
+    const job =
+      name === 'inbox.wake'
+        ? { spaces: () => spacesToWake(this, now), run: (t: string) => wakeInbox(this, t, now) }
+        : name === 'file.transcribe'
+          ? { spaces: async () => (this.transcriber ? spacesToTranscribe(this, now) : []), run: (t: string) => transcribeSweep(this, this.transcriber!, t, now) }
+          : name === 'field.reclass'
+            ? { spaces: () => spacesToReclass(this), run: (t: string) => reclass(this, t) }
+            : { spaces: () => spacesToPurge(this), run: (t: string) => purgeDeletedMessages(this, t, now) };
+    const tenants = (await job.spaces()).filter((t) => !opts.tenantId || t === opts.tenantId).toSorted();
+    for (const tenantId of tenants) {
+      try {
+        out.ran.push({ tenantId, result: await job.run(tenantId), replayed: false });
+      } catch (e) {
+        const error = e instanceof KolesError ? { code: e.code, message: e.message } : { code: 'internal', message: (e as Error).message };
+        console.error(`[job] core.${name} failed in tenant ${tenantId}: ${error.code} ${error.message}`);
+        out.failed.push({ tenantId, error });
+      }
+    }
+    return out;
+  }
+
+  /**
+   * Owner, root of visibility and class audiences of one write (ADR 0018 §1, §5). Omitted → unchanged (a new entity: the
+   * actor owns it unless it is the system actor; no root). A root is unrolled to its own root and must be in this tenant;
+   * with a root the entity's own audience must be null; an entity others take as their root takes no root itself (no
+   * chains). A file follows its parent: attached to a child, it is read through the child's root.
+   */
+  private async graphFields(
+    tx: Tx,
+    e: EntityChange,
+    prev: { owner_id: string | null; acl_ref: string | null; class_audience: unknown } | undefined,
+    actorId: string | undefined,
+  ): Promise<{ ownerId: string | null; aclRef: string | null; audience: string[] | null; classAudience: unknown }> {
+    const ownerId = e.ownerId !== undefined ? e.ownerId : prev ? prev.owner_id : actorId && actorId !== SYSTEM_ACTOR_ID ? actorId : null;
+    let aclRef = e.aclRef !== undefined ? e.aclRef : prev ? prev.acl_ref : null;
+    let audience = e.audience;
+    if (e.type === FILE_TYPE && e.aclRef === undefined && typeof e.data.parentId === 'string') {
+      const p = (await tx.query(`select acl_ref from core.entity where id = $1`, [e.data.parentId])).rows[0] as { acl_ref: string | null } | undefined;
+      aclRef = p?.acl_ref ?? null;
+      if (aclRef) audience = null;
+    }
+    if (aclRef) {
+      if (audience !== null) throw new KolesError('bad_input', `${e.type} ${e.id}: an entity seen through a root (aclRef) has no audience of its own`);
+      if (aclRef === e.id) throw new KolesError('bad_input', `${e.type} ${e.id} cannot be its own root`);
+      if (aclRef !== prev?.acl_ref) {
+        const root = (await tx.query(`select id, acl_ref from core.entity where id = $1`, [aclRef])).rows[0] as { id: string; acl_ref: string | null } | undefined;
+        if (!root) throw new KolesError('bad_input', `${e.type} ${e.id}: its root ${aclRef} is not an entity of this space`);
+        aclRef = root.acl_ref ?? root.id;
+        if (aclRef === e.id) throw new KolesError('bad_input', `${e.type} ${e.id} cannot be its own root`);
+        if (prev && (await tx.query(`select 1 from core.entity where acl_ref = $1 limit 1`, [e.id])).rowCount) {
+          throw new KolesError('bad_input', `${e.type} ${e.id} is the root of other entities and cannot take a root itself`);
+        }
+      }
+    }
+    if (e.classAudience !== undefined) checkClassAudience(e.type, e.id, e.classAudience);
+    if (e.ownerId && !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(e.ownerId)) throw new KolesError('bad_input', `${e.type} ${e.id}: ownerId is an account id`);
+    const classAudience = e.classAudience !== undefined ? e.classAudience : prev ? prev.class_audience : null;
+    return { ownerId, aclRef, audience, classAudience: classAudience == null ? null : JSON.stringify(classAudience) };
+  }
+
+  /** The runs of `core.field.reclass` this process started after a class change (`kickReclass`); tests await it. */
+  reclassing: Promise<unknown> = Promise.resolve();
+
+  /**
+   * Start `core.field.reclass` for one space now, without waiting for it (ADR 0018 §5: the class takes effect without a
+   * restart; the minute cron is the backstop). Runs one after another in this process; a failure is logged.
+   */
+  kickReclass(tenantId: string): void {
+    this.reclassing = this.reclassing
+      .then(() => this.runCoreJob('field.reclass', { tenantId }))
+      .catch((e: unknown) => console.error(`[job] core.field.reclass kick failed in tenant ${tenantId}:`, e));
+  }
+
+  /** The effective field classes of the transaction's space (ADR 0018 §5); core role afterwards. */
+  fieldClasses(tx: Tx, types?: string[]): Promise<FieldClasses> {
+    return fieldClassesIn(this, tx, types);
+  }
+
+  /** The actor's role in the transaction's tenant; null = not a member. */
+  async roleOf(tx: Tx, actorId: string): Promise<Role | null> {
+    await as(tx, CORE_ROLE);
+    const row = (await tx.query(`select role from core.membership where account_id = $1`, [actorId])).rows[0];
+    return (row?.role as Role) ?? null;
+  }
+
+  /** Network transport: same request, other process. Identity travels with it; the host re-runs every check. */
+  private async forward(r: RemoteModule, req: ExecuteRequest, t0: number): Promise<ExecuteResult> {
+    const res = await fetch(`${r.url}/internal/commands/${encodeURIComponent(req.command)}`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'x-koles-internal': this.secret! },
+      body: JSON.stringify({ ...req, key: req.key ?? randomUUID() }),
+    });
+    const body = (await res.json()) as ExecuteResult & { error?: { code: KolesError['code']; message: string; details?: unknown } };
+    if (!res.ok) throw new KolesError(body.error?.code ?? 'conflict', body.error?.message ?? `remote ${res.status}`, body.error?.details);
+    if (body.seq !== null) this.onOutbox?.();
+    return { ...body, ms: performance.now() - t0 };
+  }
+
+  get internalEnabled() {
+    return this.secret !== null;
+  }
+
+  checkInternal(secret: string | undefined) {
+    if (!secret || !this.secret) return false;
+    return timingSafeEqual(digest(secret), digest(this.secret));
+  }
+
+  /* ---------------------------------------------------------------- queries */
+
+  async query(req: Omit<ExecuteRequest, 'key' | 'source'>): Promise<unknown> {
+    const moduleName = this.queryOwner.get(req.command);
+    if (!moduleName) throw new KolesError('unknown_command', `unknown query ${req.command}`);
+    const d = this.modules.get(moduleName)!;
+    if (d.remote) {
+      const res = await fetch(`${d.remote.url}/internal/queries/${encodeURIComponent(req.command)}`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', 'x-koles-internal': this.secret! },
+        body: JSON.stringify(req),
+      });
+      const body = (await res.json()) as { result: unknown; error?: { code: KolesError['code']; message: string } };
+      if (!res.ok) throw new KolesError(body.error?.code ?? 'conflict', body.error?.message ?? `remote ${res.status}`);
+      return body.result;
+    }
+    const def = d.local.queries![req.command]!;
+    const parsed = def.input.safeParse(req.input);
+    if (!parsed.success) throw new KolesError('bad_input', `invalid input for ${req.command}`, z.treeifyError(parsed.error));
+    return this.db.tx(req.tenantId, req.actorId, async (tx) => {
+      const role = await this.roleOf(tx, req.actorId);
+      if (!role) throw new KolesError('forbidden', 'not a member of this space');
+      if (!(await this.enabledModules(tx)).has(moduleName)) throw new KolesError('module_disabled', `module ${moduleName} is not enabled`);
+      await as(tx, moduleRole(moduleName));
+      const member = role !== 'guest'; // the members marker of an audience (ADR 0019 §1)
+      const result = await def.handler(
+        { tenantId: req.tenantId, actorId: req.actorId, db: drizzle({ client: tx }), canSee: (a) => visible(a, req.actorId, member), timeZoneOf: (id) => timeZoneOf(tx, id), ...directoryOf(this, tx, moduleName) },
+        parsed.data,
+      );
+      // The query API gives objects with the fields the caller may not read cut (ADR 0014 §3, ADR 0018 §5).
+      return redactQueryResult(this, tx, moduleName, req.actorId, result);
+    });
+  }
+
+  /* ---------------------------------------------------------------- events */
+
+  /**
+   * Run a delivered event through the local subscriber: each resulting command gets a key derived from the event → idempotent.
+   * The commands run as the event's actor; an event the system actor caused (a job) keeps its internal entry point.
+   */
+  async consume(module: string, event: DomainEvent) {
+    const d = this.modules.get(module);
+    const sub = d?.local?.subscribes?.[event.name];
+    if (!sub) return 0;
+    const cmds = await sub(event);
+    let i = 0;
+    for (const c of cmds) {
+      if (this.commandOwner.get(c.command) !== module) throw new Error(`${module} subscriber may only run its own commands, got ${c.command}`);
+      await this.run({ tenantId: event.tenantId, actorId: event.actorId, source: 'event', command: c.command, input: c.input, key: `evt:${event.id}:${module}:${i++}` }, { system: event.actorId === SYSTEM_ACTOR_ID });
+    }
+    return cmds.length;
+  }
+}
+
+/**
+ * A member's IANA time zone (ADR 0017 §2) through core.time_zone_of (0013_system_actor): a SECURITY DEFINER function, so
+ * the module's role reads one field of a member of the current space and nothing else of core.account; 'UTC' when unset.
+ */
+/**
+ * `ctx.members()` / `ctx.member(id)` (ADR 0020 §2): the directory of the current space through core.member_directory
+ * (0030_member_directory) — id, name, role, time zone; never the email — under the module's role. D64: plus the groups of
+ * THIS module each member is in, read by the core (`groupsOf`, its own role: a module's role still never reads
+ * core.group_member) and filtered to `<module>.` — never another module's. Read once per command or query (cached); each
+ * call gets its own copies; the module's role is back when it returns.
+ */
+function directoryOf(k: Kernel, tx: Tx, module: string): { members(): Promise<MemberInfo[]>; member(accountId: string): Promise<MemberInfo | null> } {
+  let cached: Promise<MemberInfo[]> | undefined;
+  const load = async (): Promise<MemberInfo[]> => {
+    const rows = (await tx.query(`select id, name, role, time_zone as "timeZone" from core.member_directory()`)).rows as Array<Omit<MemberInfo, 'groups'>>;
+    const groups = await groupsOf(k, tx, rows.map((r) => r.id));
+    await as(tx, moduleRole(module));
+    const own = `${module}.`;
+    return rows.map((r) => ({ ...r, groups: [...(groups.get(r.id) ?? [])].filter((g) => g.startsWith(own)).toSorted() }));
+  };
+  const all = () => (cached ??= load());
+  return {
+    members: async () => (await all()).map((m) => ({ ...m, groups: [...m.groups] })),
+    member: async (accountId) => {
+      const m = (await all()).find((x) => x.id === accountId);
+      return m ? { ...m, groups: [...m.groups] } : null;
+    },
+  };
+}
+
+async function timeZoneOf(tx: Tx, accountId: string): Promise<string> {
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(accountId)) return 'UTC'; // a bad id must not abort the transaction
+  return (await tx.query(`select core.time_zone_of($1::uuid) as tz`, [accountId])).rows[0].tz as string;
+}
+
+/**
+ * The read rule of the graph: `audience` null = every member of the tenant, otherwise the listed people — and, when it holds
+ * the members marker (ADR 0019 §1), every member whose role is not `guest` (`member`: the actor is one, now).
+ */
+export function visible(audience: string[] | null | undefined, actorId: string, member = false) {
+  return audience == null || audience.includes(actorId) || (member && audience.includes(AUDIENCE_MEMBERS));
+}
+
+/**
+ * The actor is a member of the current space whose role is not `guest` (ADR 0019 §1), as SQL — `core.member_not_guest`
+ * (0028_members_audience_security: a module's role runs this rule too, and never reads core.membership). Wrapped in a
+ * scalar subquery: with a bind placeholder for the actor it does not correlate with the row, so Postgres calls it once per
+ * query (an InitPlan); with a column (`m.account_id`) — once per row.
+ */
+export function memberSql(actor: string): string {
+  return `(select core.member_not_guest(${actor}))`;
+}
+
+/** `visible()` of one audience column as SQL: null, listed, or the members marker for a member. */
+export function audienceSql(actor: string, audience: string): string {
+  return `(${audience} is null or ${actor} = any(${audience}) or ('${AUDIENCE_MEMBERS}'::uuid = any(${audience}) and ${memberSql(actor)}))`;
+}
+
+/**
+ * `visible()` as an SQL predicate over core.entity — the one filter bootstrap, pages, search, AI context and files share.
+ * `actor` is a bind placeholder; `audience` the audience column (`e.audience`), its root column next to it (`e.acl_ref`).
+ * An entity with a root of visibility (ADR 0018 §1) is visible when its root is live and visible — read through the root
+ * now, never copied onto the child. The root's columns are renamed inside the subquery, so an unqualified `acl_ref` of the
+ * outer query cannot bind to the root's row. The members marker (ADR 0019 §1) is read against the actor's role now.
+ *
+ * `roots` — a query over many children of few roots (search: a thousand messages of three rooms) may check each root once
+ * instead of once per row: it names a relation whose `root_id` column lists the roots already found visible by this same
+ * predicate over the root id (`visibleSql(actor, 'null::uuid[]', '<root id>')`), and the child is visible when its root is
+ * in it.
+ */
+export function visibleSql(actor: string, audience = 'audience', aclRef?: string, roots?: string): string {
+  const root = aclRef ?? audience.replace(/audience$/, 'acl_ref');
+  const viaRoot = roots
+    ? `${root} in (select root_id from ${roots})`
+    : `exists (select 1 from (select id as root_id, audience as root_audience, deleted_at as root_deleted from core.entity) root
+      where root.root_id = ${root} and root.root_deleted is null and ${audienceSql(actor, 'root.root_audience')})`;
+  const base = `(case when ${root} is null then ${audienceSql(actor, audience)}
+    else ${viaRoot} end)`;
+  // Over core.entity's own columns (no explicit root column given): a derived entity — an inbox item — is also only as
+  // visible as its subject (ADR 0018 §3). A caller that names its columns itself (search's candidates) adds `derivedSql`.
+  const own = aclRef === undefined ? /^((?:[a-z_][a-z0-9_]*\.)?)audience$/.exec(audience) : null;
+  return own ? `(${base} and ${derivedSql(actor, own[1])})` : base;
+}
+
+const maxSeq = (a: number | null, b: number | null) => (a === null ? b : b === null ? a : Math.max(a, b));
+
+const sameAudience = (a: string[] | null, b: string[] | null) => (a == null || b == null ? a == b : a.length === b.length && a.every((x) => b.includes(x)));
+
+/**
+ * Whether an entity's module is enabled for the tenant. A core-owned entity (a file, a discussion, a message) belongs to the
+ * module named by `data.parentModule` (the file's parent's, the discussion's object's or owner's): disabling the module hides
+ * them as well. Without one (`core`, or none) it belongs to no module and is always on.
+ */
+export function inModules(enabled: ReadonlySet<string>, module: string, data: Record<string, unknown> | null | undefined) {
+  if (enabled.has(module)) return true;
+  if (module !== 'core') return false;
+  // A core entity of no module (a core-owned discussion and its messages, ADR 0018 §2) is always on.
+  const parent = data?.parentModule;
+  return parent == null || parent === 'core' || (typeof parent === 'string' && enabled.has(parent));
+}
+
+/** `inModules()` as an SQL predicate over core.entity; `enabled` is a bind placeholder of a text[]. */
+export function modulesSql(enabled: string, alias = '') {
+  return `(${alias}module = any(${enabled}) or (${alias}module = 'core' and coalesce(${alias}data->>'parentModule', 'core') = any(array_append(${enabled}::text[], 'core'))))`;
+}

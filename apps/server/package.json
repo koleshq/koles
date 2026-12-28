@@ -1,0 +1,16 @@
+{
+  "name": "@koles/server",
+  "version": "0.0.1",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "tsx watch --clear-screen=false src/main.ts",
+    "start": "node src/main.ts",
+    "typecheck": "tsc -p ."
+  },
+  "dependencies": {
+    "@koles/core": "workspace:*",
+    "@koles/mod-messenger": "workspace:*",
+    "@koles/mod-tasks": "workspace:*"
+  }
+}

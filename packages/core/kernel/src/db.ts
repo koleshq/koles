@@ -1,0 +1,127 @@
+import crypto from 'node:crypto';
+import pg from 'pg';
+
+export interface DbConfig {
+  /** Runtime gateway role: LOGIN NOINHERIT — has no privileges until a transaction does SET LOCAL ROLE. */
+  appUrl: string;
+  /** Owner/superuser — migrations and role setup only, never used to serve requests. */
+  adminUrl: string;
+  /** pg-boss connection (owns the pgboss schema). */
+  queueUrl: string;
+}
+
+export const APP_LOGIN = 'koles_app';
+export const QUEUE_LOGIN = 'koles_queue';
+
+/**
+ * The three connections of a server.
+ *
+ *   administrator  KOLES_DB_ADMIN_URL, else DATABASE_URL, else built from KOLES_PG_HOST / _PORT / _USER / _PASSWORD and KOLES_DB_NAME
+ *   gateway, queue KOLES_DB_URL / KOLES_QUEUE_URL, else the administrator's address with the logins `koles_app` / `koles_queue`
+ *
+ * The passwords of those two logins are KOLES_DB_APP_PASSWORD / KOLES_DB_QUEUE_PASSWORD, or are derived from the
+ * administrator's password (HMAC), and the installer sets them on the roles (migrate.ts) — so one password is enough to start.
+ * Without an administrator's password (trust authentication, local development) they have none.
+ *
+ * `database` replaces the database name of every address (the tests make a database per file).
+ */
+export function dbConfigFromEnv(database?: string, env: Record<string, string | undefined> = process.env): DbConfig {
+  const of = (name: string) => env[name]?.trim() || undefined;
+  const parse = (name: string, raw: string) => {
+    // the value holds a password: never quote it in the message
+    if (!/^postgres(ql)?:\/\//.test(raw) || !URL.canParse(raw)) throw new Error(`${name} is not a postgres:// address (special characters in the password must be percent-encoded)`);
+    const url = new URL(raw);
+    if (database) url.pathname = `/${encodeURIComponent(database)}`;
+    return url;
+  };
+
+  const adminName = of('KOLES_DB_ADMIN_URL') ? 'KOLES_DB_ADMIN_URL' : 'DATABASE_URL';
+  const given = of(adminName);
+  const admin = given
+    ? parse(adminName, given)
+    : parse('KOLES_PG_*', `postgres://${of('KOLES_PG_HOST') ?? 'localhost'}:${of('KOLES_PG_PORT') ?? '54329'}/${encodeURIComponent(of('KOLES_DB_NAME') ?? 'koles')}`);
+  if (!given) {
+    admin.username = encodeURIComponent(of('KOLES_PG_USER') ?? 'postgres');
+    admin.password = encodeURIComponent(env.KOLES_PG_PASSWORD ?? '');
+  }
+  const adminPassword = decodeURIComponent(admin.password);
+
+  const login = (name: string, urlVar: string, passwordVar: string) => {
+    const explicit = of(urlVar);
+    if (explicit) return parse(urlVar, explicit).href;
+    if (!admin.hostname) throw new Error(`${adminName} has no host: set KOLES_DB_URL and KOLES_QUEUE_URL too`);
+    const url = new URL(admin.href);
+    url.username = name;
+    url.password = encodeURIComponent(of(passwordVar) ?? (adminPassword ? crypto.createHmac('sha256', adminPassword).update(`koles:${name}`).digest('hex') : ''));
+    return url.href;
+  };
+  return {
+    appUrl: login(APP_LOGIN, 'KOLES_DB_URL', 'KOLES_DB_APP_PASSWORD'),
+    adminUrl: admin.href,
+    queueUrl: login(QUEUE_LOGIN, 'KOLES_QUEUE_URL', 'KOLES_DB_QUEUE_PASSWORD'),
+  };
+}
+
+const IDENT = /^[a-z_][a-z0-9_]*$/;
+export function ident(name: string): string {
+  if (!IDENT.test(name)) throw new Error(`bad identifier: ${name}`);
+  return name;
+}
+
+export const moduleRole = (module: string) => ident(`mod_${module}`);
+export const CORE_ROLE = 'koles_core';
+export const SYSTEM_ROLE = 'koles_system';
+
+export type Tx = pg.PoolClient;
+
+export class Db {
+  readonly pool: pg.Pool;
+  constructor(url: string, max = 20) {
+    this.pool = new pg.Pool({ connectionString: url, max });
+  }
+
+  /**
+   * Tenant-scoped transaction. Tenant and actor go into transaction-local settings read by RLS policies;
+   * the caller switches roles with `as()` for each step.
+   */
+  async tx<T>(tenantId: string, actorId: string, fn: (tx: Tx) => Promise<T>): Promise<T> {
+    const client = await this.pool.connect();
+    try {
+      await client.query('begin');
+      await client.query(`select set_config('app.tenant_id', $1, true), set_config('app.actor_id', $2, true)`, [tenantId, actorId]);
+      const out = await fn(client);
+      await client.query('commit');
+      return out;
+    } catch (e) {
+      await client.query('rollback').catch(() => {});
+      throw e;
+    } finally {
+      client.release();
+    }
+  }
+
+  /** Cross-tenant infrastructure transaction (dispatcher) under the BYPASSRLS system role. */
+  async systemTx<T>(fn: (tx: Tx) => Promise<T>): Promise<T> {
+    const client = await this.pool.connect();
+    try {
+      await client.query('begin');
+      await client.query(`set local role ${SYSTEM_ROLE}`);
+      const out = await fn(client);
+      await client.query('commit');
+      return out;
+    } catch (e) {
+      await client.query('rollback').catch(() => {});
+      throw e;
+    } finally {
+      client.release();
+    }
+  }
+
+  close() {
+    return this.pool.end();
+  }
+}
+
+export async function as(tx: Tx, role: string) {
+  await tx.query(`set local role ${ident(role)}`);
+}

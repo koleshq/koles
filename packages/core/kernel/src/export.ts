@@ -1,0 +1,47 @@
+/**
+ * Manifest → JSON: the language-neutral form of a module (ADR 0004, O3). Used for AI tools, OpenAPI,
+ * and for a process that hosts a module remotely — the caller learns the module from this, not from its code.
+ */
+import { z } from 'zod';
+import type { EntityTypeDef, ModuleManifest, RelationTypeDef, Role } from './manifest.ts';
+
+export interface ManifestJson {
+  name: string;
+  version: string;
+  title: string;
+  entities: Record<string, EntityTypeDef>;
+  /** Relation types (ADR 0018 §1), by local name; absent in a manifest of a process that predates them. */
+  relations?: Record<string, RelationTypeDef>;
+  /** Roles' actions and the module's groups (ADR 0018 §6). */
+  permissions: { roles: Partial<Record<Role, string[]>>; groups?: Record<string, string[]> };
+  /** `system` — run only by the system actor (ADR 0017 §1); such a command has no action (`''`) and is never an AI tool. */
+  commands: Record<string, { description: string; action: string; ai: boolean; system: boolean; input: unknown }>;
+  queries: Record<string, { description: string; input: unknown }>;
+  events: Record<string, unknown>;
+  subscribes: string[];
+  /** Job name → its cron and system command (ADR 0017 §1); the process hosting the module schedules them. */
+  jobs: Record<string, { schedule: string; command: string }>;
+  /** The kinds of space it is switched on in at creation (`ModuleManifest.spaces`); absent = both. */
+  spaces?: Array<'personal' | 'team'>;
+}
+
+const schema = (s: z.ZodType) => z.toJSONSchema(s, { target: 'draft-2020-12', unrepresentable: 'any', io: 'input' });
+
+export function exportManifest(m: ModuleManifest): ManifestJson {
+  return {
+    name: m.name,
+    version: m.version,
+    title: m.title,
+    entities: m.entities,
+    relations: m.relations ?? {},
+    permissions: m.permissions,
+    commands: Object.fromEntries(
+      Object.entries(m.commands).map(([k, c]) => [k, { description: c.description, action: c.action ?? '', ai: c.ai !== false && !c.system, system: c.system === true, input: schema(c.input) }]),
+    ),
+    queries: Object.fromEntries(Object.entries(m.queries ?? {}).map(([k, q]) => [k, { description: q.description, input: schema(q.input) }])),
+    events: Object.fromEntries(Object.entries(m.events?.publishes ?? {}).map(([k, e]) => [k, schema(e)])),
+    subscribes: Object.keys(m.subscribes ?? {}),
+    jobs: Object.fromEntries(Object.entries(m.jobs ?? {}).map(([k, j]) => [k, { schedule: j.schedule, command: j.command }])),
+    ...(m.spaces ? { spaces: [...m.spaces] } : {}),
+  };
+}

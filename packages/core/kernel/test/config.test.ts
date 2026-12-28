@@ -1,0 +1,174 @@
+/** Start-up checks (config.ts), the database addresses (db.ts), the SMTP mailer against a server on this machine, the rate limit. */
+import net from 'node:net';
+import type { AddressInfo } from 'node:net';
+import { afterEach, describe, expect, it } from 'vitest';
+import { authEnv, ConfigError, dbConfigFromEnv, RateLimit, serverConfig, SmtpMailer, smtpFromEnv } from '../src/index.ts';
+
+const SECRET = 'a'.repeat(32);
+const PROD = { KOLES_PUBLIC_URL: 'https://koles.example.com', KOLES_AUTH_SECRET: SECRET, KOLES_SMTP_HOST: 'smtp.example.com', KOLES_SMTP_FROM: 'Koles <koles@example.com>' };
+const refuses = (env: Record<string, string | undefined>, message: RegExp) => {
+  expect(() => serverConfig(env)).toThrow(message);
+  expect(() => serverConfig(env)).toThrow(ConfigError);
+};
+
+describe('start-up configuration', () => {
+  it('production needs email, a session secret and nothing else; tasks and messenger are the default modules', () => {
+    expect(serverConfig(PROD)).toMatchObject({ dev: false, modules: ['tasks', 'messenger'], internalSecret: null, host: '0.0.0.0', port: 4010, smtp: { host: 'smtp.example.com', port: 587, secure: false, auth: null } });
+    refuses({ ...PROD, KOLES_SMTP_HOST: undefined, KOLES_SMTP_FROM: undefined }, /email is not configured/);
+    refuses({ ...PROD, KOLES_SMTP_FROM: undefined }, /KOLES_SMTP_FROM is required/);
+    refuses({ ...PROD, KOLES_AUTH_SECRET: undefined }, /KOLES_AUTH_SECRET is required/);
+    refuses({ ...PROD, KOLES_AUTH_SECRET: 'short' }, /at least 32/);
+    refuses({ ...PROD, KOLES_AUTH_SECRET: 'koles-dev-only-secret-never-use-in-production-0000' }, /well-known/);
+    refuses({ ...PROD, KOLES_PUBLIC_URL: 'https://koles.example.com/app' }, /without a path/);
+  });
+
+  it('development mode: this machine only, never with NODE_ENV=production', () => {
+    expect(serverConfig({ KOLES_DEV: '1' })).toMatchObject({ dev: true, smtp: null, host: '127.0.0.1', publicUrl: 'http://localhost:5210' });
+    for (const url of ['http://127.0.0.1:5210', 'http://[::1]:5210', 'http://koles.localhost:1355']) expect(serverConfig({ KOLES_DEV: '1', KOLES_PUBLIC_URL: url }).dev).toBe(true);
+    refuses({ KOLES_DEV: '1', NODE_ENV: 'production' }, /NODE_ENV=production/);
+    for (const url of ['https://koles.example.com', 'http://192.168.1.5:5210', 'http://localhost.example.com', 'http://127.0.0.1.example.com']) refuses({ KOLES_DEV: '1', KOLES_PUBLIC_URL: url }, /only on this machine/);
+    refuses({ ...PROD, KOLES_SEED: '1' }, /KOLES_SEED/);
+    refuses({ ...PROD, KOLES_AI_FAKE: '1' }, /KOLES_AI_FAKE/);
+  });
+
+  it('the internal secret: off when unset, the well-known value only in development, required for remote modules', () => {
+    expect(serverConfig({ KOLES_DEV: '1' }).internalSecret).toBeNull();
+    expect(serverConfig({ KOLES_DEV: '1', KOLES_INTERNAL_SECRET: 'dev-internal-secret' }).internalSecret).toBe('dev-internal-secret');
+    refuses({ ...PROD, KOLES_INTERNAL_SECRET: 'dev-internal-secret' }, /well-known/);
+    refuses({ ...PROD, KOLES_INTERNAL_SECRET: 'short' }, /at least 16/);
+    refuses({ ...PROD, KOLES_REMOTE: 'messenger=http://b:4011' }, /needs KOLES_INTERNAL_SECRET/);
+    expect(serverConfig({ ...PROD, KOLES_REMOTE: 'messenger=http://b:4011', KOLES_INTERNAL_SECRET: SECRET })).toMatchObject({ modules: ['tasks'], remotes: { messenger: 'http://b:4011' } });
+    expect(serverConfig({ ...PROD, KOLES_MODULES: 'tasks, messenger' }).modules).toEqual(['tasks', 'messenger']);
+  });
+
+  it('registration: invite-only outside development, open in it; limits on codes outside it', () => {
+    expect(authEnv(false, PROD)).toMatchObject({ registration: { mode: 'invite_only', adminEmail: null }, codeLimits: { perEmail: 5, perIp: 30 } });
+    expect(authEnv(false, { ...PROD, KOLES_REGISTRATION_MODE: 'open', KOLES_ADMIN_EMAIL: 'Boss@Example.com', KOLES_LOGIN_CODES_PER_EMAIL: '2' })).toMatchObject({ registration: { mode: 'open', adminEmail: 'boss@example.com' }, codeLimits: { perEmail: 2 } });
+    expect(authEnv(true, {})).toMatchObject({ registration: { mode: 'open' }, codeLimits: null });
+    refuses({ ...PROD, KOLES_REGISTRATION_MODE: 'closed' }, /open or invite_only/);
+  });
+});
+
+const partsOf = (url: string) => {
+  const u = new URL(url);
+  return { user: u.username, password: decodeURIComponent(u.password), host: u.host, db: u.pathname, query: u.search };
+};
+
+describe('database addresses', () => {
+  it('nothing set: the local development cluster without passwords', () => {
+    expect(dbConfigFromEnv(undefined, {})).toEqual({
+      adminUrl: 'postgres://postgres@localhost:54329/koles',
+      appUrl: 'postgres://koles_app@localhost:54329/koles',
+      queueUrl: 'postgres://koles_queue@localhost:54329/koles',
+    });
+  });
+
+  it('DATABASE_URL gives all three; the logins get passwords of their own, never the administrator’s', () => {
+    const cfg = dbConfigFromEnv(undefined, { DATABASE_URL: 'postgresql://boss:p%40ss@db:5432/main?sslmode=require' });
+    expect(partsOf(cfg.adminUrl)).toEqual({ user: 'boss', password: 'p@ss', host: 'db:5432', db: '/main', query: '?sslmode=require' });
+    const [app, queue] = [partsOf(cfg.appUrl), partsOf(cfg.queueUrl)];
+    expect(app).toMatchObject({ user: 'koles_app', host: 'db:5432', db: '/main', query: '?sslmode=require' });
+    expect(queue.user).toBe('koles_queue');
+    expect(app.password).toMatch(/^[0-9a-f]{64}$/);
+    expect(new Set([app.password, queue.password, 'p@ss']).size).toBe(3);
+    expect(dbConfigFromEnv('other', { DATABASE_URL: 'postgres://boss:x@db/main' }).appUrl).toMatch(/@db\/other$/);
+  });
+
+  it('parts: any password goes in as it is; explicit addresses and passwords win', () => {
+    const cfg = dbConfigFromEnv(undefined, { KOLES_PG_HOST: 'db', KOLES_PG_PORT: '5432', KOLES_PG_USER: 'koles', KOLES_PG_PASSWORD: 'p@ss/w0rd:%x#', KOLES_DB_APP_PASSWORD: 'a/b', KOLES_QUEUE_URL: 'postgres://q:q@elsewhere/q' });
+    expect(partsOf(cfg.adminUrl)).toMatchObject({ user: 'koles', password: 'p@ss/w0rd:%x#', host: 'db:5432' });
+    expect(partsOf(cfg.appUrl).password).toBe('a/b');
+    expect(cfg.queueUrl).toBe('postgres://q:q@elsewhere/q');
+  });
+
+  it('a broken address is refused without repeating the password in it', () => {
+    let message = '';
+    try {
+      dbConfigFromEnv(undefined, { DATABASE_URL: 'mysql://boss:hunter2@db/main' });
+    } catch (e) {
+      message = (e as Error).message;
+    }
+    expect(message).toMatch(/DATABASE_URL is not a postgres/);
+    expect(message).not.toContain('hunter2');
+  });
+});
+
+describe('SMTP', () => {
+  const servers: net.Server[] = [];
+  afterEach(() => servers.splice(0).forEach((s) => s.close()));
+
+  /** The least of SMTP a client needs; `refuse` answers RCPT with an error. No STARTTLS on offer. */
+  async function smtp(refuse = false) {
+    const seen: string[] = [];
+    const server = net.createServer((s) => {
+      let data = false;
+      s.on('error', () => {});
+      s.write('220 test ESMTP\r\n');
+      s.on('data', (chunk) => {
+        for (const line of chunk.toString().split('\r\n')) {
+          if (data) {
+            seen.push(line);
+            if (line === '.') {
+              data = false;
+              s.write('250 queued\r\n');
+            }
+            continue;
+          }
+          if (!line) continue;
+          seen.push(line);
+          if (/^EHLO/i.test(line)) s.write('250-test\r\n250 AUTH PLAIN LOGIN\r\n');
+          else if (/^RCPT/i.test(line) && refuse) s.write('550 no such person\r\n');
+          else if (/^DATA/i.test(line)) {
+            data = true;
+            s.write('354 go on\r\n');
+          } else if (/^QUIT/i.test(line)) s.end('221 bye\r\n');
+          else s.write('250 ok\r\n');
+        }
+      });
+    });
+    servers.push(server);
+    await new Promise<void>((r) => server.listen(0, '127.0.0.1', r));
+    return { port: String((server.address() as AddressInfo).port), seen };
+  }
+  const LETTER = { to: 'maria@example.com', subject: 'Your code', text: 'Your code is 123456', html: '<b>123456</b>' };
+
+  it('sends the letter from the configured address', async () => {
+    const { port, seen } = await smtp();
+    const m = new SmtpMailer(smtpFromEnv({ KOLES_SMTP_HOST: '127.0.0.1', KOLES_SMTP_PORT: port, KOLES_SMTP_FROM: 'Koles <koles@example.com>' })!);
+    await m.verify();
+    await m.send(LETTER);
+    m.close();
+    expect(seen).toContain('MAIL FROM:<koles@example.com>');
+    expect(seen).toContain('RCPT TO:<maria@example.com>');
+    expect(seen.join('\n')).toContain('Your code is 123456');
+  });
+
+  it('a refused letter is an error; a password is never sent without TLS', async () => {
+    const bad = await smtp(true);
+    const conf = { KOLES_SMTP_HOST: '127.0.0.1', KOLES_SMTP_FROM: 'koles@example.com' };
+    await expect(new SmtpMailer(smtpFromEnv({ ...conf, KOLES_SMTP_PORT: bad.port })!).send(LETTER)).rejects.toThrow(/550/);
+    const plain = await smtp();
+    await expect(new SmtpMailer(smtpFromEnv({ ...conf, KOLES_SMTP_PORT: plain.port, KOLES_SMTP_USER: 'u', KOLES_SMTP_PASS: 'hunter2' })!).send(LETTER)).rejects.toThrow(/STARTTLS|TLS/i);
+    expect(plain.seen.some((l) => /^AUTH/i.test(l))).toBe(false);
+  });
+
+  it('reads the environment: ports by security, both credentials or none', () => {
+    const base = { KOLES_SMTP_HOST: 'h', KOLES_SMTP_FROM: 'f@example.com' };
+    expect(smtpFromEnv({})).toBeNull();
+    expect(smtpFromEnv(base)).toMatchObject({ port: 587, secure: false });
+    expect(smtpFromEnv({ ...base, KOLES_SMTP_SECURE: '1' })).toMatchObject({ port: 465, secure: true });
+    expect(smtpFromEnv({ ...base, KOLES_SMTP_PORT: '465' })).toMatchObject({ secure: true });
+    expect(() => smtpFromEnv({ ...base, KOLES_SMTP_USER: 'u' })).toThrow(/go together/);
+    expect(() => smtpFromEnv({ ...base, KOLES_SMTP_SECURE: 'maybe' })).toThrow(/KOLES_SMTP_SECURE/);
+  });
+});
+
+it('the rate limit is a sliding window per key', () => {
+  let now = 0;
+  const l = new RateLimit(2, 60_000, () => now);
+  expect([l.take('a'), l.take('a'), l.take('b')]).toEqual([0, 0, 0]);
+  now = 20_000;
+  expect(l.take('a')).toBe(40);
+  now = 60_001;
+  expect(l.take('a')).toBe(0);
+});
