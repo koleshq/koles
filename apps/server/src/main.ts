@@ -7,7 +7,9 @@
  *   KOLES_MODULES=tasks,messenger   modules hosted here (this is the default)
  *   KOLES_REMOTE=tasks=http://localhost:4011   modules hosted by another process; both need the same KOLES_INTERNAL_SECRET,
  *     without which a server has no /internal/* endpoints at all
- *   KOLES_AUTH_SECRET, KOLES_PUBLIC_URL, KOLES_SMTP_*   required outside development
+ *   KOLES_AUTH_SECRET, KOLES_PUBLIC_URL   required outside development
+ *   KOLES_SMTP_*   the mail server; without it a fresh server prints a link for its first administrator (ADR 0026)
+ *   KOLES_PUSH=0   switches web push off; KOLES_VAPID_* are its keys, made and kept in the database when not set
  *   KOLES_REGISTRATION_MODE=invite_only|open, KOLES_ADMIN_EMAIL   who may create an account
  *   KOLES_DEV=1   development on this machine: dev mailbox (GET /v1/dev/mail?to=, letters also printed here), a fixed auth
  *     secret; refused with NODE_ENV=production or a public KOLES_PUBLIC_URL. KOLES_SEED=1 adds the demo identity and data.
@@ -35,15 +37,19 @@ import {
   EventBus,
   fileLimitsFromEnv,
   hasPeople,
+  issueSetupToken,
   installCore,
   installModule,
   inviteRateFromEnv,
   isLoopbackUrl,
   Kernel,
+  NoMailer,
+  Push,
   pickProvider,
   RealtimeHub,
   seedDev,
   serverConfig,
+  setupNotice,
   SmtpMailer,
   tenantBySlug,
   ticketKeyFrom,
@@ -70,7 +76,7 @@ async function fetchManifest(url: string, secret: string): Promise<ManifestJson[
 }
 
 async function main() {
-  const { dev, seed, publicUrl, host, port, modules: hosted, remotes: remoteSpec, internalSecret, smtp, mcp, oauth, demo } = serverConfig();
+  const { dev, seed, publicUrl, host, port, modules: hosted, remotes: remoteSpec, internalSecret, smtp, mcp, oauth, push, demo } = serverConfig();
   const cfg = dbConfigFromEnv();
 
   const modules: ModuleManifest[] = [];
@@ -97,10 +103,12 @@ async function main() {
   const blobs = blobStoreFromEnv(path.resolve(here, '../../../.local/files'));
   const db = new Db(cfg.appUrl);
   const undoMinutes = Math.max(30, Number(process.env.KOLES_UNDO_MINUTES) || 30);
-  const mailer = smtp ? new SmtpMailer(smtp) : new DevMailer();
+  const mailer = smtp ? new SmtpMailer(smtp) : dev ? new DevMailer() : new NoMailer();
   const k = new Kernel({ db, modules, remotes, internalSecret, mailer, publicUrl, blobs, files: fileLimitsFromEnv(), undoWindowMs: undoMinutes * 60_000, inviteRate: inviteRateFromEnv() });
+  if (push) k.push = new Push(k, push);
   const ai = pickProvider();
-  const auth = createAuth({ kernel: k, mailer: k.mailer, publicUrl, ...authEnv(dev) });
+  const mail = dev || !!smtp;
+  const auth = createAuth({ kernel: k, mailer: k.mailer, publicUrl, mail, ...authEnv(dev) });
   const events = new EventBus(k, cfg.queueUrl);
   // Events of every module + the schedules of the jobs of the modules hosted here (ADR 0017 §1).
   await events.start({ jobs: true });
@@ -113,14 +121,19 @@ async function main() {
   }
 
   const webDist = process.env.KOLES_WEB_DIST ?? path.resolve(here, '../../web/dist');
-  const http = createHttp(k, hub, { dev, auth, ai, aiLimits: aiLimitsFromEnv(), aiRate: dev ? null : aiRateFromEnv(), mcp, oauth, demo, ticketKey: ticketKeyFrom(authSecretOf()), trustProxy: process.env.KOLES_TRUST_PROXY === '1', webDist: process.env.KOLES_SERVE_WEB === '1' ? webDist : undefined });
+  const http = createHttp(k, hub, { dev, auth, ai, aiLimits: aiLimitsFromEnv(), aiRate: dev ? null : aiRateFromEnv(), mcp, oauth, demo, setup: mail ? null : { adminEmail: auth.registration.adminEmail }, clientIpHeader: process.env.KOLES_CLIENT_IP_HEADER?.trim() || undefined, ticketKey: ticketKeyFrom(authSecretOf()), trustProxy: process.env.KOLES_TRUST_PROXY === '1', webDist: process.env.KOLES_SERVE_WEB === '1' ? webDist : undefined });
   http.listen(port, host);
   console.log(`koles server ${host}:${port} hosts [${hosted.join(', ')}] remote [${Object.keys(remoteSpec).join(', ')}] files [${blobs.kind}] ai [${ai ? `${ai.name}/${ai.model}` : 'off'}] registration [${auth.registration.mode}]`);
   if (mcp && (await tenantBySlug(k, 'mcp'))) console.warn('a space has the address /mcp, which now belongs to MCP: its pages open from inside the app but not by a direct link; KOLES_MCP=0 gives the address back');
   if (mcp && oauth && !publicUrl.startsWith('https://') && !isLoopbackUrl(publicUrl)) console.warn('OAuth for /mcp is off: KOLES_PUBLIC_URL is not https; personal tokens work');
   if (demo) console.warn(`demo sign-in by a password is ON for ${demo.email}: only for a stand without real data`);
   if (dev) console.warn('development mode: sign-in codes are printed here and served at /v1/dev/mail — never expose this server');
-  if (auth.registration.mode === 'invite_only' && !auth.registration.adminEmail && !(await hasPeople(k))) {
+  if (!mail) {
+    // the only time this token is shown: the database keeps its hash
+    const token = await issueSetupToken(k);
+    if (token) console.log(setupNotice(publicUrl, token));
+    else console.warn('no mail server (KOLES_SMTP_HOST): people who are signed in stay so, but nobody can sign in with a code or be invited');
+  } else if (auth.registration.mode === 'invite_only' && !auth.registration.adminEmail && !(await hasPeople(k))) {
     console.warn('nobody has registered yet and KOLES_ADMIN_EMAIL is not set: the first person to sign in gets the first account');
   }
   // A wrong mail setting is worth a loud line, but a mail server that is down for a minute must not keep the app down.

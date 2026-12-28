@@ -42,6 +42,8 @@ export interface OAuthDeps {
   signedIn(headers: Headers): Promise<DeviceSession>;
   /** Fails when the space is not theirs or wants a newer proof of who they are. */
   inSpace(headers: Headers, slug: string): Promise<{ tenantId: string; accountId: string; email: string; verifiedAt: number }>;
+  /** False: the server cannot send a code to ask for. */
+  canProve(): boolean;
   /** The demo account: it has no mailbox to confirm anything with. */
   isDemo(email: string): boolean;
 }
@@ -210,7 +212,7 @@ export function mountOAuth(app: Hono<any>, k: Kernel, opts: OAuthOptions, deps: 
       headers.set('x-koles-account', me.accountId);
       const s = await deps.inSpace(headers, d.space);
       const demo = deps.isDemo(s.email);
-      if (!demo && deps.now() - s.verifiedAt > TOKEN_PROOF_MS) throw new KolesError('reauth_required', 'confirm it is you: enter the code we email you', { accountId: s.accountId, email: s.email });
+      if (!demo && deps.canProve() && deps.now() - s.verifiedAt > TOKEN_PROOF_MS) throw new KolesError('reauth_required', 'confirm it is you: enter the code we email you', { accountId: s.accountId, email: s.email });
       const code = newSecret('code');
       await k.execute({
         tenantId: s.tenantId,

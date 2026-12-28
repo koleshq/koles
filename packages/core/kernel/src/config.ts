@@ -7,6 +7,7 @@
  */
 import type { RegistrationMode } from './registration.ts';
 import { smtpFromEnv, type SmtpConfig } from './mailer.ts';
+import { vapidFromEnv, type VapidKeys } from './push/vapid.ts';
 import { limitFromEnv, mcpRateFromEnv, type McpRate } from './rate-limit.ts';
 
 export type Env = Record<string, string | undefined>;
@@ -30,12 +31,14 @@ export interface ServerConfig {
   remotes: Record<string, string>;
   /** Null: this process has no `/internal/*` endpoints. */
   internalSecret: string | null;
-  /** Null: development mode, letters go to the dev mailbox. */
+  /** Null: in development letters go to the dev mailbox; elsewhere there is no mail, and the first administrator comes in by a link (ADR 0026). */
   smtp: SmtpConfig | null;
   /** MCP for agents at `/mcp` (ADR 0023); null: KOLES_MCP=0, the path does not exist. */
   mcp: { rate: McpRate; maxChars?: number } | null;
   /** OAuth 2.1 for `/mcp` (ADR 0024); null: KOLES_OAUTH=0, only personal tokens. It needs https, or an address of this machine. */
   oauth: Record<string, never> | null;
+  /** Web push (ADR 0026); null: KOLES_PUSH=0. `keys` null — the pair kept in the database. */
+  push: { keys: VapidKeys | null; subject?: string } | null;
   /** A password for one demo account, for a public stand (KOLES_DEMO_LOGIN=1); null — there is no such way in. */
   demo: DemoLogin | null;
 }
@@ -123,6 +126,16 @@ export function oauthOf(env: Env = process.env): ServerConfig['oauth'] {
   return on === '0' ? null : {};
 }
 
+/** KOLES_PUSH=0 switches web push off; KOLES_VAPID_* give it a key pair of the operator's. */
+export function pushOf(env: Env = process.env): ServerConfig['push'] {
+  const on = env.KOLES_PUSH?.trim() || '1';
+  if (on !== '0' && on !== '1') throw new ConfigError(`KOLES_PUSH is 1 or 0, got ${JSON.stringify(on)}`);
+  const keys = checked(() => vapidFromEnv(env));
+  const subject = env.KOLES_VAPID_SUBJECT?.trim() || undefined;
+  if (subject && !/^(?:https:\/\/|mailto:)\S+$/.test(subject)) throw new ConfigError('KOLES_VAPID_SUBJECT is an https:// address or mailto:you@example.com');
+  return on === '0' ? null : { keys, ...(subject && { subject }) };
+}
+
 const MIN_DEMO_PASSWORD = 16;
 /** Sign-in by a password exists for one account of a stand made to be shown, and only when all three variables say so. */
 export function demoOf(env: Env = process.env): DemoLogin | null {
@@ -155,7 +168,6 @@ export function serverConfig(env: Env = process.env): ServerConfig {
   if (env.KOLES_AI_FAKE === '1' && !dev) throw new ConfigError('KOLES_AI_FAKE=1 is a test stand-in and needs KOLES_DEV=1; set KOLES_ANTHROPIC_API_KEY to use AI');
 
   const smtp = dev ? null : checked(() => smtpFromEnv(env));
-  if (!dev && !smtp) throw new ConfigError('email is not configured: sign-in codes are sent by email, so set KOLES_SMTP_HOST and KOLES_SMTP_FROM (for local development only, KOLES_DEV=1 prints the codes instead)');
   authSecretOf(env);
   registrationModeOf(env);
   adminEmailOf(env);
@@ -172,5 +184,5 @@ export function serverConfig(env: Env = process.env): ServerConfig {
   const modules = named.length ? named : DEFAULT_MODULES.filter((m) => !remotes[m]);
 
   // Development mode listens on this machine only unless told otherwise: the dev mailbox must not be on the local network.
-  return { dev, seed, publicUrl, host: env.KOLES_HOST?.trim() || (dev ? '127.0.0.1' : '0.0.0.0'), port: portOf(env.PORT), modules, remotes, internalSecret, smtp, mcp: mcpOf(env), oauth: oauthOf(env), demo: demoOf(env) };
+  return { dev, seed, publicUrl, host: env.KOLES_HOST?.trim() || (dev ? '127.0.0.1' : '0.0.0.0'), port: portOf(env.PORT), modules, remotes, internalSecret, smtp, mcp: mcpOf(env), oauth: oauthOf(env), push: pushOf(env), demo: demoOf(env) };
 }

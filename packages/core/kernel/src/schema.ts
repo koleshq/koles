@@ -798,3 +798,59 @@ export const oauthToken = core.table(
     check('oauth_token_code_check', sql`(${t.kind} = 'code') = (${t.redirectUri} is not null and ${t.challenge} is not null)`),
   ],
 );
+
+/* ------------------------------------------------------------------ first start without a mail server, web push (ADR 0026) */
+
+/**
+ * The link that makes the first administrator of a server without SMTP: at most one, valid for an hour, taken once. Only the
+ * SHA-256 of its token is kept. Of the installation, not of a space.
+ */
+export const bootstrapToken = core.table(
+  'bootstrap_token',
+  {
+    id: boolean().primaryKey().default(true),
+    tokenHash: text('token_hash').notNull(),
+    createdAt: at('created_at').notNull().defaultNow(),
+    expiresAt: at('expires_at').notNull(),
+    claimedAt: at('claimed_at'),
+  },
+  (t) => [check('bootstrap_token_one_row', sql`${t.id}`)],
+);
+
+/** The key pair this server signs its pushes with (VAPID, RFC 8292), made on first need; KOLES_VAPID_* win over it. */
+export const pushVapid = core.table(
+  'push_vapid',
+  {
+    id: boolean().primaryKey().default(true),
+    /** base64url: the uncompressed P-256 point, and the private scalar. */
+    publicKey: text('public_key').notNull(),
+    privateKey: text('private_key').notNull(),
+    createdAt: at('created_at').notNull().defaultNow(),
+  },
+  (t) => [check('push_vapid_one_row', sql`${t.id}`)],
+);
+
+/**
+ * A browser that a person lets this server push to. It belongs to their sign-in on that device: signing out ends it, so a
+ * shared computer shows nothing of the person who left. Global like the sign-in tables, read by the core role only.
+ */
+export const pushSubscriptions = core.table(
+  'push_subscriptions',
+  {
+    id: uuid().primaryKey(),
+    accountId: uuid('account_id').notNull().references(() => account.id, { name: 'push_subscriptions_account_id_fkey', onDelete: 'cascade' }),
+    sessionId: uuid('session_id').notNull().references(() => session.id, { name: 'push_subscriptions_session_id_fkey', onDelete: 'cascade' }),
+    endpoint: text().notNull(),
+    p256dh: text().notNull(),
+    auth: text().notNull(),
+    userAgent: text('user_agent'),
+    createdAt: at('created_at').notNull().defaultNow(),
+    /** The last push its push service accepted. */
+    lastUsedAt: at('last_used_at'),
+  },
+  (t) => [
+    uniqueIndex('push_subscriptions_account_endpoint').on(t.accountId, t.endpoint),
+    index('push_subscriptions_session').on(t.sessionId),
+    check('push_subscriptions_https', sql`${t.endpoint} like 'https://%' and length(${t.endpoint}) <= 2048`),
+  ],
+);

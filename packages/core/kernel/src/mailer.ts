@@ -2,6 +2,7 @@
  * `Mailer` — the core's interface for sending email (ADR 0016 §8, D6): sign-in codes, invites, join answers.
  *
  *   SmtpMailer  every real server: KOLES_SMTP_HOST, _PORT, _USER, _PASS, _FROM, _SECURE
+ *   NoMailer    a server without KOLES_SMTP_* (ADR 0026): nothing can be sent
  *   DevMailer   KOLES_DEV=1 only: every letter — codes included — goes to the console and to an in-memory mailbox that
  *               `GET /v1/dev/mail?to=` reads
  */
@@ -104,6 +105,13 @@ export class SmtpMailer implements Mailer {
 
   close() {
     this.transport.close();
+  }
+}
+
+/** A server without a mail server: whoever sends a letter is told so, plainly. */
+export class NoMailer implements Mailer {
+  send(): Promise<void> {
+    return Promise.reject(new Error('this server has no mail server: set KOLES_SMTP_HOST and KOLES_SMTP_FROM'));
   }
 }
 

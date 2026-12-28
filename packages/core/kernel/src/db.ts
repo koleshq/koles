@@ -19,6 +19,8 @@ export const QUEUE_LOGIN = 'koles_queue';
  *   administrator  KOLES_DB_ADMIN_URL, else DATABASE_URL, else built from KOLES_PG_HOST / _PORT / _USER / _PASSWORD and KOLES_DB_NAME
  *   gateway, queue KOLES_DB_URL / KOLES_QUEUE_URL, else the administrator's address with the logins `koles_app` / `koles_queue`
  *
+ * An address without a password takes KOLES_PG_PASSWORD, which needs no percent-encoding: deploy templates pass it that way.
+ *
  * The passwords of those two logins are KOLES_DB_APP_PASSWORD / KOLES_DB_QUEUE_PASSWORD, or are derived from the
  * administrator's password (HMAC), and the installer sets them on the roles (migrate.ts) — so one password is enough to start.
  * Without an administrator's password (trust authentication, local development) they have none.
@@ -44,6 +46,7 @@ export function dbConfigFromEnv(database?: string, env: Record<string, string | 
     admin.username = encodeURIComponent(of('KOLES_PG_USER') ?? 'postgres');
     admin.password = encodeURIComponent(env.KOLES_PG_PASSWORD ?? '');
   }
+  else if (!admin.password && env.KOLES_PG_PASSWORD) admin.password = encodeURIComponent(env.KOLES_PG_PASSWORD);
   const adminPassword = decodeURIComponent(admin.password);
 
   const login = (name: string, urlVar: string, passwordVar: string) => {
@@ -83,6 +86,8 @@ export class Db {
   readonly pool: pg.Pool;
   private readonly statementTimeout: string;
   private readonly tokenTimeout: string;
+  /** What waits for the commit of a transaction in progress. */
+  private readonly waiting = new WeakMap<Tx, Array<() => void>>();
   constructor(url: string, max = 20, statementTimeoutMs = STATEMENT_TIMEOUT_MS) {
     this.statementTimeout = String(statementTimeoutMs);
     this.tokenTimeout = String(Math.min(statementTimeoutMs, TOKEN_STATEMENT_TIMEOUT_MS));
@@ -106,13 +111,24 @@ export class Db {
       ]);
       const out = await fn(client);
       await client.query('commit');
+      const after = this.waiting.get(client);
+      this.waiting.delete(client);
+      for (const f of after ?? []) f();
       return out;
     } catch (e) {
       await client.query('rollback').catch(() => {});
       throw e;
     } finally {
+      this.waiting.delete(client);
       client.release();
     }
+  }
+
+  /** Runs `fn` once the `tx()` transaction in progress commits; after a rollback, never. `fn` must not throw. */
+  afterCommit(tx: Tx, fn: () => void) {
+    const list = this.waiting.get(tx);
+    if (list) list.push(fn);
+    else this.waiting.set(tx, [fn]);
   }
 
   /** Cross-tenant infrastructure transaction (dispatcher) under the BYPASSRLS system role. */

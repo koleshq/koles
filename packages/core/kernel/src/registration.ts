@@ -20,6 +20,8 @@ export interface Registration {
   mode: RegistrationMode;
   /** The first administrator: may always register. */
   adminEmail: string | null;
+  /** A server without a mail server: the first account comes from the setup link alone (ADR 0026), never from whoever is first. */
+  setupOnly?: boolean;
 }
 
 const NOBODY = '00000000-0000-0000-0000-000000000000';
@@ -29,7 +31,7 @@ export async function mayRegister(k: Kernel, reg: Registration, address: string)
   if (isSystemEmail(email)) return false;
   if (reg.mode === 'open' || email === reg.adminEmail) return true;
   if ((await pendingInvitesFor(k, email)).length || (await domainSpacesFor(k, NOBODY, email)).length) return true;
-  return !reg.adminEmail && !(await hasPeople(k));
+  return !reg.adminEmail && !reg.setupOnly && !(await hasPeople(k));
 }
 
 export function hasAccount(k: Kernel, address: string): Promise<boolean> {
