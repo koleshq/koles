@@ -15,7 +15,8 @@ A message can become a task, and both live under the same spaces and permissions
 - **Tasks** — projects, cycles, list, board, calendar and timeline views, recurring tasks, quick add
 - **Shared** — spaces with roles and guests, search, one inbox, live updates, an installable web app (PWA)
 - **AI is optional** — bring your own key, or never see it
-- **MCP server** — let Claude, ChatGPT, Cursor or another agent work with your tasks and chat, with your rights and no more
+- **MCP server** — let Claude, ChatGPT, Cursor or another agent work with your tasks and chat, with your rights and no more. Connect by
+  address (OAuth 2.1) or with a personal token; clients that support MCP Apps show boards, tasks and threads as interactive cards
 - **No artificial limits** — unlimited users and unlimited message history in the free self-hosted version
 
 **Plan on a board.** Drag cards between columns, filter, group into swimlanes. A blocked task names what it waits for.
@@ -47,7 +48,7 @@ Open `KOLES_PUBLIC_URL` (http://localhost:8080 by default), sign in with `KOLES_
 To try it without a mail server, uncomment the three `mailpit` lines in `.env` and read the letters at http://localhost:8025.
 
 This builds the image on your machine. To skip the build, use the ready image of a release (amd64): set
-`KOLES_IMAGE=ghcr.io/koleshq/koles:latest` in `.env`, or a fixed version such as `:v0.1.2`, then:
+`KOLES_IMAGE=ghcr.io/koleshq/koles:latest` in `.env`, or a fixed version such as `:v0.3.1`, then:
 
 ```sh
 docker compose pull && docker compose up -d --no-build
@@ -124,8 +125,9 @@ Cursor, in `.cursor/mcp.json`:
 
 Then ask, for example: "What is on me in Koles this week?"
 
-- **One token or connection is one person in one space.** By default it reads and writes for 30 days (90 at most). Deleting and administering are separate
-  switches. Guests cannot create tokens. Revoke a token on the same screen: it stops at once.
+- **One token or connection is one person in one space.** By default it reads and writes; a token lasts 30 days (90 at most), a
+  connection up to 90. Deleting and administering are separate switches. Guests cannot connect an agent. Revoke a token on the same
+  screen: it stops at once.
 - **A few tools cover every module.** `koles_context`, `koles_discover` and `koles_query` read; `koles_execute` and `koles_batch` change;
   `koles_delete` and `koles_admin` appear only when you allow them. The agent looks up commands and their schemas when it needs them, so
   the tools take little of its context.
