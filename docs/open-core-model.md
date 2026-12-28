@@ -8,7 +8,7 @@ Koles is team chat and a task tracker in one self-hosted server. There are two e
 Community is a complete product for a team that runs its own server, not a trial: **no user limit, no message-history limit, no
 license key**. Pro adds what larger organisations have to ask for.
 
-This page describes Koles as of v0.2.0. What it says about Pro is a direction, not a promise of dates or prices.
+This page describes Koles as of v0.2.0, and its MCP server as of v0.3.0. What it says about Pro is a direction, not a promise of dates or prices.
 
 ## Free: Self-Hosted Community
 
@@ -31,16 +31,17 @@ Support is community-driven and as is, without an SLA.
 
 ### The MCP server
 
-Claude Code, Cursor or another MCP client connects to `/mcp` on your server over Streamable HTTP.
+Claude, ChatGPT, Cursor or another MCP client connects to `/mcp` on your server over Streamable HTTP.
 
-- **Compact.** 5 meta-tools take about 990 tokens of context, instead of 109 separate tool schemas. The agent looks up an operation
+- **Compact.** At most 11 tools, within 1600 tokens of context, instead of a tool schema for every operation. The agent looks up an operation
   when it needs one.
 - **Complete.** It covers everything a person can do in chat and tasks. Some account and security commands are closed to tokens on purpose.
-- **Personal tokens** (`koles_pat_…`): one person in one space, with an expiry date, revocable at any time.
+- **Two ways in**: OAuth 2.1 by the address alone, or a personal token (`koles_pat_…`). Either is one person in one space, with an
+  expiry date, revocable at any time.
 - **Fail-closed.** An agent gets the rights of the token's owner at most, narrowed by the token's own scopes. What is not allowed
   looks the same as what does not exist. Fields marked restricted are closed to every token.
 
-The details are in [ADR 0023](decisions/0023-mcp-server.md) (in Russian).
+The details are in [ADR 0023](decisions/0023-mcp-server.md) and [ADR 0024](decisions/0024-mcp-oauth-and-widgets.md) (in Russian).
 
 ## Paid: Self-Hosted Pro
 

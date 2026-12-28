@@ -416,6 +416,38 @@ export interface QueryDef<I extends z.ZodType = z.ZodType, O = unknown> {
 /** Event → commands of the subscribing module. The bus executes them with an idempotency key derived from the event. */
 export type Subscriber = (event: DomainEvent<any>) => Array<{ command: string; input: unknown }> | Promise<Array<{ command: string; input: unknown }>>;
 
+/**
+ * What of a module an agent's ready-made views show (ADR 0024): the core draws a task card, a board and the digest without
+ * knowing whose they are. Plain names of fields and commands; everything is read through the graph's own rules, so a field
+ * closed in a space is not in a view either. The first enabled module that declares a section gives it.
+ */
+export interface AgentViews {
+  /** Work with a status, kept in a container (a task of a project). */
+  work?: {
+    /** Local names of the entity types. An item's `state` is `open` until it is over. */
+    type: string;
+    container: string;
+    create: string;
+    update: string;
+    /** Fields of the item's snapshot; the update command takes them under the same names. */
+    fields: { key: string; aliases?: string; description: string; category: string; priority: string; assignee: string; start?: string; due: string; container: string; source?: string };
+    /** The container's own key (`WEB`). */
+    containerKey: string;
+    /** Values of `category` in the order of a board, with their titles; `over` — nothing is left to do. */
+    categories: ReadonlyArray<{ id: string; title: string; over?: boolean }>;
+    /** Values of `priority`, the most pressing first. */
+    priorities: readonly string[];
+    /** Where the web app opens an item, inside the space: `/m/tasks/t/{key}`. */
+    path: string;
+  };
+  /** What was decided: the title is its wording. */
+  decision?: { type: string; fields: { key: string; at: string; status: string }; active: string };
+  /** One person's unread counters, one entity per place. */
+  unread?: { type: string; fields: { place: string; count: string } };
+  /** Where the web app opens a message: `/m/messenger/go/{id}`. */
+  messagePath?: string;
+}
+
 export interface ModuleManifest {
   name: string; // also the DB schema suffix: mod_<name>
   version: string;
@@ -447,6 +479,8 @@ export interface ModuleManifest {
    * the space may still switch it on or off by hand.
    */
   spaces?: ReadonlyArray<'personal' | 'team'>;
+  /** Ready-made views for agents (ADR 0024). */
+  agent?: AgentViews;
   /** Tenant enable hook: seed data through the module's own commands. No DDL here (ADR 0004). */
   onEnable?: (run: (command: string, input: unknown) => Promise<unknown>) => Promise<void>;
 }
@@ -464,6 +498,9 @@ export function defineModule<const M extends ModuleManifest>(m: M): M {
   for (const name of Object.keys(m.queries ?? {})) {
     if (!name.startsWith(`${m.name}.`)) throw new Error(`query ${name} must be prefixed with ${m.name}.`);
   }
+  const { work, decision, unread } = m.agent ?? {};
+  for (const t of [work?.type, work?.container, decision?.type, unread?.type]) if (t !== undefined && !Object.hasOwn(m.entities, t)) throw new Error(`agent view of ${m.name}: no entity type ${t}`);
+  for (const c of work ? [work.create, work.update] : []) if (!Object.hasOwn(m.commands, c)) throw new Error(`agent view of ${m.name}: no command ${c}`);
   for (const [name, r] of Object.entries(m.relations ?? {})) {
     if (!/^[a-z][a-z0-9_]*$/.test(name)) throw new Error(`relation type ${m.name}.${name}: the name is snake_case, without the module prefix`);
     for (const end of [r.from, r.to]) if (end !== '*' && !/^[a-z][a-z0-9_]*[.][a-z][a-z0-9_]*$/.test(end)) throw new Error(`relation type ${m.name}.${name}: an end is '*' or '<module>.<type>', got ${end}`);

@@ -3,7 +3,7 @@
  * and for a process that hosts a module remotely — the caller learns the module from this, not from its code.
  */
 import { z } from 'zod';
-import type { Effect, EntityTypeDef, ModuleManifest, RelationTypeDef, Role, Source } from './manifest.ts';
+import type { AgentViews, Effect, EntityTypeDef, ModuleManifest, RelationTypeDef, Role, Source } from './manifest.ts';
 
 export interface CommandJson {
   description: string;
@@ -42,6 +42,8 @@ export interface ManifestJson {
   jobs: Record<string, { schedule: string; command: string }>;
   /** The kinds of space it is switched on in at creation (`ModuleManifest.spaces`); absent = both. */
   spaces?: Array<'personal' | 'team'>;
+  /** Ready-made views for agents (ADR 0024). */
+  agent?: AgentViews;
 }
 
 const schema = (s: z.ZodType) => z.toJSONSchema(s, { target: 'draft-2020-12', unrepresentable: 'any', io: 'input' });
@@ -74,5 +76,6 @@ export function exportManifest(m: ModuleManifest): ManifestJson {
     subscribes: Object.keys(m.subscribes ?? {}),
     jobs: Object.fromEntries(Object.entries(m.jobs ?? {}).map(([k, j]) => [k, { schedule: j.schedule, command: j.command }])),
     ...(m.spaces ? { spaces: [...m.spaces] } : {}),
+    ...(m.agent ? { agent: m.agent } : {}),
   };
 }

@@ -30,7 +30,7 @@ self.addEventListener('activate', (e) => {
 });
 
 /** Data and sign-in are the server's alone. */
-const isData = (url) => /^\/(v1|api)(\/|$)/.test(url.pathname);
+const isData = (url) => /^\/(v1|api|mcp|\.well-known|oauth\/(token|register|revoke))(\/|$)/.test(url.pathname);
 
 const keep = (key, res) => {
   if (!res.ok || res.status !== 200 || res.type !== 'basic') return;

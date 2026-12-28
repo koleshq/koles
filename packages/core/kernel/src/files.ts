@@ -244,7 +244,7 @@ const TEMP_KEY = /^tmp\/[0-9a-f-]{36}$/;
 const ALL: readonly Role[] = ['owner', 'admin', 'member', 'guest'];
 
 /** Commands only their endpoints may run: the input carries facts the server computed (temp key, size, hash; a token's hash). */
-export const ENDPOINT_ONLY = new Set(['core.file.create', 'core.token.create', 'core.token.revoke', 'core.apiPolicy.set']);
+export const ENDPOINT_ONLY = new Set(['core.file.create', 'core.token.create', 'core.token.revoke', 'core.apiPolicy.set', 'core.oauth.grant', 'core.oauth.revoke']);
 
 const def = <I extends z.ZodType>(d: CoreCommandDef<I>) => d;
 

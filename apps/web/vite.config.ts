@@ -53,6 +53,6 @@ export default defineConfig({
   server: {
     port: Number(process.env.PORT ?? 5210),
     // Same origin for the browser: the session cookie Better Auth sets on /api/auth is sent to /v1 and the WebSocket.
-    proxy: { '/v1': { target: api, ws: true }, '/api/auth': { target: api }, '/mcp': { target: api } },
+    proxy: { '/v1': { target: api, ws: true }, '/api/auth': { target: api }, '/mcp': { target: api }, '/.well-known': { target: api }, '^/oauth/(token|register|revoke)$': { target: api } },
   },
 });

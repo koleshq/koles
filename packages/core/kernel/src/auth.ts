@@ -238,6 +238,11 @@ export function createAuth(opts: AuthOptions) {
       const res = await sending.run(state, () => auth.handler(new Request(req, { headers })));
       return state.failed ? Response.json({ message: 'We could not send the email. Try again later or tell your administrator.' }, { status: 502 }) : res;
     },
+    /** A session without a letter, for an account that exists: the demo sign-in, whose caller has checked the password. */
+    async enter(headers: Headers, email: string): Promise<Response> {
+      const otp = await auth.api.createVerificationOTP({ body: { email, type: 'sign-in' } });
+      return auth.api.signInEmailOTP({ headers, body: { email, otp }, asResponse: true });
+    },
     /** The active session of the device (the one Better Auth's cookie names), or null. */
     async active(headers: Headers): Promise<DeviceSession | null> {
       const s = (await auth.api.getSession({ headers })) as Raw | null;

@@ -11,7 +11,7 @@ import { and, eq, inArray, or, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { defineModule, defineQuery, KolesError } from '@koles/core';
 import { activity, task, taskKeyAlias } from './schema.ts';
-import { inputs, TRASH_DAYS } from './shared.ts';
+import { inputs, PRIORITIES, TRASH_DAYS, type StatusCategory } from './shared.ts';
 import { rows, taskSnapshots } from './repo.ts';
 import { taskCommands } from './commands/tasks.ts';
 import { projectCommands, GENERAL } from './commands/projects.ts';
@@ -67,6 +67,20 @@ export default defineModule({
       // plan §2: a guest creates tasks only where they can see — a visible project (the bus checks the target) or none;
       // reminders for themselves and personal views
       guest: ['task.create', 'task.update', 'task.follow', 'reminder.manage', 'view.manage'],
+    },
+  },
+  // ADR 0024: the task card, the board and the digest of MCP
+  agent: {
+    work: {
+      type: 'task',
+      container: 'project',
+      create: 'tasks.task.create',
+      update: 'tasks.task.update',
+      fields: { key: 'key', aliases: 'aliases', description: 'description', category: 'category', priority: 'priority', assignee: 'assigneeId', start: 'startOn', due: 'dueOn', container: 'projectId', source: 'sourceMessageId' },
+      containerKey: 'key',
+      categories: [{ id: 'todo', title: 'To do' }, { id: 'doing', title: 'In progress' }, { id: 'done', title: 'Done', over: true }, { id: 'cancelled', title: 'Cancelled', over: true }] satisfies Array<{ id: StatusCategory; title: string; over?: boolean }>,
+      priorities: PRIORITIES,
+      path: '/m/tasks/t/{key}',
     },
   },
   events: {

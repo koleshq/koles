@@ -25,7 +25,7 @@ export const TOKEN_PROOF_MS = 24 * 3_600_000;
 const USED_EVERY = '1 minute';
 
 /** The checksum lets a scanner tell a token from noise, and lets us refuse a mistyped one without asking the database. */
-const checksum = (secret: string) => (crc32(secret) % 36 ** 6).toString(36).padStart(6, '0');
+export const checksum = (secret: string) => (crc32(secret) % 36 ** 6).toString(36).padStart(6, '0');
 
 export function newToken(): string {
   const secret = randomBytes(32).toString('base64url');
@@ -47,7 +47,7 @@ export interface ApiPolicy {
 }
 const DEFAULT_POLICY: ApiPolicy = { enabled: true, maxDays: 90, maxScopes: [...SCOPES] };
 
-async function policyIn(tx: Tx): Promise<ApiPolicy> {
+export async function policyIn(tx: Tx): Promise<ApiPolicy> {
   await as(tx, CORE_ROLE);
   const r = (await tx.query(`select enabled, max_days as "maxDays", max_scopes as "maxScopes" from core.api_policy`)).rows[0] as ApiPolicy | undefined;
   return r ?? DEFAULT_POLICY;
@@ -192,6 +192,8 @@ export interface TokenCaller {
   scopes: Scope[];
   modules: string[] | null;
   expiresAt: string;
+  /** Present — an application its person connected (ADR 0024), `tokenId` is the grant; absent — a personal token. */
+  oauth?: { client: string; resource: string };
 }
 
 /** The token's caller now, or null: mistyped, unknown, revoked, expired, its person gone or a guest, API access off — alike. */
@@ -207,21 +209,34 @@ export async function authenticate(k: Kernel, token: string): Promise<TokenCalle
   return t ? callerOf(k, t.tenantId, t.actorId, t.id) : null;
 }
 
-/** The same check by the token's id: a file link outlives the request that gave it, not the token. */
+/**
+ * The same check by the id of the token or of an application's grant: a file link outlives the request that gave it, not the
+ * token. An application's own scopes and expiry go through the same policy.
+ */
 export async function callerOf(k: Kernel, tenantId: string, actorId: string, tokenId: string): Promise<TokenCaller | null> {
   return k.db.tx(tenantId, actorId, async (tx) => {
     const role = await k.roleOf(tx, actorId);
     const policy = await policyIn(tx);
     if (!role || role === 'guest' || !policy.enabled) return null;
-    const r = (
-      await tx.query(
-        `select scopes, modules, least(expires_at, created_at + make_interval(days => $3)) as "expiresAt" from core.api_token
-         where id = $1 and account_id = $2 and revoked_at is null and least(expires_at, created_at + make_interval(days => $3)) > now()`,
-        [tokenId, actorId, policy.maxDays],
-      )
-    ).rows[0] as { scopes: Scope[]; modules: string[] | null; expiresAt: Date } | undefined;
+    const over = `least(expires_at, created_at + make_interval(days => $3))`;
+    const find = async (table: 'api_token' | 'oauth_grant', cols: string) =>
+      (await tx.query(`select scopes, ${over} as "expiresAt", ${cols} from core.${table} where id = $1 and account_id = $2 and revoked_at is null and ${over} > now()`, [tokenId, actorId, policy.maxDays])).rows[0] as
+        | { scopes: Scope[]; expiresAt: Date; modules: string[] | null; client?: string; resource?: string }
+        | undefined;
+    let table: 'api_token' | 'oauth_grant' = 'api_token';
+    let r = await find(table, 'modules');
+    if (!r) r = await find((table = 'oauth_grant'), 'null as modules, client_name as client, resource');
     if (!r) return null;
-    await tx.query(`update core.api_token set last_used_at = now() where id = $1 and (last_used_at is null or last_used_at < now() - interval '${USED_EVERY}')`, [tokenId]);
-    return { tokenId, tenantId, actorId, role, scopes: r.scopes.filter((s) => policy.maxScopes.includes(s)), modules: r.modules, expiresAt: r.expiresAt.toISOString() };
+    await tx.query(`update core.${table} set last_used_at = now() where id = $1 and (last_used_at is null or last_used_at < now() - interval '${USED_EVERY}')`, [tokenId]);
+    return {
+      tokenId,
+      tenantId,
+      actorId,
+      role,
+      scopes: r.scopes.filter((s) => policy.maxScopes.includes(s)),
+      modules: r.modules,
+      expiresAt: r.expiresAt.toISOString(),
+      ...(table === 'oauth_grant' && { oauth: { client: r.client!, resource: r.resource! } }),
+    };
   });
 }

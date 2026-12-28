@@ -34,6 +34,15 @@ export interface ServerConfig {
   smtp: SmtpConfig | null;
   /** MCP for agents at `/mcp` (ADR 0023); null: KOLES_MCP=0, the path does not exist. */
   mcp: { rate: McpRate; maxChars?: number } | null;
+  /** OAuth 2.1 for `/mcp` (ADR 0024); null: KOLES_OAUTH=0, only personal tokens. It needs https, or an address of this machine. */
+  oauth: Record<string, never> | null;
+  /** A password for one demo account, for a public stand (KOLES_DEMO_LOGIN=1); null — there is no such way in. */
+  demo: DemoLogin | null;
+}
+
+export interface DemoLogin {
+  email: string;
+  password: string;
 }
 
 export class ConfigError extends Error {
@@ -107,6 +116,27 @@ export function mcpOf(env: Env = process.env): ServerConfig['mcp'] {
   return on === '0' ? null : { rate, maxChars };
 }
 
+/** KOLES_OAUTH=0 leaves `/mcp` with personal tokens only. */
+export function oauthOf(env: Env = process.env): ServerConfig['oauth'] {
+  const on = env.KOLES_OAUTH?.trim() || '1';
+  if (on !== '0' && on !== '1') throw new ConfigError(`KOLES_OAUTH is 1 or 0, got ${JSON.stringify(on)}`);
+  return on === '0' ? null : {};
+}
+
+const MIN_DEMO_PASSWORD = 16;
+/** Sign-in by a password exists for one account of a stand made to be shown, and only when all three variables say so. */
+export function demoOf(env: Env = process.env): DemoLogin | null {
+  const on = env.KOLES_DEMO_LOGIN?.trim() || '0';
+  if (on !== '0' && on !== '1') throw new ConfigError(`KOLES_DEMO_LOGIN is 1 or 0, got ${JSON.stringify(on)}`);
+  const email = env.KOLES_DEMO_EMAIL?.trim().toLowerCase();
+  const password = env.KOLES_DEMO_PASSWORD?.trim();
+  if (on === '0') return null;
+  if (!email || !/^\S+@\S+$/.test(email)) throw new ConfigError('KOLES_DEMO_LOGIN=1 needs KOLES_DEMO_EMAIL, the address of the demo account');
+  if (!password || password.length < MIN_DEMO_PASSWORD) throw new ConfigError(`KOLES_DEMO_LOGIN=1 needs KOLES_DEMO_PASSWORD of at least ${MIN_DEMO_PASSWORD} characters (openssl rand -base64 24)`);
+  if (email === adminEmailOf(env)) throw new ConfigError('KOLES_DEMO_EMAIL must not be KOLES_ADMIN_EMAIL: the demo account is given to strangers');
+  return { email, password };
+}
+
 function checked<T>(read: () => T): T {
   try {
     return read();
@@ -142,5 +172,5 @@ export function serverConfig(env: Env = process.env): ServerConfig {
   const modules = named.length ? named : DEFAULT_MODULES.filter((m) => !remotes[m]);
 
   // Development mode listens on this machine only unless told otherwise: the dev mailbox must not be on the local network.
-  return { dev, seed, publicUrl, host: env.KOLES_HOST?.trim() || (dev ? '127.0.0.1' : '0.0.0.0'), port: portOf(env.PORT), modules, remotes, internalSecret, smtp, mcp: mcpOf(env) };
+  return { dev, seed, publicUrl, host: env.KOLES_HOST?.trim() || (dev ? '127.0.0.1' : '0.0.0.0'), port: portOf(env.PORT), modules, remotes, internalSecret, smtp, mcp: mcpOf(env), oauth: oauthOf(env), demo: demoOf(env) };
 }

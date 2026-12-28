@@ -2,6 +2,7 @@
  * Routes (ADR 0012 §6, grill M6): the space is in the URL — team `/acme/…`, personal `/p/alex/…`.
  *   /login              email → 6-digit code (Google when the server has it)
  *   /invite/$token      accept an invite
+ *   /oauth/authorize    an application asks for access (ADR 0024)
  *   /                   where to go after sign-in: invites → the last space → the only one → pick / create
  *   /new                create a team (or personal) space
  *   /$space/…, /p/$slug/…   the shell: inbox, m/$module[/<subpath>], people/$id (a profile, W2), settings (Space settings,
@@ -18,6 +19,7 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { createRootRoute, createRoute, createRouter, Outlet, RouterProvider, type AnyRoute } from '@tanstack/react-router';
+import { Authorize } from './authorize.tsx';
 import { Login } from './login.tsx';
 import { Home, CreateSpaceScreen, InviteScreen } from './spaces.tsx';
 import { SpaceShell } from './shell.tsx';
@@ -33,6 +35,7 @@ registerServiceWorker();
 const root = createRootRoute({ component: Outlet });
 const login = createRoute({ getParentRoute: () => root, path: '/login', component: Login });
 const invite = createRoute({ getParentRoute: () => root, path: '/invite/$token', component: InviteScreen });
+const authorize = createRoute({ getParentRoute: () => root, path: '/oauth/authorize', component: Authorize });
 const home = createRoute({ getParentRoute: () => root, path: '/', component: Home });
 const create = createRoute({ getParentRoute: () => root, path: '/new', component: CreateSpaceScreen });
 
@@ -64,7 +67,7 @@ const personal = createRoute({ getParentRoute: () => root, path: '/p/$slug', com
 const team = createRoute({ getParentRoute: () => root, path: '/$space', component: SpaceShell });
 
 const router = createRouter({
-  routeTree: root.addChildren([login, invite, home, create, personal.addChildren(spaceChildren(personal)), team.addChildren(spaceChildren(team))]),
+  routeTree: root.addChildren([login, invite, authorize, home, create, personal.addChildren(spaceChildren(personal)), team.addChildren(spaceChildren(team))]),
 });
 declare module '@tanstack/react-router' {
   interface Register {

@@ -1,7 +1,8 @@
 /**
  * API tokens and MCP (ADR 0023): the personal tokens an agent (Claude Code, Cursor…) works with — for this person in this
  * space. List, create, revoke. A new token is shown once, with ready configs for the clients. Creating one asks for the
- * emailed code again when the last sign-in is over 24 hours old (the server decides). A pane screen at
+ * emailed code again when the last sign-in is over 24 hours old (the server decides). Applications connected by signing in
+ * (OAuth, ADR 0024) are listed above them. A pane screen at
  * `/<space>/settings/tokens`, opened from the profile menu, the phone's You and the palette.
  */
 import { useEffect, useState, type ReactNode } from 'react';
@@ -67,7 +68,7 @@ export function ApiTokensScreen() {
       <div className="mx-auto max-w-2xl p-6 text-sm">
         <h1 className="text-[17px] font-semibold">API tokens and MCP</h1>
         <p className="mt-1 text-[13px] text-muted">
-          Connect an AI agent such as Claude Code or Cursor to {me.tenant.name}. A token acts as you, in this space only, and never sees more than you do. Restricted fields stay closed to it.
+          Connect Claude, ChatGPT, Cursor or another AI application to {me.tenant.name}. It acts as you, in this space only, and never sees more than you do. Restricted fields stay closed to it.
         </p>
         {error && (
           <p className="mt-3 text-[13px] text-red-600" role="alert">
@@ -77,6 +78,7 @@ export function ApiTokensScreen() {
         {data && !data.mcp && <Notice testId="mcp-off">MCP is switched off on this server (KOLES_MCP=0): tokens do not work until its operator turns it on.</Notice>}
         {data && !data.policy.enabled && <Notice testId="api-off">API access is switched off in this space by its owner or an admin.</Notice>}
         {guest && <Notice testId="tokens-guest">Guests cannot create API tokens.</Notice>}
+        {data?.mcp && !guest && data.policy.enabled && <Apps />}
         {fresh && <Fresh token={fresh.token} name={fresh.name} onDone={() => setFresh(null)} />}
         {data && !guest && data.policy.enabled && !fresh && (
           <Create
@@ -90,6 +92,79 @@ export function ApiTokensScreen() {
         {data && <List tokens={data.tokens} onChanged={load} />}
       </div>
     </div>
+  );
+}
+
+interface App {
+  id: string;
+  clientName: string;
+  scopes: Scope[];
+  expiresAt: string;
+  lastUsedAt: string | null;
+}
+
+/** Applications connected by signing in (OAuth, ADR 0024). A server without it answers 404: then only tokens are shown. */
+function Apps() {
+  const store = useStore();
+  const [apps, setApps] = useState<App[] | null>(null);
+  const [turn, setTurn] = useState(0);
+  useEffect(() => {
+    void store.http<{ grants: App[] }>('GET', '/v1/oauth/grants').then((d) => setApps(d.grants), () => setApps(null));
+  }, [store, turn]);
+  if (!apps) return null;
+  return (
+    <section className="mt-5 border-t border-line pt-5" data-testid="apps">
+      <h2 className="text-[14px] font-semibold">Connected applications</h2>
+      <p className="mt-0.5 mb-3 text-[12.5px] text-muted">Give the application this address. It opens Koles, you sign in and choose what it may do.</p>
+      <Copyable label="Address of the connector" text={`${location.origin}/mcp`} testId="connector-url" />
+      <ul className="mt-2 divide-y divide-line">
+        {apps.map((a) => (
+          <Row
+            key={a.id}
+            testId="app-row"
+            name={a.clientName}
+            about={`${a.scopes.join(', ')} · until ${day(a.expiresAt)} · ${a.lastUsedAt ? `last used ${day(a.lastUsedAt)}` : 'never used'}`}
+            verb="Disconnect"
+            onRevoke={() => store.http('DELETE', `/v1/oauth/grants/${a.id}`).then(() => setTurn((n) => n + 1))}
+          />
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+/** A thing with access and the button that ends it, asked twice. */
+function Row({ name, about, verb, testId, onRevoke }: { name: ReactNode; about: string; verb: string; testId: string; onRevoke: () => Promise<unknown> }) {
+  const [asking, setAsking] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  return (
+    <li className="py-2.5" data-testid={testId}>
+      <div className="flex items-center gap-3">
+        <div className="min-w-0 flex-1">
+          <div className="truncate font-medium">{name}</div>
+          <div className="text-[12px] text-muted">{about}</div>
+        </div>
+        {asking ? (
+          <>
+            <button type="button" onClick={() => void onRevoke().catch((e: Error) => setError(e.message))} className={`${btn} bg-red-600 text-white hover:bg-red-700`} data-testid={`${testId}-confirm`}>
+              {verb}
+            </button>
+            <button type="button" onClick={() => setAsking(false)} className={`${btn} text-muted hover:bg-hover`}>
+              Keep
+            </button>
+          </>
+        ) : (
+          <button type="button" onClick={() => setAsking(true)} className={outline} data-testid={`${testId}-revoke`}>
+            {verb}…
+          </button>
+        )}
+      </div>
+      {error && (
+        <p className="mt-1 text-[12px] text-red-600" role="alert">
+          {error}
+        </p>
+      )}
+    </li>
   );
 }
 

@@ -725,3 +725,76 @@ export const apiCall = core.table(
   },
   (t) => [index('api_call_tenant').on(t.tenantId, t.id), index('api_call_at').on(t.at)],
 );
+
+/* ------------------------------------------------------------------ OAuth 2.1 for MCP (ADR 0024) */
+
+/**
+ * The applications that may ask for access: registered by themselves (`dcr`, RFC 7591) or described by the document at
+ * their own address (`cimd`, the address is the id; the row is its cache). Of the installation, not of a space; no secrets — every client is public.
+ */
+export const oauthClient = core.table(
+  'oauth_client',
+  {
+    id: text().primaryKey(),
+    kind: text().notNull(),
+    name: text().notNull(),
+    uri: text(),
+    redirectUris: text('redirect_uris').array().notNull(),
+    createdAt: at('created_at').notNull().defaultNow(),
+    /** `cimd`: read the document again after this. */
+    staleAt: at('stale_at'),
+  },
+  (t) => [check('oauth_client_kind_check', sql`${t.kind} in ('dcr', 'cimd')`), index('oauth_client_created').on(t.createdAt)],
+);
+
+/** What a person allowed an application: one person, one space, one resource. The `tokenId` of every call made through it. */
+export const oauthGrant = core.table(
+  'oauth_grant',
+  {
+    id: uuid().primaryKey(),
+    tenantId: uuid('tenant_id').notNull(),
+    accountId: uuid('account_id').notNull(),
+    clientId: text('client_id').notNull(),
+    /** As the person saw it when they agreed. */
+    clientName: text('client_name').notNull(),
+    scopes: text().array().notNull(),
+    /** RFC 8707: the only address its tokens open. */
+    resource: text().notNull(),
+    createdAt: at('created_at').notNull().defaultNow(),
+    expiresAt: at('expires_at').notNull(),
+    /** The code was exchanged; null — the application never came for its tokens. */
+    activatedAt: at('activated_at'),
+    lastUsedAt: at('last_used_at'),
+    revokedAt: at('revoked_at'),
+    revokedBy: uuid('revoked_by'),
+  },
+  (t) => [
+    foreignKey({ name: 'oauth_grant_membership_fkey', columns: [t.tenantId, t.accountId], foreignColumns: [membership.tenantId, membership.accountId] }).onDelete('cascade'),
+    index('oauth_grant_account').on(t.tenantId, t.accountId),
+    index('oauth_grant_client').on(t.clientId),
+    check('oauth_grant_scopes_check', sql`${t.scopes} <@ array['read', 'write', 'delete', 'admin'] and 'read' = any(${t.scopes})`),
+    check('oauth_grant_expiry_check', sql`${t.expiresAt} <= ${t.createdAt} + interval '366 days'`),
+  ],
+);
+
+/** Codes, access and refresh tokens of a grant, as SHA-256 only. `used_at` — a code or a refresh token that was exchanged: seen again, it ends the grant. */
+export const oauthToken = core.table(
+  'oauth_token',
+  {
+    hash: text().primaryKey(),
+    tenantId: uuid('tenant_id').notNull(),
+    grantId: uuid('grant_id').notNull().references(() => oauthGrant.id, { name: 'oauth_token_grant_id_fkey', onDelete: 'cascade' }),
+    kind: text().notNull(),
+    expiresAt: at('expires_at').notNull(),
+    usedAt: at('used_at'),
+    /** Of a code: where it was sent and the PKCE challenge (S256). */
+    redirectUri: text('redirect_uri'),
+    challenge: text(),
+  },
+  (t) => [
+    index('oauth_token_grant').on(t.grantId),
+    index('oauth_token_expires').on(t.expiresAt),
+    check('oauth_token_kind_check', sql`${t.kind} in ('code', 'access', 'refresh')`),
+    check('oauth_token_code_check', sql`(${t.kind} = 'code') = (${t.redirectUri} is not null and ${t.challenge} is not null)`),
+  ],
+);

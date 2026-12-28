@@ -12,6 +12,8 @@ export interface AuthConfig {
   dev: boolean;
   /** `invite_only`: a code is sent only to people with an account or an invite. */
   registration?: 'open' | 'invite_only';
+  /** A public stand: its demo account signs in by a password (ADR 0024). */
+  demo?: true;
 }
 
 export interface SpaceRef {
@@ -66,6 +68,9 @@ export const authConfig = () => api<AuthConfig>('GET', '/v1/auth-config');
 export const sendCode = (email: string) => api<{ success: boolean }>('POST', '/api/auth/email-otp/send-verification-otp', { email: email.trim(), type: 'sign-in' });
 
 export const verifyCode = (email: string, otp: string) => api<{ user: { id: string; email: string } }>('POST', '/api/auth/sign-in/email-otp', { email: email.trim(), otp });
+
+/** The demo account of a public stand; anywhere else there is no such endpoint. */
+export const demoSignIn = (email: string, password: string) => api<{ user: { id: string; email: string } }>('POST', '/v1/demo/sign-in', { email: email.trim(), password });
 
 /** Starts the Google redirect; the browser comes back to `callbackURL` signed in. */
 export async function signInWithGoogle(callbackURL: string) {

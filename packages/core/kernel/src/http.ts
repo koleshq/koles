@@ -26,6 +26,8 @@
  *   GET  /v1/tokens  POST /v1/tokens  DELETE /v1/tokens/:id      (the caller's tokens in the space; the token is shown once)
  *   GET  /v1/space/tokens  GET|PUT /v1/space/api-policy  GET /v1/space/api-calls   (owners and admins)
  *   GET|PUT /v1/files/ticket/:ticket   (a file's bytes by a link an agent got, 5 minutes)
+ *   /.well-known/oauth-*  /oauth/*  /v1/oauth/*  GET /v1/space/oauth-grants   (OAuth 2.1 for MCP — ADR 0024, oauth/http.ts)
+ *   POST /v1/demo/sign-in     (KOLES_DEMO_LOGIN=1 only: the one demo account of a public stand, by a password — ADR 0024)
  *   GET  /v1/dev/mail?to=     POST /v1/dev/age-session      (KOLES_DEV=1 only: the dev mailbox, the 7-day re-check hook)
  *   POST /v1/dev/reset-space  (KOLES_DEV=1 only: recreate the space's data with a new epoch — clients drop their caches)
  *   POST /internal/commands/:name  POST /internal/queries/:name  GET /internal/manifest   (process-to-process)
@@ -38,7 +40,7 @@
  */
 import fs from 'node:fs';
 import path from 'node:path';
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID, timingSafeEqual } from 'node:crypto';
 import type { EventEmitter } from 'node:events';
 import type { Server } from 'node:http';
 import { Hono, type Context } from 'hono';
@@ -64,7 +66,7 @@ import { BlobError } from './blob/index.ts';
 import { actionsOf, type Role, type Source } from './manifest.ts';
 import { declaredGroups, fieldReads, groupActions, readRestricted, sessionIdOf, typeDef } from './fields.ts';
 import { guardUpgrades } from './upgrade.ts';
-import { isLoopbackUrl } from './config.ts';
+import { isLoopbackUrl, type DemoLogin } from './config.ts';
 import { AI_RATE, RateLimit, type AiRate, type McpRate } from './rate-limit.ts';
 import { openInvites } from './core-queries.ts';
 import { apiPolicyOf, authenticate, callerOf, listTokens, newToken, TOKEN_PROOF_MS, tokenHash, TokenRequest, type TokenCaller } from './tokens.ts';
@@ -72,7 +74,10 @@ import { catalogFor, grantOf } from './mcp/catalog.ts';
 import { listCalls } from './mcp/audit.ts';
 import { createMcp, MCP_BODY_MAX } from './mcp/server.ts';
 import { ticketKeyFrom, Tickets } from './mcp/tickets.ts';
+import { authenticateAccess, isSecret } from './oauth/grants.ts';
+import { mountOAuth, oauthPossible, type OAuthOptions } from './oauth/http.ts';
 import { plainName } from './spaces.ts';
+import { hasAccount } from './registration.ts';
 import { z } from 'zod';
 
 export interface Account {
@@ -136,6 +141,10 @@ export interface HttpOptions {
   trustProxy?: boolean;
   /** MCP at `/mcp` (ADR 0023); null — off, the path answers 404. Its limits: absent — the defaults, null — none. */
   mcp?: { rate?: McpRate | null; maxChars?: number } | null;
+  /** OAuth for `/mcp` (ADR 0024); null — off, only personal tokens. Never without https, except on this machine. */
+  oauth?: OAuthOptions | null;
+  /** The demo account of a public stand (KOLES_DEMO_LOGIN=1); absent — there is no such way in. */
+  demo?: DemoLogin | null;
   /** Signs the links to files agents get; absent — a key of this process. */
   ticketKey?: Buffer;
   /** The clock (ms) for the 7-day re-check of team spaces; tests move it. */
@@ -212,6 +221,8 @@ function parseMessage(raw: string): { type?: unknown; cursor?: number; epoch?: s
 
 const toAccount = (d: DeviceSession): Account => ({ id: d.accountId, email: d.email, emailVerified: d.emailVerified });
 
+const digest = (v: string) => createHash('sha256').update(v).digest();
+
 export function createHttp(k: Kernel, hub: RealtimeHub | null, opts: HttpOptions = {}) {
   const app = new Hono<{ Variables: { session: Session; account: Account } }>();
   // Closures returned by @hono/node-ws, not `this`-bound methods.
@@ -266,7 +277,8 @@ export function createHttp(k: Kernel, hub: RealtimeHub | null, opts: HttpOptions
     "frame-ancestors 'none'",
   ].join('; ');
   app.use('*', async (c, next) => {
-    if (!['GET', 'HEAD', 'OPTIONS'].includes(c.req.method)) checkOrigin(c);
+    // the token endpoints know no cookies: what they do depends on the body alone, so the page asking does not matter
+    if (!['GET', 'HEAD', 'OPTIONS'].includes(c.req.method) && !/^\/oauth\/(?:token|register|revoke)$/.test(c.req.path)) checkOrigin(c);
     await next();
     c.header('x-content-type-options', 'nosniff');
     c.header('referrer-policy', 'strict-origin-when-cross-origin');
@@ -362,7 +374,26 @@ export function createHttp(k: Kernel, hub: RealtimeHub | null, opts: HttpOptions
     return forwarded || ((c.env as Partial<HttpBindings> | undefined)?.incoming?.socket.remoteAddress ?? null);
   };
   app.on(['GET', 'POST'], '/api/auth/*', (c) => auth().handler(c.req.raw, clientIp(c)));
-  app.get('/v1/auth-config', (c) => c.json({ google: auth().google, emailCode: true, dev: !!opts.dev, registration: auth().registration.mode }));
+  app.get('/v1/auth-config', (c) => c.json({ google: auth().google, emailCode: true, dev: !!opts.dev, registration: auth().registration.mode, ...(opts.demo && { demo: true }) }));
+
+  const { demo } = opts;
+  if (demo) {
+    const wrong = new RateLimit(10, 15 * 60_000, now);
+    app.post('/v1/demo/sign-in', async (c) => {
+      const ip = clientIp(c) ?? 'unknown';
+      if (wrong.full(ip)) throw new KolesError('rate_limited', 'too many attempts: try again in 15 min', { retryAfter: 900 });
+      const b = parseBody(z.object({ email: z.string().max(320), password: z.string().max(200) }), await c.req.json().catch(() => ({})));
+      // both are always compared, so the time of an answer does not say which was wrong
+      const email = timingSafeEqual(digest(b.email.trim().toLowerCase()), digest(demo.email));
+      const password = timingSafeEqual(digest(b.password), digest(demo.password));
+      if (!email || !password) {
+        wrong.take(ip);
+        throw new KolesError('unauthenticated', 'wrong email or password');
+      }
+      if (!(await hasAccount(k, demo.email))) throw new KolesError('unauthenticated', 'the demo account has not been created yet');
+      return auth().enter(c.req.raw.headers, demo.email);
+    });
+  }
 
   /* ------------------------------------------------------------ public API */
 
@@ -568,20 +599,49 @@ export function createHttp(k: Kernel, hub: RealtimeHub | null, opts: HttpOptions
   });
 
   const tickets = new Tickets(opts.ticketKey ?? ticketKeyFrom(undefined), now);
-  const mcp = opts.mcp === null ? null : createMcp(k, { tickets, rate: opts.mcp?.rate === undefined && opts.dev ? null : opts.mcp?.rate, maxChars: opts.mcp?.maxChars, now });
+  const oauth =
+    opts.mcp === null || opts.oauth === null || !oauthPossible(k.publicUrl, isLoopbackUrl(k.publicUrl))
+      ? null
+      : mountOAuth(app, k, { ...opts.oauth, ...(opts.oauth?.rate === undefined && opts.dev && { rate: null }) }, { now, clientIp, signedIn: (h) => signedIn(h), inSpace, isDemo: (email) => !!demo && email.toLowerCase() === demo.email });
+  if (oauth) {
+    app.use('/v1/oauth/grants', authed);
+    app.use('/v1/oauth/grants/*', authed);
+    app.get('/v1/oauth/grants', async (c) => {
+      const s = c.get('session');
+      return c.json({ grants: await oauth.list(s.tenantId, s.accountId) });
+    });
+    app.get('/v1/space/oauth-grants', async (c) => {
+      const s = c.get('session');
+      return c.json({ grants: await oauth.list(s.tenantId, s.accountId, true) });
+    });
+    app.delete('/v1/oauth/grants/:id', async (c) => {
+      const s = c.get('session');
+      await k.execute({ tenantId: s.tenantId, actorId: s.accountId, source: 'ui', command: 'core.oauth.revoke', input: { id: c.req.param('id') } });
+      return c.json({ ok: true });
+    });
+  }
+  const mcp = opts.mcp === null ? null : createMcp(k, { tickets, rate: opts.mcp?.rate === undefined && opts.dev ? null : opts.mcp?.rate, maxChars: opts.mcp?.maxChars, now, challenge: oauth?.challenge });
   if (mcp) {
     const failures = new RateLimit(30, 15 * 60_000, now);
+    // Without a token, or with one of an application that ran out: how every OAuth client begins, many of them behind one address.
+    const strangers = new RateLimit(600, 60_000, now);
     // The token is the whole identity here: cookies and the x-koles-* headers mean nothing.
     app.all('/mcp', async (c) => {
       checkOrigin(c); // GET too: a page of another site must not reach a server on this machine (DNS rebinding)
-      if (c.req.method !== 'POST') return c.json({ error: { code: 'bad_input', message: 'POST only' } }, 405, { allow: 'POST' });
       const token = /^Bearer +(\S+)$/i.exec(c.req.header('authorization') ?? '')?.[1];
-      const who: TokenCaller | null = token ? await authenticate(k, token) : null;
+      const ordinary = !!oauth && (token === undefined ? !c.req.header('authorization') : isSecret('access', token));
+      if (c.req.method !== 'POST' && !(ordinary && token === undefined)) return c.json({ error: { code: 'bad_input', message: 'POST only' } }, 405, { allow: 'POST' });
+      let who: TokenCaller | null = null;
+      if (token && oauth && isSecret('access', token)) {
+        const r = await authenticateAccess(k, token, oauth.resource);
+        who = r === 'expired' ? null : r;
+      } else if (token) who = await authenticate(k, token);
       if (!who) {
         // only failures wait: people behind the same address with a good token are not held up by a bad one
-        const wait = failures.take(clientIp(c) ?? 'unknown');
+        const wait = (ordinary ? strangers : failures).take(clientIp(c) ?? 'unknown');
         if (wait) throw new KolesError('rate_limited', `too many failed attempts: try again in ${Math.ceil(wait / 60)} min`, { retryAfter: wait });
-        return c.json({ error: { code: 'unauthenticated', message: 'a valid Koles API token is required: Authorization: Bearer koles_pat_…' } }, 401, { 'www-authenticate': 'Bearer' });
+        const how = oauth ? 'sign in with OAuth, or send a personal API token' : 'a valid Koles API token is required';
+        return c.json({ error: { code: 'unauthenticated', message: `${how}: Authorization: Bearer koles_pat_…` } }, 401, { 'www-authenticate': oauth ? oauth.challenge(token === undefined ? {} : { error: 'invalid_token' }) : 'Bearer' });
       }
       return mcp.fetch(c.req.raw, who, plainName(c.req.header('user-agent')) || null);
     });
@@ -990,7 +1050,7 @@ export function createHttp(k: Kernel, hub: RealtimeHub | null, opts: HttpOptions
   /* ------------------------------------------------------------ SPA */
 
   // An unknown API path is a 404, not the web app's page.
-  for (const p of ['/v1/*', '/internal/*', '/api/*']) app.all(p, (c) => c.json({ error: { code: 'not_found', message: 'no such endpoint' } }, 404));
+  for (const p of ['/v1/*', '/internal/*', '/api/*', '/oauth/token', '/oauth/register', '/oauth/revoke']) app.all(p, (c) => c.json({ error: { code: 'not_found', message: 'no such endpoint' } }, 404));
 
   if (opts.webDist && fs.existsSync(opts.webDist)) {
     const root = path.relative(process.cwd(), opts.webDist);
