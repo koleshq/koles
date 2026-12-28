@@ -8,7 +8,7 @@ Koles is team chat and a task tracker in one self-hosted server. There are two e
 Community is a complete product for a team that runs its own server, not a trial: **no user limit, no message-history limit, no
 license key**. Pro adds what larger organisations have to ask for.
 
-This page describes Koles as of v0.2.0, and its MCP server as of v0.3.0. What it says about Pro is a direction, not a promise of dates or prices.
+This page describes Koles as of v0.3. What it says about Pro is a direction, not a promise of dates or prices.
 
 ## Free: Self-Hosted Community
 
@@ -50,17 +50,19 @@ and is built outside this repository.
 
 Planned features:
 
-- **SSO**: sign-in through your identity provider, OIDC first and then SAML
-- **Extended audit**: a screen for the audit log, export and retention rules. The permission checks and the audit records Community
-  already has stay in it.
+- **Extended audit**, in the first release: a screen for the audit log, export and retention rules. The permission checks and the audit
+  records Community already has stay in it.
+- **SSO**: sign-in through your identity provider. OIDC is in the first release, SAML follows.
 - **HR module**: later, after SSO and audit
 - **Priority support**
 
 How it is planned to work:
 
 - **License key.** A signed key that your server checks locally, without a call to us. A server without internet access can use it.
-- **An expired key does not lock your data.** After a grace period, data made with paid features stays readable and can be exported; it can
+- **An expired key does not lock your data.** After 14 days of grace, data made with paid features stays readable and can be exported; it can
   no longer be changed.
+- **An expired key does not lock people out.** SSO that is set up keeps signing people in; only its settings are frozen.
+- **The number of people in a package is not a lock.** Going over it is shown to the administrator and blocks nobody.
 - **Asking about a renewal is opt-in.** With `KOLES_LICENSE_REFRESH=1` a server sends its key, and nothing else, to `license.koles.app` once
   a day. It is off by default, and no answer from there can shorten a license.
 - **Payment through Polar**, the merchant of record. The price is not announced yet.
