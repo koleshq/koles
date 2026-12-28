@@ -4,7 +4,7 @@ name: koles
 services:
   app:
     # Built from this checkout by default. To run the ready image of a release instead of building it, set in .env
-    #   KOLES_IMAGE=ghcr.io/letonguedev/koles:latest    (or a fixed version, e.g. :v0.1.0)
+    #   KOLES_IMAGE=ghcr.io/koleshq/koles:latest    (or a fixed version, e.g. :v0.1.0)
     # and start with: docker compose pull && docker compose up -d --no-build
     build: .
     image: ${KOLES_IMAGE:-koles:local}

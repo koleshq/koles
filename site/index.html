@@ -9,7 +9,7 @@
 <meta property="og:type" content="website">
 <meta property="og:title" content="Koles: team chat and task tracker in one self-hosted server">
 <meta property="og:description" content="No per-seat tax. Unlimited users and history. AGPL-3.0.">
-<!-- BEFORE DEPLOY: og:image has to be an absolute address, e.g. https://<domain>/assets/messenger.webp -->
+<meta property="og:image" content="https://koles.app/assets/messenger.png">
 <link rel="icon" href="assets/icon.svg" type="image/svg+xml">
 <style>
 :root{--bg:#fff;--panel:#f7f7f8;--line:#e4e4e8;--text:#17171c;--soft:#5d5d69;--accent:#4f46e5;--accent-hover:#4338ca;--link:#4338ca;--shadow:0 24px 60px -24px rgb(20 20 50/.28)}
@@ -82,7 +82,7 @@ pre{padding-top:60px}
   <nav aria-label="Main">
     <a href="#install">Install</a>
     <a href="#plans">Plans</a>
-    <a class="keep" href="https://github.com/letonguedev/koles-open">GitHub</a>
+    <a class="keep" href="https://github.com/koleshq/koles">GitHub</a>
   </nav>
 </header>
 
@@ -92,7 +92,7 @@ pre{padding-top:60px}
     <p class="lead">No per-seat tax. Unlimited users and history. Up in 2 minutes with Docker Compose.</p>
     <div class="actions">
       <a class="btn main" href="#install">Self-host Koles</a>
-      <a class="btn" href="https://github.com/letonguedev/koles-open">View on GitHub</a>
+      <a class="btn" href="https://github.com/koleshq/koles">View on GitHub</a>
     </div>
     <img class="shot" src="assets/messenger.webp" width="1600" height="1000" fetchpriority="high" alt="A Koles channel: messages with live task cards under them and an open thread on the right">
   </div>
@@ -132,7 +132,7 @@ pre{padding-top:60px}
     <p class="soft" style="margin-top:12px">You need Docker with Compose. This starts a local trial with a built-in mailbox, so no mail server is required.</p>
     <div class="code">
       <button class="btn copy" type="button" id="copy">Copy</button>
-<pre tabindex="0" aria-label="Install commands"><code id="cmd">git clone https://github.com/letonguedev/koles-open.git &amp;&amp; cd koles-open
+<pre tabindex="0" aria-label="Install commands"><code id="cmd">git clone https://github.com/koleshq/koles.git &amp;&amp; cd koles
 cp .env.example .env
 cat &gt;&gt; .env &lt;&lt;EOF
 KOLES_AUTH_SECRET=$(openssl rand -hex 32)
@@ -141,14 +141,14 @@ KOLES_ADMIN_EMAIL=you@example.com
 COMPOSE_PROFILES=mailpit
 KOLES_SMTP_HOST=mailpit
 KOLES_SMTP_PORT=1025
-KOLES_IMAGE=ghcr.io/letonguedev/koles:latest
+KOLES_IMAGE=ghcr.io/koleshq/koles:latest
 EOF
 docker compose pull &amp;&amp; docker compose up -d --no-build</code></pre>
     </div>
     <ul class="notes">
       <li>Open <code>http://localhost:8080</code> and sign in as <code>you@example.com</code>. The code arrives at <code>http://localhost:8025</code>.</li>
       <li>The ready image is for amd64. On ARM, leave out the <code>KOLES_IMAGE</code> line and run <code>docker compose up -d</code> to build it.</li>
-      <li>For a real team, add your mail server and HTTPS: see the <a href="https://github.com/letonguedev/koles-open#run-it">README</a>.</li>
+      <li>For a real team, add your mail server and HTTPS: see the <a href="https://github.com/koleshq/koles#run-it">README</a>.</li>
     </ul>
   </section>
 
@@ -176,13 +176,13 @@ docker compose pull &amp;&amp; docker compose up -d --no-build</code></pre>
       <p class="soft" style="margin-top:14px">Tell us how big your team is. We will write once, when early access opens. Joining is free and does not commit you to anything.</p>
     </div>
     <!--
-      BEFORE DEPLOY: connect the waitlist. Nothing is sent anywhere until one of these is set.
+      How the waitlist is delivered. For now the button opens a letter to hello@koles.app; data-endpoint, once set, wins.
         data-endpoint  a Formspree address (https://formspree.io/f/<id>) or your Cloudflare Worker. It gets a POST with the
                        form fields and must answer 2xx, with CORS for this site if it lives on another domain.
         data-mailto    the fallback without a backend: the button opens a ready letter to this address.
-      Then name the form provider in the privacy line under the button.
+      When data-endpoint is set, name the form provider in the privacy line under the button.
     -->
-    <form id="wait-form" data-endpoint="" data-mailto="">
+    <form id="wait-form" data-endpoint="" data-mailto="hello@koles.app">
       <label>Work email<input type="email" name="email" autocomplete="email" required></label>
       <label>Team size
         <select name="team_size" required>
@@ -200,9 +200,9 @@ docker compose pull &amp;&amp; docker compose up -d --no-build</code></pre>
 
 <footer>
   <span>Koles, AGPL-3.0</span>
-  <a href="https://github.com/letonguedev/koles-open">Source</a>
-  <a href="https://github.com/letonguedev/koles-open/blob/main/docs/open-core-model.md">What is free and what is paid</a>
-  <a href="https://github.com/letonguedev/koles-open/blob/main/SECURITY.md">Security</a>
+  <a href="https://github.com/koleshq/koles">Source</a>
+  <a href="https://github.com/koleshq/koles/blob/main/docs/open-core-model.md">What is free and what is paid</a>
+  <a href="https://github.com/koleshq/koles/blob/main/SECURITY.md">Security</a>
 </footer>
 </div>
 

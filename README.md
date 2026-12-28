@@ -37,7 +37,7 @@ editions, see [Open core](#open-core).
 You need Docker with Compose and a mail server: people sign in with a code sent by email.
 
 ```sh
-git clone https://github.com/letonguedev/koles-open.git && cd koles-open
+git clone https://github.com/koleshq/koles.git && cd koles
 cp .env.example .env   # fill in the "required" part
 docker compose up -d
 ```
@@ -46,7 +46,7 @@ Open `KOLES_PUBLIC_URL` (http://localhost:8080 by default), sign in with `KOLES_
 To try it without a mail server, uncomment the three `mailpit` lines in `.env` and read the letters at http://localhost:8025.
 
 This builds the image on your machine. To skip the build, use the ready image of a release (amd64): set
-`KOLES_IMAGE=ghcr.io/letonguedev/koles:latest` in `.env`, or a fixed version such as `:v0.1.0`, then:
+`KOLES_IMAGE=ghcr.io/koleshq/koles:latest` in `.env`, or a fixed version such as `:v0.1.0`, then:
 
 ```sh
 docker compose pull && docker compose up -d --no-build

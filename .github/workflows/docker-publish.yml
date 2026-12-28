@@ -1,4 +1,4 @@
-# Builds the image and pushes it to ghcr.io/letonguedev/koles.
+# Builds the image and pushes it to ghcr.io/koleshq/koles.
 #   a tag vX.Y.Z      → vX.Y.Z and latest (a pre-release such as v1.0.0-rc.1 gets only its own tag)
 #   run by hand       → the same for a tag that already exists; "latest" is a choice
 name: Docker image
@@ -27,7 +27,7 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  IMAGE: ghcr.io/letonguedev/koles
+  IMAGE: ghcr.io/koleshq/koles
 
 jobs:
   publish:

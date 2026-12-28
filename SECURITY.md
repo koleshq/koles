@@ -2,8 +2,13 @@
 
 ## Report a vulnerability
 
-Do not open a public issue. Use **Security → Report a vulnerability** in this repository (GitHub private vulnerability
-reporting). Include the version or commit, the steps to reproduce and what an attacker gains. Leave out real user data.
+Do not open a public issue. Report it privately in one of two ways:
+
+- **GitHub Private Vulnerability Reporting** (preferred):
+  [Security → Report a vulnerability](https://github.com/koleshq/koles/security/advisories/new)
+- **Email**: [security@koles.app](mailto:security@koles.app)
+
+Include the version or commit, the steps to reproduce and what an attacker gains. Leave out real user data.
 
 Reports are handled on a best-effort basis, without a guaranteed response time. Please give us a reasonable time to ship a fix
 before you publish details. There is no bug bounty.
