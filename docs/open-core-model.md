@@ -1,15 +1,18 @@
 # Open-core model
 
-Koles is team chat and a task tracker in one self-hosted server. The Community edition is a complete product for a team that
-runs its own server, not a trial: **no user limit, no message-history limit, no license key**. Paid editions add what costs
-money to operate and what larger organisations have to ask for.
+Koles is team chat and a task tracker in one self-hosted server. There are two editions, and both run on your own infrastructure:
 
-Pro, Enterprise and Managed Cloud are not on sale yet. What is said about them here is a direction, not a promise of dates or
-prices.
+- **Self-Hosted Community**: free, AGPL-3.0. It is this repository.
+- **Self-Hosted Pro**: paid, under a commercial license, with a license key. It is planned and **not on sale yet**.
 
-## Free: Open (Community)
+Community is a complete product for a team that runs its own server, not a trial: **no user limit, no message-history limit, no
+license key**. Pro adds what larger organisations have to ask for.
 
-AGPL-3.0, self-hosted.
+This page describes Koles as of v0.2.0. What it says about Pro is a direction, not a promise of dates or prices.
+
+## Free: Self-Hosted Community
+
+AGPL-3.0, Docker Compose, one app and one Postgres.
 
 - **Unlimited users.** No seat counter and no feature that switches off at some team size.
 - **Unlimited history.** Messages, files and tasks stay and stay searchable for as long as your disk holds them.
@@ -19,28 +22,57 @@ AGPL-3.0, self-hosted.
 - **Search** across chat and tasks, one inbox, **realtime** updates
 - **PWA**: an installable web app
 - **Sign-in**: codes by email through your own SMTP server, optional Google OAuth
-- **MCP server**: personal API tokens for your own agents, over every module, with your rights
+- **MCP server**: built in and free, see below
 - **BYOK AI**: optional, with your own provider key; everything else works without it
+- **No telemetry**: by default the server talks only to its own Postgres and your SMTP server. AI, S3 storage, Google sign-in and
+  modules hosted by another process (`KOLES_REMOTE`) add connections only when you set them up.
 
 Support is community-driven and as is, without an SLA.
 
-## Paid: Pro / Enterprise / Managed Cloud
+### The MCP server
 
-Built and kept outside this repository, under a commercial license.
+Claude Code, Cursor or another MCP client connects to `/mcp` on your server over Streamable HTTP.
 
-- **HR Suite**: the whole HR module
-- **Managed Cloud**: zero-ops hosting — we run, update and back up the server and look after the domains
-- **SSO, SAML and SCIM**
-- **Extended audit and compliance**: for example audit export and retention rules. The permission checks and the audit records
-  the Community edition already has stay in it.
-- **Priority support with an SLA**
+- **Compact.** 5 meta-tools take about 990 tokens of context, instead of 109 separate tool schemas. The agent looks up an operation
+  when it needs one.
+- **Complete.** It covers everything a person can do in chat and tasks. Some account and security commands are closed to tokens on purpose.
+- **Personal tokens** (`koles_pat_…`): one person in one space, with an expiry date, revocable at any time.
+- **Fail-closed.** An agent gets the rights of the token's owner at most, narrowed by the token's own scopes. What is not allowed
+  looks the same as what does not exist. Fields marked restricted are closed to every token.
+
+The details are in [ADR 0023](decisions/0023-mcp-server.md) (in Russian).
+
+## Paid: Self-Hosted Pro
+
+For teams that need company-level features, or a commercial license instead of the AGPL. It runs on your infrastructure, like Community,
+and is built outside this repository.
+
+Planned features:
+
+- **SSO**: sign-in through your identity provider, OIDC first and then SAML
+- **Extended audit**: a screen for the audit log, export and retention rules. The permission checks and the audit records Community
+  already has stay in it.
+- **HR module**: later, after SSO and audit
+- **Priority support**
+
+How it is planned to work:
+
+- **License key.** A signed key that your server checks locally, without a call to us. A server without internet access can use it.
+- **Payment through Polar**, the merchant of record. The price is not announced yet.
+- **Community does not depend on the key.** Chat, tasks, files, search, the MCP server and sign-in by email code work without one.
+
+There is no license check in v0.2.0. If the code that verifies a key is added to this repository, Community will still not require a key.
+
+## Managed hosting
+
+We do not offer a hosted version, and there is no waitlist. It may come later; there is no date.
 
 ## Where the line is
 
 1. If one team needs it to chat and track work on its own server, it is free.
 2. Community is never limited by the number of users or by the age of messages.
 3. If it exists because of a company's size, regulation or procurement, it may be paid.
-4. If it is a service people have to operate, such as hosting or support with an SLA, it is paid.
+4. If it is a service people have to provide, such as priority support, it is paid.
 5. Security fixes for Community code are never paid.
 6. We do not plan to move Community features listed above behind a payment.
 
