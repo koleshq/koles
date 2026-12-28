@@ -4,7 +4,7 @@
  * everyone alike, and nobody is asked for a code the server cannot send. A fresh database, no seed, no KOLES_DEV.
  */
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { createAuth, createHttp, hasPeople, issueSetupToken, Kernel, mayRegister, NoMailer, setupNotice, setupOpen, SETUP_TTL_MS, type HttpOptions } from '../src/index.ts';
+import { createAuth, createHttp, hasPeople, issueSetupToken, Kernel, mayRegister, NoMailer, setupNotice, setupOpen, SETUP_TTL_MS, waitForDb, type HttpOptions } from '../src/index.ts';
 import { boot, Jar } from './harness.ts';
 
 let sys: Awaited<ReturnType<typeof boot>>;
@@ -22,6 +22,7 @@ afterAll(async () => {
 beforeEach(() => sys.admin.query(`delete from core.membership; delete from core.account where kind = 'person'; delete from core.bootstrap_token`));
 
 const from = (ip: string) => ({ 'x-forwarded-for': ip });
+const viaFly = (client: string, i: number) => ({ 'fly-client-ip': client, 'x-forwarded-for': `10.0.0.${i}` });
 const GOOD = { email: 'Owner@Corp.test', name: 'Olga Owner', space: 'Corp' };
 
 function server(opts: Partial<HttpOptions> & { adminEmail?: string; mail?: boolean } = {}) {
@@ -125,6 +126,14 @@ describe('the setup link', () => {
     expect((await web.setup(token, {}, undefined, from('203.0.113.8'))).status).toBe(201);
   });
 
+  it('behind a platform that names the client in a header of its own, that header counts and X-Forwarded-For does not', async () => {
+    const web = server({ clientIpHeader: 'fly-client-ip', trustProxy: false });
+    const token = (await issueSetupToken(k))!;
+    for (let i = 0; i < 10; i++) await web.setup('guess', {}, undefined, viaFly('203.0.113.7', i));
+    expect((await web.setup(token, {}, undefined, viaFly('203.0.113.7', 99))).status).toBe(429);
+    expect((await web.setup(token, {}, undefined, viaFly('203.0.113.8', 99))).status).toBe(201);
+  });
+
   it('the token is in the printed link only: not in an answer, not in the database', async () => {
     const web = server();
     const token = (await issueSetupToken(k))!;
@@ -168,5 +177,20 @@ describe('a server without mail', () => {
     // once there is a mail server the checks are back
     const withMail = server({ ...options, mail: true });
     expect((await withMail.call('GET', '/v1/me', undefined, jar, inCorp)).body.error.code).toBe('reauth_required');
+  });
+});
+
+describe('a database that starts later than the server', () => {
+  it('is waited for; a wrong one is not', async () => {
+    const waits: string[] = [];
+    const closed = 'postgres://postgres@127.0.0.1:1/koles';
+    await expect(waitForDb(closed, { ms: 60, every: 20, onWait: (w) => waits.push(w) })).rejects.toThrow(/ECONNREFUSED/);
+    expect(waits).toEqual(['ECONNREFUSED']); // said once
+    await waitForDb(sys.cfg.adminUrl);
+    const missing = new URL(sys.cfg.adminUrl);
+    missing.pathname = '/koles_no_such_database';
+    const at = Date.now();
+    await expect(waitForDb(missing.href)).rejects.toThrow(/does not exist/);
+    expect(Date.now() - at).toBeLessThan(5000);
   });
 });

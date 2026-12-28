@@ -2,7 +2,7 @@ export * from './manifest.ts';
 export { SYSTEM_ACTOR_ID, AUDIENCE_MEMBERS, SYSTEM_EMAIL, SYSTEM_NAME, isSystemEmail } from './system.ts';
 export { cronError, checkJobs, jobQueue, tickOf } from './jobs.ts';
 export { Db, dbConfigFromEnv, as, moduleRole, CORE_ROLE, type DbConfig, type Tx } from './db.ts';
-export { installCore, installModule, rollback, CORE_MIGRATIONS } from './migrate.ts';
+export { installCore, installModule, rollback, waitForDb, CORE_MIGRATIONS } from './migrate.ts';
 export * as coreSchema from './schema.ts';
 export { Kernel, KolesError, visible, visibleSql, audienceSql, memberSql, inModules, modulesSql, CORE_JOBS, MAX_BATCH_STEPS, UNDO_WINDOW_MS, type KernelCommandContext, type ExecuteRequest, type ExecuteResult, type RemoteModule, type BatchRequest, type BatchResult, type BatchStep, type TxChange, type UndoResult, type UndoEntry, type JobRun } from './kernel.ts';
 export { exportManifest, type ManifestJson } from './export.ts';

@@ -53,6 +53,7 @@ import {
   SmtpMailer,
   tenantBySlug,
   ticketKeyFrom,
+  waitForDb,
   type ManifestJson,
   type ModuleManifest,
 } from '@koles/core';
@@ -86,6 +87,7 @@ async function main() {
     modules.push((await load()).default);
   }
 
+  await waitForDb(cfg.adminUrl, { onWait: (why) => console.log(`waiting for Postgres (${why})`) });
   if (process.env.KOLES_MIGRATE !== '0') {
     await installCore(cfg.adminUrl, cfg);
     for (const m of modules) await installModule(cfg.adminUrl, m);
