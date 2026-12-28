@@ -70,9 +70,10 @@ export const objectCommands = {
     input: inputs.objectTrack,
     description: 'A message of an object’s discussion arrived, went or came back: the Objects of its people move',
     action: 'read.mark',
+    effect: 'write',
+    sources: ['event'],
     ai: false,
     handler: async (ctx, i) => {
-      if (ctx.source !== 'event') throw new KolesError('forbidden', 'the Objects section follows the messages themselves');
       const subject = await ctx.getEntity(i.subjectId);
       if (!subject || subject.deleted_at) return { counted: 0 };
       const have = await rowsOf(ctx, i.discussionId);
@@ -125,6 +126,7 @@ export const objectCommands = {
     input: inputs.objectRead,
     description: 'Mark an object’s discussion read (up to now) in the Objects section',
     action: 'read.mark',
+    effect: 'write',
     ai: false,
     handler: async (ctx, i) => {
       const [r] = await ctx.db
@@ -145,9 +147,10 @@ export const objectCommands = {
     input: inputs.objectRevert,
     description: 'Undo: an object’s read mark back as it was',
     action: 'channel.revert',
+    effect: 'write',
+    sources: ['undo'],
     ai: false,
     handler: async (ctx, i) => {
-      if (ctx.source !== 'undo') throw new KolesError('forbidden', 'only an undo reverts a read mark');
       const [next] = await ctx.db.update(objectRead).set({ lastReadAt: i.lastReadAt, unread: i.unread }).where(eq(objectRead.id, i.id)).returning();
       if (!next) throw new KolesError('not_found', 'read mark not found');
       publishObjectRead(ctx, next);
@@ -159,9 +162,10 @@ export const objectCommands = {
     input: inputs.channelId,
     description: 'Undo of a first read mark of an object: it is gone',
     action: 'channel.revert',
+    effect: 'destructive',
+    sources: ['undo'],
     ai: false,
     handler: async (ctx, i) => {
-      if (ctx.source !== 'undo') throw new KolesError('forbidden', 'only an undo discards a read mark');
       const [gone] = await ctx.db.delete(objectRead).where(eq(objectRead.id, i.id)).returning();
       if (gone) publishObjectRead(ctx, gone, true);
       return { id: i.id };

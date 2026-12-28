@@ -86,7 +86,7 @@ const byName = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
  *    the ones the viewers may read are still in the snapshot here (`cutFields`);
  * 4. the rest, by name.
  */
-function fieldOrder(keys: readonly string[], headline: readonly string[] = [], classed: readonly string[] = []): string[] {
+export function fieldOrder(keys: readonly string[], headline: readonly string[] = [], classed: readonly string[] = []): string[] {
   const out: string[] = [];
   const take = (fs: Iterable<string>) => {
     for (const f of fs) if (keys.includes(f) && !out.includes(f)) out.push(f);
@@ -132,7 +132,7 @@ interface Row {
  * (its text left the index with it) — and carries what makes it citable: its text, who wrote it, when, and the object
  * or discussion it belongs to. Counters and reaction summaries stay out of the budget.
  */
-const MESSAGE_FIELDS = ['body', 'authorId', 'createdAt', 'editedAt', 'subjectId', 'discussionId', 'parentId', 'source'] as const;
+export const MESSAGE_FIELDS = ['body', 'authorId', 'createdAt', 'editedAt', 'subjectId', 'discussionId', 'parentId', 'source'] as const;
 const dataOf = (r: Row) => (r.type === 'core.message' ? Object.fromEntries(MESSAGE_FIELDS.filter((f) => Object.hasOwn(r.data ?? {}, f)).map((f) => [f, r.data[f]])) : r.data);
 
 function toItem(k: Kernel, classes: FieldClasses | null, r: Row, snippet?: string | null): AiContextItem {

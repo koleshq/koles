@@ -9,6 +9,7 @@ import { ENDPOINT_ONLY, FILE_COMMANDS } from './files.ts';
 import { GRAPH_COMMANDS, PAGE_DEFAULT, PAGE_MAX } from './graph.ts';
 import { DISCUSSION_COMMANDS } from './discussion.ts';
 import { INBOX_COMMANDS } from './inbox.ts';
+import { FIELD_COMMANDS } from './fields.ts';
 
 const jsonSchema = (s: z.ZodType) => z.toJSONSchema(s, { target: 'draft-2020-12', unrepresentable: 'any', io: 'input' });
 const err = (description: string) => ({ description, content: { 'application/json': { schema: { $ref: '#/components/schemas/Error' } } } });
@@ -245,7 +246,7 @@ function corePaths() {
         parameters: [
           space,
           { name: 'q', in: 'query', required: true, schema: { type: 'string', maxLength: 200 } },
-          { name: 'types', in: 'query', required: false, description: 'Comma-separated entity types, e.g. tasks.task,core.file', schema: { type: 'string' } },
+          { name: 'types', in: 'query', required: false, description: 'Comma-separated entity types, e.g. core.message,core.file', schema: { type: 'string' } },
           { name: 'limit', in: 'query', required: false, schema: { type: 'integer', minimum: 1, maximum: 50, default: 20 } },
         ],
         responses: {
@@ -411,7 +412,8 @@ function corePaths() {
   };
 }
 
-export function openapi(manifests: ManifestJson[]) {
+/** `shown` — which core commands the reader may run; absent: all. The caller narrows the manifests the same way (`GET /v1/openapi.json`). */
+export function openapi(manifests: ManifestJson[], shown: (command: string) => boolean = () => true) {
   const paths: Record<string, unknown> = {};
   const ok = { description: 'OK', content: { 'application/json': { schema: { type: 'object' } } } };
   for (const m of manifests) {
@@ -442,8 +444,8 @@ export function openapi(manifests: ManifestJson[]) {
     }
   }
   // Core commands a space member calls through /v1/commands (space invites, membership, files, relations, discussions, inbox).
-  for (const [name, c] of Object.entries({ ...CORE_COMMANDS, ...FILE_COMMANDS, ...GRAPH_COMMANDS, ...DISCUSSION_COMMANDS, ...INBOX_COMMANDS })) {
-    if (c.scope !== 'space' || ENDPOINT_ONLY.has(name)) continue;
+  for (const [name, c] of Object.entries({ ...CORE_COMMANDS, ...FILE_COMMANDS, ...GRAPH_COMMANDS, ...DISCUSSION_COMMANDS, ...INBOX_COMMANDS, ...FIELD_COMMANDS })) {
+    if (c.scope !== 'space' || ENDPOINT_ONLY.has(name) || !shown(name)) continue;
     paths[`/v1/commands/${name}`] = {
       post: {
         tags: ['core'],

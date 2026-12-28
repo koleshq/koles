@@ -45,6 +45,7 @@ export const forwardCommands = {
     input: inputs.forward,
     description: 'Forward a message to a channel or a DM you are in: a new message there with a link to the original (never a copy of its text)',
     action: 'message.forward',
+    effect: 'write',
     target: (i) => i.channelId,
     handler: async (ctx, i) => {
       const { row, memberIds } = await loadChannel(ctx, i.channelId);
@@ -68,9 +69,10 @@ export const forwardCommands = {
     input: inputs.channelId,
     description: 'Undo of a forward: it is gone (its message is deleted by the same undo)',
     action: 'channel.revert',
+    effect: 'destructive',
+    sources: ['undo'],
     ai: false,
     handler: async (ctx, i) => {
-      if (ctx.source !== 'undo') throw new KolesError('forbidden', 'only an undo discards a forward');
       const [f] = await ctx.db.update(forward).set({ discardedAt: new Date().toISOString() }).where(eq(forward.id, i.id)).returning();
       if (!f) return { id: i.id };
       const [c] = await ctx.db.select({ discussionId: channel.discussionId }).from(channel).where(eq(channel.id, f.channelId));

@@ -11,6 +11,7 @@ import { ModuleToggles } from './sidebar.tsx';
 import { personPath } from './person.tsx';
 import { useWorkspace } from './workspace.tsx';
 import { SETTINGS_PATH, useJoinRequests } from './space-settings.tsx';
+import { TOKENS_PATH } from './api-settings.tsx';
 import { useUi, type Density, type Theme } from './theme.tsx';
 import { install, useCanInstall } from './pwa.ts';
 import type { ShellApi } from './shell.tsx';
@@ -76,6 +77,11 @@ export function ProfileMenu({ shell, onClose }: { shell: ShellApi; onClose: () =
       {me.tenant.kind === 'team' && (
         <MenuItem icon={RailIcon.users(14)} onClick={() => go('/settings/members')} testId="menu-members">
           Members and invites
+        </MenuItem>
+      )}
+      {me.role !== 'guest' && (
+        <MenuItem icon={RailIcon.keyboard(14)} onClick={() => go(TOKENS_PATH)} testId="menu-tokens">
+          API tokens and MCP
         </MenuItem>
       )}
       {manager && (

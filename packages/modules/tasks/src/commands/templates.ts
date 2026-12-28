@@ -37,6 +37,7 @@ export const templateCommands = {
     input: inputs.templateCreate,
     description: 'Save a task (title, description, priority, labels, project and its subtasks) as a template',
     action: 'template.manage',
+    effect: 'write',
     target: (i) => i.fromTaskId,
     handler: async (ctx, i) => {
       const src = await taskRow(ctx, i.fromTaskId);
@@ -69,6 +70,7 @@ export const templateCommands = {
     input: inputs.templateUpdate,
     description: 'Change a template: name, title, description, priority, labels, project, subtasks',
     action: 'template.manage',
+    effect: 'write',
     target: (i) => i.id,
     handler: async (ctx, i) => {
       const t = await templateRow(ctx, i.id);
@@ -99,6 +101,7 @@ export const templateCommands = {
     input: inputs.byId,
     description: 'Delete a template (tasks made from it stay)',
     action: 'template.manage',
+    effect: 'destructive',
     target: (i) => i.id,
     handler: async (ctx, i) => {
       const t = await templateRow(ctx, i.id);
@@ -113,6 +116,7 @@ export const templateCommands = {
     input: inputs.byId,
     description: 'Bring a deleted template back',
     action: 'template.manage',
+    effect: 'write',
     ai: false,
     handler: async (ctx, i) => {
       const t = await templateRow(ctx, i.id, true);
@@ -127,6 +131,7 @@ export const templateCommands = {
     input: inputs.templateApply,
     description: 'Make a task (with its subtasks) from a template; overrides: project, title, When, deadline',
     action: 'task.create',
+    effect: 'write',
     target: (i) => i.id,
     handler: async (ctx, i) => {
       const t = await templateRow(ctx, i.id);

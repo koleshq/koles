@@ -76,6 +76,7 @@ export default defineModule({
       }),
       description: 'create a card about a person',
       action: 'write',
+      effect: 'write',
       handler: async (ctx, i) => {
         const [r] = await ctx.db
           .insert(card)
@@ -90,6 +91,7 @@ export default defineModule({
       input: z.object({ id: z.uuid(), nickname: z.string().min(1).optional(), bio: z.string().optional(), phone: z.string().optional(), salary: z.number().int().optional() }),
       description: 'edit a card',
       action: 'write',
+      effect: 'write',
       target: (i) => i.id,
       handler: async (ctx, i) => {
         const [r] = await ctx.db
@@ -105,6 +107,7 @@ export default defineModule({
       input: z.object({ id: z.uuid(), salary: z.number().int() }),
       description: 'set the salary of a card',
       action: 'pay',
+      effect: 'write',
       ai: true,
       target: (i) => i.id,
       handler: async (ctx, i) => {
@@ -126,6 +129,7 @@ export default defineModule({
       input: z.object({}),
       description: 'what ctx.can answers',
       action: 'write',
+      effect: 'write',
       ai: false,
       handler: async (ctx) => ({ pay: ctx.can('pay'), write: ctx.can('write'), fly: ctx.can('fly') }),
     }),
@@ -134,6 +138,7 @@ export default defineModule({
       input: z.object({ id: z.uuid() }),
       description: 'read a card through the graph',
       action: 'write',
+      effect: 'write',
       ai: false,
       handler: async (ctx, i) => (await ctx.getEntity(i.id))?.data ?? null,
     }),
@@ -141,6 +146,7 @@ export default defineModule({
       input: z.object({ id: z.uuid() }),
       description: 'a public event',
       action: 'write',
+      effect: 'write',
       ai: false,
       handler: async (ctx, i) => {
         const [r] = await ctx.db.select().from(card).where(eq(card.id, i.id));
@@ -152,6 +158,7 @@ export default defineModule({
       input: z.object({ id: z.uuid() }),
       description: 'an event with a restricted field',
       action: 'write',
+      effect: 'write',
       ai: false,
       handler: async (ctx, i) => {
         const [r] = await ctx.db.select().from(card).where(eq(card.id, i.id));
@@ -163,6 +170,7 @@ export default defineModule({
       input: z.object({ id: z.uuid() }),
       description: 'an event with public fields',
       action: 'write',
+      effect: 'write',
       ai: false,
       handler: async (ctx, i) => {
         const [r] = await ctx.db.select().from(card).where(eq(card.id, i.id));
@@ -175,6 +183,7 @@ export default defineModule({
     'dossier.cards': defineQuery({
       input: z.object({}),
       description: 'every card',
+      action: '*',
       handler: async (ctx) => {
         const rows = await ctx.db.select().from(card);
         const flat = rows.map((r) => ({ id: r.id, nickname: r.nickname, bio: r.bio, phone: r.phone, salary: r.salary }));

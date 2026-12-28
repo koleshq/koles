@@ -75,9 +75,9 @@ export { RealtimeHub } from './realtime.ts';
 export { createHttp, SPACE_HEADER, ACCOUNT_HEADER, type Session, type Account, type HttpOptions } from './http.ts';
 export { createAuth, authEnv, signInLetter, CLIENT_IP_HEADER, CODE_LIMITS, CODE_WINDOW_S, MAX_DEVICE_SESSIONS, OTP_ATTEMPTS, OTP_TTL_S, SESSION_DAYS, REAUTH_DAYS, type Auth, type AuthOptions, type CodeLimits, type DeviceSession } from './auth.ts';
 export { DevMailer, SmtpMailer, smtpFromEnv, escapeHtml, type Mail, type Mailer, type SentMail, type SmtpConfig } from './mailer.ts';
-export { serverConfig, isDev, isLoopbackUrl, internalSecretOf, authSecretOf, ConfigError, DEFAULT_MODULES, type ServerConfig } from './config.ts';
+export { serverConfig, isDev, isLoopbackUrl, internalSecretOf, authSecretOf, mcpOf, ConfigError, DEFAULT_MODULES, type ServerConfig } from './config.ts';
 export { mayRegister, hasPeople, type Registration, type RegistrationMode } from './registration.ts';
-export { RateLimit, AI_RATE, INVITE_RATE, aiRateFromEnv, inviteRateFromEnv, type AiRate, type InviteRate } from './rate-limit.ts';
+export { RateLimit, AI_RATE, INVITE_RATE, MCP_RATE, Gate, aiRateFromEnv, inviteRateFromEnv, mcpRateFromEnv, type AiRate, type InviteRate, type McpRate } from './rate-limit.ts';
 export {
   CORE_COMMANDS,
   canonicalTimeZone,
@@ -86,6 +86,7 @@ export {
   slugify,
   baseSlug,
   spacesOf,
+  tenantBySlug,
   pendingInvitesFor,
   onAccountCreated,
   DOMAIN_POLICIES,
@@ -102,6 +103,13 @@ export {
   type DomainSpace,
   type JoinRequestData,
 } from './spaces.ts';
+export { newToken, isToken, tokenHash, authenticate, listTokens, apiPolicyOf, TOKEN_DAYS, TOKEN_DAYS_MAX, TOKENS_PER_PERSON, type ApiPolicy, type TokenCaller, type TokenRow } from './tokens.ts';
+export { SCOPES, scopeOf, type Grant, type Scope } from './grant.ts';
+export { CORE_QUERIES } from './core-queries.ts';
+export { catalogFor, grantOf, type Capability, type Catalog } from './mcp/catalog.ts';
+export { createMcp, toolList, MCP_CHARS } from './mcp/server.ts';
+export { ticketKeyFrom, Tickets } from './mcp/tickets.ts';
+export { listCalls, purgeCalls, CALLS_KEEP_DAYS } from './mcp/audit.ts';
 export { openapi } from './openapi.ts';
 export * from './ai.ts';
 export { seedDev, DEV, DEV_EMAIL } from './seed.ts';

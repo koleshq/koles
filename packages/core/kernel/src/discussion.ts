@@ -729,6 +729,7 @@ export const DISCUSSION_COMMANDS: Record<string, CoreCommandDef> = {
       'Start a discussion: of an object (subjectId — its one discussion, seen by whoever sees the object; an existing one is returned) or a standalone one with a title and an audience (null = the whole space; you are always in it).',
     scope: 'space',
     roles: ALL,
+    effect: 'write',
     input: z.union([
       z.object({ id: z.uuid().optional(), subjectId: z.uuid() }).strict(),
       z.object({ id: z.uuid().optional(), title: z.string().min(1).max(TITLE_MAX), audience: audienceIn.default(null) }).strict(),
@@ -745,6 +746,7 @@ export const DISCUSSION_COMMANDS: Record<string, CoreCommandDef> = {
       'Rename a standalone discussion, change its audience or make it read-only (readOnly: read as before, no new message, edit or reaction) — its creator or an owner/admin. A discussion of an object follows the object; one of a module is set up by that module.',
     scope: 'space',
     roles: ALL,
+    effect: 'write',
     input: z.object({ id: z.uuid(), title: z.string().min(1).max(TITLE_MAX).optional(), audience: audienceIn.optional(), readOnly: z.boolean().optional() }),
     handler: async (ctx, i) => updateStandalone(scopeOf(ctx), i.id, { title: i.title, audience: i.audience, readOnly: i.readOnly }, null),
   }),
@@ -752,6 +754,7 @@ export const DISCUSSION_COMMANDS: Record<string, CoreCommandDef> = {
     description: 'Archive a discussion: it leaves every client with its messages; core.discussion.restore brings it back. A discussion of an object is archived only when it has no messages.',
     scope: 'space',
     roles: ALL,
+    effect: 'destructive',
     input: z.object({ id: z.uuid() }),
     handler: async (ctx, i) => archiveDiscussion(scopeOf(ctx), i.id),
   }),
@@ -759,6 +762,7 @@ export const DISCUSSION_COMMANDS: Record<string, CoreCommandDef> = {
     description: 'Bring an archived discussion back (the inverse of core.discussion.archive; the undo of a created discussion archives it).',
     scope: 'space',
     roles: ALL,
+    effect: 'write',
     input: z.object({ id: z.uuid() }),
     handler: async (ctx, i) => restoreDiscussion(scopeOf(ctx), i.id),
   }),
@@ -767,6 +771,7 @@ export const DISCUSSION_COMMANDS: Record<string, CoreCommandDef> = {
       'Post a message to a discussion (discussionId) or to an object (subjectId: its discussion, created by the first message). parentId answers a message (one level). mentions: account ids — only those who see the discussion are mentioned.',
     scope: 'space',
     roles: ALL,
+    effect: 'write',
     input: z.object({ id: z.uuid().optional(), discussionId: z.uuid().optional(), subjectId: z.uuid().optional(), body, parentId: z.uuid().nullish(), mentions: mentions.optional() }),
     audit: auditBody,
     handler: async (ctx, i) => postMessage(scopeOf(ctx), i),
@@ -775,6 +780,7 @@ export const DISCUSSION_COMMANDS: Record<string, CoreCommandDef> = {
     description: 'Change the text of your message; the old text is kept as a revision and the message is marked edited. mentions omitted = unchanged.',
     scope: 'space',
     roles: ALL,
+    effect: 'write',
     input: z.object({ id: z.uuid(), body, mentions: mentions.optional() }),
     audit: auditBody,
     handler: async (ctx, i) => editMessage(scopeOf(ctx), i),
@@ -783,6 +789,7 @@ export const DISCUSSION_COMMANDS: Record<string, CoreCommandDef> = {
     description: 'Delete a message (its author or an owner/admin): its text leaves the feed, search and AI context at once; core.message.restore brings it back within the undo window.',
     scope: 'space',
     roles: ALL,
+    effect: 'destructive',
     input: z.object({ id: z.uuid() }),
     handler: async (ctx, i) => deleteMessage(scopeOf(ctx), i.id),
   }),
@@ -790,6 +797,7 @@ export const DISCUSSION_COMMANDS: Record<string, CoreCommandDef> = {
     description: 'Restore a deleted message within the undo window (30 minutes by default).',
     scope: 'space',
     roles: ALL,
+    effect: 'write',
     input: z.object({ id: z.uuid() }),
     handler: async (ctx, i) => restoreMessage(scopeOf(ctx), i.id),
   }),
@@ -797,6 +805,7 @@ export const DISCUSSION_COMMANDS: Record<string, CoreCommandDef> = {
     description: 'Add your reaction (an emoji) to a message; at most 20 different emoji per message.',
     scope: 'space',
     roles: ALL,
+    effect: 'write',
     input: z.object({ id: z.uuid(), emoji }),
     handler: async (ctx, i) => react(scopeOf(ctx), i, true),
   }),
@@ -804,6 +813,7 @@ export const DISCUSSION_COMMANDS: Record<string, CoreCommandDef> = {
     description: 'Remove your reaction from a message.',
     scope: 'space',
     roles: ALL,
+    effect: 'write',
     input: z.object({ id: z.uuid(), emoji }),
     handler: async (ctx, i) => react(scopeOf(ctx), i, false),
   }),
@@ -812,7 +822,7 @@ export const DISCUSSION_COMMANDS: Record<string, CoreCommandDef> = {
 /* ------------------------------------------------------------------ revisions (GET /v1/messages/:id/revisions) */
 
 /** Earlier texts of a message, newest first — for whoever sees the message (D42). A deleted message has none to show. */
-export async function revisions(k: Kernel, tenantId: string, actorId: string, id: string): Promise<{ revisions: Array<{ rev: number; body: string; editedAt: string }> }> {
+export async function revisions(k: Kernel, tenantId: string, actorId: string, id: string, modules?: readonly string[]): Promise<{ revisions: Array<{ rev: number; body: string; editedAt: string }> }> {
   if (!uuidRe.test(id)) throw notFound('message');
   return k.db.tx(tenantId, actorId, async (tx) => {
     if (!(await k.roleOf(tx, actorId))) throw notFound('message');
@@ -822,7 +832,7 @@ export async function revisions(k: Kernel, tenantId: string, actorId: string, id
     if (!ok) throw notFound('message');
     const rows = (await tx.query(`select rev, body, edited_at from core.message_revision where message_id = $1 order by rev desc`, [id])).rows as Array<{ rev: number; body: string; edited_at: Date }>;
     return { revisions: rows.map((r) => ({ rev: r.rev, body: r.body, editedAt: iso(r.edited_at)! })) };
-  });
+  }, modules);
 }
 
 /* ------------------------------------------------------------------ the purge job (internal, core) */

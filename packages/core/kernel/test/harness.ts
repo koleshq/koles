@@ -1,6 +1,6 @@
 /** Test harness (AI and transcription are the deterministic fakes unless a test passes its own or null): a fresh database per test file, core + the profile's modules installed, dev identity seeded. */
 import pg from 'pg';
-import { createHttp, Db, dbConfigFromEnv, DevMailer, EventBus, FakeProvider, FakeTranscriber, installCore, installModule, Kernel, seedDev, SPACE_HEADER, type AiLimits, type AiProvider, type BlobStore, type FileLimits, type ModuleManifest, type RemoteModule, type Transcriber } from '../src/index.ts';
+import { createHttp, Db, dbConfigFromEnv, DevMailer, EventBus, FakeProvider, FakeTranscriber, installCore, installModule, Kernel, seedDev, SPACE_HEADER, type AiLimits, type AiProvider, type BlobStore, type FileLimits, type HttpOptions, type ModuleManifest, type RemoteModule, type Transcriber } from '../src/index.ts';
 
 // Loaded by path, not as package dependencies: the core package must not depend on any module (principle 3).
 const MODULES_DIR = new URL('../../../modules/', import.meta.url);
@@ -86,8 +86,8 @@ export class Jar {
 }
 
 /** The HTTP surface of a booted kernel plus a signed-in "browser" per call: email → code from the dev mailbox → session. */
-export function client(k: Kernel, opts: { now?: () => number; ai?: AiProvider | null; aiLimits?: AiLimits } = {}) {
-  const http = createHttp(k, null, { dev: true, now: opts.now, ai: opts.ai === undefined ? new FakeProvider() : opts.ai, aiLimits: opts.aiLimits });
+export function client(k: Kernel, opts: { now?: () => number; ai?: AiProvider | null; aiLimits?: AiLimits; mcp?: HttpOptions['mcp'] } = {}) {
+  const http = createHttp(k, null, { dev: true, mcp: opts.mcp, now: opts.now, ai: opts.ai === undefined ? new FakeProvider() : opts.ai, aiLimits: opts.aiLimits });
   const origin = k.publicUrl;
   const mailbox = k.mailer as DevMailer;
   const call = async (jar: Jar | null, method: string, path: string, body?: unknown, space?: string, extra: Record<string, string> = {}) => {

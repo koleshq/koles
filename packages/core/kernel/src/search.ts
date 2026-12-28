@@ -34,6 +34,8 @@ export interface SearchRequest {
   /** Entity types (`tasks.task`); empty/absent = all. */
   types?: string[];
   limit?: number | string;
+  /** The only modules to look in (a token's reach, ADR 0023). */
+  modules?: readonly string[];
 }
 
 export const SEARCH_LIMIT = { default: 20, max: 50 } as const;
@@ -152,5 +154,5 @@ export async function search(k: Kernel, tenantId: string, actorId: string, req: 
       )
     ).rows as Row[];
     return [...fts, ...trgm].map(toHit);
-  });
+  }, req.modules);
 }

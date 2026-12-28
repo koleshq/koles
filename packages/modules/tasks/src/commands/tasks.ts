@@ -47,7 +47,6 @@ import {
   todayOf,
   treeOrder,
   treesOf,
-  undoOnly,
   workflowOf,
   type ProjectRow,
   type StatusRow,
@@ -496,6 +495,7 @@ export const taskCommands = {
     input: inputs.taskCreate,
     description: 'Create a task. Without a project it is private to the creator and the assignee; with parentId it is a subtask',
     action: 'task.create',
+    effect: 'write',
     target: (i) => i.parentId ?? i.projectId ?? undefined,
     handler: async (ctx, i) => {
       const pub = new Publisher(ctx);
@@ -509,6 +509,7 @@ export const taskCommands = {
     input: inputs.taskUpdate,
     description: 'Change a task: title, description, status, priority, assignee, dates, labels, parent, or move a top-level task to another project',
     action: 'task.update',
+    effect: 'write',
     target: (i) => i.id,
     handler: async (ctx, i) => {
       const now = nowIso();
@@ -665,6 +666,7 @@ export const taskCommands = {
     input: inputs.taskComplete,
     description: 'Mark a task done (done=true) or reopen it (done=false)',
     action: 'task.update',
+    effect: 'write',
     target: (i) => i.id,
     handler: async (ctx, i) => {
       const row = await taskRow(ctx, i.id);
@@ -684,6 +686,7 @@ export const taskCommands = {
     input: inputs.taskSkip,
     description: 'Skip this occurrence of a repeating task: it is cancelled and the next occurrence is created',
     action: 'task.update',
+    effect: 'write',
     target: (i) => i.id,
     handler: async (ctx, i) => {
       const row = await taskRow(ctx, i.id);
@@ -705,6 +708,7 @@ export const taskCommands = {
     input: inputs.byId,
     description: 'Move a task and its subtasks to Trash (kept 30 days)',
     action: 'task.delete',
+    effect: 'destructive',
     target: (i) => i.id,
     handler: async (ctx, i) => {
       const pub = new Publisher(ctx);
@@ -718,6 +722,7 @@ export const taskCommands = {
     input: inputs.byId,
     description: 'Bring a task back from Trash with the subtasks that went there with it',
     action: 'task.delete',
+    effect: 'write',
     ai: false,
     handler: async (ctx, i) => {
       const row = await taskRow(ctx, i.id, { deleted: true });
@@ -752,6 +757,7 @@ export const taskCommands = {
     input: inputs.byId,
     description: 'Delete a task in Trash for good (with its subtasks); a member only one they created; cannot be undone',
     action: 'task.purgeOwn',
+    effect: 'destructive',
     ai: false,
     handler: async (ctx, i) => {
       const row = await taskRow(ctx, i.id, { deleted: true });
@@ -792,6 +798,7 @@ export const taskCommands = {
     input: inputs.taskDuplicate,
     description: 'Copy a task with its open subtasks next to it',
     action: 'task.create',
+    effect: 'write',
     target: (i) => i.id,
     handler: async (ctx, i) => {
       const now = nowIso();
@@ -811,6 +818,7 @@ export const taskCommands = {
     input: inputs.taskMarkDuplicate,
     description: 'Mark a task as a duplicate of another: it is cancelled, linked, and its followers move to the original',
     action: 'task.update',
+    effect: 'write',
     target: (i) => i.id,
     handler: async (ctx, i) => {
       if (i.id === i.of) throw badInput('a task cannot duplicate itself');
@@ -834,6 +842,7 @@ export const taskCommands = {
     input: inputs.taskFollow,
     description: 'Follow a task (get its updates) or stop following it',
     action: 'task.follow',
+    effect: 'write',
     target: (i) => i.id,
     handler: async (ctx, i) => {
       await taskRow(ctx, i.id);
@@ -850,9 +859,10 @@ export const taskCommands = {
     input: taskRevert,
     description: 'Undo only: write a task back to an earlier snapshot',
     action: 'task.update',
+    effect: 'write',
+    sources: ['undo'],
     ai: false,
     handler: async (ctx, i) => {
-      undoOnly(ctx, 'tasks.task.revert');
       const row = await taskRow(ctx, i.id, { deleted: true });
       const was = await statusRow(ctx, row.statusId);
       const pick = <K extends keyof TaskData>(k: K, cur: TaskData[K]): TaskData[K] => (i[k as keyof typeof i] !== undefined ? (i[k as keyof typeof i] as TaskData[K]) : cur);
@@ -932,9 +942,10 @@ export const taskCommands = {
     input: inputs.byId,
     description: 'Undo only: bring back exactly this task from Trash',
     action: 'task.update',
+    effect: 'write',
+    sources: ['undo'],
     ai: false,
     handler: async (ctx, i) => {
-      undoOnly(ctx, 'tasks.task.undelete');
       const row = await taskRow(ctx, i.id, { deleted: true });
       if (row.deletedAt) await ctx.db.update(task).set({ deletedAt: null, statusId: await liveStatus(ctx, row), updatedAt: nowIso() }).where(eq(task.id, row.id));
       await logActivity(ctx, row.id, 'restored', { subtasks: 0 });
@@ -947,6 +958,7 @@ export const taskCommands = {
     input: inputs.byId,
     description: 'Throw away a task you created (to Trash, with its subtasks); the undo of a create',
     action: 'task.create',
+    effect: 'destructive',
     ai: false,
     handler: async (ctx, i) => {
       const row = await taskRow(ctx, i.id, { deleted: true });
@@ -974,6 +986,7 @@ export const taskCommands = {
     input: inputs.taskMessage,
     description: 'Link a message to a task as context: it shows in the task’s Linked context and the task’s card under the message',
     action: 'task.update',
+    effect: 'write',
     target: (i) => i.taskId,
     handler: async (ctx, i) => {
       const row = await taskRow(ctx, i.taskId);
@@ -993,6 +1006,7 @@ export const taskCommands = {
     input: inputs.taskMessage,
     description: 'Remove a message from a task’s Linked context',
     action: 'task.update',
+    effect: 'write',
     target: (i) => i.taskId,
     handler: async (ctx, i) => {
       const row = await taskRow(ctx, i.taskId);
@@ -1011,6 +1025,7 @@ export const taskCommands = {
     input: inputs.dependency,
     description: 'Link two tasks: `from` blocks / relates to / duplicates `to`',
     action: 'task.update',
+    effect: 'write',
     target: (i) => i.from,
     handler: async (ctx, i) => {
       await taskRow(ctx, i.from);
@@ -1034,6 +1049,7 @@ export const taskCommands = {
     input: inputs.dependency,
     description: 'Remove a link between two tasks',
     action: 'task.update',
+    effect: 'write',
     target: (i) => i.from,
     handler: async (ctx, i) => {
       await taskRow(ctx, i.from);

@@ -24,6 +24,7 @@ export const reminderCommands = {
     input: inputs.reminderCreate,
     description: 'Remind me of a task at a moment (for myself only)',
     action: 'reminder.manage',
+    effect: 'write',
     target: (i) => i.taskId,
     handler: async (ctx, i) => {
       await taskRow(ctx, i.taskId);
@@ -38,6 +39,7 @@ export const reminderCommands = {
     input: inputs.byId,
     description: 'Delete one of my reminders',
     action: 'reminder.manage',
+    effect: 'destructive',
     target: (i) => i.id,
     handler: async (ctx, i) => {
       const r = await ownReminder(ctx, i.id);
@@ -51,6 +53,7 @@ export const reminderCommands = {
     input: inputs.byId,
     description: 'Bring back a deleted reminder of mine',
     action: 'reminder.manage',
+    effect: 'write',
     ai: false,
     handler: async (ctx, i) => {
       const r = await ownReminder(ctx, i.id);

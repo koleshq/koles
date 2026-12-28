@@ -62,7 +62,7 @@ function knownActions(m: Pick<ManifestJson, 'commands' | 'permissions' | 'entiti
  * Registration check of a manifest (the server does not start on a failure): field classes are known, `searchable ⊆ public`,
  * groups are snake_case and grant only actions of this module, a type's `readAudit` is an action of the module (ADR 0021).
  */
-export function checkFields(m: Pick<ManifestJson, 'name' | 'entities' | 'permissions' | 'commands'>): void {
+export function checkFields(m: Pick<ManifestJson, 'name' | 'entities' | 'permissions' | 'commands'> & Partial<Pick<ManifestJson, 'queries'>>): void {
   for (const [t, d] of Object.entries(m.entities)) {
     for (const [f, c] of Object.entries(d.fields ?? {})) {
       if (!FIELD_RE.test(f)) throw new Error(`${m.name}.${t}: field name ${f} is not a snapshot key`);
@@ -76,6 +76,8 @@ export function checkFields(m: Pick<ManifestJson, 'name' | 'entities' | 'permiss
   const known = knownActions(m);
   for (const [t, d] of Object.entries(m.entities))
     if (d.readAudit !== undefined && !known.has(d.readAudit)) throw new Error(`${m.name}.${t}: readAudit ${d.readAudit} is not an action of the module (ADR 0021)`);
+  for (const [t, d] of Object.entries(m.entities)) if (d.action !== undefined && !known.has(d.action)) throw new Error(`${m.name}.${t}: action ${d.action} is not an action of the module (ADR 0023)`);
+  for (const [q, d] of Object.entries(m.queries ?? {})) if (d.action !== undefined && d.action !== '*' && !known.has(d.action)) throw new Error(`${q}: action ${d.action} is not an action of the module (ADR 0023)`);
   for (const [g, actions] of Object.entries(m.permissions.groups ?? {})) {
     if (!GROUP_RE.test(g)) throw new Error(`${m.name}: group ${g} — the name is snake_case, without the module prefix`);
     for (const a of actions) if (!known.has(a)) throw new Error(`${m.name}: group ${g} grants ${a}, which is not an action of the module`);
@@ -706,6 +708,7 @@ export const FIELD_COMMANDS: Record<string, CoreCommandDef> = {
     description: 'Add a member of the space to a group of a module (e.g. crm.managers): the group’s actions and the fields its classes open (owners and admins; never a guest).',
     scope: 'space',
     roles: MANAGERS,
+    effect: 'admin',
     input: z.object({ group: z.string().min(3).max(130), accountId: z.uuid() }),
     handler: (ctx, input) => setGroup(ctx as KernelCtx, input, true),
   }),
@@ -713,6 +716,7 @@ export const FIELD_COMMANDS: Record<string, CoreCommandDef> = {
     description: 'Take a member out of a group of a module (owners and admins).',
     scope: 'space',
     roles: MANAGERS,
+    effect: 'admin',
     input: z.object({ group: z.string().min(3).max(130), accountId: z.uuid() }),
     handler: (ctx, input) => setGroup(ctx as KernelCtx, input, false),
   }),
@@ -721,6 +725,8 @@ export const FIELD_COMMANDS: Record<string, CoreCommandDef> = {
       'Set the sensitivity class of a field of an entity type in this space — public, personal or restricted — over the module’s declaration, both ways (owners and admins). Reads cut the field by the new class at once; clients get it or lose it within a minute.',
     scope: 'space',
     roles: MANAGERS,
+    effect: 'admin',
+    token: false, // D63: a token would open to its agent what the space closed
     input: z.object({
       type: z.string().regex(/^[a-z][a-z0-9_]*[.][a-z][a-z0-9_]*$/),
       field: FieldName,

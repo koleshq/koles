@@ -76,24 +76,34 @@ export type Tx = pg.PoolClient;
 
 /** One statement of a request may run this long: a runaway query gives its connection back instead of holding the pool. */
 export const STATEMENT_TIMEOUT_MS = 15_000;
+/** One of a token's (ADR 0023): agents ask more and wait less than people. */
+export const TOKEN_STATEMENT_TIMEOUT_MS = 5_000;
 
 export class Db {
   readonly pool: pg.Pool;
   private readonly statementTimeout: string;
+  private readonly tokenTimeout: string;
   constructor(url: string, max = 20, statementTimeoutMs = STATEMENT_TIMEOUT_MS) {
     this.statementTimeout = String(statementTimeoutMs);
+    this.tokenTimeout = String(Math.min(statementTimeoutMs, TOKEN_STATEMENT_TIMEOUT_MS));
     this.pool = new pg.Pool({ connectionString: url, max });
   }
 
   /**
    * Tenant-scoped transaction. Tenant and actor go into transaction-local settings read by RLS policies;
-   * the caller switches roles with `as()` for each step.
+   * the caller switches roles with `as()` for each step. `modules` — the only modules this transaction may see
+   * (`Kernel.enabledModules`, ADR 0023: a token's reach); absent — every module enabled in the space.
    */
-  async tx<T>(tenantId: string, actorId: string, fn: (tx: Tx) => Promise<T>): Promise<T> {
+  async tx<T>(tenantId: string, actorId: string, fn: (tx: Tx) => Promise<T>, modules?: readonly string[] | null): Promise<T> {
     const client = await this.pool.connect();
     try {
       await client.query('begin');
-      await client.query(`select set_config('app.tenant_id', $1, true), set_config('app.actor_id', $2, true), set_config('statement_timeout', $3, true)`, [tenantId, actorId, this.statementTimeout]);
+      await client.query(`select set_config('app.tenant_id', $1, true), set_config('app.actor_id', $2, true), set_config('statement_timeout', $3, true), set_config('app.modules', $4, true)`, [
+        tenantId,
+        actorId,
+        modules ? this.tokenTimeout : this.statementTimeout,
+        modules ? modules.map(ident).join(',') : '*',
+      ]);
       const out = await fn(client);
       await client.query('commit');
       return out;

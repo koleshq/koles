@@ -11,6 +11,7 @@ import { normalizeName } from '../shared.ts';
 export const messengerQueries = {
   'messenger.channel.find': defineQuery({
     input: z.object({ name: z.string().min(1).max(100) }),
+    action: '*',
     description: 'A channel by its name (#general), if you see it: its id and its discussion',
     handler: async (ctx, i) => {
       const [c] = await ctx.db

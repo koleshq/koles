@@ -19,6 +19,7 @@ AGPL-3.0, self-hosted.
 - **Search** across chat and tasks, one inbox, **realtime** updates
 - **PWA**: an installable web app
 - **Sign-in**: codes by email through your own SMTP server, optional Google OAuth
+- **MCP server**: personal API tokens for your own agents, over every module, with your rights
 - **BYOK AI**: optional, with your own provider key; everything else works without it
 
 Support is community-driven and as is, without an SLA.

@@ -32,6 +32,7 @@ export const baselineCommands = {
     input: inputs.baselineTake,
     description: 'Keep the plan: the dates (When, Deadline) of the given tasks of a project or a saved view as they are now; replaces its earlier baseline',
     action: 'project.update',
+    effect: 'write',
     handler: async (ctx, i) => {
       const { kind, id: scopeId } = await checkScope(ctx, i.scope);
       const audience = await baselineAudience(ctx.db, i.scope, ctx.actorId);
@@ -60,6 +61,7 @@ export const baselineCommands = {
     input: inputs.byId,
     description: 'Forget a kept plan (baseline) of a project or a saved view',
     action: 'project.update',
+    effect: 'destructive',
     target: (i) => i.id,
     handler: async (ctx, i) => {
       const [b] = await ctx.db.select().from(baseline).where(eq(baseline.id, i.id));
@@ -74,6 +76,7 @@ export const baselineCommands = {
     input: inputs.byId,
     description: 'Bring a forgotten baseline back (it replaces a newer one of the same scope)',
     action: 'project.update',
+    effect: 'write',
     ai: false,
     handler: async (ctx, i) => {
       const [b] = await ctx.db.select().from(baseline).where(eq(baseline.id, i.id));

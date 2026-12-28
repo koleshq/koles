@@ -44,12 +44,13 @@ function fromHash() {
 }
 
 /** The code field: auto-submits on the 6th digit typed (a code from a link waits for the button), resend with a timer. Sends the first code itself when `autoSend`. */
-export function CodeStep({ email, initialCode = '', autoSend = false, onSignedIn, onBack, inviteOnly = false, title = 'Check your email', note }: {
+export function CodeStep({ email, initialCode = '', autoSend = false, onSignedIn, onBack, inviteOnly = false, title = 'Check your email', note, backLabel = '← Another email' }: {
   email: string;
   initialCode?: string;
   autoSend?: boolean;
   onSignedIn: (user: { id: string; email: string }) => Promise<void> | void;
   onBack?: () => void;
+  backLabel?: string;
   /** The server sends codes only to people with an account or an invite — and does not tell which it was. */
   inviteOnly?: boolean;
   title?: string;
@@ -154,7 +155,7 @@ export function CodeStep({ email, initialCode = '', autoSend = false, onSignedIn
       <div className="mt-4 flex items-center justify-between">
         {onBack ? (
           <button className={ghostCls} onClick={onBack} data-testid="login-other-email">
-            ← Another email
+            {backLabel}
           </button>
         ) : (
           <span />

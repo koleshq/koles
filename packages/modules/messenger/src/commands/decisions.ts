@@ -86,16 +86,13 @@ async function nextNumber(ctx: CommandContext): Promise<number> {
   return r!.n;
 }
 
-const undoOnly = (ctx: CommandContext, what: string) => {
-  if (ctx.source !== 'undo') throw new KolesError('forbidden', `only an undo ${what}`);
-};
-
 export const decisionCommands = {
   'messenger.decision.record': defineCommand({
     input: inputs.decisionRecord,
     description:
       'Record a decision (ADR 0010): what was decided, by whom, from which message or in which channel (it gets a key, D-N); `supersedes` — an active decision it replaces. It is seen by whoever sees the conversation it was made in',
     action: 'decision.record',
+    effect: 'write',
     handler: async (ctx, i) => {
       const old = i.supersedes ? await load(ctx, i.supersedes) : null;
       if (old && old.status !== 'active') throw new KolesError('conflict', `${decisionKey(old.number)} is superseded already`);
@@ -158,6 +155,7 @@ export const decisionCommands = {
     input: inputs.decisionUpdate,
     description: 'Change a decision’s wording, who decided it or its project',
     action: 'decision.update',
+    effect: 'write',
     target: (i) => i.id,
     handler: async (ctx, i) => {
       const cur = await load(ctx, i.id);
@@ -182,6 +180,7 @@ export const decisionCommands = {
     input: inputs.decisionSupersede,
     description: 'Mark a decision superseded by another, later one (it stays in the log, struck through, with a link to its replacement)',
     action: 'decision.update',
+    effect: 'write',
     target: (i) => i.id,
     handler: async (ctx, i) => {
       if (i.id === i.byId) throw new KolesError('bad_input', 'a decision cannot supersede itself');
@@ -200,9 +199,10 @@ export const decisionCommands = {
     input: inputs.decisionRevert,
     description: 'Undo: a decision back as it was',
     action: 'channel.revert',
+    effect: 'write',
+    sources: ['undo'],
     ai: false,
     handler: async (ctx, i) => {
-      undoOnly(ctx, 'reverts a decision');
       const [cur] = await ctx.db.select().from(decision).where(and(eq(decision.id, i.id), isNull(decision.discardedAt)));
       if (!cur) throw new KolesError('not_found', 'decision not found');
       const [r] = await ctx.db
@@ -219,9 +219,10 @@ export const decisionCommands = {
     input: inputs.channelId,
     description: 'Undo of a recorded decision: it is gone (its number stays taken)',
     action: 'channel.revert',
+    effect: 'destructive',
+    sources: ['undo'],
     ai: false,
     handler: async (ctx, i) => {
-      undoOnly(ctx, 'discards a decision');
       const [r] = await ctx.db.update(decision).set({ discardedAt: new Date().toISOString() }).where(and(eq(decision.id, i.id), isNull(decision.discardedAt))).returning();
       if (r) publish(ctx, r);
       return { id: i.id };

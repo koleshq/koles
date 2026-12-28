@@ -18,6 +18,7 @@ import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import { as, CORE_ROLE, type Tx } from './db.ts';
 import { inModules, KolesError, modulesSql, visibleSql, type Kernel, type KernelCommandContext } from './kernel.ts';
+import type { Grant } from './grant.ts';
 import { type EntityChange, type EntityTypeDef, type Role } from './manifest.ts';
 import type { CoreCommandContext, CoreCommandDef } from './spaces.ts';
 import { BlobError, type BlobBody } from './blob/index.ts';
@@ -242,8 +243,8 @@ export const storageKeyOf = (tenantId: string, fileId: string) => `t/${tenantId}
 const TEMP_KEY = /^tmp\/[0-9a-f-]{36}$/;
 const ALL: readonly Role[] = ['owner', 'admin', 'member', 'guest'];
 
-/** Commands only the upload endpoint may run (their input carries server-computed facts: temp key, size, hash). */
-export const ENDPOINT_ONLY = new Set(['core.file.create']);
+/** Commands only their endpoints may run: the input carries facts the server computed (temp key, size, hash; a token's hash). */
+export const ENDPOINT_ONLY = new Set(['core.file.create', 'core.token.create', 'core.token.revoke', 'core.apiPolicy.set']);
 
 const def = <I extends z.ZodType>(d: CoreCommandDef<I>) => d;
 
@@ -271,6 +272,7 @@ export const FILE_COMMANDS: Record<string, CoreCommandDef> = {
     description: 'Register an uploaded file on an entity (the upload endpoint runs it after streaming the bytes).',
     scope: 'space',
     roles: ALL,
+    effect: 'write',
     input: z.object({
       id: z.uuid(),
       parentId: z.uuid(),
@@ -318,6 +320,7 @@ export const FILE_COMMANDS: Record<string, CoreCommandDef> = {
     description: 'Delete an attached file (soft: restorable for 30 days with core.file.restore).',
     scope: 'space',
     roles: ALL,
+    effect: 'destructive',
     input: z.object({ id: z.uuid() }),
     handler: async (raw, i) => {
       const ctx = withEntity(raw);
@@ -335,6 +338,7 @@ export const FILE_COMMANDS: Record<string, CoreCommandDef> = {
     description: 'Restore a deleted file within 30 days of its deletion (the quota applies again).',
     scope: 'space',
     roles: ALL,
+    effect: 'write',
     input: z.object({ id: z.uuid() }),
     handler: async (raw, i) => {
       const ctx = withEntity(raw);
@@ -356,6 +360,7 @@ export const FILE_COMMANDS: Record<string, CoreCommandDef> = {
     description: 'Set or correct the transcript of an audio file — its author only; a person’s text is marked manual. Searchable; undoable. null clears it.',
     scope: 'space',
     roles: ALL,
+    effect: 'write',
     input: z.object({
       id: z.uuid(),
       transcript: z.string().max(TRANSCRIPT_MAX, `a transcript is at most ${TRANSCRIPT_MAX} characters`).nullable().default(null),
@@ -416,6 +421,9 @@ export interface UploadRequest {
   key?: string;
   /** A recording's length as its recorder measured it (M4, the upload's `?durationMs=`). */
   durationMs?: number;
+  /** An upload through a token's link (ADR 0023). */
+  grant?: Grant;
+  meta?: Record<string, unknown>;
 }
 
 /** The upload endpoint: pre-check (cheap refusals before streaming), stream to a temp key, then the command. */
@@ -436,7 +444,7 @@ export async function uploadFile(k: Kernel, tenantId: string, actorId: string, r
     const ctx: CoreCommandContext = { tx, kernel: k, tenantId, actorId, source: req.source, role, after: () => {} };
     await editableParent(ctx, parentId.data);
     if (req.length !== null) await checkSpace(tx, limits, req.length);
-  });
+  }, req.grant?.modules);
 
   const id = randomUUID();
   const tempKey = `tmp/${randomUUID()}`;
@@ -456,6 +464,8 @@ export async function uploadFile(k: Kernel, tenantId: string, actorId: string, r
       command: 'core.file.create',
       input: { id, parentId: parentId.data, name, mime, size: put.size, sha256: put.sha256, tempKey, ...(req.durationMs ? { durationMs: req.durationMs } : {}) },
       key: req.key,
+      grant: req.grant,
+      meta: req.meta,
     });
     // A retry with the same idempotency key replays the first upload's result; this copy of the bytes is not needed.
     if (r.replayed) await blobs.delete(tempKey);
@@ -524,7 +534,7 @@ export interface OpenFile {
  * A live file the actor may read: the file and its parent pass the graph's read rule (`visibleSql`, as bootstrap and
  * search), the parent is not deleted and its module is enabled. Anything else → `not_found`, never `forbidden`.
  */
-export async function readableFile(k: Kernel, tenantId: string, actorId: string, id: string): Promise<OpenFile> {
+export async function readableFile(k: Kernel, tenantId: string, actorId: string, id: string, modules?: readonly string[]): Promise<OpenFile> {
   return k.db.tx(tenantId, actorId, async (tx) => {
     if (!(await k.roleOf(tx, actorId))) throw new KolesError('not_found', 'file not found');
     const enabled = [...(await k.enabledModules(tx))];
@@ -541,7 +551,7 @@ export async function readableFile(k: Kernel, tenantId: string, actorId: string,
     ).rows[0] as Pick<FileRow, 'id' | 'name' | 'mime' | 'size' | 'sha256' | 'storage_key'> | undefined;
     if (!r) throw new KolesError('not_found', 'file not found');
     return { id: r.id, name: r.name, mime: r.mime, size: Number(r.size), sha256: r.sha256, storageKey: r.storage_key };
-  });
+  }, modules);
 }
 
 /** What the space has used and may use — the client checks a file against it before sending a byte. */

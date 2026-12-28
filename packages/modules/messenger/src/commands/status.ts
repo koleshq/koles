@@ -48,6 +48,7 @@ export const statusCommands = {
     input: inputs.statusSet,
     description: 'Set your status line (“In a workshop”, out of office until a date); an empty text that is not away clears it',
     action: 'status.set',
+    effect: 'write',
     handler: async (ctx, i) => {
       const text = i.text.trim();
       const away = !!i.away;
@@ -77,9 +78,10 @@ export const statusCommands = {
     input: inputs.statusRevert,
     description: 'Undo: a status line back as it was',
     action: 'channel.revert',
+    effect: 'write',
+    sources: ['undo'],
     ai: false,
     handler: async (ctx, i) => {
-      if (ctx.source !== 'undo') throw new KolesError('forbidden', 'only an undo reverts a status');
       const [s] = await ctx.db
         .update(memberStatus)
         .set({ emoji: i.emoji, text: i.text, until: i.until, away: i.away ?? false, updatedAt: i.updatedAt ?? new Date().toISOString() })
@@ -95,9 +97,10 @@ export const statusCommands = {
     input: inputs.channelId,
     description: 'Undo of a first status line: it is gone',
     action: 'channel.revert',
+    effect: 'destructive',
+    sources: ['undo'],
     ai: false,
     handler: async (ctx, i) => {
-      if (ctx.source !== 'undo') throw new KolesError('forbidden', 'only an undo discards a status');
       const [s] = await ctx.db.update(memberStatus).set({ discardedAt: new Date().toISOString() }).where(eq(memberStatus.id, i.id)).returning();
       if (s) publishStatus(ctx, s);
       return { id: i.id };

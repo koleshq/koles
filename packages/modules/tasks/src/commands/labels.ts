@@ -54,6 +54,7 @@ export const labelCommands = {
     input: inputs.labelCreate,
     description: 'Create a label of the space',
     action: 'label.manage',
+    effect: 'write',
     handler: async (ctx, i) => {
       if (await byName(ctx, i.name)) throw conflict('a label with this name exists');
       const id = i.id ?? randomUUID();
@@ -66,6 +67,7 @@ export const labelCommands = {
     input: inputs.labelUpdate,
     description: 'Rename or recolour a label',
     action: 'label.manage',
+    effect: 'write',
     target: (i) => i.id,
     handler: async (ctx, i) => {
       await labelRow(ctx, i.id);
@@ -79,6 +81,7 @@ export const labelCommands = {
     input: inputs.byId,
     description: 'Delete a label (tasks keep the link; restoring the label brings it back everywhere)',
     action: 'label.manage',
+    effect: 'destructive',
     target: (i) => i.id,
     handler: async (ctx, i) => {
       await labelRow(ctx, i.id);
@@ -91,6 +94,7 @@ export const labelCommands = {
     input: inputs.byId,
     description: 'Bring a deleted label back',
     action: 'label.manage',
+    effect: 'write',
     ai: false,
     handler: async (ctx, i) => {
       const l = await labelRow(ctx, i.id, true);

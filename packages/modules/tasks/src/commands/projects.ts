@@ -12,7 +12,7 @@ import { isProjectKey, suggestProjectKey } from '../domain/keys.ts';
 import { canSee, projectAudience } from '../domain/visibility.ts';
 import { completedAtFor, mapStatus, presetStatuses, workflowError, type StatusSpec } from '../domain/workflow.ts';
 import { ensureRhythm } from './cycles.ts';
-import { badInput, baselineIdsOf, cadenceFamily, conflict, forbidden, logActivity, membersOf, notFound, nowIso, projectRow, Publisher, treeOrder, undoOnly, workflowOf, type StatusRow } from '../repo.ts';
+import { badInput, baselineIdsOf, cadenceFamily, conflict, forbidden, logActivity, membersOf, notFound, nowIso, projectRow, Publisher, treeOrder, workflowOf, type StatusRow } from '../repo.ts';
 import { hueOf } from './labels.ts';
 import { copyChildren, copyTask, projectTaskIds } from './tasks.ts';
 import { noticeBlockers } from './inbox.ts';
@@ -115,6 +115,7 @@ export const projectCommands = {
     input: inputs.projectCreate,
     description: 'Create a project that groups tasks; public projects are visible to the whole space, private ones to their members',
     action: 'project.create',
+    effect: 'write',
     handler: async (ctx, i) => {
       await checkProjectLimit(ctx);
       const key = await newKey(ctx, i.name, i.key);
@@ -136,6 +137,7 @@ export const projectCommands = {
     input: inputs.projectUpdate,
     description: 'Rename, recolour, archive a project, make it private (with members) or public, switch development mode',
     action: 'project.update',
+    effect: 'write',
     target: (i) => i.id,
     handler: async (ctx, i) => {
       const p = await projectRow(ctx, i.id);
@@ -172,6 +174,7 @@ export const projectCommands = {
     input: inputs.projectSetWorkflow,
     description: 'Replace a project’s workflow of statuses; tasks of a removed status move to its replacement',
     action: 'project.update',
+    effect: 'write',
     target: (i) => i.id,
     handler: async (ctx, i) => {
       const p = await projectRow(ctx, i.id);
@@ -228,6 +231,7 @@ export const projectCommands = {
     input: inputs.projectDuplicate,
     description: 'Copy a project: its workflow, members and open tasks',
     action: 'project.create',
+    effect: 'write',
     target: (i) => i.id,
     handler: async (ctx, i) => {
       const src = await projectRow(ctx, i.id);
@@ -266,6 +270,7 @@ export const projectCommands = {
     input: inputs.byId,
     description: 'Move a project with all its tasks to Trash',
     action: 'project.update',
+    effect: 'destructive',
     target: (i) => i.id,
     handler: async (ctx, i) => {
       const p = await projectRow(ctx, i.id);
@@ -287,6 +292,7 @@ export const projectCommands = {
     input: inputs.byId,
     description: 'Bring a project back from Trash with the tasks that went there with it',
     action: 'project.update',
+    effect: 'write',
     ai: false,
     handler: async (ctx, i) => {
       const p = await projectRow(ctx, i.id, { deleted: true });
@@ -313,9 +319,10 @@ export const projectCommands = {
     input: inputs.projectRevert,
     description: 'Undo only: write a project back to an earlier snapshot (workflow and members included)',
     action: 'project.update',
+    effect: 'write',
+    sources: ['undo'],
     ai: false,
     handler: async (ctx, i) => {
-      undoOnly(ctx, 'tasks.project.revert');
       const p = await projectRow(ctx, i.id, { deleted: true });
       const now = nowIso();
       const set: Partial<typeof project.$inferInsert> = {};

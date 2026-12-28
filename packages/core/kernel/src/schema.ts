@@ -662,3 +662,66 @@ export const file = core.table(
     check('file_name_check', sql`length(${t.name}) between 1 and 255`),
   ],
 );
+
+// API tokens (ADR 0023): one token = one person in one space. Only the SHA-256 of the token is kept. A person who leaves the
+// space loses their tokens with the membership; coming back does not bring them back. RLS and the grants are in the
+// hand-written 0037_api_token_security.
+export const apiToken = core.table(
+  'api_token',
+  {
+    id: uuid().primaryKey(),
+    tenantId: uuid('tenant_id').notNull(),
+    accountId: uuid('account_id').notNull(),
+    name: text().notNull(),
+    tokenHash: text('token_hash').notNull().unique('api_token_hash_key'),
+    /** The last characters of the token, for telling one from another. */
+    hint: text().notNull(),
+    scopes: text().array().notNull(),
+    /** Null: every module its person reaches. */
+    modules: text().array(),
+    createdAt: at('created_at').notNull().defaultNow(),
+    expiresAt: at('expires_at').notNull(),
+    lastUsedAt: at('last_used_at'),
+    revokedAt: at('revoked_at'),
+    revokedBy: uuid('revoked_by'),
+  },
+  (t) => [
+    foreignKey({ name: 'api_token_membership_fkey', columns: [t.tenantId, t.accountId], foreignColumns: [membership.tenantId, membership.accountId] }).onDelete('cascade'),
+    index('api_token_account').on(t.tenantId, t.accountId),
+    check('api_token_scopes_check', sql`${t.scopes} <@ array['read', 'write', 'delete', 'admin'] and 'read' = any(${t.scopes})`),
+    check('api_token_expiry_check', sql`${t.expiresAt} <= ${t.createdAt} + interval '366 days'`),
+  ],
+);
+
+/** What a space allows its tokens; no row — the defaults. */
+export const apiPolicy = core.table('api_policy', {
+  tenantId: uuid('tenant_id').primaryKey().references(() => tenant.id, { name: 'api_policy_tenant_id_fkey' }),
+  enabled: boolean().notNull().default(true),
+  maxDays: integer('max_days').notNull().default(90),
+  maxScopes: text('max_scopes').array().notNull().default(sql`array['read', 'write', 'delete', 'admin']`),
+  changedBy: uuid('changed_by'),
+  changedAt: at('changed_at').notNull().defaultNow(),
+});
+
+/** Every call made with a token, reads and refusals included: what was called and how it ended — never the input or the result. */
+export const apiCall = core.table(
+  'api_call',
+  {
+    id: bigserial({ mode: 'number' }).primaryKey(),
+    tenantId: uuid('tenant_id').notNull(),
+    tokenId: uuid('token_id').notNull(),
+    accountId: uuid('account_id').notNull(),
+    tool: text().notNull(),
+    /** Commands and queries. */
+    names: text().array().notNull(),
+    /** `ok` or the real reason of a refusal, which the caller is not told. */
+    outcome: text().notNull(),
+    ms: integer().notNull(),
+    chars: integer().notNull(),
+    txId: uuid('tx_id'),
+    /** What the client calls itself. */
+    client: text(),
+    at: at('at').notNull().defaultNow(),
+  },
+  (t) => [index('api_call_tenant').on(t.tenantId, t.id), index('api_call_at').on(t.at)],
+);

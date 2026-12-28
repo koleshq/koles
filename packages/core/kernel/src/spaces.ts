@@ -16,7 +16,7 @@ import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import { as, CORE_ROLE, SYSTEM_ROLE, type Tx } from './db.ts';
 import { KolesError, type Kernel, type KernelCommandContext } from './kernel.ts';
-import type { EntityChange, NotifyInput, Role, Source } from './manifest.ts';
+import type { Effect, EntityChange, NotifyInput, Role, Source } from './manifest.ts';
 import { journalMember, type GraphWriter } from './graph.ts';
 import { notify } from './inbox.ts';
 import { isSystemEmail, SYSTEM_ACTOR_ID } from './system.ts';
@@ -46,7 +46,7 @@ export const NAME_MAX = 80;
 export const plainName = (s: string | null | undefined) => (s ?? '').split(CONTROLS).join(' ').trim().slice(0, NAME_MAX);
 const SPACE_NAME = z.string().trim().min(1).max(80).refine((s) => !hasControls(s), 'a name is one line of plain text');
 /** First path segments the web app owns; a team slug never takes them. `p` is the personal prefix (`/p/alex`). */
-const RESERVED = new Set(['p', 'api', 'v1', 'login', 'invite', 'new', 'spaces', 'dev', 'assets', 'settings', 'auth', 'internal', 'www', 'app', 'admin']);
+const RESERVED = new Set(['p', 'api', 'v1', 'mcp', 'login', 'invite', 'new', 'spaces', 'dev', 'assets', 'settings', 'auth', 'internal', 'www', 'app', 'admin']);
 
 const TRANSLIT: Record<string, string> = Object.fromEntries(
   'а:a б:b в:v г:g д:d е:e ё:e ж:zh з:z и:i й:y к:k л:l м:m н:n о:o п:p р:r с:s т:t у:u ф:f х:h ц:ts ч:ch ш:sh щ:sch ъ: ы:y ь: э:e ю:yu я:ya'
@@ -127,6 +127,11 @@ export interface CoreCommandDef<I extends z.ZodType = z.ZodType> {
   scope: 'space' | 'account';
   /** Roles allowed to run it; `any` = no membership required (the handler checks what it needs). */
   roles: readonly Role[] | 'any';
+  /** As `CommandDef.effect` (ADR 0023): absent — `destructive`. */
+  effect?: Effect;
+  examples?: readonly unknown[];
+  /** `false` — never through an API token, whatever its scopes. */
+  token?: false;
   /** What the audit log keeps of the input (secrets never reach it). */
   audit?: (input: z.infer<I>) => unknown;
   handler: (ctx: CoreCommandContext, input: z.infer<I>) => Promise<unknown>;
@@ -317,6 +322,7 @@ export const CORE_COMMANDS: Record<string, CoreCommandDef> = {
     description: 'Set your time zone (IANA name, e.g. Europe/Moscow); jobs use it for your "today".',
     scope: 'account',
     roles: 'any',
+    effect: 'write',
     input: z.object({ timeZone: z.string().max(64) }),
     handler: async (ctx, input) => {
       const timeZone = canonicalTimeZone(input.timeZone);
@@ -331,6 +337,7 @@ export const CORE_COMMANDS: Record<string, CoreCommandDef> = {
     description: 'Create a space; the caller becomes its owner and every installed module is enabled.',
     scope: 'account',
     roles: 'any',
+    effect: 'admin',
     input: z.object({ name: SPACE_NAME, kind: z.enum(['team', 'personal']).default('team') }),
     handler: async (ctx, input) => {
       const { tx } = ctx;
@@ -362,6 +369,7 @@ export const CORE_COMMANDS: Record<string, CoreCommandDef> = {
     description: 'Invite an email address to this team space; the letter carries a one-time link valid for 7 days.',
     scope: 'space',
     roles: MANAGERS,
+    effect: 'admin',
     input: z.object({ email: z.email().transform((e) => e.trim().toLowerCase()), role: z.enum(['admin', 'member', 'guest']).default('member') }),
     handler: async (ctx, input) => {
       const { tx } = ctx;
@@ -407,6 +415,7 @@ export const CORE_COMMANDS: Record<string, CoreCommandDef> = {
     description: 'Revoke a pending invite of this space.',
     scope: 'space',
     roles: MANAGERS,
+    effect: 'admin',
     input: z.object({ id: z.uuid() }),
     handler: async (ctx, input) => {
       const r = await ctx.tx.query(`update core.invite set revoked_at = now() where id = $1 and accepted_at is null and revoked_at is null`, [input.id]);
@@ -419,6 +428,7 @@ export const CORE_COMMANDS: Record<string, CoreCommandDef> = {
     description: 'Accept an invite (by link token or, for invites to your own address, by id). Only the account whose verified email is the invited one may accept.',
     scope: 'account',
     roles: 'any',
+    effect: 'admin',
     input: z.union([z.object({ token: z.string().min(10) }), z.object({ id: z.uuid() })]),
     audit: (input) => ('id' in input ? { id: input.id } : { token: '[redacted]' }),
     handler: async (ctx, input) => {
@@ -453,6 +463,7 @@ export const CORE_COMMANDS: Record<string, CoreCommandDef> = {
     description: 'Remove a member from this space (owner/admin; only an owner removes an owner; the last owner stays).',
     scope: 'space',
     roles: MANAGERS,
+    effect: 'admin',
     input: z.object({ accountId: z.uuid() }),
     handler: (ctx, input) => removeMember(ctx, input.accountId),
   }),
@@ -461,6 +472,7 @@ export const CORE_COMMANDS: Record<string, CoreCommandDef> = {
     description: 'Change a member’s role: owner, admin, member or guest (owners and admins; an owner only makes or unmakes an owner; the last owner stays). A guest made a member sees what every member sees at once; a member made a guest keeps only what they are added to.',
     scope: 'space',
     roles: MANAGERS,
+    effect: 'admin',
     input: z.object({ accountId: z.uuid(), role: z.enum(['owner', 'admin', 'member', 'guest']) }),
     handler: (ctx, input) => setRole(ctx, input.accountId, input.role),
   }),
@@ -469,6 +481,7 @@ export const CORE_COMMANDS: Record<string, CoreCommandDef> = {
     description: 'Leave this space (the last owner cannot).',
     scope: 'space',
     roles: ALL,
+    effect: 'admin',
     input: z.object({}),
     handler: (ctx) => removeMember(ctx, ctx.actorId),
   }),
@@ -478,6 +491,7 @@ export const CORE_COMMANDS: Record<string, CoreCommandDef> = {
     description: 'Make this personal space a team space (one way): everything in it stays, then invite people.',
     scope: 'space',
     roles: ['owner'],
+    effect: 'admin',
     input: z.object({ name: SPACE_NAME }),
     handler: async (ctx, input) => {
       const { tx } = ctx;
@@ -499,6 +513,7 @@ export const CORE_COMMANDS: Record<string, CoreCommandDef> = {
     description: 'Bind a mail domain to this team space: people with a verified address on it find the space when they sign in. Only a domain you have a verified address on, never a public one (gmail.com…). Policy: off | request (ask to join, default) | auto (join instantly).',
     scope: 'space',
     roles: MANAGERS,
+    effect: 'admin',
     input: z.object({ domain: z.string().max(260), policy: z.enum(DOMAIN_POLICIES).default('request') }),
     handler: async (ctx, input) => {
       const { tx } = ctx;
@@ -518,6 +533,7 @@ export const CORE_COMMANDS: Record<string, CoreCommandDef> = {
     description: 'Change how people with an address on a bound domain get in: off (invite only) | request (ask to join, an admin approves) | auto (join instantly).',
     scope: 'space',
     roles: MANAGERS,
+    effect: 'admin',
     input: z.object({ domain: z.string().max(260), policy: z.enum(DOMAIN_POLICIES) }),
     handler: async (ctx, input) => {
       const domain = normalizeDomain(input.domain);
@@ -533,6 +549,7 @@ export const CORE_COMMANDS: Record<string, CoreCommandDef> = {
     description: 'Unbind a mail domain from this team space (requests already made stay for an admin to decide).',
     scope: 'space',
     roles: MANAGERS,
+    effect: 'admin',
     input: z.object({ domain: z.string().max(260) }),
     handler: async (ctx, input) => {
       const domain = normalizeDomain(input.domain);
@@ -549,6 +566,7 @@ export const CORE_COMMANDS: Record<string, CoreCommandDef> = {
     description: 'Join a team space through your mail domain: at once when its policy is auto, otherwise a request its admins approve. Asking again adds nothing.',
     scope: 'account',
     roles: 'any',
+    effect: 'admin',
     input: z.object({}),
     handler: async (ctx) => {
       const { tx } = ctx;
@@ -603,6 +621,7 @@ export const CORE_COMMANDS: Record<string, CoreCommandDef> = {
     description: 'Approve a request to join this space: the person becomes a member (and hears about it).',
     scope: 'space',
     roles: MANAGERS,
+    effect: 'admin',
     input: z.object({ id: z.uuid() }),
     handler: async (ctx, input) => {
       const { tx } = ctx;
@@ -645,6 +664,7 @@ export const CORE_COMMANDS: Record<string, CoreCommandDef> = {
     description: 'Decline a request to join this space (the person is not told; undo brings the request back).',
     scope: 'space',
     roles: MANAGERS,
+    effect: 'admin',
     input: z.object({ id: z.uuid() }),
     handler: async (ctx, input) => {
       const { tx } = ctx;
@@ -664,6 +684,7 @@ export const CORE_COMMANDS: Record<string, CoreCommandDef> = {
     description: 'Bring a decided join request back to waiting (the undo of approve / decline); an approved person is taken back out of the space.',
     scope: 'space',
     roles: MANAGERS,
+    effect: 'admin',
     input: z.object({ id: z.uuid() }),
     handler: async (ctx, input) => {
       const { tx } = ctx;

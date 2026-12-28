@@ -11,6 +11,8 @@ export type Role = 'owner' | 'admin' | 'member' | 'guest';
 export const ROLES: readonly Role[] = ['owner', 'admin', 'member', 'guest'];
 /** Who caused a command: a person in the UI or API, the AI (an applied plan), a domain event, the system, or an undo. */
 export type Source = 'ui' | 'api' | 'ai' | 'event' | 'system' | 'undo';
+/** What a command does to the space (ADR 0023): decides which scope a token needs for it. */
+export type Effect = 'write' | 'destructive' | 'admin';
 
 /** What a client needs to render an entity; stored as the entity snapshot and streamed by the sync layer. */
 export interface EntityChange {
@@ -94,6 +96,8 @@ export interface EntityTypeDef {
    * being its subject. None — owners and admins only.
    */
   readAudit?: string;
+  /** The action a person needs to learn that this type exists through MCP (ADR 0023); absent — everyone who sees the module. */
+  action?: string;
 }
 
 /** The text search indexes besides the title: the declared snapshot fields, in order, capped. */
@@ -344,6 +348,15 @@ export interface CommandDef<I extends z.ZodType = z.ZodType, O = unknown> {
   description: string;
   /** Permission action declared in `permissions`; checked by the bus, never by the handler. Required unless `system`. */
   action?: string;
+  /** What it does (ADR 0023). Absent — `destructive`: a token needs the scope `delete` for it. */
+  effect?: Effect;
+  /**
+   * Who may cause it, checked by the bus: `['undo']` — only an undo, `['event']` — only a subscriber of this module. Absent —
+   * any source. A command closed to `api` is in no catalogue.
+   */
+  sources?: readonly Source[];
+  /** Inputs that work, for whoever learns the command from its description (MCP, ADR 0023). */
+  examples?: readonly unknown[];
   /**
    * A system command (ADR 0017 §1): run only by the system actor — from a job of this module or a subscriber of an event
    * the system actor caused. Any other caller (HTTP, batch, AI, a person's subscriber) gets 403; it is not an AI tool,
@@ -391,6 +404,12 @@ export interface JobDef {
 export interface QueryDef<I extends z.ZodType = z.ZodType, O = unknown> {
   input: I;
   description: string;
+  /**
+   * The permission action the caller needs, checked by the core before the input is read; `'*'` — any member of the space.
+   * Absent — any member through `/v1`, nobody through MCP (ADR 0023).
+   */
+  action?: string;
+  examples?: readonly unknown[];
   handler: (ctx: QueryContext, input: z.infer<I>) => Promise<O>;
 }
 

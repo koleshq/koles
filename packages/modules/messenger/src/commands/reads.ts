@@ -25,6 +25,7 @@ export const readCommands = {
     input: inputs.readMark,
     description: 'Mark a channel read (up to now): its unread count goes to zero and “New” moves',
     action: 'read.mark',
+    effect: 'write',
     ai: false,
     target: (i) => i.channelId,
     handler: async (ctx, i) => {
@@ -50,6 +51,7 @@ export const readCommands = {
     input: inputs.readTopic,
     description: 'Mark one topic (or thread) of a channel read',
     action: 'read.mark',
+    effect: 'write',
     ai: false,
     target: (i) => i.channelId,
     handler: async (ctx, i) => {
@@ -70,9 +72,10 @@ export const readCommands = {
     input: inputs.readTrack,
     description: 'A message of a channel arrived, went or came back: the unread counters of its other members move',
     action: 'read.mark',
+    effect: 'write',
+    sources: ['event'],
     ai: false,
     handler: async (ctx, i) => {
-      if (ctx.source !== 'event') throw new KolesError('forbidden', 'unread counters move only with the messages themselves');
       const [c] = await ctx.db.select({ id: channel.id }).from(channel).where(eq(channel.discussionId, i.discussionId));
       if (!c) return { counted: 0 }; // not a channel's discussion
       const members = await ctx.db.select({ id: channelMember.accountId }).from(channelMember).where(eq(channelMember.channelId, c.id));
@@ -98,9 +101,10 @@ export const readCommands = {
     input: inputs.readRevert,
     description: 'Undo: a read state back as it was',
     action: 'channel.revert',
+    effect: 'write',
+    sources: ['undo'],
     ai: false,
     handler: async (ctx, i) => {
-      if (ctx.source !== 'undo') throw new KolesError('forbidden', 'only an undo reverts a read state');
       const [next] = await ctx.db.update(readState).set({ lastReadAt: i.lastReadAt, unreadTop: i.unreadTop, unreadAll: i.unreadAll, topics: i.topics }).where(eq(readState.id, i.id)).returning();
       if (!next) throw new KolesError('not_found', 'read state not found');
       publishRead(ctx, next);
@@ -112,9 +116,10 @@ export const readCommands = {
     input: inputs.channelId,
     description: 'Undo of a first read state: it is gone',
     action: 'channel.revert',
+    effect: 'destructive',
+    sources: ['undo'],
     ai: false,
     handler: async (ctx, i) => {
-      if (ctx.source !== 'undo') throw new KolesError('forbidden', 'only an undo discards a read state');
       const [gone] = await ctx.db.delete(readState).where(eq(readState.id, i.id)).returning();
       if (gone) publishRead(ctx, gone, true);
       return { id: i.id };
