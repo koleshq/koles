@@ -22,7 +22,7 @@
         { "name": "KOLES_ADMIN_EMAIL", "label": "Administrator email" },
         { "name": "KOLES_BIND", "label": "Listen on", "description": "127.0.0.1 for a reverse proxy on this machine; 0.0.0.0 for every network", "default": "127.0.0.1" },
         { "name": "KOLES_PORT", "label": "Port", "default": "8080" },
-        { "name": "KOLES_TRUST_PROXY", "label": "Behind one reverse proxy: 1", "default": "1" },
+        { "name": "KOLES_TRUST_PROXY", "label": "Behind one reverse proxy: 1", "description": "1 only when people reach Koles through exactly one proxy that sets X-Forwarded-For; empty when they reach the port directly" },
         { "name": "KOLES_SMTP_HOST", "label": "SMTP host (optional)" },
         { "name": "KOLES_SMTP_FROM", "label": "SMTP sender (optional)", "description": "Example: Koles <koles@example.com>" },
         { "name": "KOLES_SMTP_PORT", "label": "SMTP port", "default": "587" },

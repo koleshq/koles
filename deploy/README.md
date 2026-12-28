@@ -4,7 +4,8 @@ Templates for eight platforms. Each starts the same two containers — Koles and
 same settings, and none of them touches the Docker socket.
 
 > **State.** The files follow each platform's format, and CI checks what it can (below). None has been deployed on its platform yet, and
-> none is in a marketplace. They name `v0.4.0`: until that release is out, the image does not exist.
+> none is in a marketplace. They name `v0.4.0`: until that release is out, the image does not exist. It is also the
+> oldest one they work with: earlier releases need SMTP and a password inside `DATABASE_URL`.
 
 | Platform | Files | Secrets | What to know first |
 |---|---|---|---|
@@ -28,7 +29,7 @@ On a server of your own the shortest way is [`kolesctl install`](../README.md#ko
 | `KOLES_AUTH_SECRET` | Signs sessions, at least 32 characters. Changing it signs everybody out |
 | `KOLES_PUBLIC_URL` | The one address people open, with the scheme and without a path. Sign-in does not work at another |
 | `KOLES_ADMIN_EMAIL` | The first administrator. With a mail server, never leave it empty: the first person to sign in would get the first account |
-| `KOLES_SMTP_HOST`, `_FROM`, `_PORT`, `_USER`, `_PASS` | Optional at first, see below |
+| `KOLES_SMTP_HOST`, `_FROM`, `_PORT`, `_USER`, `_PASS` | Optional at first, see below. Port 465 means TLS from the first byte, any other port STARTTLS |
 | `KOLES_TRUST_PROXY` | `1` behind exactly one proxy that sets `X-Forwarded-For` |
 | `KOLES_CLIENT_IP_HEADER` | Instead of it, where the platform names the client in a header of its own (Fly.io: `fly-client-ip`) |
 

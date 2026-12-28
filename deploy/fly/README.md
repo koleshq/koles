@@ -24,5 +24,6 @@ fly logs --app "$APP"                     # the setup link
 
 - One machine each (`--ha=false`): a volume belongs to one machine.
 - Mail later: `fly secrets set KOLES_SMTP_HOST=… KOLES_SMTP_FROM=… KOLES_SMTP_USER=… KOLES_SMTP_PASS=…`.
-- The volumes are yours to back up. Fly.io's snapshots help, a dump is safer: `fly ssh console --app "$DB" -C "pg_dump -U koles -Fc koles" > koles.dump`.
+- The volumes are yours to back up. Fly.io's snapshots help, a dump is safer. `pg_dumpall` also saves the roles
+  Koles made: `fly ssh console --app "$DB" -C "pg_dumpall -U koles" > koles.sql`. The uploads are on the other volume.
 - Not verified on Fly.io: this guide was written from its documentation.
