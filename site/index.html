@@ -186,13 +186,13 @@ claude mcp add --transport http koles \
 <section class="sec" id="mcp" aria-labelledby="h-mcp">
   <div class="wrap rv">
     <div class="split-h">
-      <h2 id="h-mcp">Give your agent the whole workspace for about 990 tokens</h2>
-      <p>Koles has a free built-in MCP server. An API exposed one tool per endpoint fills the context window before your first question. Koles exposes five meta-tools. The agent looks up a command when it needs one, and all 109 operations stay reachable.</p>
+      <h2 id="h-mcp">Give your agent the whole workspace for about 1,500 tokens</h2>
+      <p>Koles has a free built-in MCP server. An API exposed one tool per endpoint fills the context window before your first question. Koles exposes 11 tools at most. The agent looks up a command when it needs one, and all 109 operations stay reachable.</p>
     </div>
     <div class="cost">
       <div class="cost-r us">
-        <p><b>Koles</b><span>5 meta-tools</span></p>
-        <p class="cost-n">~<span data-count="990">990</span> tokens</p>
+        <p><b>Koles</b><span>Up to 11 tools</span></p>
+        <p class="cost-n">~<span data-count="1500">1,500</span> tokens</p>
         <div class="bar"><i></i></div>
       </div>
       <div class="cost-r them">
@@ -200,7 +200,7 @@ claude mcp add --transport http koles \
         <p class="cost-n">~<span data-count="30000">30,000</span> tokens (est.)</p>
         <div class="bar"><i></i></div>
       </div>
-      <p class="cost-f">Context used by tool definitions, drawn to scale. The second figure is our estimate for the same 109 operations, at 4 characters per token.</p>
+      <p class="cost-f">Context used by tool definitions, with every permission on. The second figure is our estimate for the same 109 operations, at 4 characters per token.</p>
     </div>
     <ul class="facts">
       <li><b>Your rights, at most</b><span>An agent acts as you, in one workspace. Narrow its token further when you create it.</span></li>
@@ -214,7 +214,7 @@ claude mcp add --transport http koles \
   <div class="wrap spec rv">
     <div class="spec-l">
       <h2 id="h-spec">What runs on your server</h2>
-      <p>Chat, tasks, search and permissions share one Postgres, so there is no sync job to break. Figures are for v0.2.0, and you can check them in the source.</p>
+      <p>Chat, tasks, search and permissions share one Postgres, so there is no sync job to break. Figures are for v0.3.0, and you can check them in the source.</p>
       <svg class="plan" viewBox="0 0 360 264" role="img" aria-label="Browsers and MCP clients connect to the app container. The app talks to Postgres on the same server and to your SMTP server.">
         <rect class="zone" x="120.5" y="24.5" width="239" height="160" rx="12"/>
         <text class="lbl" x="136" y="48">your server</text>
@@ -226,7 +226,7 @@ claude mcp add --transport http koles \
     <dl class="rows">
       <div><dt><span class="v">2</span></dt><dd><b>Docker containers</b><span>The app on Node 24 and Postgres 17. No Redis, no Elasticsearch.</span></dd></div>
       <div><dt><span class="v">~142 MB</span></dt><dd><b>App memory at idle (RSS)</b><span>Postgres runs next to it and grows with your data.</span></dd></div>
-      <div><dt><span class="v">0</span></dt><dd><b>Telemetry</b><span>By default the server talks only to its own Postgres and your SMTP server. AI, S3 and Google sign-in stay off until you add keys.</span></dd></div>
+      <div><dt><span class="v">0</span></dt><dd><b>Telemetry</b><span>By default the server talks only to its own Postgres and your SMTP server. When you connect an app by OAuth, it may read that app’s public description. AI, S3 and Google sign-in stay off until you add keys.</span></dd></div>
       <div><dt><span class="v">AGPL-3.0</span></dt><dd><b>License</b><span>The code that runs on your server is the code on GitHub. Read it, change it, keep it.</span></dd></div>
       <div><dt><span class="v">koles_pat_</span></dt><dd><b>One user, one workspace</b><span>A personal token lasts 30 days by default, 90 at most. Revoking it works at once.</span></dd></div>
       <div><dt><span class="v">KOLES_MCP=0</span></dt><dd><b>MCP off switch</b><span>One environment variable, and <code>/mcp</code> answers 404.</span></dd></div>
@@ -263,11 +263,11 @@ claude mcp add --transport http koles \
 <section class="sec" aria-labelledby="h-status">
   <div class="wrap rv">
     <div class="split-h">
-      <h2 id="h-status">What’s in 0.2, and what’s next</h2>
+      <h2 id="h-status">What’s in 0.3, and what’s next</h2>
       <p>Koles is early software, so read this before you move a team. We give no dates because they would be guesses.</p>
     </div>
-    <div class="led"><h3>In 0.2</h3><dl><div><dt>Chat</dt><dd>Channels, direct messages, threads, mentions, reactions, files</dd></div><div><dt>Tasks</dt><dd>List, board, calendar, timeline, cycles, recurring tasks</dd></div><div><dt>AI agents</dt><dd>Built-in MCP server with preview, undo and batches of up to 25 commands</dd></div><div><dt>Search and inbox</dt><dd>One of each across chat and tasks, in an installable web app</dd></div></dl></div>
-    <div class="led"><h3>Next</h3><dl><div><dt>OAuth for MCP clients</dt><dd>Today you connect with a personal token</dd></div><div><dt>Self-Hosted Pro</dt><dd>SSO, audit export and retention, commercial license</dd></div></dl></div>
+    <div class="led"><h3>In 0.3</h3><dl><div><dt>Chat</dt><dd>Channels, direct messages, threads, mentions, reactions, files</dd></div><div><dt>Tasks</dt><dd>List, board, calendar, timeline, cycles, recurring tasks</dd></div><div><dt>AI agents</dt><dd>Built-in MCP server with preview, undo and batches of up to 25 commands</dd></div><div><dt>OAuth 2.1 for MCP</dt><dd>Connect a client by address and sign in, or use a personal token</dd></div><div><dt>Interactive widgets</dt><dd>Board, task, thread and digest cards in clients that support MCP Apps</dd></div><div><dt>Search and inbox</dt><dd>One of each across chat and tasks, in an installable web app</dd></div></dl></div>
+    <div class="led"><h3>Next</h3><dl><div><dt>Self-Hosted Pro</dt><dd>SSO, audit export and retention, commercial license</dd></div></dl></div>
     <div class="led"><h3>Not there yet</h3><dl><div><dt>Push notifications</dt><dd>The inbox works while the app is open</dd></div><div><dt>Voice and video calls</dt><dd>Keep the tool you use now</dd></div><div><dt>Native mobile apps</dt><dd>The web app installs on a phone</dd></div><div><dt>Ready ARM image</dt><dd>Compose builds it on your machine</dd></div></dl></div>
     <p class="cap"><span>Follow the <a href="https://github.com/koleshq/koles/releases">releases</a>, or tell us what is missing in <a href="https://github.com/koleshq/koles/discussions">Discussions</a>.</span></p>
   </div>
