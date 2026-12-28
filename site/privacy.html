@@ -3,16 +3,16 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://static.cloudflareinsights.com; connect-src 'self' https://cloudflareinsights.com; style-src 'self'; img-src 'self'; font-src 'self'; base-uri 'none'; form-action 'none'">
 <title>Privacy Policy | Koles</title>
-<meta name="description" content="What koles.app and self-hosted Koles do with your data: no ads, no analytics, no telemetry.">
+<meta name="description" content="What koles.app and self-hosted Koles do with your data: no ads, no cookies on the site, no telemetry from your server.">
 <meta name="color-scheme" content="light">
 <meta name="theme-color" content="#FFFFFF">
 <link rel="canonical" href="https://koles.app/privacy">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://koles.app/privacy">
 <meta property="og:title" content="Privacy Policy | Koles">
-<meta property="og:description" content="What koles.app and self-hosted Koles do with your data: no ads, no analytics, no telemetry.">
+<meta property="og:description" content="What koles.app and self-hosted Koles do with your data: no ads, no cookies on the site, no telemetry from your server.">
 <meta property="og:image" content="https://koles.app/assets/messenger.png">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="./assets/icon.svg" type="image/svg+xml">
@@ -62,7 +62,8 @@
 <p>Koles runs on your server, so your team’s data stays with you. This page covers that software and the website koles.app.</p>
 
   <h2>The website</h2>
-  <p>koles.app is a set of static pages. It has no accounts, no advertising, no analytics and no tracking scripts, and we set no cookies.</p>
+  <p>koles.app is a set of static pages. It has no accounts and no advertising, and we set no cookies.</p>
+  <p>To see how many people visit, koles.app uses Cloudflare Web Analytics, which works without cookies and gives us only aggregated visit statistics, with no personal data. This applies to this website only: the Koles application you host yourself contains no analytics and sends no telemetry.</p>
   <p>The site is hosted on Cloudflare Pages. To deliver the pages and protect them from abuse, Cloudflare processes technical data of each request, such as your IP address, browser type and the page you asked for. Cloudflare handles it under its own <a href="https://www.cloudflare.com/privacypolicy/">privacy policy</a>.</p>
   <p>Links to GitHub and other sites lead to services with their own policies.</p>
 
@@ -81,13 +82,13 @@
   </ul>
   <p>If you use a Koles server run by your company or someone else, they are responsible for your data on it. Please send questions and requests about it to them.</p>
 
-  <h2>AI clients and MCP tokens</h2>
-  <p>You can connect an AI client, such as Claude Code or Cursor, to a Koles server through its built-in MCP server. This is optional. It starts only when you create a personal access token (<code>koles_pat_…</code>) and give it to the client.</p>
+  <h2>AI clients and MCP access</h2>
+  <p>You can connect an AI client, such as Claude Code or Cursor, to a Koles server through its built-in MCP server. This is optional. It starts only when you allow it, in one of two ways: you sign in to Koles from the client and approve the connection (OAuth 2.1), or you create a personal access token (<code>koles_pat_…</code>) and give it to the client.</p>
   <ul>
-    <li><strong>What the client can access.</strong> It acts as you, in one Koles workspace, with the permissions of the token. It can read what you can already see and, with write permission, create and change content. Deleting requires a separate permission. Fields marked as restricted in Koles are not available to AI clients.</li>
+    <li><strong>What the client can access.</strong> It acts as you, in one Koles workspace, with the permissions you gave the connection or token. It can read what you can already see and, with write permission, create and change content. Deleting requires a separate permission. Fields marked as restricted in Koles are not available to AI clients.</li>
     <li><strong>Where the data goes.</strong> Requests go between the AI client and the Koles server you connect it to. They do not pass through us. The results are sent to the client, and its provider processes them under its own terms and privacy policy, which we do not control.</li>
-    <li><strong>What the server stores.</strong> Token records, with the token itself kept only as a hash. Tokens last 30 days by default and 90 days at most.</li>
-    <li><strong>How to stop it.</strong> Revoke the token in Koles at any time. This stops new requests, but does not remove what the AI provider has already received. Contact the provider about that data.</li>
+    <li><strong>What the server stores.</strong> Records of connected applications and tokens, with the tokens themselves kept only as hashes. Personal access tokens last 30 days by default. OAuth access tokens last up to 30 minutes and are renewed by the client while the connection is active. By default, neither a personal token nor an OAuth connection can last longer than 90 days.</li>
+    <li><strong>How to stop it.</strong> Disconnect the application or revoke the token in Koles at any time. This stops new requests, but does not remove what the AI provider has already received. Contact the provider about that data.</li>
   </ul>
 
   <h2>Your choices</h2>
