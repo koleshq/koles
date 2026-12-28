@@ -19,6 +19,8 @@ import { DevMailer, type Mailer } from './mailer.ts';
 import { CORE_COMMANDS, type CoreCommandContext, type CoreCommandDef } from './spaces.ts';
 import { CORE_ENTITIES, FILE_COMMANDS, FILE_TYPE, fileLimits, purgeFiles, refreshAttachments, spacesWithExpiredFiles, sweepUploads, type FileLimits } from './files.ts';
 import { TOKEN_COMMANDS } from './tokens.ts';
+import { UNUSED_DAYS } from './oauth/clients.ts';
+import { OAUTH_COMMANDS, purgeOAuth } from './oauth/grants.ts';
 import { purgeCalls } from './mcp/audit.ts';
 import { checkJobs } from './jobs.ts';
 import { CORE_RELATIONS, GRAPH_COMMANDS, link, unlink, type GraphWriter } from './graph.ts';
@@ -296,7 +298,7 @@ export interface KernelCommandContext extends CoreCommandContext {
 
 // Built on first use: spaces.ts and files.ts import this module, so their tables may not exist yet while it evaluates.
 let coreCommands: Record<string, CoreCommandDef> | undefined;
-const allCoreCommands = () => (coreCommands ??= { ...CORE_COMMANDS, ...FILE_COMMANDS, ...GRAPH_COMMANDS, ...DISCUSSION_COMMANDS, ...INBOX_COMMANDS, ...FIELD_COMMANDS, ...TOKEN_COMMANDS });
+const allCoreCommands = () => (coreCommands ??= { ...CORE_COMMANDS, ...FILE_COMMANDS, ...GRAPH_COMMANDS, ...DISCUSSION_COMMANDS, ...INBOX_COMMANDS, ...FIELD_COMMANDS, ...TOKEN_COMMANDS, ...OAUTH_COMMANDS });
 
 /**
  * Internal jobs of the core (ADR 0017 §1 mechanism, ADR 0018 §2–3): run in every space that needs them as the system actor,
@@ -313,7 +315,7 @@ export const CORE_JOBS: Record<string, { schedule: string }> = {
   'field.reclass': { schedule: '* * * * *' },
   // files past their restore window: the bytes and the row go for good, with uploads a crash left unfinished
   'file.purge': { schedule: '37 * * * *' },
-  // ADR 0023: the journal of calls made with tokens keeps 30 days
+  // ADR 0023: the journal of calls made with tokens keeps 30 days; ADR 0024: what is over of OAuth goes with it
   'api.purge': { schedule: '17 3 * * *' },
 };
 
@@ -1222,7 +1224,10 @@ export class Kernel {
     if (!Object.hasOwn(CORE_JOBS, name)) throw new KolesError('not_found', `no core job ${name}`);
     const now = opts.now ?? new Date();
     // of the installation rather than of a space
-    if (name === 'api.purge') return { job: 'core.api.purge', tick: now.toISOString(), ran: [{ tenantId: SYSTEM_ACTOR_ID, result: await purgeCalls(this, now), replayed: false }], failed: [] };
+    if (name === 'api.purge') {
+      const result = { ...(await purgeCalls(this, now)), oauth: (await purgeOAuth(this, now, UNUSED_DAYS)).purged };
+      return { job: 'core.api.purge', tick: now.toISOString(), ran: [{ tenantId: SYSTEM_ACTOR_ID, result, replayed: false }], failed: [] };
+    }
     const out: JobRun = { job: `core.${name}`, tick: now.toISOString(), ran: [], failed: [] };
     const job =
       name === 'inbox.wake'

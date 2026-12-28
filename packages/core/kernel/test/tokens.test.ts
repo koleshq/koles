@@ -101,7 +101,7 @@ describe('the end of one', () => {
     const answers = await Promise.all([a.token, b.token, c.token, newToken(), 'junk'].map(async (t) => (await post(web, t, 'tools/list')).text()));
     expect(new Set(answers).size).toBe(1);
     const r = await post(web, a.token, 'tools/list');
-    expect([r.status, r.headers.get('www-authenticate')]).toEqual([401, 'Bearer']);
+    expect([r.status, r.headers.get('www-authenticate')]).toEqual([401, expect.stringMatching(/^Bearer error="invalid_token", resource_metadata=/)]);
     // twice, or by somebody else's id: nothing to revoke
     expect((await web.json(maria, 'DELETE', `/v1/tokens/${b.id}`, undefined, 'acme')).status).toBe(404);
   });
@@ -164,7 +164,7 @@ describe('what the space allows', () => {
     expect(calls[1]).toMatchObject({ names: ['probe.item.create'], outcome: 'ok', txId: expect.any(String) });
     expect(JSON.stringify(calls).toLowerCase()).not.toContain('quagga');
     await sys.admin.query(`update core.api_call set at = now() - interval '31 days' where id = $1`, [calls[1].id]);
-    expect((await sys.k.runCoreJob('api.purge')).ran[0]!.result).toEqual({ purged: 1 });
+    expect((await sys.k.runCoreJob('api.purge')).ran[0]!.result).toEqual({ purged: 1, oauth: 0 });
   });
 
   it('commands are audited with the token', async () => {

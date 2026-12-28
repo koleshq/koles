@@ -75,7 +75,7 @@ export { RealtimeHub } from './realtime.ts';
 export { createHttp, SPACE_HEADER, ACCOUNT_HEADER, type Session, type Account, type HttpOptions } from './http.ts';
 export { createAuth, authEnv, signInLetter, CLIENT_IP_HEADER, CODE_LIMITS, CODE_WINDOW_S, MAX_DEVICE_SESSIONS, OTP_ATTEMPTS, OTP_TTL_S, SESSION_DAYS, REAUTH_DAYS, type Auth, type AuthOptions, type CodeLimits, type DeviceSession } from './auth.ts';
 export { DevMailer, SmtpMailer, smtpFromEnv, escapeHtml, type Mail, type Mailer, type SentMail, type SmtpConfig } from './mailer.ts';
-export { serverConfig, isDev, isLoopbackUrl, internalSecretOf, authSecretOf, mcpOf, ConfigError, DEFAULT_MODULES, type ServerConfig } from './config.ts';
+export { serverConfig, isDev, isLoopbackUrl, internalSecretOf, authSecretOf, mcpOf, oauthOf, demoOf, ConfigError, DEFAULT_MODULES, type DemoLogin, type ServerConfig } from './config.ts';
 export { mayRegister, hasPeople, type Registration, type RegistrationMode } from './registration.ts';
 export { RateLimit, AI_RATE, INVITE_RATE, MCP_RATE, Gate, aiRateFromEnv, inviteRateFromEnv, mcpRateFromEnv, type AiRate, type InviteRate, type McpRate } from './rate-limit.ts';
 export {
@@ -104,6 +104,10 @@ export {
   type JoinRequestData,
 } from './spaces.ts';
 export { newToken, isToken, tokenHash, authenticate, listTokens, apiPolicyOf, TOKEN_DAYS, TOKEN_DAYS_MAX, TOKENS_PER_PERSON, type ApiPolicy, type TokenCaller, type TokenRow } from './tokens.ts';
+export { isPublicIp, isOpenUrl, readJson, FetchRefused, FETCH_MAX_BYTES, type Net } from './oauth/net.ts';
+export { isRedirectUri, redirectAllowed, OAuthError, type OAuthClient } from './oauth/clients.ts';
+export { newSecret, isSecret, verifies, listGrants, purgeOAuth, ACCESS_TTL_S, CODE_TTL_S, REFRESH_TTL_S, REUSE_LEEWAY_S, type GrantView } from './oauth/grants.ts';
+export { OAUTH_RATE, type OAuthOptions, type OAuthRate } from './oauth/http.ts';
 export { SCOPES, scopeOf, type Grant, type Scope } from './grant.ts';
 export { CORE_QUERIES } from './core-queries.ts';
 export { catalogFor, grantOf, type Capability, type Catalog } from './mcp/catalog.ts';

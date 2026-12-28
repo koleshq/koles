@@ -66,8 +66,8 @@ export async function listCalls(k: Kernel, tenantId: string, actorId: string, q:
     await as(tx, CORE_ROLE);
     const rows = (
       await tx.query(
-        `select c.id::float8 as id, c.token_id as "tokenId", t.name as "tokenName", c.account_id as "accountId", a.name as "accountName", c.tool, c.names, c.outcome, c.ms, c.chars, c.tx_id as "txId", c.client, c.at
-         from core.api_call c left join core.api_token t on t.id = c.token_id left join core.account a on a.id = c.account_id
+        `select c.id::float8 as id, c.token_id as "tokenId", coalesce(t.name, g.client_name) as "tokenName", c.account_id as "accountId", a.name as "accountName", c.tool, c.names, c.outcome, c.ms, c.chars, c.tx_id as "txId", c.client, c.at
+         from core.api_call c left join core.api_token t on t.id = c.token_id left join core.oauth_grant g on g.id = c.token_id left join core.account a on a.id = c.account_id
          where $1::bigint is null or c.id < $1 order by c.id desc limit $2`,
         [q.before ?? null, limit + 1],
       )

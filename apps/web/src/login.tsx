@@ -7,7 +7,7 @@
  */
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useNavigate } from '@tanstack/react-router';
-import { authConfig, listAccounts, loadAccount, sendCode, signInWithGoogle, syncTimeZone, verifyCode, type AuthConfig, type DeviceAccount } from '@koles/client';
+import { authConfig, demoSignIn, listAccounts, loadAccount, sendCode, signInWithGoogle, syncTimeZone, verifyCode, type AuthConfig, type DeviceAccount } from '@koles/client';
 
 const RESEND_S = 30;
 
@@ -20,6 +20,9 @@ export function takeNext(): string {
   sessionStorage.removeItem('koles.next');
   return n && n.startsWith('/') && !n.startsWith('/login') ? n : '/';
 }
+
+/** The consent page is loaded anew: the router would rewrite the application's query on the way (authorize.tsx). */
+const go = async (nav: ReturnType<typeof useNavigate>, href: string) => (href.startsWith('/oauth/') ? location.replace(href) : nav({ href }));
 
 export function Card({ title, subtitle, children }: { title: string; subtitle?: ReactNode; children: ReactNode }) {
   return (
@@ -185,7 +188,7 @@ export function Login() {
     void authConfig().then(setCfg, () => setCfg({ google: false, emailCode: true, dev: false, registration: 'open' }));
     void listAccounts().then(setDevice);
     // Already signed in (e.g. a second tab) and not adding an account: go on.
-    if (!adding) void loadAccount().then((a) => a && !hash.code && void nav({ href: takeNext() }));
+    if (!adding) void loadAccount().then((a) => a && !hash.code && void go(nav, takeNext()));
   }, [nav, adding, hash.code]);
 
   // The letter's link opened in a tab that is already on the email step.
@@ -227,7 +230,7 @@ export function Login() {
     // The browser's time zone goes to the server at sign-in (ADR 0017 §2); the shell re-checks it on every start.
     void loadAccount(user.id).then((a) => a && syncTimeZone(a.account.timeZone, user.id));
     const next = takeNext();
-    await nav({ href: next === '/' ? `/?account=${user.id}` : next });
+    await go(nav, next === '/' ? `/?account=${user.id}` : next);
   };
 
   if (step === 'code') {
@@ -264,6 +267,7 @@ export function Login() {
           </button>
         </>
       )}
+      {cfg?.demo && <DemoForm onSignedIn={done} />}
       {adding && (
         <button className={`${ghostCls} mt-4`} onClick={() => history.back()} data-testid="login-cancel">
           ← Back
@@ -276,5 +280,53 @@ export function Login() {
       )}
       {cfg?.dev && <p className="mt-6 text-xs text-zinc-400">Dev: the code is printed by the server and served at /v1/dev/mail?to=…</p>}
     </Card>
+  );
+}
+
+/** The one demo account of a public stand (KOLES_DEMO_LOGIN=1): a password instead of a letter, for whoever has no mailbox here. */
+function DemoForm({ onSignedIn }: { onSignedIn: (user: { id: string }) => Promise<void> }) {
+  const [open, setOpen] = useState(false);
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  if (!open) {
+    return (
+      <button className={`${ghostCls} mt-4`} onClick={() => setOpen(true)} data-testid="demo-open">
+        Sign in with a demo account
+      </button>
+    );
+  }
+  const enter = async () => {
+    setBusy(true);
+    setError(null);
+    try {
+      await onSignedIn((await demoSignIn(email, password)).user);
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <form
+      className="mt-6 space-y-3 border-t border-zinc-200 pt-5"
+      onSubmit={(e) => {
+        e.preventDefault();
+        void enter();
+      }}
+    >
+      <h2 className="text-sm font-medium">Demo account</h2>
+      <input autoFocus type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="Demo email" aria-label="Demo email" autoComplete="username" className={inputCls} data-testid="demo-email" />
+      <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder="Password" aria-label="Demo password" autoComplete="current-password" className={inputCls} data-testid="demo-password" />
+      <button type="submit" className={primaryCls} disabled={busy || !email || !password} data-testid="demo-enter">
+        {busy ? 'Signing in…' : 'Sign in'}
+      </button>
+      {error && (
+        <p className="text-sm text-red-600" role="alert">
+          {error}
+        </p>
+      )}
+    </form>
   );
 }

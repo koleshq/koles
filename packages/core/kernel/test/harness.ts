@@ -86,8 +86,8 @@ export class Jar {
 }
 
 /** The HTTP surface of a booted kernel plus a signed-in "browser" per call: email → code from the dev mailbox → session. */
-export function client(k: Kernel, opts: { now?: () => number; ai?: AiProvider | null; aiLimits?: AiLimits; mcp?: HttpOptions['mcp'] } = {}) {
-  const http = createHttp(k, null, { dev: true, mcp: opts.mcp, now: opts.now, ai: opts.ai === undefined ? new FakeProvider() : opts.ai, aiLimits: opts.aiLimits });
+export function client(k: Kernel, opts: { now?: () => number; ai?: AiProvider | null; aiLimits?: AiLimits; mcp?: HttpOptions['mcp']; oauth?: HttpOptions['oauth']; demo?: HttpOptions['demo'] } = {}) {
+  const http = createHttp(k, null, { dev: true, mcp: opts.mcp, oauth: opts.oauth, demo: opts.demo, now: opts.now, ai: opts.ai === undefined ? new FakeProvider() : opts.ai, aiLimits: opts.aiLimits });
   const origin = k.publicUrl;
   const mailbox = k.mailer as DevMailer;
   const call = async (jar: Jar | null, method: string, path: string, body?: unknown, space?: string, extra: Record<string, string> = {}) => {

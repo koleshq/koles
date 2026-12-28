@@ -10,7 +10,7 @@ import { groupActions, type FieldClasses } from '../fields.ts';
 import { CORE_ENTITIES, ENDPOINT_ONLY } from '../files.ts';
 import { scopeOf, type Grant, type Scope } from '../grant.ts';
 import { KolesError, type Kernel } from '../kernel.ts';
-import { actionsOf, type Effect, type Role } from '../manifest.ts';
+import { actionsOf, type AgentViews, type Effect, type Role } from '../manifest.ts';
 import { compact, prune, type Json } from './schema.ts';
 
 export interface Capability {
@@ -43,6 +43,8 @@ export interface Catalog {
   commands: ReadonlyMap<string, Capability>;
   queries: ReadonlyMap<string, Capability>;
   types: ReadonlyMap<string, EntityKind>;
+  /** Ready-made views of the modules above (ADR 0024), with the full names of their types. */
+  agent: { work?: NonNullable<AgentViews['work']> & { module: string }; decision?: NonNullable<AgentViews['decision']>; unread?: NonNullable<AgentViews['unread']>; messagePath?: string };
   /** Names of a module's `restricted` fields in this space (D63): cut everywhere, by name. */
   closed(module: string): ReadonlySet<string>;
 }
@@ -94,6 +96,7 @@ export async function catalogFor(k: Kernel, who: { tenantId: string; actorId: st
       const commands = new Map<string, Capability>();
       const queries = new Map<string, Capability>();
       const types = new Map<string, EntityKind>();
+      const agent: Catalog['agent'] = {};
 
       for (const m of k.manifests()) {
         if (!enabled.has(m.name)) continue;
@@ -120,6 +123,12 @@ export async function catalogFor(k: Kernel, who: { tenantId: string; actorId: st
         for (const [t, d] of Object.entries(m.entities)) {
           if (d.action === undefined || actions.has(d.action)) types.set(`${m.name}.${t}`, { name: `${m.name}.${t}`, module: m.name, title: d.title, searchable: d.searchable ?? [] });
         }
+        const full = (t: string) => `${m.name}.${t}`;
+        const { work, decision, unread, messagePath } = m.agent ?? {};
+        if (work && types.has(full(work.type)) && types.has(full(work.container))) agent.work ??= { ...work, type: full(work.type), container: full(work.container), module: m.name };
+        if (decision && types.has(full(decision.type))) agent.decision ??= { ...decision, type: full(decision.type) };
+        if (unread && types.has(full(unread.type))) agent.unread ??= { ...unread, type: full(unread.type) };
+        agent.messagePath ??= messagePath;
       }
 
       const manager = role === 'owner' || role === 'admin';
@@ -142,7 +151,7 @@ export async function catalogFor(k: Kernel, who: { tenantId: string; actorId: st
         if (t !== 'join_request' || manager) types.set(`core.${t}`, { name: `core.${t}`, module: 'core', title: d.title, searchable: d.searchable ?? [] });
       }
       await as(tx, CORE_ROLE);
-      return { role, classes, modules, commands, queries, types, closed: (m) => (token ? (closed.get(m) ?? NOTHING) : NOTHING) };
+      return { role, classes, modules, commands, queries, types, agent, closed: (m) => (token ? (closed.get(m) ?? NOTHING) : NOTHING) };
     },
     token?.modules,
   );

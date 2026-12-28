@@ -13,6 +13,8 @@
  *     secret; refused with NODE_ENV=production or a public KOLES_PUBLIC_URL. KOLES_SEED=1 adds the demo identity and data.
  *   KOLES_ANTHROPIC_API_KEY   turns AI on with your own key (ADR 0016 §4); without it AI is off and hidden
  *   KOLES_MCP=0   switches off MCP for agents at /mcp (ADR 0023); KOLES_MCP_* are its limits
+ *   KOLES_OAUTH=0   leaves /mcp with personal tokens only (ADR 0024); KOLES_DEMO_LOGIN=1 with KOLES_DEMO_EMAIL and
+ *     KOLES_DEMO_PASSWORD   a password for one demo account of a public stand; off unless all three are set
  *   Files (ADR 0016 §1): KOLES_BLOB=fs|s3. Jobs (ADR 0017 §1): the jobs of the modules hosted here are scheduled in pg-boss
  *     (UTC cron) and run as the system actor in every space where the module is enabled; a bad job declaration stops the start.
  */
@@ -36,6 +38,7 @@ import {
   installCore,
   installModule,
   inviteRateFromEnv,
+  isLoopbackUrl,
   Kernel,
   pickProvider,
   RealtimeHub,
@@ -67,7 +70,7 @@ async function fetchManifest(url: string, secret: string): Promise<ManifestJson[
 }
 
 async function main() {
-  const { dev, seed, publicUrl, host, port, modules: hosted, remotes: remoteSpec, internalSecret, smtp, mcp } = serverConfig();
+  const { dev, seed, publicUrl, host, port, modules: hosted, remotes: remoteSpec, internalSecret, smtp, mcp, oauth, demo } = serverConfig();
   const cfg = dbConfigFromEnv();
 
   const modules: ModuleManifest[] = [];
@@ -110,10 +113,12 @@ async function main() {
   }
 
   const webDist = process.env.KOLES_WEB_DIST ?? path.resolve(here, '../../web/dist');
-  const http = createHttp(k, hub, { dev, auth, ai, aiLimits: aiLimitsFromEnv(), aiRate: dev ? null : aiRateFromEnv(), mcp, ticketKey: ticketKeyFrom(authSecretOf()), trustProxy: process.env.KOLES_TRUST_PROXY === '1', webDist: process.env.KOLES_SERVE_WEB === '1' ? webDist : undefined });
+  const http = createHttp(k, hub, { dev, auth, ai, aiLimits: aiLimitsFromEnv(), aiRate: dev ? null : aiRateFromEnv(), mcp, oauth, demo, ticketKey: ticketKeyFrom(authSecretOf()), trustProxy: process.env.KOLES_TRUST_PROXY === '1', webDist: process.env.KOLES_SERVE_WEB === '1' ? webDist : undefined });
   http.listen(port, host);
   console.log(`koles server ${host}:${port} hosts [${hosted.join(', ')}] remote [${Object.keys(remoteSpec).join(', ')}] files [${blobs.kind}] ai [${ai ? `${ai.name}/${ai.model}` : 'off'}] registration [${auth.registration.mode}]`);
   if (mcp && (await tenantBySlug(k, 'mcp'))) console.warn('a space has the address /mcp, which now belongs to MCP: its pages open from inside the app but not by a direct link; KOLES_MCP=0 gives the address back');
+  if (mcp && oauth && !publicUrl.startsWith('https://') && !isLoopbackUrl(publicUrl)) console.warn('OAuth for /mcp is off: KOLES_PUBLIC_URL is not https; personal tokens work');
+  if (demo) console.warn(`demo sign-in by a password is ON for ${demo.email}: only for a stand without real data`);
   if (dev) console.warn('development mode: sign-in codes are printed here and served at /v1/dev/mail — never expose this server');
   if (auth.registration.mode === 'invite_only' && !auth.registration.adminEmail && !(await hasPeople(k))) {
     console.warn('nobody has registered yet and KOLES_ADMIN_EMAIL is not set: the first person to sign in gets the first account');

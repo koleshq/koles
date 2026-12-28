@@ -137,15 +137,16 @@ describe('real work', () => {
 const tokens = (x: unknown) => Math.ceil(JSON.stringify(x).length / 4);
 
 describe('the budget', () => {
-  it('the five definitions, the first call and a page of the catalogue', async () => {
-    const defs = toolList(['read', 'write']);
+  it('every definition of every scope, the first call and a page of the catalogue', async () => {
+    // `_meta` is for the client, not for the model's context
+    const defs = toolList(['read', 'write', 'delete', 'admin']).map(({ _meta, ...d }) => d);
     const size = { definitions: tokens(defs) } as Record<string, number>;
-    expect(defs.map((d) => d.name)).toEqual(['koles_context', 'koles_discover', 'koles_query', 'koles_execute', 'koles_batch']);
+    expect(defs.map((d) => d.name)).toEqual(['koles_context', 'koles_discover', 'koles_query', 'koles_digest', 'koles_task', 'koles_board', 'koles_thread', 'koles_execute', 'koles_batch', 'koles_delete', 'koles_admin']);
     const a = agent(web, (await makeToken(web, alex, 'acme', { scopes: ALL })).token);
     size.context = tokens(await a.context());
     size.page = tokens(await a.discover());
     console.log('[budget]', JSON.stringify(size));
-    expect(size.definitions).toBeLessThanOrEqual(1300);
+    expect(size.definitions).toBeLessThanOrEqual(1600);
     expect(size.context).toBeLessThanOrEqual(1500);
     expect(size.page).toBeLessThanOrEqual(4000);
   });

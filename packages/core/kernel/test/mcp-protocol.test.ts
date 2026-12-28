@@ -37,9 +37,9 @@ describe('the SDK client', () => {
   it.each([
     ['the 2025 revision', {}],
     ['negotiated', { versionNegotiation: { mode: 'auto' as const } }],
-  ])('%s: lists the five tools and calls one', async (_n, opts) => {
+  ])('%s: lists the tools and calls one', async (_n, opts) => {
     const c = await connect(opts);
-    expect((await c.listTools()).tools.map((t) => t.name)).toEqual(['koles_context', 'koles_discover', 'koles_query', 'koles_execute', 'koles_batch']);
+    expect((await c.listTools()).tools.map((t) => t.name)).toEqual(['koles_context', 'koles_discover', 'koles_query', 'koles_digest', 'koles_thread', 'koles_execute', 'koles_batch']);
     const r = await c.callTool({ name: 'koles_execute', arguments: { command: 'probe.item.create', input: { title: 'by the SDK' } } });
     expect(JSON.parse((r.content as Array<{ text: string }>)[0]!.text)).toMatchObject({ ok: true });
     expect((await c.callTool({ name: 'koles_execute', arguments: { command: 'no.such', input: {} } })).isError).toBe(true);
@@ -47,7 +47,7 @@ describe('the SDK client', () => {
   });
   it('a read-only token is offered no tool that writes, and has none', async () => {
     const t = (await makeToken(web, alex, 'acme', { scopes: ['read'] })).token;
-    expect((await rpc(await post(web, t, 'tools/list'))).result.tools.map((x: { name: string }) => x.name)).toEqual(['koles_context', 'koles_discover', 'koles_query']);
+    expect((await rpc(await post(web, t, 'tools/list'))).result.tools.map((x: { name: string }) => x.name)).toEqual(['koles_context', 'koles_discover', 'koles_query', 'koles_digest', 'koles_thread']);
     expect((await agent(web, t).execute('probe.item.create', { title: 'x' })).error).toEqual({ code: 'not_found', message: 'no such capability' });
   });
 });
@@ -55,7 +55,7 @@ describe('the SDK client', () => {
 describe('the door', () => {
   it('a token and nothing else: no cookie, no header of the app, no token in the address', async () => {
     const none = await web.http.app.request('/mcp', { method: 'POST', headers: { ...MCP_HEADERS, cookie: alex.header, 'x-koles-space': 'acme' }, body: '{}' });
-    expect([none.status, none.headers.get('www-authenticate')]).toEqual([401, 'Bearer']);
+    expect([none.status, none.headers.get('www-authenticate')]).toEqual([401, expect.stringMatching(/^Bearer resource_metadata=/)]);
     expect((await web.http.app.request(`/mcp?token=${token}`, { method: 'POST', headers: MCP_HEADERS, body: '{}' })).status).toBe(401);
     // and it opens nothing but /mcp
     expect((await web.http.app.request('/v1/me', { headers: { authorization: `Bearer ${token}`, 'x-koles-space': 'acme' } })).status).toBe(401);
@@ -64,10 +64,9 @@ describe('the door', () => {
     const r = await rpc(await post(web, token, 'tools/call', { name: 'koles_context', arguments: {} }, { 'x-koles-space': 'globex' }));
     expect(JSON.parse(r.result.content[0].text).space.slug).toBe('acme');
   });
-  it('POST only, no page of another site, nothing that looks like OAuth', async () => {
+  it('POST only, no page of another site', async () => {
     for (const method of ['GET', 'DELETE']) expect((await web.http.app.request('/mcp', { method, headers: { authorization: `Bearer ${token}` } })).status).toBe(405);
     expect((await post(web, token, 'tools/list', {}, { origin: 'https://evil.example' })).status).toBe(403);
-    expect((await web.http.app.request('/.well-known/oauth-protected-resource/mcp')).status).toBe(404);
   });
   it('a body over 512 KB is refused before it is read', async () => {
     const r = await post(web, token, 'tools/call', { name: 'koles_context', arguments: { x: 'x'.repeat(600_000) } });

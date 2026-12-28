@@ -15,7 +15,7 @@ A message can become a task, and both live under the same spaces and permissions
 - **Tasks** — projects, cycles, list, board, calendar and timeline views, recurring tasks, quick add
 - **Shared** — spaces with roles and guests, search, one inbox, live updates, an installable web app (PWA)
 - **AI is optional** — bring your own key, or never see it
-- **MCP server** — let Claude Code, Cursor or another agent work with your tasks and chat, with your rights and no more
+- **MCP server** — let Claude, ChatGPT, Cursor or another agent work with your tasks and chat, with your rights and no more
 - **No artificial limits** — unlimited users and unlimited message history in the free self-hosted version
 
 **Plan on a board.** Drag cards between columns, filter, group into swimlanes. A blocked task names what it waits for.
@@ -86,7 +86,18 @@ nothing until a person confirms it.
 ### MCP: connect your agent
 
 Koles is an MCP server at `<KOLES_PUBLIC_URL>/mcp`: an agent can read, create and change what you can, in one space. It needs no AI
-key on the server. In Koles open the profile menu → **API tokens and MCP**, create a token and put it in your environment:
+key on the server. There are two ways in.
+
+**By address (OAuth).** Give your client `https://koles.example.com/mcp`. It opens Koles, where you sign in, choose one space and what the
+application may do. The server needs an https address that the application can reach. In Claude Code:
+
+```sh
+claude mcp add --transport http koles https://koles.example.com/mcp
+```
+
+then `/mcp` to sign in. Connected applications are listed under **API tokens and MCP**, and disconnecting one stops it at once.
+
+**With a personal token.** In Koles open the profile menu → **API tokens and MCP**, create a token and put it in your environment:
 
 ```sh
 export KOLES_TOKEN='koles_pat_…'
@@ -113,16 +124,20 @@ Cursor, in `.cursor/mcp.json`:
 
 Then ask, for example: "What is on me in Koles this week?"
 
-- **One token is one person in one space.** By default it reads and writes for 30 days (90 at most). Deleting and administering are separate
+- **One token or connection is one person in one space.** By default it reads and writes for 30 days (90 at most). Deleting and administering are separate
   switches. Guests cannot create tokens. Revoke a token on the same screen: it stops at once.
-- **Five tools cover every module**: `koles_context`, `koles_discover`, `koles_query`, `koles_execute` and `koles_batch`. The agent looks up
-  commands and their schemas when it needs them, so the tools take little of its context.
+- **A few tools cover every module.** `koles_context`, `koles_discover` and `koles_query` read; `koles_execute` and `koles_batch` change;
+  `koles_delete` and `koles_admin` appear only when you allow them. The agent looks up commands and their schemas when it needs them, so
+  the tools take little of its context.
+- **Ready views**: `koles_digest`, `koles_task`, `koles_board` and `koles_thread`. Clients that support MCP Apps draw them as cards you can
+  act on; the others get short text. The cards load nothing from outside.
 - **What you cannot use is not there.** A module that is off, or closed to your role, is not mentioned, and calling it answers "not found".
   Fields marked restricted are closed to every token, whoever holds it.
 - An agent can preview a command and undo its own changes. Text in tasks and messages is written by people: treat an agent that reads it and
   can also write as you would any automation, and give it the fewest rights that do.
 
-Limits are 120 calls and 30 changes per token in a minute, and 6000 calls per space in an hour. `KOLES_MCP=0` switches the server off.
+Limits are 120 calls and 30 changes per token in a minute, and 6000 calls per space in an hour. `KOLES_MCP=0` switches the server off,
+`KOLES_OAUTH=0` leaves personal tokens only.
 
 ### Postgres of your own
 
@@ -170,7 +185,7 @@ developed outside it. It is planned and not on sale yet, so its column is a plan
 | License | AGPL-3.0, no key | commercial, a signed key checked offline on your server |
 | Runs on | your server | your server |
 | Chat and tasks | everything | everything in Community |
-| MCP server and personal API tokens | ✓ | ✓ |
+| MCP server: OAuth and personal API tokens | ✓ | ✓ |
 | AI | optional, your own key | optional, your own key |
 | Telemetry | none | none |
 | SSO (OIDC, SAML) | — (sign-in by email code or Google) | planned |

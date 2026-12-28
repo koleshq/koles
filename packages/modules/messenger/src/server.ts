@@ -74,6 +74,12 @@ export default defineModule({
   },
   commands: { ...channelCommands, ...readCommands, ...topicCommands, ...statusCommands, ...forwardCommands, ...sidebarCommands, ...decisionCommands, ...needsCommands, ...objectCommands },
   queries: messengerQueries,
+  // ADR 0024: the digest of MCP and links to messages
+  agent: {
+    decision: { type: 'decision', fields: { key: 'key', at: 'decidedAt', status: 'status' }, active: 'active' },
+    unread: { type: 'read_state', fields: { place: 'channelId', count: 'unreadAll' } },
+    messagePath: '/m/messenger/go/{id}',
+  },
   // unread counters (`messenger.read.track`), the inbox producers (`messenger.needs.track`) and the Objects section
   // (`messenger.object.track`, D31) — `subscribers.ts`
   subscribes: subscribers,

@@ -41,6 +41,19 @@ describe('start-up configuration', () => {
     expect(serverConfig({ ...PROD, KOLES_MODULES: 'tasks, messenger' }).modules).toEqual(['tasks', 'messenger']);
   });
 
+  it('applications connect by default; a sign-in by password exists only when all of it is asked for', () => {
+    expect(serverConfig(PROD)).toMatchObject({ oauth: {}, demo: null });
+    expect(serverConfig({ ...PROD, KOLES_OAUTH: '0' }).oauth).toBeNull();
+    refuses({ ...PROD, KOLES_OAUTH: 'off' }, /KOLES_OAUTH is 1 or 0/);
+    const demo = { ...PROD, KOLES_DEMO_LOGIN: '1', KOLES_DEMO_EMAIL: ' Reviewer@Example.com ', KOLES_DEMO_PASSWORD: 'p'.repeat(16) };
+    expect(serverConfig(demo).demo).toEqual({ email: 'reviewer@example.com', password: 'p'.repeat(16) });
+    for (const off of [undefined, '', '0']) expect(serverConfig({ ...demo, KOLES_DEMO_LOGIN: off }).demo).toBeNull();
+    refuses({ ...demo, KOLES_DEMO_LOGIN: 'yes' }, /KOLES_DEMO_LOGIN is 1 or 0/);
+    refuses({ ...demo, KOLES_DEMO_EMAIL: undefined }, /needs KOLES_DEMO_EMAIL/);
+    refuses({ ...demo, KOLES_DEMO_PASSWORD: 'p'.repeat(15) }, /at least 16/);
+    refuses({ ...demo, KOLES_ADMIN_EMAIL: 'reviewer@example.com' }, /must not be KOLES_ADMIN_EMAIL/);
+  });
+
   it('registration: invite-only outside development, open in it; limits on codes outside it', () => {
     expect(authEnv(false, PROD)).toMatchObject({ registration: { mode: 'invite_only', adminEmail: null }, codeLimits: { perEmail: 5, perIp: 30 } });
     expect(authEnv(false, { ...PROD, KOLES_REGISTRATION_MODE: 'open', KOLES_ADMIN_EMAIL: 'Boss@Example.com', KOLES_LOGIN_CODES_PER_EMAIL: '2' })).toMatchObject({ registration: { mode: 'open', adminEmail: 'boss@example.com' }, codeLimits: { perEmail: 2 } });

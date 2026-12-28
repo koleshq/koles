@@ -49,6 +49,7 @@ export {
 } from './palette.ts';
 export {
   authConfig,
+  demoSignIn,
   sendCode,
   verifyCode,
   signInWithGoogle,
