@@ -30,8 +30,8 @@ A message can become a task, and both live under the same spaces and permissions
 
 ![Gantt timeline with dependencies, today's line and a launch milestone](docs/screenshots/timeline.png)
 
-Koles is early software (0.x). Not there yet: push notifications, voice and video calls, native mobile apps. SSO will be part of the paid
-editions, see [Open core](#open-core).
+Koles is early software (0.x). Not there yet: push notifications, voice and video calls, native mobile apps. SSO is planned for
+Self-Hosted Pro, see [Open core](#open-core).
 
 ## Run it
 
@@ -160,29 +160,28 @@ The server runs in Node without a build step, so its sources keep to TypeScript 
 
 ## Open core
 
-Everything in this repository is the Community edition: the full chat and the full task tracker, with **no limit on users and no
-limit on message history**. Pro, Enterprise and Managed Cloud are developed outside it and are not on sale yet.
+Koles has two editions, and both run on your own infrastructure. Everything in this repository is **Self-Hosted Community**: the full
+chat and the full task tracker, with **no limit on users, no limit on message history and no license key**. **Self-Hosted Pro** is
+developed outside it. It is planned and not on sale yet, so its column is a plan, not an offer.
 
-| | Open (Community), self-hosted | Pro / Enterprise / Managed Cloud |
+| | Self-Hosted Community | Self-Hosted Pro (planned) |
 |---|---|---|
-| Users | **unlimited** | not announced yet |
-| Message history and search | **unlimited** | not announced yet |
-| Chat, tasks, spaces, permissions, realtime, PWA | ✓ | ✓ |
-| Email-code and Google sign-in, SMTP | ✓ | ✓ |
-| AI with your own key | ✓ | ✓ |
+| Price | $0, unlimited users and history | not announced yet, payment through Polar |
+| License | AGPL-3.0, no key | commercial, a signed key checked offline on your server |
+| Runs on | your server | your server |
+| Chat and tasks | everything | everything in Community |
 | MCP server and personal API tokens | ✓ | ✓ |
-| HR Suite | — | ✓ |
-| Hosting, updates, backups, domains | you | managed (Cloud) |
-| SSO / SAML / SCIM | — | ✓ |
-| Extended audit and compliance | — | ✓ |
-| Support | community, as is | priority, with an SLA |
-| License | AGPL-3.0 | commercial |
+| AI | optional, your own key | optional, your own key |
+| Telemetry | none | none |
+| SSO (OIDC, SAML) | — (sign-in by email code or Google) | planned |
+| Audit log screen and export | — | planned |
+| Support | community, as is | priority |
 
 The full boundary: [`docs/open-core-model.md`](docs/open-core-model.md).
 
 ## Support policy
 
-The self-hosted version is free and comes **as is**. Support is community-driven: there is no SLA, no guaranteed answer or fix,
+Self-Hosted Community is free and comes **as is**. Support is community-driven: there is no SLA, no guaranteed answer or fix,
 and no free help with installation, servers or migrations. Reproducible bug reports are welcome in the issues.
 
 Security problems go through [`SECURITY.md`](SECURITY.md), not through public issues. Before sending code, read
