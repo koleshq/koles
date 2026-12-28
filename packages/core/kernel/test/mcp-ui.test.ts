@@ -29,13 +29,15 @@ describe('the four pages', () => {
     const html = page.text;
     expect(page).toMatchObject({ uri, mimeType: UI_MIME });
     expect(html).toMatch(/^<!doctype html>\n<html lang="en">/);
-    for (const t of ['html', 'head', 'body', 'style', 'script', 'main', 'title']) expect([html.match(new RegExp(`<${t}[\\s>]`, 'g'))?.length, html.match(new RegExp(`</${t}>`, 'g'))?.length], t).toEqual([1, 1]);
+    for (const t of ['html', 'head', 'body', 'style', 'script', 'main', 'title', 'svg']) expect([html.match(new RegExp(`<${t}[\\s>]`, 'g'))?.length, html.match(new RegExp(`</${t}>`, 'g'))?.length], t).toEqual([1, 1]);
     const csp = /http-equiv="Content-Security-Policy" content="([^"]+)"/.exec(html)![1]!;
     const sha = (tag: string) => `'sha256-${createHash('sha256').update(new RegExp(`<${tag}>([\\s\\S]*)</${tag}>`).exec(html)![1]!).digest('base64')}'`;
     expect(csp).toBe(`default-src 'none'; script-src ${sha('script')}; style-src ${sha('style')}; base-uri 'none'; form-action 'none'`);
     expect(html).not.toMatch(/https?:\/\/|\/\/[a-z0-9-]+\.[a-z]|url\(|@import|<link|<img|<iframe|\ssrc=|\shref=|\son[a-z]+=/i);
     expect(html).not.toMatch(/innerHTML|outerHTML|insertAdjacentHTML|document\.write|eval\(|new Function|\bfetch\(|XMLHttpRequest|WebSocket|localStorage/);
     expect(html).toContain("data-theme='dark'");
+    expect(html).toContain("data-theme='light'");
+    expect(html).toContain('prefers-reduced-motion: reduce');
     expect(html.length).toBeLessThan(40_000);
     expect(() => new vm.Script(/<script>([\s\S]*)<\/script>/.exec(html)![1]!)).not.toThrow();
   });

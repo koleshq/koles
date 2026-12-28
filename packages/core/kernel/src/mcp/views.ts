@@ -323,6 +323,7 @@ const digest = tool({
       preview: text(e.data.preview),
       context: text(e.data.context),
       actorId: id(e.data.actorId),
+      at: text(e.data.updatedAt ?? e.data.createdAt),
       isNew: (text(e.data.updatedAt ?? e.data.createdAt) ?? '') >= from,
       messageId: e.data.subjectType === 'core.message' ? id(e.data.subjectId) : null,
       url: messagePath && e.data.subjectType === 'core.message' ? `${home.url}${messagePath.replace('{id}', String(e.data.subjectId))}` : null,

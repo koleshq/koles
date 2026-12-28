@@ -24,6 +24,7 @@ const host = (() => {
   let locale;
   let draw = () => {};
   let args = {};
+  let entered = false;
   const openai = () => window.openai;
 
   const send = (m) => window.parent.postMessage({ jsonrpc: '2.0', ...m }, origin);
@@ -51,8 +52,11 @@ const host = (() => {
     if (!r) return;
     const data = r._meta?.['koles/view'] ?? r.structuredContent?.view;
     const said = (r.content ?? []).filter((x) => x.type === 'text').map((x) => x.text).join('\n');
-    if (data && !r.isError) draw(data);
-    else plain(r.isError ? refusal(said) : said);
+    if (data && !r.isError) {
+      draw(data);
+      if (!entered) document.querySelector('main').classList.add('enter');
+      entered = true;
+    } else plain(r.isError ? refusal(said) : said);
   };
   const refusal = (said) => {
     try {
@@ -162,25 +166,92 @@ async function act(control, fn) {
   }
 }
 
-const TONE = { urgent: 'red', high: 'amber' };
+/* Icons are drawn here from constants, node by node; the namespace comes from the empty svg of the page (ui.ts). */
+const shape = (tag, props, ...children) => {
+  const n = document.createElementNS(document.querySelector('.sprite').namespaceURI, tag);
+  for (const [k, v] of Object.entries(props)) n.setAttribute(k, v);
+  n.append(...children);
+  return n;
+};
+const stroke = (d, cls = '') => shape('path', { d, class: cls, fill: 'none', stroke: 'currentColor', 'stroke-width': 1.5, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' });
+const solid = (d, cls = '') => shape('path', { d, class: cls, fill: 'currentColor' });
+const RING = 'M8 2.25a5.75 5.75 0 1 1 0 11.5a5.75 5.75 0 1 1 0-11.5z';
+const DISC = 'M8 1.5a6.5 6.5 0 1 1 0 13a6.5 6.5 0 1 1 0-13z';
+const BARS = ['M2.5 9.5h2a.5.5 0 0 1 .5.5v3a.5.5 0 0 1-.5.5h-2A.5.5 0 0 1 2 13v-3a.5.5 0 0 1 .5-.5z', 'M7 6h2a.5.5 0 0 1 .5.5V13a.5.5 0 0 1-.5.5H7a.5.5 0 0 1-.5-.5V6.5a.5.5 0 0 1 .5-.5z', 'M11.5 2.5h2a.5.5 0 0 1 .5.5v10a.5.5 0 0 1-.5.5h-2a.5.5 0 0 1-.5-.5V3a.5.5 0 0 1 .5-.5z'];
+const bars = (n) => BARS.map((d, i) => solid(d, i < n ? '' : 'dim'));
+const ICONS = {
+  todo: () => [stroke(RING)],
+  doing: () => [stroke(RING), solid('M8 4.5a3.5 3.5 0 0 1 0 7z')],
+  review: () => [stroke(RING), solid('M8 8V4.5a3.5 3.5 0 1 1-3.5 3.5z')],
+  'done-i': () => [solid(DISC), stroke('M5.25 8.25l1.9 1.9 3.6-4', 'mark')],
+  off: () => [stroke(RING), stroke('M6 6l4 4M10 6l-4 4')],
+  'p-urgent': () => [solid('M4.5 1.5h7a3 3 0 0 1 3 3v7a3 3 0 0 1-3 3h-7a3 3 0 0 1-3-3v-7a3 3 0 0 1 3-3z'), stroke('M8 4.75v3.75M8 11.1v.05', 'mark')],
+  'p-high': () => bars(3),
+  'p-medium': () => bars(2),
+  'p-low': () => bars(1),
+  'p-none': () => [stroke('M4 8h8')],
+  chevron: () => [stroke('M4 6.25l4 4 4-4')],
+  check: () => [stroke('M4.5 8.25l2.4 2.4 4.6-5')],
+  out: () => [stroke('M5.5 4.5h6v6M11.25 4.75l-6.75 6.75')],
+  hash: () => [stroke('M6.5 2.5l-1.25 11M10.75 2.5l-1.25 11M3 5.75h10.5M2.5 10.25H13')],
+  chat: () => [stroke('M3.5 3h9A1.5 1.5 0 0 1 14 4.5v5a1.5 1.5 0 0 1-1.5 1.5H7.5L4.5 13.5V11h-1A1.5 1.5 0 0 1 2 9.5v-5A1.5 1.5 0 0 1 3.5 3z')],
+  plus: () => [stroke('M13.75 8A5.75 5.75 0 1 1 8 2.25M12.25 1.75v4M10.25 3.75h4M5.75 8.25l1.75 1.75 3-3.25')],
+  day: () => [stroke('M4 3.5h8A1.5 1.5 0 0 1 13.5 5v7a1.5 1.5 0 0 1-1.5 1.5H4A1.5 1.5 0 0 1 2.5 12V5A1.5 1.5 0 0 1 4 3.5zM2.75 6.75h10.5M5.5 2v2.5M10.5 2v2.5')],
+  person: () => [stroke('M8 3.25a2.25 2.25 0 1 1 0 4.5a2.25 2.25 0 1 1 0-4.5zM3.75 13a4.25 4.25 0 0 1 8.5 0')],
+  decision: () => [stroke('M8 1.75L14.25 8 8 14.25 1.75 8zM5.75 8.1l1.6 1.6 2.9-3.2')],
+};
+const icon = (name, cls = '') => shape('svg', { viewBox: '0 0 16 16', class: `i ${name} ${cls}`, 'aria-hidden': 'true' }, ...ICONS[name]());
+
 const word = (s) => (s ? s[0].toUpperCase() + s.slice(1) : '');
 const titleOf = (d, id) => d.categories?.find((c) => c.id === id)?.title ?? id ?? 'No status';
 const isOver = (d, id) => !!d.categories?.find((c) => c.id === id)?.over;
-const priority = (p) => (p ? el('span', { class: `pill ${TONE[p] ?? ''}` }, word(p)) : null);
+
+/** The icon of a status. A module names its own statuses, so it is told by the words of one and by whether it is over. */
+const statusIcon = (d, id) => {
+  const s = `${id} ${titleOf(d, id)}`.toLowerCase();
+  return icon(/cancel|block|declin|reject/.test(s) ? 'off' : isOver(d, id) ? 'done-i' : /review/.test(s) ? 'review' : /doing|progress|active/.test(s) ? 'doing' : 'todo');
+};
+const statusPill = (d, id) => el('span', { class: 'pill' }, statusIcon(d, id), titleOf(d, id));
+const levelIcon = (p) => icon(Object.hasOwn(ICONS, `p-${p}`) ? `p-${p}` : 'p-none');
+const aloud = (text) => el('span', { class: 'sr' }, text);
+const priority = (p) => el('span', { title: p ? `${word(p)} priority` : 'No priority' }, levelIcon(p), aloud(p ? `${word(p)} priority` : 'No priority'));
+
+const isLate = (d, i) => !!i.due && !i.over && i.due < d.today;
 function due(d, i) {
   if (!i.due) return null;
-  const late = !i.over && i.due < d.today;
-  return el('span', { class: `pill num ${late ? 'red' : i.due === d.today && !i.over ? 'amber' : ''}` }, late ? `Overdue, ${host.date(i.due)}` : i.due === d.today ? 'Due today' : `Due ${host.date(i.due)}`);
+  const late = isLate(d, i);
+  const now = i.due === d.today && !i.over;
+  return el('span', { class: `due ${late ? 'late' : now ? 'now' : ''}`, title: `${late ? 'Overdue, due' : 'Due'} ${host.date(i.due)}` }, icon('day'), aloud(late ? 'Overdue, due ' : 'Due '), now ? 'Today' : host.date(i.due));
 }
-const nameOf = (d, id) => (id ? (d.people[id] ?? 'Someone') : 'Nobody');
-const openLink = (url, label, cls = 'link') => el('button', { class: cls, type: 'button', onclick: () => host.open(url) }, label);
+/** The time of a moment of today, the day of any other. */
+const when = (d, at) => {
+  if (!at) return null;
+  const today = new Intl.DateTimeFormat('sv-SE').format(new Date(at)) === d.today;
+  return el('span', { class: 'small muted num', title: host.date(at, { dateStyle: 'medium', timeStyle: 'short' }) }, host.date(at, today ? { hour: 'numeric', minute: '2-digit' } : undefined));
+};
 
-const pick = (label, value, options, onchange) =>
+const nameOf = (d, id) => (id ? (d.people[id] ?? 'Someone') : 'Unassigned');
+/** Initials on a quiet colour that a name always keeps. */
+function avatar(name, cls = '') {
+  if (!name) return el('span', { class: `who nobody ${cls}`, 'aria-hidden': 'true' }, icon('person', 's'));
+  const parts = name.trim().split(/\s+/);
+  const letters = [parts[0], parts.length > 1 ? parts.at(-1) : ''].map((x) => [...x][0] ?? '').join('');
+  let h = 0;
+  for (const c of name) h = (h * 31 + c.codePointAt(0)) >>> 0;
+  return el('span', { class: `who a${h % 5} ${cls}`, 'aria-hidden': 'true' }, letters.toUpperCase());
+}
+const openLink = (url, label, cls = 'link') => el('button', { class: cls, type: 'button', onclick: () => host.open(url) }, label);
+const openApp = (url, label = 'Open in Koles') => openLink(url, [label, icon('out')], 'quiet');
+const placeIcon = (title) => icon(title?.startsWith('#') ? 'hash' : 'chat', 'soft');
+const placeName = (title) => title.replace(/^#/, '');
+
+const options = (label, value, list, onchange) =>
   el(
     'select',
     { 'aria-label': label, onchange: (e) => onchange(e.target.value, e.target) },
-    options.map(([v, t]) => el('option', { value: v, selected: v === value }, t)),
+    list.map(([v, t]) => el('option', { value: v, selected: v === value }, t)),
   );
+const pick = (label, value, list, onchange, mark, cls = '') => el('span', { class: `select ${cls}` }, mark, options(label, value, list, onchange), icon('chevron', 'end'));
 
 /** One field of one item, through the module's own command. */
 const change = (d, item, field, value) => host.tool('koles_execute', { command: d.can.update.command, input: { id: item.id, [d.can.update.fields[field]]: value }, tx: uuid() });
