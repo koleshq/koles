@@ -38,7 +38,7 @@ export function Reactions({
             disabled={readOnly}
             onClick={() => onToggle(emoji, !mine)}
             title={who.map(name).join(', ')}
-            className={`inline-flex h-[22px] items-center gap-1 rounded-full border px-1.5 text-[12px] ${mine ? 'border-indigo-300 bg-indigo-50 text-indigo-800' : 'border-zinc-200 text-zinc-600 hover:border-zinc-300'}`}
+            className={`inline-flex h-[22px] items-center gap-1 rounded-full border px-1.5 text-[12px] ${mine ? 'border-copper-300 bg-copper-50 text-copper-800' : 'border-zinc-200 text-zinc-600 hover:border-zinc-300'}`}
           >
             <span>{emoji}</span>
             <span className="tabular-nums" data-testid="reaction-count">

@@ -190,7 +190,7 @@ export const MessageRow = memo(function MessageRow({ m, showHeader, inThread, ed
           />
           {!inThread && replies > 0 && (
             <button type="button" onClick={() => actions.openThread(m.id)} data-testid="thread-open" className="-ml-1 mt-0.5 flex items-center gap-2 rounded-md px-1 py-0.5 text-[12px] hover:bg-white">
-              <span className="font-medium text-indigo-700" data-testid="reply-count">
+              <span className="font-medium text-copper-700" data-testid="reply-count">
                 {replies} {replies === 1 ? 'reply' : 'replies'}
               </span>
               {d.lastReplyAt && <span className="text-zinc-400">last {timeLabel(d.lastReplyAt)}</span>}
@@ -382,14 +382,14 @@ function EditBox({ initial, onSave, onCancel }: { initial: string; onSave: (body
         onKeyDown={onKeyDown}
         aria-label="Edit message"
         data-testid="message-editor-input"
-        className="block w-full resize-none rounded-md border border-indigo-400 bg-white px-2 py-1.5 text-[13.5px] leading-[1.45] outline-none"
+        className="block w-full resize-none rounded-md border border-copper-400 bg-white px-2 py-1.5 text-[13.5px] leading-[1.45] outline-none"
       />
       <div className="mt-1 flex items-center gap-2 text-[11.5px] text-zinc-500">
         <span>Esc to cancel · Enter to save</span>
         <button type="button" onClick={onCancel} className="rounded px-1.5 py-0.5 hover:bg-zinc-100">
           Cancel
         </button>
-        <button type="button" onClick={save} disabled={!text.trim()} className="rounded bg-indigo-600 px-2 py-0.5 font-medium text-white disabled:opacity-50" data-testid="message-editor-save">
+        <button type="button" onClick={save} disabled={!text.trim()} className="rounded bg-primary px-2 py-0.5 font-medium text-on-primary disabled:opacity-50" data-testid="message-editor-save">
           Save
         </button>
       </div>

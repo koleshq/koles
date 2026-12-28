@@ -149,13 +149,13 @@ function Chip({ m, guess, words, onDismiss }: { m: MessageEntity; guess: LooksLi
   const isTask = guess.kind === 'task';
   return (
     <div className="relative px-4 pt-0.5 pb-1 pl-[56px]" data-testid="extract-chip" data-kind={guess.kind} data-message={m.id}>
-      <span className="group/chip inline-flex h-6 items-center gap-1 rounded-full border border-dashed border-zinc-300 pr-1 pl-2 text-[12px] text-zinc-500 hover:border-indigo-300 hover:bg-indigo-50/60">
-        <span aria-hidden="true" className="text-indigo-500">
+      <span className="group/chip inline-flex h-6 items-center gap-1 rounded-full border border-dashed border-zinc-300 pr-1 pl-2 text-[12px] text-zinc-500 hover:border-copper-300 hover:bg-copper-50/60">
+        <span aria-hidden="true" className="text-copper-500">
           ✦
         </span>
         <span>{isTask ? 'Looks like a task' : 'Looks like a decision'}</span>
         <span className="text-zinc-300">→</span>
-        <button type="button" onClick={() => setOpen(true)} className="rounded-full px-1.5 font-medium text-indigo-700 hover:bg-indigo-100" data-testid="extract-chip-open">
+        <button type="button" onClick={() => setOpen(true)} className="rounded-full px-1.5 font-medium text-copper-700 hover:bg-copper-100" data-testid="extract-chip-open">
           {isTask ? 'Create' : 'Record'}
         </button>
         <button type="button" onClick={onDismiss} title="Not now" aria-label="Dismiss the suggestion" className="rounded-full px-1 text-zinc-400 opacity-60 group-hover/chip:opacity-100 hover:text-zinc-800" data-testid="extract-chip-dismiss">
@@ -245,7 +245,7 @@ function ExtractForm({ m, guess, words, onClose }: { m: MessageEntity; guess: Lo
   return (
     <form ref={box} onSubmit={(e) => void submit(e)} onKeyDown={(e) => e.key === 'Escape' && onClose()} className="absolute top-8 left-[56px] z-30 w-[360px] rounded-lg border border-zinc-200 bg-white p-3 text-[13px] shadow-xl" data-testid="extract-form" data-kind={guess.kind}>
       <div className="flex items-center gap-2 text-[13px] font-semibold">
-        <span aria-hidden="true" className="text-indigo-600">
+        <span aria-hidden="true" className="text-copper-600">
           {isTask ? '☑' : '⚖'}
         </span>
         {isTask ? 'Create a task from this message' : 'Record the decision'}
@@ -267,7 +267,7 @@ function ExtractForm({ m, guess, words, onClose }: { m: MessageEntity; guess: Lo
                 value={task.title}
                 maxLength={500}
                 onChange={(e) => setTask({ ...task, title: e.target.value })}
-                className="w-full resize-none rounded-md border border-zinc-200 px-2 py-1.5 outline-none focus:border-indigo-400"
+                className="w-full resize-none rounded-md border border-zinc-200 px-2 py-1.5 outline-none focus:border-copper-400"
                 data-testid="extract-task-title"
               />
             </label>
@@ -324,7 +324,7 @@ function ExtractForm({ m, guess, words, onClose }: { m: MessageEntity; guess: Lo
         <button type="button" onClick={onClose} className="rounded-md px-2.5 py-1 text-[12.5px] hover:bg-zinc-100">
           Cancel
         </button>
-        <button type="submit" disabled={form.state === 'loading' || (form.state === 'ready' && form.applying)} className="rounded-md bg-indigo-600 px-3 py-1 text-[12.5px] font-medium text-white hover:bg-indigo-700 disabled:opacity-50" data-testid="extract-confirm">
+        <button type="submit" disabled={form.state === 'loading' || (form.state === 'ready' && form.applying)} className="rounded-md bg-primary px-3 py-1 text-[12.5px] font-medium text-on-primary hover:bg-primary-hover disabled:opacity-50" data-testid="extract-confirm">
           {isTask ? 'Create' : 'Record'}
         </button>
       </div>

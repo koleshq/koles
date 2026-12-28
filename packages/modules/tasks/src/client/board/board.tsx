@@ -434,7 +434,7 @@ function Column({ col, cards }: { col: BoardColumn; cards: Task[]; older: number
         data-board-column={col.key}
         data-column-name={col.label}
         data-collapsed
-        className={cx('flex w-10 shrink-0 flex-col items-center gap-2 rounded-md border py-2 text-[11.5px] text-zinc-500', isOver && dragging ? 'border-indigo-300 bg-indigo-50' : wip?.over ? 'border-red-200 bg-red-50' : 'border-zinc-200 bg-zinc-50')}
+        className={cx('flex w-10 shrink-0 flex-col items-center gap-2 rounded-md border py-2 text-[11.5px] text-zinc-500', isOver && dragging ? 'border-copper-300 bg-copper-50' : wip?.over ? 'border-red-200 bg-red-50' : 'border-zinc-200 bg-zinc-50')}
       >
         <button type="button" onClick={() => g.toggle(col)} title={`Show ${col.label}`} aria-label={`Show ${col.label}`} data-testid="column-expand" className="flex flex-col items-center gap-2 hover:text-zinc-900">
           {icon}
@@ -446,7 +446,7 @@ function Column({ col, cards }: { col: BoardColumn; cards: Task[]; older: number
       </div>
     );
   return (
-      <section ref={dropRef} data-board-column={col.key} data-column-name={col.label} data-cell-col={col.key} style={{ width: g.width }} className={cx('flex min-h-0 shrink-0 flex-col rounded-md transition-colors', isOver && dragging ? 'bg-indigo-50/70 ring-1 ring-indigo-200' : 'bg-zinc-50')}>
+      <section ref={dropRef} data-board-column={col.key} data-column-name={col.label} data-cell-col={col.key} style={{ width: g.width }} className={cx('flex min-h-0 shrink-0 flex-col rounded-md transition-colors', isOver && dragging ? 'bg-copper-50/70 ring-1 ring-copper-200' : 'bg-zinc-50')}>
         <ColumnHead col={col} />
         {wipWarn && (
           <div className="mx-1.5 mb-1 rounded bg-red-50 px-1.5 py-0.5 text-[10.5px] text-red-600" data-testid="wip-warning">
@@ -500,7 +500,7 @@ function Lane({ node, depth }: { node: LaneNode<Task>; depth: number }) {
         // a folded lane still reads: its counts per column, aligned with the columns
         <div style={g.template} className="py-1" data-lane-summary={k}>
           {counts.map((n, i) => (
-            <div key={g.cols[i]!.key} className="flex h-5 items-center justify-center rounded text-[10.5px] tabular-nums" style={{ background: n ? `rgba(79, 70, 229, ${0.06 + (n / max) * 0.2})` : undefined, color: n ? '#18181b' : '#a1a1aa' }}>
+            <div key={g.cols[i]!.key} className="flex h-5 items-center justify-center rounded text-[10.5px] tabular-nums" style={{ background: n ? `color-mix(in srgb, var(--color-copper-500) ${Math.round(8 + (n / max) * 22)}%, transparent)` : undefined, color: n ? 'var(--color-zinc-900)' : 'var(--color-zinc-400)' }}>
               {n || '·'}
             </div>
           ))}
@@ -550,7 +550,7 @@ function Cell({ col, path, cards }: { col: BoardColumn; path: LanePath; cards: T
       className={cx(
         'flex min-h-[46px] flex-col rounded-md p-1 transition-colors',
         g.density === 'lines' ? 'gap-1' : 'gap-1.5',
-        isOver && dragging ? (lock ? 'ring-1 ring-amber-300' : 'bg-indigo-50/70 ring-1 ring-indigo-200') : 'bg-zinc-50',
+        isOver && dragging ? (lock ? 'ring-1 ring-amber-300' : 'bg-copper-50/70 ring-1 ring-copper-200') : 'bg-zinc-50',
         dragging && lock && '[background:repeating-linear-gradient(45deg,#fafafa_0_6px,#f0f0f2_6px_12px)]',
       )}
     >
@@ -643,7 +643,7 @@ function Card({ task, col, path, cards, line }: { task: Task; col: BoardColumn; 
         ctx.openTask(task);
       }}
       onPointerDown={(e) => e.stopPropagation()}
-      className="shrink-0 font-mono text-[10.5px] whitespace-nowrap text-zinc-400 hover:text-indigo-600 hover:underline"
+      className="shrink-0 font-mono text-[10.5px] whitespace-nowrap text-zinc-400 hover:text-copper-600 hover:underline"
       title={`Open ${task.key} (↵)`}
     >
       {task.key || '…'}
@@ -747,7 +747,7 @@ function Card({ task, col, path, cards, line }: { task: Task; col: BoardColumn; 
   const style: CSSProperties = s ? { boxShadow: `inset 3px 0 0 ${s}` } : {};
   return (
     <div className="relative" data-board-card={task.id}>
-      {line === 'before' && <div className="absolute -top-1 right-1 left-1 h-0.5 rounded bg-indigo-500" data-insert="before" />}
+      {line === 'before' && <div className="absolute -top-1 right-1 left-1 h-0.5 rounded bg-copper-500" data-insert="before" />}
       <div
         ref={(n) => {
           ref.current = n;
@@ -776,12 +776,12 @@ function Card({ task, col, path, cards, line }: { task: Task; col: BoardColumn; 
         className={cx(
           'group relative cursor-grab overflow-hidden rounded-md border bg-white shadow-[0_1px_0_rgba(0,0,0,0.03)] outline-none select-none hover:border-zinc-300',
           isDragging && 'opacity-40',
-          sel ? 'border-indigo-300 bg-indigo-50' : isCursor ? 'border-indigo-400 ring-1 ring-indigo-400' : blockers.length ? 'border-red-200' : 'border-zinc-200',
+          sel ? 'border-copper-300 bg-copper-50' : isCursor ? 'border-copper-400 ring-1 ring-copper-400' : blockers.length ? 'border-red-200' : 'border-zinc-200',
         )}
       >
         {body}
       </div>
-      {line === 'after' && <div className="absolute right-1 -bottom-1 left-1 h-0.5 rounded bg-indigo-500" data-insert="after" />}
+      {line === 'after' && <div className="absolute right-1 -bottom-1 left-1 h-0.5 rounded bg-copper-500" data-insert="after" />}
     </div>
   );
 }

@@ -78,7 +78,7 @@ export function AiAnswerCard({ id }: { id: string }) {
   const meta = rels.find((r) => r.toId === id && r.meta?.kind === 'ai_answer')?.meta as AnswerMeta | undefined;
   if (!meta) return null;
   return (
-    <div className="max-w-[560px] rounded-lg border border-indigo-100 bg-indigo-50/40 px-2.5 py-1.5" data-testid="ai-reply" data-found={meta.found} data-source={meta.source}>
+    <div className="max-w-[560px] rounded-lg border border-copper-100 bg-copper-50/40 px-2.5 py-1.5" data-testid="ai-reply" data-found={meta.found} data-source={meta.source}>
       <div className="flex flex-wrap items-center gap-2">
         <AiSourceBadge source={meta.source} model={meta.model} />
         <SharedContextNotice viewers={meta.viewers} />
@@ -214,7 +214,7 @@ export function AiPanel({ onClose }: { onClose: () => void }) {
   return (
     <aside className="flex h-full w-[min(380px,45%)] min-w-[300px] shrink-0 flex-col border-l border-zinc-200 bg-white" data-testid="ai-panel" aria-label="Ask AI">
       <div className="flex h-11 shrink-0 items-center gap-2 border-b border-zinc-200 px-3">
-        <span className="text-indigo-500" aria-hidden="true">
+        <span className="text-copper-500" aria-hidden="true">
           ✦
         </span>
         <span className="text-[13px] font-semibold">Ask Koles AI</span>
@@ -240,7 +240,7 @@ export function AiPanel({ onClose }: { onClose: () => void }) {
               role="radio"
               aria-checked={o.on}
               onClick={() => setEverywhere(o.set)}
-              className={`rounded-full px-2 py-0.5 ${o.on ? 'bg-indigo-50 font-medium text-indigo-700 ring-1 ring-indigo-200' : 'text-zinc-500 hover:bg-zinc-100'}`}
+              className={`rounded-full px-2 py-0.5 ${o.on ? 'bg-copper-50 font-medium text-copper-700 ring-1 ring-copper-200' : 'text-zinc-500 hover:bg-zinc-100'}`}
               data-testid={o.set ? 'ai-panel-scope-all' : 'ai-panel-scope-here'}
             >
               {o.label}
@@ -255,7 +255,7 @@ export function AiPanel({ onClose }: { onClose: () => void }) {
             <div className="mt-3 text-[11.5px] font-medium text-zinc-400">Try</div>
             <div className="mt-1.5 flex flex-col items-start gap-1.5">
               {[...SUGGESTIONS, ...(here ? [HERE] : [])].map((s) => (
-                <button key={s} type="button" onClick={() => ask(s)} className="rounded-md border border-zinc-200 px-2.5 py-1.5 text-left text-[12.5px] hover:border-indigo-200 hover:bg-indigo-50/50" data-testid="ai-panel-suggestion">
+                <button key={s} type="button" onClick={() => ask(s)} className="rounded-md border border-zinc-200 px-2.5 py-1.5 text-left text-[12.5px] hover:border-copper-200 hover:bg-copper-50/50" data-testid="ai-panel-suggestion">
                   {s}
                 </button>
               ))}
@@ -290,7 +290,7 @@ export function AiPanel({ onClose }: { onClose: () => void }) {
           ask(q);
         }}
       >
-        <div className="flex items-end gap-1.5 rounded-lg border border-zinc-300 bg-white p-1.5 focus-within:border-indigo-400">
+        <div className="flex items-end gap-1.5 rounded-lg border border-zinc-300 bg-white p-1.5 focus-within:border-copper-400">
           <textarea
             ref={input}
             rows={1}
@@ -307,7 +307,7 @@ export function AiPanel({ onClose }: { onClose: () => void }) {
             className="max-h-24 min-h-7 flex-1 resize-none bg-transparent px-1.5 py-1 text-[13px] outline-none placeholder:text-zinc-400"
             data-testid="ai-panel-input"
           />
-          <button type="submit" disabled={!q.trim()} aria-label="Ask" className="flex h-7 w-7 items-center justify-center rounded-md bg-indigo-600 text-white disabled:bg-zinc-100 disabled:text-zinc-400" data-testid="ai-panel-send">
+          <button type="submit" disabled={!q.trim()} aria-label="Ask" className="flex h-7 w-7 items-center justify-center rounded-md bg-primary text-on-primary disabled:bg-zinc-100 disabled:text-zinc-400" data-testid="ai-panel-send">
             ↑
           </button>
         </div>

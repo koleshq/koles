@@ -72,7 +72,7 @@ export function WorkspaceDnd({ workspace: ws, children }: { workspace: Workspace
       {children}
       <DragOverlay dropAnimation={null}>
         {dragging && (
-          <div className="flex h-8 max-w-[220px] items-center rounded-md border border-indigo-200 bg-white px-2.5 text-[12.5px] shadow-lg" data-testid="tab-drag-overlay">
+          <div className="flex h-8 max-w-[220px] items-center rounded-md border border-copper-200 bg-white px-2.5 text-[12.5px] shadow-lg" data-testid="tab-drag-overlay">
             <span className="truncate">{dragging.label}</span>
           </div>
         )}
@@ -159,7 +159,7 @@ function SplitView({ node, ws, ...rest }: ViewProps & { node: SplitNode }) {
               title="Drag to resize · double-click to make equal"
               data-testid="pane-divider"
             >
-              <span className="pointer-events-none absolute inset-y-0 left-[2px] w-px bg-zinc-200 group-hover/divider:bg-indigo-400 group-data-[resize-handle-state=drag]/divider:bg-indigo-500 group-data-[panel-group-direction=vertical]/divider:inset-x-0 group-data-[panel-group-direction=vertical]/divider:top-[2px] group-data-[panel-group-direction=vertical]/divider:left-0 group-data-[panel-group-direction=vertical]/divider:h-px group-data-[panel-group-direction=vertical]/divider:w-auto" />
+              <span className="pointer-events-none absolute inset-y-0 left-[2px] w-px bg-zinc-200 group-hover/divider:bg-copper-400 group-data-[resize-handle-state=drag]/divider:bg-copper-500 group-data-[panel-group-direction=vertical]/divider:inset-x-0 group-data-[panel-group-direction=vertical]/divider:top-[2px] group-data-[panel-group-direction=vertical]/divider:left-0 group-data-[panel-group-direction=vertical]/divider:h-px group-data-[panel-group-direction=vertical]/divider:w-auto" />
             </PanelResizeHandle>
           )}
           <Panel id={child.id} order={i} defaultSize={node.sizes[i] ?? 100 / node.children.length} minSize={12}>
@@ -285,8 +285,8 @@ function DropZones({ paneId }: { paneId: string }) {
         <ZoneTarget key={z.zone} paneId={paneId} zone={z.zone} className={z.cls} />
       ))}
       {overZone && (
-        <div className={`pointer-events-none absolute rounded-lg border-2 border-indigo-500 bg-indigo-50/70 ${PREVIEW[overZone]}`} data-testid="drop-preview" data-zone={overZone}>
-          <span className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 rounded-md bg-indigo-600 px-2 py-1 text-[12px] font-medium whitespace-nowrap text-white shadow">{ZONE_LABEL[overZone]}</span>
+        <div className={`pointer-events-none absolute rounded-lg border-2 border-copper-500 bg-copper-50/70 ${PREVIEW[overZone]}`} data-testid="drop-preview" data-zone={overZone}>
+          <span className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 rounded-md bg-accent px-2 py-1 text-[12px] font-medium whitespace-nowrap text-on-accent shadow">{ZONE_LABEL[overZone]}</span>
         </div>
       )}
     </div>

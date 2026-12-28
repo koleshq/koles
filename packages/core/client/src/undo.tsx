@@ -128,7 +128,7 @@ export function UndoToast({ toast, onUndo, onClose }: { toast: UndoToastState; o
         {toast.kind === 'done' ? toast.label : toast.text}
       </span>
       {toast.kind === 'done' && (
-        <button type="button" data-testid="undo-toast-undo" disabled={toast.undoing} onClick={onUndo} className="rounded px-1.5 py-0.5 font-medium text-indigo-300 hover:bg-zinc-800 disabled:opacity-50" title="Undo (⌘Z)">
+        <button type="button" data-testid="undo-toast-undo" disabled={toast.undoing} onClick={onUndo} className="rounded px-1.5 py-0.5 font-medium text-copper-300 hover:bg-zinc-800 disabled:opacity-50" title="Undo (⌘Z)">
           {toast.undoing ? 'Undoing…' : 'Undo'}
         </button>
       )}

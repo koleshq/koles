@@ -42,7 +42,7 @@ function Card({ onOpen }: { onOpen: (t: Task) => void }) {
   };
   if (!plan)
     return (
-      <button type="button" onClick={run} data-testid="plan-day" className="inline-flex h-7 items-center gap-1.5 rounded-md border border-indigo-200 px-2 text-[12.5px] text-indigo-700 hover:bg-indigo-50">
+      <button type="button" onClick={run} data-testid="plan-day" className="inline-flex h-7 items-center gap-1.5 rounded-md border border-copper-200 px-2 text-[12.5px] text-copper-700 hover:bg-copper-50">
         <Icon.sparkles size={12} /> Plan my day
       </button>
     );
@@ -53,9 +53,9 @@ function Card({ onOpen }: { onOpen: (t: Task) => void }) {
     setPlan(null);
   };
   return (
-    <div className="absolute top-12 right-4 z-30 w-[460px] max-w-[calc(100%-2rem)] rounded-lg border border-indigo-200 bg-white p-3 shadow-lg shadow-zinc-900/10" data-testid="plan-card" role="dialog" aria-label="Plan my day">
+    <div className="absolute top-12 right-4 z-30 w-[460px] max-w-[calc(100%-2rem)] rounded-lg border border-copper-200 bg-white p-3 shadow-lg shadow-zinc-900/10" data-testid="plan-card" role="dialog" aria-label="Plan my day">
       <div className="flex items-start gap-2">
-        <Icon.sparkles size={14} className="mt-0.5 text-indigo-500" />
+        <Icon.sparkles size={14} className="mt-0.5 text-copper-500" />
         <span className="flex-1 text-[13px] font-medium" data-testid="plan-summary">
           {plan.summary}
         </span>
@@ -81,7 +81,7 @@ function Card({ onOpen }: { onOpen: (t: Task) => void }) {
                   else off.delete(s.taskId);
                   setPlan({ ...plan, off });
                 }}
-                className="accent-indigo-600"
+                className="accent-copper-600"
               />
               <span className="min-w-0 flex-1">
                 <button type="button" onClick={() => onOpen(t)} className="max-w-full truncate text-left hover:underline">
@@ -89,14 +89,14 @@ function Card({ onOpen }: { onOpen: (t: Task) => void }) {
                 </button>
                 <span className="block truncate text-[11.5px] text-zinc-500">{s.reason}</span>
               </span>
-              <span className="shrink-0 rounded bg-white px-1.5 py-0.5 text-[11.5px] font-medium text-indigo-700 ring-1 ring-indigo-100">{SUGGESTION_LABEL(s)}</span>
+              <span className="shrink-0 rounded bg-white px-1.5 py-0.5 text-[11.5px] font-medium text-copper-700 ring-1 ring-copper-100">{SUGGESTION_LABEL(s)}</span>
             </li>
           );
         })}
       </ul>
       <div className="mt-2 flex items-center gap-2">
         {plan.suggestions.length > 0 && (
-          <button type="button" onClick={apply} disabled={!chosen.length} data-testid="plan-apply" className="shrink-0 rounded-md bg-indigo-600 px-2.5 py-1 whitespace-nowrap text-[12.5px] font-medium text-white hover:bg-indigo-500 disabled:opacity-50">
+          <button type="button" onClick={apply} disabled={!chosen.length} data-testid="plan-apply" className="shrink-0 rounded-md bg-primary px-2.5 py-1 whitespace-nowrap text-[12.5px] font-medium text-on-primary hover:bg-primary-hover disabled:opacity-50">
             Apply {chosen.length}
           </button>
         )}

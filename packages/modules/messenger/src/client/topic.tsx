@@ -139,7 +139,7 @@ export function TopicScreen({ channel, rootId, focus }: { channel: Channel; root
           )}
           {!root && !done && !loading && (
             <div className="px-4 py-10 text-center text-[13px]">
-              <button type="button" onClick={() => void loadMore().catch(() => undefined)} className="text-indigo-700 hover:underline">
+              <button type="button" onClick={() => void loadMore().catch(() => undefined)} className="text-copper-700 hover:underline">
                 Look further back for this topic
               </button>
             </div>
@@ -175,7 +175,7 @@ export function TopicScreen({ channel, rootId, focus }: { channel: Channel; root
           })}
           {!replies.done && root && (
             <div className="px-4 py-1 text-center text-[11.5px]">
-              <button type="button" disabled={replies.loading} onClick={() => void replies.loadMore().catch(() => undefined)} className="text-indigo-700 hover:underline disabled:text-zinc-400">
+              <button type="button" disabled={replies.loading} onClick={() => void replies.loadMore().catch(() => undefined)} className="text-copper-700 hover:underline disabled:text-zinc-400">
                 {replies.loading ? 'Loading…' : 'Show earlier replies'}
               </button>
             </div>

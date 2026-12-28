@@ -247,7 +247,7 @@ export function Attachments({ entityId, readOnly, className = '' }: { entityId: 
       onDragOver={onDragOver}
       onDragLeave={() => setOver(false)}
       onDrop={onDrop}
-      className={`rounded-md border text-sm ${over ? 'border-indigo-400 bg-indigo-50/60' : 'border-zinc-200 bg-white'} ${className}`}
+      className={`rounded-md border text-sm ${over ? 'border-copper-400 bg-copper-50/60' : 'border-zinc-200 bg-white'} ${className}`}
     >
       <div className="flex items-center justify-between border-b border-zinc-100 px-3 py-1.5">
         <span className="text-xs font-medium text-zinc-500">
@@ -255,7 +255,7 @@ export function Attachments({ entityId, readOnly, className = '' }: { entityId: 
         </span>
         {canEdit && (
           <>
-            <button type="button" data-testid="attachment-add" onClick={() => input.current?.click()} className="text-xs text-indigo-600 hover:text-indigo-800">
+            <button type="button" data-testid="attachment-add" onClick={() => input.current?.click()} className="text-xs text-copper-600 hover:text-copper-800">
               + Add files
             </button>
             <input
@@ -278,12 +278,12 @@ export function Attachments({ entityId, readOnly, className = '' }: { entityId: 
             <span aria-hidden className="w-4 text-center">
               {iconOf(f.data.mime)}
             </span>
-            <a href={fileUrl(store, f.id)} target="_blank" rel="noreferrer" className="min-w-0 flex-1 truncate text-zinc-800 hover:text-indigo-700 hover:underline" title={f.data.name}>
+            <a href={fileUrl(store, f.id)} target="_blank" rel="noreferrer" className="min-w-0 flex-1 truncate text-zinc-800 hover:text-copper-700 hover:underline" title={f.data.name}>
               {f.data.name}
             </a>
             <span className="shrink-0 text-xs text-zinc-400 tabular-nums">{formatBytes(f.data.size)}</span>
             <span className="hidden w-16 shrink-0 truncate text-xs text-zinc-400 sm:inline">{me.members.find((m) => m.id === f.data.ownerId)?.name ?? ''}</span>
-            <a href={fileUrl(store, f.id, true)} download={f.data.name} data-testid="attachment-download" aria-label={`Download ${f.data.name}`} className="shrink-0 text-zinc-400 hover:text-indigo-700">
+            <a href={fileUrl(store, f.id, true)} download={f.data.name} data-testid="attachment-download" aria-label={`Download ${f.data.name}`} className="shrink-0 text-zinc-400 hover:text-copper-700">
               ⤓
             </a>
             {canEdit && (
@@ -306,7 +306,7 @@ export function Attachments({ entityId, readOnly, className = '' }: { entityId: 
               <>
                 <span className="min-w-0 flex-1 truncate text-zinc-500">{u.name}</span>
                 <span className="h-1 w-24 shrink-0 overflow-hidden rounded bg-zinc-100">
-                  <span className="block h-full bg-indigo-500 transition-[width]" style={{ width: `${u.size ? Math.round((u.loaded / u.size) * 100) : 100}%` }} />
+                  <span className="block h-full bg-copper-500 transition-[width]" style={{ width: `${u.size ? Math.round((u.loaded / u.size) * 100) : 100}%` }} />
                 </span>
                 {u.abort && (
                   <button type="button" aria-label="Cancel upload" onClick={u.abort} className="shrink-0 text-xs text-zinc-400 hover:text-zinc-700">
@@ -324,7 +324,7 @@ export function Attachments({ entityId, readOnly, className = '' }: { entityId: 
       {undo && (
         <div role="status" data-testid="attachment-toast" className="flex items-center gap-2 border-t border-zinc-100 bg-zinc-50 px-3 py-1.5 text-xs text-zinc-600">
           <span className="min-w-0 flex-1 truncate">Deleted “{undo.name}”</span>
-          <button type="button" data-testid="attachment-undo" onClick={restore} className="font-medium text-indigo-600 hover:text-indigo-800">
+          <button type="button" data-testid="attachment-undo" onClick={restore} className="font-medium text-copper-600 hover:text-copper-800">
             Undo
           </button>
         </div>

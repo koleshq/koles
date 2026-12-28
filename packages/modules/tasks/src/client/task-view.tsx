@@ -177,7 +177,7 @@ function FullView({ task, tab, onBack }: { task: Task; tab: TaskTab; onBack: () 
 
   return (
     <div className="flex min-h-0 flex-1 flex-col" data-testid="task-page" data-key={task.key}>
-      <div {...drop.props} className={cx('shrink-0 border-b border-zinc-200 px-4 pt-2.5 pb-2', drop.over && 'bg-indigo-50/60 ring-2 ring-indigo-300 ring-inset')} data-testid="task-header" data-over={drop.over || undefined}>
+      <div {...drop.props} className={cx('shrink-0 border-b border-zinc-200 px-4 pt-2.5 pb-2', drop.over && 'bg-copper-50/60 ring-2 ring-copper-300 ring-inset')} data-testid="task-header" data-over={drop.over || undefined}>
         <div className="flex min-w-0 items-center gap-1.5 text-[12px] text-zinc-500" data-testid="task-crumbs">
           <BackButton onBack={onBack} />
           {project ? (
@@ -282,7 +282,7 @@ function InlineTitle({ task }: { task: Task }) {
           if (e.key === 'Enter') (e.target as HTMLInputElement).blur();
           if (e.key === 'Escape') ctx.setRenaming(null);
         }}
-        className="min-w-0 flex-1 rounded-md border border-indigo-300 px-2 py-0.5 text-[18px] font-semibold outline-none"
+        className="min-w-0 flex-1 rounded-md border border-copper-300 px-2 py-0.5 text-[18px] font-semibold outline-none"
       />
     );
   return (
@@ -369,9 +369,9 @@ function TaskMenu({ task }: { task: Task }) {
                     close();
                   }
                 }}
-                className="h-7 w-full rounded-md border border-zinc-200 px-2 outline-none focus:border-indigo-300"
+                className="h-7 w-full rounded-md border border-zinc-200 px-2 outline-none focus:border-copper-300"
               />
-              <button type="button" disabled={!tplName.trim()} onClick={() => (actions.saveTemplate(task.id, tplName.trim()), close())} data-testid="template-save" className="rounded-md bg-indigo-600 px-2.5 py-1 font-medium text-white disabled:opacity-50">
+              <button type="button" disabled={!tplName.trim()} onClick={() => (actions.saveTemplate(task.id, tplName.trim()), close())} data-testid="template-save" className="rounded-md bg-primary px-2.5 py-1 font-medium text-on-primary disabled:opacity-50">
                 Save template
               </button>
             </div>
@@ -588,7 +588,7 @@ function Description({ task }: { task: Task }) {
           if (e.key === 'Escape') setEdit(null);
           if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) save();
         }}
-        className="mt-1 w-full resize-none rounded-md border border-indigo-300 px-2 py-1.5 text-[13.5px] leading-relaxed outline-none"
+        className="mt-1 w-full resize-none rounded-md border border-copper-300 px-2 py-1.5 text-[13.5px] leading-relaxed outline-none"
       />
     );
   const blocks = descriptionBlocks(task.description);
@@ -614,13 +614,13 @@ function Description({ task }: { task: Task }) {
           b.text.trim() ? (
             <div key={k} className="whitespace-pre-wrap text-zinc-700">
               {inlineMarkdown(b.text).map((x, i) =>
-                x.kind === 'bold' ? <strong key={i}>{x.text}</strong> : x.kind === 'italic' ? <em key={i}>{x.text}</em> : x.kind === 'code' ? <code key={i} className="rounded bg-zinc-100 px-1 text-[12.5px]">{x.text}</code> : x.kind === 'link' ? <a key={i} href={x.href} target="_blank" rel="noreferrer" onClick={(e) => e.stopPropagation()} className="text-indigo-600 hover:underline">{x.text}</a> : <span key={i}>{x.text}</span>,
+                x.kind === 'bold' ? <strong key={i}>{x.text}</strong> : x.kind === 'italic' ? <em key={i}>{x.text}</em> : x.kind === 'code' ? <code key={i} className="rounded bg-zinc-100 px-1 text-[12.5px]">{x.text}</code> : x.kind === 'link' ? <a key={i} href={x.href} target="_blank" rel="noreferrer" onClick={(e) => e.stopPropagation()} className="text-copper-600 hover:underline">{x.text}</a> : <span key={i}>{x.text}</span>,
               )}
             </div>
           ) : null
         ) : (
           <label key={k} className="flex w-fit items-center gap-2 py-0.5" onClick={(e) => e.stopPropagation()} data-desc-check={b.line} data-done={b.done || undefined}>
-            <input type="checkbox" checked={b.done} onChange={() => actions.describe(task.id, toggleCheckLine(task.description, b.line), `${b.done ? 'Unticked' : 'Ticked'} “${b.text}” in ${task.key}`)} className="size-3.5 accent-indigo-600" />
+            <input type="checkbox" checked={b.done} onChange={() => actions.describe(task.id, toggleCheckLine(task.description, b.line), `${b.done ? 'Unticked' : 'Ticked'} “${b.text}” in ${task.key}`)} className="size-3.5 accent-copper-600" />
             <span className={cx(b.done && 'text-zinc-400 line-through')}>{b.text}</span>
           </label>
         ),
@@ -710,7 +710,7 @@ function Subtasks({ task }: { task: Task }) {
         )}
         <span className="flex-1" />
         {ai && depthOk && !draft && (
-          <button type="button" onClick={run} data-testid="breakdown" className="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[12px] font-normal text-indigo-600 hover:bg-indigo-50">
+          <button type="button" onClick={run} data-testid="breakdown" className="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[12px] font-normal text-copper-600 hover:bg-copper-50">
             <Icon.sparkles size={12} /> Break down
           </button>
         )}
@@ -721,10 +721,10 @@ function Subtasks({ task }: { task: Task }) {
         </div>
       )}
       {draft && (
-        <div className="mt-2 rounded-md border border-indigo-200 bg-indigo-50/60 p-2" data-testid="breakdown-draft" data-source={draft.source}>
+        <div className="mt-2 rounded-md border border-copper-200 bg-copper-50/60 p-2" data-testid="breakdown-draft" data-source={draft.source}>
           <div className="flex items-center gap-2 text-[12px] text-zinc-600">
-            <Icon.sparkles size={12} className="text-indigo-500" /> Suggested subtasks — pick the ones to add
-            <span className="rounded bg-white px-1 text-[10.5px] text-indigo-700">{draft.source === 'ai' ? 'AI' : 'from the description'}</span>
+            <Icon.sparkles size={12} className="text-copper-500" /> Suggested subtasks — pick the ones to add
+            <span className="rounded bg-white px-1 text-[10.5px] text-copper-700">{draft.source === 'ai' ? 'AI' : 'from the description'}</span>
             {draft.busy && <span className="text-zinc-400">asking AI…</span>}
             {draft.note && draft.source === 'ai' && <span className="truncate text-zinc-400">{draft.note}</span>}
             <span className="flex-1" />
@@ -735,12 +735,12 @@ function Subtasks({ task }: { task: Task }) {
           <ul className="mt-1">
             {draft.items.map((it, i) => (
               <li key={i} className="flex items-center gap-2" data-breakdown-item={i}>
-                <input type="checkbox" checked={it.on} onChange={() => setDraft({ ...draft, items: draft.items.map((x, j) => (j === i ? { ...x, on: !x.on } : x)) })} className="accent-indigo-600" aria-label={it.title} />
+                <input type="checkbox" checked={it.on} onChange={() => setDraft({ ...draft, items: draft.items.map((x, j) => (j === i ? { ...x, on: !x.on } : x)) })} className="accent-copper-600" aria-label={it.title} />
                 <input value={it.title} onChange={(e) => setDraft({ ...draft, items: draft.items.map((x, j) => (j === i ? { ...x, title: e.target.value } : x)) })} aria-label="Subtask title" className={cx('h-7 min-w-0 flex-1 rounded border border-transparent bg-transparent px-1 text-[13px] outline-none focus:border-zinc-300 focus:bg-white', !it.on && 'text-zinc-400 line-through')} />
               </li>
             ))}
           </ul>
-          <button type="button" onClick={accept} disabled={draft.busy || !draft.items.some((x) => x.on)} data-testid="breakdown-accept" className="mt-1.5 rounded-md bg-indigo-600 px-2.5 py-1 text-[12.5px] font-medium text-white disabled:opacity-50">
+          <button type="button" onClick={accept} disabled={draft.busy || !draft.items.some((x) => x.on)} data-testid="breakdown-accept" className="mt-1.5 rounded-md bg-primary px-2.5 py-1 text-[12.5px] font-medium text-on-primary disabled:opacity-50">
             Add {draft.items.filter((x) => x.on).length} subtasks
           </button>
         </div>
@@ -989,7 +989,7 @@ function Activity({ activity }: { activity: { list: ActivityItem[] | null; error
       <ul className="mt-1.5 space-y-1.5" data-testid="task-activity">
         {list?.toReversed().map((a) => (
           <li key={a.id} className="flex items-start gap-2 text-[12.5px] text-zinc-500" data-activity={a.kind}>
-            {a.via === 'ai' ? <Icon.sparkles size={13} className="mt-0.5 text-indigo-500" /> : a.via === 'recurrence' ? <Icon.repeat size={13} className="mt-0.5 text-zinc-400" /> : <Avatar id={a.actorId} name={a.actorId ? data.personName(a.actorId) : ''} size={16} />}
+            {a.via === 'ai' ? <Icon.sparkles size={13} className="mt-0.5 text-copper-500" /> : a.via === 'recurrence' ? <Icon.repeat size={13} className="mt-0.5 text-zinc-400" /> : <Avatar id={a.actorId} name={a.actorId ? data.personName(a.actorId) : ''} size={16} />}
             <span className="min-w-0 flex-1">
               <span className="font-medium text-zinc-800">{who(a)}</span> {text(a)}
               {a.via && VIA[a.via] && (

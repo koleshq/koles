@@ -141,7 +141,7 @@ export function ProjectDialog({ id, onClose, onCreated }: { id: string; onClose:
           <div className="grid grid-cols-[1fr_120px] gap-3">
             <label className="block">
               <span className="text-[12px] font-medium text-zinc-500">Name</span>
-              <input autoFocus value={name} data-testid="project-name" onChange={(e) => setName(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && save()} className="mt-1 h-8 w-full rounded-md border border-zinc-200 px-2 outline-none focus:border-indigo-300" placeholder="e.g. Website redesign" />
+              <input autoFocus value={name} data-testid="project-name" onChange={(e) => setName(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && save()} className="mt-1 h-8 w-full rounded-md border border-zinc-200 px-2 outline-none focus:border-copper-300" placeholder="e.g. Website redesign" />
             </label>
             <label className="block">
               <span className="text-[12px] font-medium text-zinc-500" title="Task keys start with it: KEY-1, KEY-2…">Key</span>
@@ -150,7 +150,7 @@ export function ProjectDialog({ id, onClose, onCreated }: { id: string; onClose:
                 disabled={!!project}
                 data-testid="project-key"
                 onChange={(e) => setKeyTyped(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6))}
-                className={cx('mt-1 h-8 w-full rounded-md border px-2 font-mono uppercase outline-none disabled:bg-zinc-50 disabled:text-zinc-500', keyError ? 'border-red-300' : 'border-zinc-200 focus:border-indigo-300')}
+                className={cx('mt-1 h-8 w-full rounded-md border px-2 font-mono uppercase outline-none disabled:bg-zinc-50 disabled:text-zinc-500', keyError ? 'border-red-300' : 'border-zinc-200 focus:border-copper-300')}
                 title={project ? 'The key of a project does not change — old links keep working' : undefined}
               />
             </label>
@@ -164,14 +164,14 @@ export function ProjectDialog({ id, onClose, onCreated }: { id: string; onClose:
             <span className="text-[12px] font-medium text-zinc-500">Colour</span>
             <div className="mt-1 flex gap-1.5">
               {HUES.map((h) => (
-                <button type="button" key={h} onClick={() => setHue(h)} aria-label={`Colour ${h}`} aria-pressed={hue === h} className={cx('size-6 rounded-md', hue === h && 'ring-2 ring-indigo-500 ring-offset-2')} style={{ background: hueColor(h) }} />
+                <button type="button" key={h} onClick={() => setHue(h)} aria-label={`Colour ${h}`} aria-pressed={hue === h} className={cx('size-6 rounded-md', hue === h && 'ring-2 ring-copper-500 ring-offset-2')} style={{ background: hueColor(h) }} />
               ))}
             </div>
           </div>
           {!solo && (
             <div>
               <label className="flex items-start gap-2">
-                <input type="checkbox" checked={priv} disabled={!manages} onChange={(e) => setPriv(e.target.checked)} className="mt-0.5 accent-indigo-600" data-testid="project-private" />
+                <input type="checkbox" checked={priv} disabled={!manages} onChange={(e) => setPriv(e.target.checked)} className="mt-0.5 accent-copper-600" data-testid="project-private" />
                 <span>
                   <span className="inline-flex items-center gap-1 font-medium">
                     <Icon.lock size={12} /> Private project
@@ -198,7 +198,7 @@ export function ProjectDialog({ id, onClose, onCreated }: { id: string; onClose:
                             else n.add(p.id);
                             setMembers(n);
                           }}
-                          className="accent-indigo-600"
+                          className="accent-copper-600"
                         />
                         <Avatar id={p.id} name={p.name} size={18} />
                         <span className="flex-1">
@@ -224,7 +224,7 @@ export function ProjectDialog({ id, onClose, onCreated }: { id: string; onClose:
                     ...(solo ? [] : ([['development', 'Development', 'Team workflow with WIP limits + type, story points, two-week cycles']] as const)),
                   ] as const
                 ).map(([k, label, hint]) => (
-                  <button type="button" key={k} data-preset={k} aria-pressed={preset === k} onClick={() => setPreset(k)} className={cx('rounded-lg border p-2.5 text-left', preset === k ? 'border-indigo-400 bg-indigo-50/60' : 'border-zinc-200 hover:bg-zinc-50')}>
+                  <button type="button" key={k} data-preset={k} aria-pressed={preset === k} onClick={() => setPreset(k)} className={cx('rounded-lg border p-2.5 text-left', preset === k ? 'border-copper-400 bg-copper-50/60' : 'border-zinc-200 hover:bg-zinc-50')}>
                     <div className="font-medium">{label}</div>
                     <div className="text-[12px] text-zinc-500">{hint}</div>
                   </button>
@@ -237,7 +237,7 @@ export function ProjectDialog({ id, onClose, onCreated }: { id: string; onClose:
               <div className="flex items-center">
                 <span className="text-[12px] font-medium text-zinc-500">Workflow — board columns, in order</span>
                 <span className="flex-1" />
-                <button type="button" data-testid="workflow-add" onClick={() => setStatuses(withNewStatus(statuses, { id: crypto.randomUUID(), name: 'New status', category: 'doing', wipLimit: null }))} className="inline-flex items-center gap-1 text-[12px] text-indigo-600 hover:underline">
+                <button type="button" data-testid="workflow-add" onClick={() => setStatuses(withNewStatus(statuses, { id: crypto.randomUUID(), name: 'New status', category: 'doing', wipLimit: null }))} className="inline-flex items-center gap-1 text-[12px] text-copper-600 hover:underline">
                   <Icon.plus size={11} /> Add status
                 </button>
               </div>
@@ -313,7 +313,7 @@ export function ProjectDialog({ id, onClose, onCreated }: { id: string; onClose:
             <div data-testid="development-settings" className="rounded-lg border border-zinc-200 p-3">
               {project ? (
                 <label className="flex items-start gap-2">
-                  <input type="checkbox" checked={dev} onChange={(e) => setDev(e.target.checked)} className="mt-0.5 accent-indigo-600" data-testid="project-development" />
+                  <input type="checkbox" checked={dev} onChange={(e) => setDev(e.target.checked)} className="mt-0.5 accent-copper-600" data-testid="project-development" />
                   <span>
                     <span className="inline-flex items-center gap-1 font-medium">
                       <CycleGlyph size={13} /> Development
@@ -340,7 +340,7 @@ export function ProjectDialog({ id, onClose, onCreated }: { id: string; onClose:
                         });
                         setStatuses(next);
                       }}
-                      className="text-[12px] text-indigo-600 hover:underline"
+                      className="text-[12px] text-copper-600 hover:underline"
                     >
                       Use the development workflow (Todo · In progress · In review · QA · Done, with WIP limits)
                     </button>
@@ -393,7 +393,7 @@ export function ProjectDialog({ id, onClose, onCreated }: { id: string; onClose:
           <button type="button" onClick={onClose} className="rounded-md px-3 py-1.5 text-[13px] text-zinc-600 hover:bg-zinc-100">
             Cancel
           </button>
-          <button type="button" disabled={!valid} onClick={save} data-testid="project-save" className="rounded-md bg-indigo-600 px-3 py-1.5 text-[13px] font-medium text-white hover:bg-indigo-500 disabled:opacity-50">
+          <button type="button" disabled={!valid} onClick={save} data-testid="project-save" className="rounded-md bg-primary px-3 py-1.5 text-[13px] font-medium text-on-primary hover:bg-primary-hover disabled:opacity-50">
             {project ? 'Save' : 'Create project'}
           </button>
         </div>
@@ -408,14 +408,14 @@ function StatusRow({ st, count, blocked, first, last, onChange, onMove, onRemove
     <li
       ref={(n) => sortable.setNodeRef(n)}
       style={{ transform: CSS.Translate.toString(sortable.transform), transition: sortable.transition }}
-      className={cx('flex items-center gap-1.5 rounded bg-white', sortable.isDragging && 'z-10 shadow-md ring-1 ring-indigo-200')}
+      className={cx('flex items-center gap-1.5 rounded bg-white', sortable.isDragging && 'z-10 shadow-md ring-1 ring-copper-200')}
       data-status-row={st.name}
     >
       <span {...sortable.listeners} {...sortable.attributes} className="cursor-grab text-zinc-300 hover:text-zinc-600" aria-label={`Drag ${st.name}`} title="Drag to reorder">
         <Icon.grip size={12} />
       </span>
       <CatIcon cat={st.category} size={14} />
-      <input value={st.name} onChange={(e) => onChange({ name: e.target.value })} className="h-7 min-w-0 flex-1 rounded border border-zinc-200 px-2 outline-none focus:border-indigo-300" aria-label="Status name" data-testid="status-name" />
+      <input value={st.name} onChange={(e) => onChange({ name: e.target.value })} className="h-7 min-w-0 flex-1 rounded border border-zinc-200 px-2 outline-none focus:border-copper-300" aria-label="Status name" data-testid="status-name" />
       <select value={st.category} onChange={(e) => onChange({ category: e.target.value as StatusCategory })} className="h-7 rounded border border-zinc-200 bg-white px-1 text-[12px] outline-none" aria-label={`Category of ${st.name}`} data-testid="status-category">
         {CATEGORIES.map((c) => (
           <option key={c} value={c}>
@@ -437,7 +437,7 @@ function StatusRow({ st, count, blocked, first, last, onChange, onMove, onRemove
             const n = Number(e.target.value);
             onChange({ wipLimit: e.target.value && n > 0 ? Math.min(999, Math.round(n)) : null });
           }}
-          className="h-7 w-14 rounded border border-zinc-200 px-1 text-center text-[12px] tabular-nums outline-none focus:border-indigo-300"
+          className="h-7 w-14 rounded border border-zinc-200 px-1 text-center text-[12px] tabular-nums outline-none focus:border-copper-300"
         />
       )}
       <span className="w-8 text-right text-[11px] text-zinc-400 tabular-nums" title="Tasks in this status">

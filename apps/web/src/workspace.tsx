@@ -339,8 +339,8 @@ export function LayoutsMenu({ onClose }: { onClose: () => void }) {
                 setRenaming(null);
               }}
             >
-              <input autoFocus value={renaming.v} data-testid="layout-rename-input" onChange={(e) => setRenaming({ id: l.id, v: e.target.value })} onKeyDown={(e) => e.key === 'Escape' && (e.stopPropagation(), setRenaming(null))} className="h-7 min-w-0 flex-1 rounded-md border border-indigo-300 bg-bg px-2 outline-none" />
-              <button type="submit" className="h-7 rounded-md bg-indigo-600 px-2 text-[12px] font-medium text-white" data-testid="layout-rename-save">
+              <input autoFocus value={renaming.v} data-testid="layout-rename-input" onChange={(e) => setRenaming({ id: l.id, v: e.target.value })} onKeyDown={(e) => e.key === 'Escape' && (e.stopPropagation(), setRenaming(null))} className="h-7 min-w-0 flex-1 rounded-md border border-copper-300 bg-bg px-2 outline-none" />
+              <button type="submit" className="h-7 rounded-md bg-primary px-2 text-[12px] font-medium text-on-primary" data-testid="layout-rename-save">
                 Save
               </button>
             </form>
@@ -356,7 +356,7 @@ export function LayoutsMenu({ onClose }: { onClose: () => void }) {
               }}
               data-testid="layout-switch"
             >
-              <span className="w-3.5 text-indigo-600">{active ? '✓' : ''}</span>
+              <span className="w-3.5 text-copper-600">{active ? '✓' : ''}</span>
               <span className="truncate">{l.name}</span>
               {modified && <span className="text-[11px] text-muted italic" data-testid="layout-modified">modified</span>}
             </button>
@@ -385,7 +385,7 @@ export function LayoutsMenu({ onClose }: { onClose: () => void }) {
         }}
       >
         <input value={name} data-testid="layout-name-input" onChange={(e) => setName(e.target.value)} placeholder="Save current layout as…" aria-label="Save current layout as" className="h-7 min-w-0 flex-1 bg-transparent px-1 outline-none placeholder:text-faint" />
-        <button type="submit" disabled={!name.trim()} className="h-7 rounded-md bg-indigo-600 px-2 text-[12px] font-medium text-white disabled:opacity-40" data-testid="layout-save">
+        <button type="submit" disabled={!name.trim()} className="h-7 rounded-md bg-primary px-2 text-[12px] font-medium text-on-primary disabled:opacity-40" data-testid="layout-save">
           Save
         </button>
       </form>

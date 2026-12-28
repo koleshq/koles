@@ -38,7 +38,7 @@ export function PersonMessenger({ accountId }: { accountId: string }) {
         <StatusEditor key={status?.updatedAt ?? 'none'} current={status} />
       ) : (
         canDm && (
-          <button type="button" onClick={message} className="rounded-md bg-indigo-600 px-3 py-1.5 text-[13px] font-medium text-white hover:bg-indigo-700" data-testid="person-message">
+          <button type="button" onClick={message} className="rounded-md bg-primary px-3 py-1.5 text-[13px] font-medium text-on-primary hover:bg-primary-hover" data-testid="person-message">
             ✉ Message
           </button>
         )

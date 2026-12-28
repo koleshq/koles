@@ -64,7 +64,7 @@ function SidebarBody({ m, useSections, ws }: { m: ClientModule; useSections: () 
         <HideButton />
       </div>
       <div className="px-2 pb-1">
-        <label className="flex h-7 items-center gap-1.5 rounded-md border border-line bg-bg px-2 text-[12.5px] text-muted focus-within:border-indigo-300">
+        <label className="flex h-7 items-center gap-1.5 rounded-md border border-line bg-bg px-2 text-[12.5px] text-muted focus-within:border-copper-300">
           {RailIcon.search(13)}
           <input
             value={query}
@@ -330,7 +330,7 @@ export function ModuleToggles({ testPrefix }: { testPrefix: string }) {
     <div className="flex flex-col">
       {me.installed?.map((m) => (
         <label key={m.name} className="flex h-6 items-center gap-2 px-1 text-[12.5px]">
-          <input type="checkbox" data-testid={`${testPrefix}-${m.name}`} checked={local[m.name]?.value ?? me.enabled.includes(m.name)} onChange={(e) => void toggle(m.name, e.target.checked)} className="accent-indigo-600" />
+          <input type="checkbox" data-testid={`${testPrefix}-${m.name}`} checked={local[m.name]?.value ?? me.enabled.includes(m.name)} onChange={(e) => void toggle(m.name, e.target.checked)} className="accent-copper-600" />
           {m.title}
         </label>
       ))}

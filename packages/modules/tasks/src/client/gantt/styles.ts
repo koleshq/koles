@@ -1,5 +1,5 @@
 /**
- * The Gantt's stylesheet (L5c) — the prototype's styles/gantt.css, on the app's light zinc / indigo palette. Every row is
+ * The Gantt's stylesheet (L5c) — the prototype's styles/gantt.css, on the app's zinc / copper palette, both themes. Every row is
  * the same two-column grid (names, then the track), so a name can never drift out of line with its bar; the frame
  * scrolls both ways inside itself, the header sticks to its top and the names to its left. Rendered once by the view
  * as a `<style>`; class names are `g-*`, scoped under `.gantt`.
@@ -7,10 +7,14 @@
 export const GANTT_CSS = `
 .gantt {
   --border: #e4e4e7; --bg: #fff; --bg-subtle: #fafafa; --bg-hover: #f4f4f5; --bg-active: #e4e4e7;
-  --fg: #18181b; --fg-muted: #52525b; --fg-subtle: #a1a1aa; --accent: #4f46e5; --accent-soft: #e0e7ff; --accent-softer: #eef2ff;
-  --accent-line: #a5b4fc; --danger: #dc2626; --warning: #d97706; --fg-on-accent: #fff;
+  --fg: #18181b; --fg-muted: #52525b; --fg-subtle: #a1a1aa; --accent: var(--color-copper-600); --accent-soft: var(--color-copper-100); --accent-softer: var(--color-copper-50);
+  --accent-line: var(--color-copper-300); --danger: #dc2626; --warning: var(--color-amber-600);
   --font-mono: ui-monospace, SFMono-Regular, Menlo, monospace;
   display: flex; flex-direction: column; gap: 8px; min-width: 0; min-height: 0; flex: 1; padding: 6px 12px 12px;
+}
+[data-theme='dark'] .gantt {
+  --border: var(--color-zinc-200); --bg: var(--color-white); --bg-subtle: var(--color-zinc-50); --bg-hover: var(--color-zinc-100); --bg-active: var(--color-zinc-300);
+  --fg: var(--color-zinc-900); --fg-muted: var(--color-zinc-500); --fg-subtle: #8b8d98; --warning: var(--ink-amber);
 }
 .gantt .g-top { display: flex; align-items: center; justify-content: space-between; gap: 6px 16px; flex-wrap: wrap; }
 .gantt .g-controls { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
@@ -145,8 +149,8 @@ body.g-stretching, body.g-stretching * { cursor: ew-resize !important; user-sele
 .gantt .g-summary::after { right: 0; border-left: 6px solid transparent; }
 .gantt .g-base { position: absolute; bottom: 3px; height: 4px; border-radius: 2px; background: var(--fg-subtle); opacity: 0.45; z-index: 2; }
 .gantt .g-base.slipped { background: var(--warning); opacity: 0.75; }
-.gantt .g-slip-tag { position: absolute; top: calc((var(--g-row) - 16px) / 2); height: 16px; line-height: 16px; padding: 0 4px; border-radius: 4px; font-size: 10.5px; font-weight: 700; white-space: nowrap; z-index: 3; background: color-mix(in srgb, var(--warning) 16%, #fff); color: var(--warning); pointer-events: none; }
-.gantt .g-slip-tag.early { background: color-mix(in srgb, #059669 14%, #fff); color: #059669; }
+.gantt .g-slip-tag { position: absolute; top: calc((var(--g-row) - 16px) / 2); height: 16px; line-height: 16px; padding: 0 4px; border-radius: 4px; font-size: 10.5px; font-weight: 700; white-space: nowrap; z-index: 3; background: color-mix(in srgb, var(--warning) 16%, var(--bg)); color: var(--warning); pointer-events: none; }
+.gantt .g-slip-tag.early { background: color-mix(in srgb, #059669 14%, var(--bg)); color: #059669; }
 .gantt .g-plan { cursor: copy; touch-action: none; }
 .gantt .g-ghost { position: absolute; top: calc((var(--g-row) - var(--g-bar)) / 2); height: var(--g-bar); border-radius: 6px; border: 1.5px dashed var(--accent); background: var(--accent-softer); pointer-events: none; }
 .gantt .g-undated .g-dates { font-style: italic; }

@@ -73,9 +73,9 @@ export function Burnup({ cycle, points, width = 180, height = 44, labels, today,
         {points.length > 0 && (
           <>
             <path d={step('scope')} fill="none" stroke="#a1a1aa" strokeWidth={1.5} data-line="scope" />
-            <path d={step('done')} fill="none" stroke="#4f46e5" strokeWidth={2} data-line="done" />
-            {running && <line x1={x(last)} y1={2} x2={x(last)} y2={height - 3} stroke="#c7d2fe" strokeDasharray="2 2" data-line="today" />}
-            <circle cx={x(last)} cy={y(doneNow)} r={2.8} fill="#4f46e5" />
+            <path d={step('done')} fill="none" className="stroke-copper-600" strokeWidth={2} data-line="done" />
+            {running && <line x1={x(last)} y1={2} x2={x(last)} y2={height - 3} className="stroke-copper-300" strokeDasharray="2 2" data-line="today" />}
+            <circle cx={x(last)} cy={y(doneNow)} r={2.8} className="fill-copper-600" />
           </>
         )}
       </svg>

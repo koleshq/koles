@@ -64,14 +64,14 @@ export function LaneBar({ lanes, options, tree, setOpts }: { lanes: LaneField[];
       {menu && (
         <Floating anchor={menu} onClose={() => setMenu(null)} width={200} testId="lane-presets-menu">
           {[{ label: 'None', lanes: [] as LaneField[] }, ...presets].map((p) => (
-            <button type="button" key={p.label} data-preset={p.label} onClick={() => (set(p.lanes), setMenu(null))} className={cx('flex w-full rounded-md px-2 py-1.5 text-left text-[13px] hover:bg-zinc-100', p.lanes.join() === lanes.join() && 'font-medium text-indigo-600')}>
+            <button type="button" key={p.label} data-preset={p.label} onClick={() => (set(p.lanes), setMenu(null))} className={cx('flex w-full rounded-md px-2 py-1.5 text-left text-[13px] hover:bg-zinc-100', p.lanes.join() === lanes.join() && 'font-medium text-copper-600')}>
               {p.label}
             </button>
           ))}
         </Floating>
       )}
       {lanes.map((f, i) => (
-        <span key={f} className="inline-flex h-7 items-center gap-0.5 rounded-md border border-indigo-200 bg-indigo-50/60 pr-0.5 pl-1.5" data-lane-level={i + 1} data-lane-field={f}>
+        <span key={f} className="inline-flex h-7 items-center gap-0.5 rounded-md border border-copper-200 bg-copper-50/60 pr-0.5 pl-1.5" data-lane-level={i + 1} data-lane-field={f}>
           {i > 0 && <span className="text-zinc-400">›</span>}
           <select aria-label={`Swimlane level ${i + 1}`} value={f} onChange={(e) => set(lanes.map((x, j) => (j === i ? (e.target.value as LaneField) : x)))} className="bg-transparent font-medium text-zinc-900 outline-none">
             {options
@@ -171,7 +171,7 @@ export function LaneTitle({ field, value, data, cycle, onOpen }: { field: LaneFi
               ev.stopPropagation();
               onOpen?.(e);
             }}
-            className="font-mono text-[10.5px] font-normal text-zinc-400 hover:text-indigo-600 hover:underline"
+            className="font-mono text-[10.5px] font-normal text-zinc-400 hover:text-copper-600 hover:underline"
           >
             {e.key}
           </a>

@@ -161,7 +161,7 @@ function FromMessageForm({ message, onClose }: { message: DiscussionMessage; onC
         <label className="flex flex-col gap-1">
           <span className="text-[11.5px] font-medium text-zinc-500">Title</span>
           {/* oxlint-disable-next-line jsx-a11y/no-autofocus -- the form opens to be filled */}
-          <input autoFocus value={title} maxLength={500} onChange={(e) => setTitle(e.target.value)} className="rounded-md border border-zinc-200 px-2.5 py-1.5 outline-none focus:border-indigo-400" data-testid="task-from-message-title" />
+          <input autoFocus value={title} maxLength={500} onChange={(e) => setTitle(e.target.value)} className="rounded-md border border-zinc-200 px-2.5 py-1.5 outline-none focus:border-copper-400" data-testid="task-from-message-title" />
         </label>
         <div className="grid grid-cols-3 gap-2">
           <label className="flex flex-col gap-1">
@@ -206,7 +206,7 @@ function FromMessageForm({ message, onClose }: { message: DiscussionMessage; onC
           <button type="button" onClick={onClose} className="rounded-md px-2.5 py-1 text-[12.5px] hover:bg-zinc-100">
             Cancel
           </button>
-          <button type="submit" className="rounded-md bg-indigo-600 px-3 py-1 text-[12.5px] font-medium text-white hover:bg-indigo-700" data-testid="task-from-message-create">
+          <button type="submit" className="rounded-md bg-primary px-3 py-1 text-[12.5px] font-medium text-on-primary hover:bg-primary-hover" data-testid="task-from-message-create">
             Create
           </button>
         </div>
@@ -236,7 +236,7 @@ export function SourceMessage({ messageId }: { messageId: string }) {
   const m = src.message;
   return (
     <div className="min-w-0 pt-0.5 text-[12.5px] text-zinc-600" data-testid="task-source">
-      <button type="button" onClick={() => host.open(messageId)} className="inline-flex max-w-full items-center gap-1 text-left font-medium text-indigo-700 hover:underline" data-testid="task-source-open">
+      <button type="button" onClick={() => host.open(messageId)} className="inline-flex max-w-full items-center gap-1 text-left font-medium text-copper-700 hover:underline" data-testid="task-source-open">
         <span className="truncate">Message{place ? ` in ${place}` : ''}</span> <Icon.arrowOut size={11} />
       </button>
       <div className="mt-0.5 flex min-w-0 items-center gap-1.5">

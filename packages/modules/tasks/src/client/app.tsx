@@ -404,7 +404,7 @@ export function TasksApp() {
           </div>
           <DragOverlay dropAnimation={null}>
             {dragging && (
-              <div className="flex h-8 max-w-sm items-center gap-2 rounded-md border border-indigo-200 bg-white px-2 text-[13px] shadow-lg" data-testid="drag-overlay">
+              <div className="flex h-8 max-w-sm items-center gap-2 rounded-md border border-copper-200 bg-white px-2 text-[13px] shadow-lg" data-testid="drag-overlay">
                 <span className="font-mono text-[11px] text-zinc-400">{dragging.key}</span>
                 <span className="truncate">{dragging.title}</span>
               </div>

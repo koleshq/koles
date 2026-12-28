@@ -66,7 +66,7 @@ export function Thread({ target, root, audience, editingId, flash, actions, onCl
         </div>
         {!page.done && (
           <div className="px-4 py-1 text-center text-[11.5px]">
-            <button type="button" disabled={page.loading} onClick={() => void page.loadMore().catch(() => undefined)} className="text-indigo-700 hover:underline disabled:text-zinc-400">
+            <button type="button" disabled={page.loading} onClick={() => void page.loadMore().catch(() => undefined)} className="text-copper-700 hover:underline disabled:text-zinc-400">
               {page.loading ? 'Loading…' : 'Show earlier replies'}
             </button>
           </div>

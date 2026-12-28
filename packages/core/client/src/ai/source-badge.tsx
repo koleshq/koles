@@ -13,7 +13,7 @@ export function AiSourceBadge({ source, model }: { source: string; model?: strin
       data-testid="ai-source"
       data-source={source}
       title={model ? `Answered by ${model}` : undefined}
-      className="inline-flex shrink-0 items-center gap-1 rounded-full border border-indigo-200 bg-indigo-50 px-1.5 py-px text-[10.5px] font-medium whitespace-nowrap text-indigo-700"
+      className="inline-flex shrink-0 items-center gap-1 rounded-full border border-copper-200 bg-copper-50 px-1.5 py-px text-[10.5px] font-medium whitespace-nowrap text-copper-700"
     >
       ✦ {LABEL[source] ?? source}
     </span>

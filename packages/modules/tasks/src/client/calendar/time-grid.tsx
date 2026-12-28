@@ -47,8 +47,8 @@ export function TimeGrid({ days, items, mode }: { days: string[]; items: TaskIte
               className={cx('flex items-center gap-1.5 border-l border-zinc-200 px-2 py-1.5 text-left', mode === 'week' ? 'hover:bg-zinc-50' : 'cursor-default')}
               title={mode === 'week' ? 'Open this day (D)' : undefined}
             >
-              <span className={cx('text-[11px] font-medium uppercase', isToday ? 'text-indigo-600' : 'text-zinc-400')}>{fmtDay(d, { weekday: mode === 'day' ? 'long' : 'short' })}</span>
-              <span className={cx('flex h-6 min-w-6 items-center justify-center rounded-full px-1 text-[14px] font-semibold tabular-nums', isToday ? 'bg-indigo-600 text-white' : 'text-zinc-900')}>{dayNum(d)}</span>
+              <span className={cx('text-[11px] font-medium uppercase', isToday ? 'text-copper-600' : 'text-zinc-400')}>{fmtDay(d, { weekday: mode === 'day' ? 'long' : 'short' })}</span>
+              <span className={cx('flex h-6 min-w-6 items-center justify-center rounded-full px-1 text-[14px] font-semibold tabular-nums', isToday ? 'bg-accent text-on-accent' : 'text-zinc-900')}>{dayNum(d)}</span>
             </button>
           );
         })}
@@ -60,7 +60,7 @@ export function TimeGrid({ days, items, mode }: { days: string[]; items: TaskIte
           style={{
             gridTemplateColumns: cols,
             height: 24 * HOUR_PX,
-            backgroundImage: 'linear-gradient(to bottom, #e4e4e7 1px, transparent 1px), linear-gradient(to bottom, #f4f4f5 1px, transparent 1px)',
+            backgroundImage: 'linear-gradient(to bottom, var(--color-zinc-200) 1px, transparent 1px), linear-gradient(to bottom, var(--color-zinc-100) 1px, transparent 1px)',
             backgroundSize: `100% ${HOUR_PX}px, 100% ${HOUR_PX}px`,
             backgroundPosition: `0 0, 0 ${HOUR_PX / 2}px`,
           }}
@@ -136,7 +136,7 @@ function AllDayCell({ day, col }: { day: string; col: number }) {
       onClick={() => !clickSuppressed() && cal.quickAt(day)}
       title="Click to add a task on this day"
       style={{ gridColumn: col + 1, gridRow: '1 / -1' }}
-      className={cx('min-h-[26px] cursor-cell border-l border-zinc-200', isWeekend(day) && 'bg-zinc-50', inRange && 'bg-indigo-50', isOver && dragging && 'ring-1 ring-indigo-400 ring-inset')}
+      className={cx('min-h-[26px] cursor-cell border-l border-zinc-200', isWeekend(day) && 'bg-zinc-50', inRange && 'bg-copper-50', isOver && dragging && 'ring-1 ring-copper-400 ring-inset')}
     />
   );
 }
@@ -173,18 +173,18 @@ function GridColumn({ day, items, nowMin }: { day: string; items: TaskItem[]; no
         cal.quickAt(day, minuteAt(e.clientY - r.top));
       }}
       title="Click to add a task at this time"
-      className={cx('relative cursor-cell border-l border-zinc-200', isWeekend(day) && 'bg-zinc-50/60', nowMin !== null && 'bg-indigo-50/30')}
+      className={cx('relative cursor-cell border-l border-zinc-200', isWeekend(day) && 'bg-zinc-50/60', nowMin !== null && 'bg-copper-50/30')}
     >
       {blocks.map((b) => (
         <TimedBlock key={b.item.key} item={b.item} ctx={`g-${day}`} style={{ top: (b.min / 60) * HOUR_PX + 1, height: HOUR_PX - 2, left: `calc(${(b.col / b.ncols) * 100}% + 2px)`, width: `calc(${100 / b.ncols}% - 4px)` }} />
       ))}
       {over && (
-        <div data-testid="cal-drop-preview" data-min={fmtMin(cal.drag.overMin!)} className="pointer-events-none absolute inset-x-1 z-20 rounded-[5px] border-2 border-dashed border-indigo-400 bg-indigo-50/80 px-1.5 text-[11px] font-semibold text-indigo-700 tabular-nums" style={{ top: (cal.drag.overMin! / 60) * HOUR_PX, height: HOUR_PX }}>
+        <div data-testid="cal-drop-preview" data-min={fmtMin(cal.drag.overMin!)} className="pointer-events-none absolute inset-x-1 z-20 rounded-[5px] border-2 border-dashed border-copper-400 bg-copper-50/80 px-1.5 text-[11px] font-semibold text-copper-700 tabular-nums" style={{ top: (cal.drag.overMin! / 60) * HOUR_PX, height: HOUR_PX }}>
           {fmtMin(cal.drag.overMin!)}
         </div>
       )}
       {pending && (
-        <div data-testid="cal-pending" className="pointer-events-none absolute inset-x-1 z-20 rounded-[5px] bg-indigo-600 px-1.5 text-[11px] font-medium text-white shadow" style={{ top: (pending.min / 60) * HOUR_PX, height: HOUR_PX }}>
+        <div data-testid="cal-pending" className="pointer-events-none absolute inset-x-1 z-20 rounded-[5px] bg-accent px-1.5 text-[11px] font-medium text-on-accent shadow" style={{ top: (pending.min / 60) * HOUR_PX, height: HOUR_PX }}>
           {fmtMin(pending.min)} · New task
         </div>
       )}

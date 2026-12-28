@@ -153,7 +153,7 @@ export function ListScreen({
             ) : (
               <div className="p-10 text-center text-[13px] text-zinc-500">
                 No tasks match.{' '}
-                <button type="button" onClick={() => setState({ ...state, query: {} })} className="text-indigo-600 hover:underline">
+                <button type="button" onClick={() => setState({ ...state, query: {} })} className="text-copper-600 hover:underline">
                   Clear the filter
                 </button>
               </div>
@@ -261,7 +261,7 @@ function PlanBar({ project }: { project: Project }) {
         data-testid="plan-next-cycle"
         disabled={!next || !movable.length}
         onClick={() => next && actions.setCycle(movable, { id: next.id, number: next.number })}
-        className="inline-flex h-7 items-center gap-1 rounded-md border border-indigo-200 bg-white px-2.5 font-medium text-indigo-600 hover:bg-indigo-50 disabled:border-zinc-200 disabled:text-zinc-400 disabled:hover:bg-white"
+        className="inline-flex h-7 items-center gap-1 rounded-md border border-copper-200 bg-white px-2.5 font-medium text-copper-600 hover:bg-copper-50 disabled:border-zinc-200 disabled:text-zinc-400 disabled:hover:bg-white"
         title={next ? `Put the selected tasks into Cycle ${next.number}` : 'No next cycle yet'}
       >
         Plan next cycle{next ? ` · Cycle ${next.number}` : ''}
@@ -329,7 +329,7 @@ function ViewMenu({ view, onDeleted }: { view: SavedView; onDeleted: () => void 
                     close();
                   }
                 }}
-                className="h-7 w-full rounded-md border border-zinc-200 px-2 text-[13px] outline-none focus:border-indigo-300"
+                className="h-7 w-full rounded-md border border-zinc-200 px-2 text-[13px] outline-none focus:border-copper-300"
               />
             </div>
           )}

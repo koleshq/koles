@@ -269,7 +269,7 @@ function MonthGrid({ value, today, onPick }: { value: string | null; today: stri
             key={d}
             data-date={d}
             onClick={() => onPick(d)}
-            className={cx('h-6 rounded tabular-nums hover:bg-zinc-100', d.slice(0, 7) !== month.slice(0, 7) && 'text-zinc-300', d === today && 'font-semibold text-indigo-600', d === value && 'bg-indigo-600 text-white hover:bg-indigo-600')}
+            className={cx('h-6 rounded tabular-nums hover:bg-zinc-100', d.slice(0, 7) !== month.slice(0, 7) && 'text-zinc-300', d === today && 'font-semibold text-copper-600', d === value && 'bg-accent text-on-accent hover:bg-accent-hover')}
           >
             {Number(d.slice(8, 10))}
           </button>
@@ -309,7 +309,7 @@ export function DatePicker({ kind, today, value, time, onPick }: { kind: 'when' 
             commit(parsed.day, parsed.time ?? (tm || null));
           }
         }}
-        className="mx-1 mb-1 h-7 w-[calc(100%-8px)] rounded-md border border-zinc-200 px-2 text-[13px] outline-none focus:border-indigo-400"
+        className="mx-1 mb-1 h-7 w-[calc(100%-8px)] rounded-md border border-zinc-200 px-2 text-[13px] outline-none focus:border-copper-400"
       />
       {v.trim() && (
         <button type="button" disabled={!parsed} data-testid={`${kind}-parsed`} onClick={() => parsed && commit(parsed.day, parsed.time ?? (tm || null))} className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-[13px] hover:bg-zinc-100 disabled:text-zinc-400">
@@ -318,7 +318,7 @@ export function DatePicker({ kind, today, value, time, onPick }: { kind: 'when' 
         </button>
       )}
       {presets.map(([label, day, hint]) => (
-        <button type="button" key={label} data-preset={label} onClick={() => commit(day)} className={cx('flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-[13px] hover:bg-zinc-100', day === value && 'text-indigo-600')}>
+        <button type="button" key={label} data-preset={label} onClick={() => commit(day)} className={cx('flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-[13px] hover:bg-zinc-100', day === value && 'text-copper-600')}>
           <span className="flex-1">{label}</span>
           <span className="text-[11px] text-zinc-400">{hint}</span>
         </button>
@@ -329,7 +329,7 @@ export function DatePicker({ kind, today, value, time, onPick }: { kind: 'when' 
           Time
           <input type="time" value={tm} onChange={(e) => setTm(e.target.value)} data-testid="when-time" className="h-6 rounded border border-zinc-200 px-1 text-[12px] text-zinc-900 outline-none" />
           {value && (
-            <button type="button" className="ml-auto text-indigo-600 hover:underline" onClick={() => commit(value, tm || null)}>
+            <button type="button" className="ml-auto text-copper-600 hover:underline" onClick={() => commit(value, tm || null)}>
               Set time
             </button>
           )}
@@ -405,7 +405,7 @@ export function RecurrencePicker({ task, today, onPick }: { task: Task; today: s
       <div className="px-2 pt-1 pb-1 text-[10.5px] font-semibold tracking-wide text-zinc-400 uppercase">Repeat</div>
       {!custom &&
         presets.map(([k, label, rec], i) => (
-          <button type="button" key={k} data-preset={k} onClick={() => save(rec)} className={cx('flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left hover:bg-zinc-100', cur && presetKey(cur) === k && 'text-indigo-600')}>
+          <button type="button" key={k} data-preset={k} onClick={() => save(rec)} className={cx('flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left hover:bg-zinc-100', cur && presetKey(cur) === k && 'text-copper-600')}>
             <Icon.repeat size={13} className="text-zinc-400" /> <span className="flex-1">{label}</span>
             <span className="text-[11px] text-zinc-400">{i + 1}</span>
           </button>
@@ -445,7 +445,7 @@ export function RecurrencePicker({ task, today, onPick }: { task: Task; today: s
                       else set.add(i);
                       setR({ ...r, byWeekday: set.size ? [...set].toSorted((a, b) => a - b) : [i] });
                     }}
-                    className={cx('h-6 w-7 rounded text-[11px]', on ? 'bg-indigo-600 text-white' : 'border border-zinc-200 text-zinc-500 hover:bg-zinc-100')}
+                    className={cx('h-6 w-7 rounded text-[11px]', on ? 'bg-accent text-on-accent' : 'border border-zinc-200 text-zinc-500 hover:bg-zinc-100')}
                   >
                     {d.slice(0, 2)}
                   </button>
@@ -472,7 +472,7 @@ export function RecurrencePicker({ task, today, onPick }: { task: Task; today: s
         </div>
       )}
       <label className="flex items-center gap-2 px-2 py-1.5 text-[12.5px] text-zinc-500" title="The next one is counted from the day you complete it, not from the schedule">
-        <input type="checkbox" checked={fromCompletion} data-testid="repeat-from-completion" onChange={(e) => setFromCompletion(e.target.checked)} className="accent-indigo-600" />
+        <input type="checkbox" checked={fromCompletion} data-testid="repeat-from-completion" onChange={(e) => setFromCompletion(e.target.checked)} className="accent-copper-600" />
         Count from completion
       </label>
       <div className="flex items-center gap-1 border-t border-zinc-100 px-1 pt-1">
@@ -483,7 +483,7 @@ export function RecurrencePicker({ task, today, onPick }: { task: Task; today: s
         )}
         <span className="flex-1" />
         {(custom || fromCompletion !== !!cur?.fromCompletion) && (
-          <button type="button" onClick={() => save(custom ? r : (cur ?? r))} data-testid="repeat-save" className="rounded-md bg-indigo-600 px-2.5 py-1 text-[12.5px] font-medium text-white">
+          <button type="button" onClick={() => save(custom ? r : (cur ?? r))} data-testid="repeat-save" className="rounded-md bg-primary px-2.5 py-1 text-[12.5px] font-medium text-on-primary">
             Save
           </button>
         )}
@@ -521,7 +521,7 @@ export function RemindPicker({ task, data, actions, onDone }: { task: Task; data
       <div className="px-2 pt-1 pb-1 text-[10.5px] font-semibold tracking-wide text-zinc-400 uppercase">Remind me</div>
       {mine.map((r) => (
         <div key={r.id} className="flex items-center gap-2 rounded px-2 py-1 text-[12.5px]" data-reminder={r.id}>
-          <Icon.bell size={12} className={r.firedAt ? 'text-zinc-300' : 'text-indigo-500'} />
+          <Icon.bell size={12} className={r.firedAt ? 'text-zinc-300' : 'text-copper-500'} />
           <span className={cx('flex-1', r.firedAt && 'text-zinc-400 line-through')}>{fmt(r.remindAt)}</span>
           <button type="button" onClick={() => actions.unremind(r.id)} className="rounded p-0.5 text-zinc-400 hover:bg-zinc-100 hover:text-red-600" aria-label="Remove the reminder" data-testid="reminder-remove">
             <Icon.x size={11} />
@@ -536,7 +536,7 @@ export function RemindPicker({ task, data, actions, onDone }: { task: Task; data
       ))}
       <div className="flex items-center gap-1.5 border-t border-zinc-100 px-2 pt-1.5 pb-1">
         <input type="datetime-local" value={custom} onChange={(e) => setCustom(e.target.value)} data-testid="remind-at" className="h-6 min-w-0 flex-1 rounded border border-zinc-200 px-1 text-[12px] outline-none" />
-        <button type="button" disabled={!custom} onClick={() => set(new Date(custom))} className="rounded-md bg-indigo-600 px-2 py-0.5 text-[12px] font-medium text-white disabled:opacity-40" data-testid="remind-save">
+        <button type="button" disabled={!custom} onClick={() => set(new Date(custom))} className="rounded-md bg-primary px-2 py-0.5 text-[12px] font-medium text-on-primary disabled:opacity-40" data-testid="remind-save">
           Set
         </button>
       </div>

@@ -1,18 +1,20 @@
 /*
- * Koles design tokens (W2, prototype styles/tokens.css): restrained monochrome + one accent, two themes
+ * Koles design tokens (W2, prototype styles/tokens.css): restrained monochrome + one accent (graphite + warm copper), two themes
  * (`<html data-theme="light|dark">`) and two densities (`data-density="compact|comfortable"`), switched live by
  * `theme.tsx`. Every colour is a CSS variable, so a switch is a repaint, not a reload.
  *
- *  - The screens are written in Tailwind's palette (`bg-white`, `text-zinc-500`, `bg-indigo-50`). Instead of rewriting
+ *  - The screens are written in Tailwind's palette (`bg-white`, `text-zinc-500`, `bg-copper-50`). Instead of rewriting
  *    them, the palette itself is the token: `@theme` pins its light values (the muted greys and the 500/600 inks are a
  *    step darker than Tailwind's, so text on white, zinc-50/100 and its own tint is ≥ 4.5:1 — ux-principles §11), and
  *    `[data-theme='dark']` re-points the same variables — zinc inverted, `white` = the surface, tints dark.
  *  - What a variable cannot express (one Tailwind colour used both as a fill under white text and as text) is fixed by
- *    class rules below («dark ink»): coloured text classes get a light ink, solid fills stay deep.
+ *    class rules below («dark ink»): coloured text classes get a light ink, solid fills stay deep. Copper needs none of it: its
+ *    dark scale is light from 300 up, and text on a solid copper fill is `text-on-accent`, never `text-white`.
+ *  - Amber (a warning, “In review”) leans to gold, so it never reads as the copper accent.
  *  - The shell's own UI uses semantic tokens (`bg-bg`, `bg-subtle`, `bg-rail`, `text-fg`, `text-muted`, `border-line`,
- *    `bg-hover`, `bg-active`, `bg-accent`, `text-on-accent`, `bg-elevated`) — `@theme inline` below.
+ *    `bg-hover`, `bg-active`, `bg-primary`, `text-on-primary`, `bg-accent`, `text-on-accent`, `bg-elevated`) — `@theme inline` below.
  *
- * Contrast of every text class on its surfaces, both themes: `python3 ` (0 failures).
+ * Contrast of every text class on its surfaces, both themes.
  * The colours below are hex so that script (and a reader) can check them without a browser.
  */
 
@@ -30,16 +32,16 @@
   --color-zinc-900: #18181b;
   --color-zinc-950: #09090b;
 
-  --color-indigo-50: #eef2ff;
-  --color-indigo-100: #e0e7ff;
-  --color-indigo-200: #c7d2fe;
-  --color-indigo-300: #a5b4fc;
-  --color-indigo-400: #818cf8;
-  --color-indigo-500: #5153e0;
-  --color-indigo-600: #4f46e5;
-  --color-indigo-700: #4338ca;
-  --color-indigo-800: #3730a3;
-  --color-indigo-900: #312e81;
+  --color-copper-50: #fdf4ec;
+  --color-copper-100: #fae8d8;
+  --color-copper-200: #f3d9c2;
+  --color-copper-300: #e5b58d;
+  --color-copper-400: #d98a50;
+  --color-copper-500: #c26528;
+  --color-copper-600: #b45309;
+  --color-copper-700: #9a4a1a;
+  --color-copper-800: #7c3a14;
+  --color-copper-900: #63300f;
 
   --color-red-50: #fef2f2;
   --color-red-100: #fee2e2;
@@ -52,16 +54,16 @@
   --color-red-800: #991b1b;
   --color-red-900: #7f1d1d;
 
-  --color-amber-50: #fffbeb;
-  --color-amber-100: #fef3c7;
-  --color-amber-200: #fde68a;
+  --color-amber-50: #fefbe8;
+  --color-amber-100: #fdf3c4;
+  --color-amber-200: #fae68a;
   --color-amber-300: #fcd34d;
   --color-amber-400: #fbbf24;
   --color-amber-500: #f59e0b;
-  --color-amber-600: #a8500a;
-  --color-amber-700: #92400e;
-  --color-amber-800: #7c3a0e;
-  --color-amber-900: #6b300c;
+  --color-amber-600: #856000;
+  --color-amber-700: #705000;
+  --color-amber-800: #5e4306;
+  --color-amber-900: #4d370a;
 
   --color-emerald-50: #ecfdf5;
   --color-emerald-100: #d1fae5;
@@ -76,11 +78,11 @@
 }
 
 [data-theme='dark'] {
-  --color-white: #1b1b1f;
-  --color-zinc-50: #202025;
-  --color-zinc-100: #29292f;
-  --color-zinc-200: #34343b;
-  --color-zinc-300: #46464e;
+  --color-white: #1c1d22;
+  --color-zinc-50: #202127;
+  --color-zinc-100: #282a31;
+  --color-zinc-200: #2a2c34;
+  --color-zinc-300: #42444f;
   --color-zinc-400: #a0a0aa;
   --color-zinc-500: #b1b1ba;
   --color-zinc-600: #c3c3cb;
@@ -89,9 +91,16 @@
   --color-zinc-900: #ededf0;
   --color-zinc-950: #f7f7f8;
 
-  --color-indigo-50: #24253d;
-  --color-indigo-100: #2d2f55;
-  --color-indigo-200: #3d4178;
+  --color-copper-50: #2b2118;
+  --color-copper-100: #3a2b1d;
+  --color-copper-200: #4a3523;
+  --color-copper-300: #b97f4e;
+  --color-copper-400: #d0925c;
+  --color-copper-500: #e2a066;
+  --color-copper-600: #e2a066;
+  --color-copper-700: #ebb07a;
+  --color-copper-800: #f0c197;
+  --color-copper-900: #f5d5b8;
 
   --color-red-50: #33201f;
   --color-red-100: #472524;
@@ -106,14 +115,13 @@
   --color-emerald-200: #215036;
 
   /* inks: coloured text on the dark surfaces */
-  --ink-indigo: #a9b1ff;
   --ink-red: #ff8f87;
-  --ink-amber: #f5c26b;
+  --ink-amber: #f2d06b;
   --ink-emerald: #5fd4a4;
   --ink-violet: #c9b0ff;
   /* raised dark surfaces that stay dark (a toast, a tooltip, a primary black button) */
-  --inverse: #3a3a42;
-  --inverse-hover: #46464f;
+  --inverse: #363841;
+  --inverse-hover: #42444f;
 }
 
 /* ------------------------------------------------------------------ semantic tokens of the shell */
@@ -132,10 +140,14 @@
   --fg-on-accent: #ffffff;
   --line: #e4e4e7;
   --line-strong: #d3d3d9;
-  --accent: #4f46e5;
-  --accent-hover: #4338ca;
-  --accent-soft: rgba(79, 70, 229, 0.1);
-  --accent-ink: #4338ca;
+  /* the primary button: graphite (dark: its inverse); copper is the brand accent — active, links, badges, focus */
+  --primary: #18181b;
+  --primary-hover: #27272a;
+  --fg-on-primary: #ffffff;
+  --accent: #b45309;
+  --accent-hover: #9a4a1a;
+  --accent-soft: #fdf4ec;
+  --accent-ink: #9a4a1a;
   --shadow-pop: 0 1px 2px rgba(0, 0, 0, 0.06), 0 8px 24px rgba(0, 0, 0, 0.1);
   --avatar-l: 86%;
   --avatar-fg-l: 26%;
@@ -155,21 +167,25 @@
 
 [data-theme='dark'] {
   color-scheme: dark;
-  --bg: #1b1b1f;
-  --bg-subtle: #17171b;
-  --bg-rail: #121215;
-  --bg-elevated: #232328;
+  --bg: #1c1d22;
+  --bg-subtle: #141519;
+  --bg-rail: #0f1013;
+  --bg-elevated: #23242a;
   --bg-hover: rgba(255, 255, 255, 0.055);
   --bg-active: rgba(255, 255, 255, 0.1);
   --fg: #ededf0;
   --fg-muted: #b1b1ba;
   --fg-faint: #a0a0aa;
-  --line: #2e2e35;
-  --line-strong: #3d3d45;
-  --accent: #5b54e8;
-  --accent-hover: #6a64f0;
-  --accent-soft: rgba(123, 123, 242, 0.18);
-  --accent-ink: #a9b1ff;
+  --line: #2a2c34;
+  --line-strong: #3b3d47;
+  --primary: #ededf0;
+  --primary-hover: #ffffff;
+  --fg-on-primary: #18181b;
+  --fg-on-accent: #18181b;
+  --accent: #e2a066;
+  --accent-hover: #ebb07a;
+  --accent-soft: #2b2118;
+  --accent-ink: #ebb07a;
   --shadow-pop: 0 1px 2px rgba(0, 0, 0, 0.4), 0 10px 30px rgba(0, 0, 0, 0.5);
   --avatar-l: 28%;
   --avatar-fg-l: 84%;
@@ -186,6 +202,9 @@
   --color-muted: var(--fg-muted);
   --color-faint: var(--fg-faint);
   --color-on-accent: var(--fg-on-accent);
+  --color-primary: var(--primary);
+  --color-primary-hover: var(--primary-hover);
+  --color-on-primary: var(--fg-on-primary);
   --color-line: var(--line);
   --color-line-strong: var(--line-strong);
   --color-accent: var(--accent);
@@ -205,14 +224,15 @@
 .text-red-400 {
   color: var(--color-red-600);
 }
-.text-indigo-400 {
-  color: var(--color-indigo-500);
+.text-copper-400,
+.text-copper-500 {
+  color: var(--color-copper-600);
 }
 .text-amber-500 {
   color: var(--color-amber-600);
 }
 .text-orange-500 {
-  color: #b54708;
+  color: #c2410c;
 }
 
 /* dark ink: coloured text on dark surfaces — light; white text stays white (`--color-white` is the surface now) */
@@ -220,8 +240,9 @@
   & :is(.text-white, .hover\:text-white:hover) {
     color: #ffffff;
   }
-  & :is(.text-indigo-400, .text-indigo-500, .text-indigo-600, .text-indigo-700, .text-indigo-800, .text-indigo-900, .hover\:text-indigo-600:hover, .hover\:text-indigo-700:hover, .hover\:text-indigo-800:hover) {
-    color: var(--ink-indigo);
+  /* the action of a toast sits on the raised chip */
+  & .text-copper-300 {
+    color: var(--color-copper-700);
   }
   & :is(.text-red-400, .text-red-500, .text-red-600, .text-red-700, .text-red-800, .hover\:text-red-600:hover, .hover\:text-red-700:hover) {
     color: var(--ink-red);
@@ -239,7 +260,7 @@
     background-color: #2f2548;
   }
   & .text-orange-500 {
-    color: #ffa36b;
+    color: #ff8f5a;
   }
   /* fills that carry white text keep their depth */
   & :is(.bg-zinc-900, .bg-zinc-800) {

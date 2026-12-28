@@ -212,7 +212,7 @@ export function useInlineAssist(opts: InlineAssistOptions) {
       aria-controls={open ? id : undefined}
       disabled={!opts.value.trim()}
       onClick={() => (open ? close() : start())}
-      className="shrink-0 rounded px-1.5 text-sm text-indigo-500 hover:bg-indigo-50 disabled:text-zinc-300"
+      className="shrink-0 rounded px-1.5 text-sm text-copper-500 hover:bg-copper-50 disabled:text-zinc-300"
     >
       ✦
     </button>
@@ -240,15 +240,15 @@ export function useInlineAssist(opts: InlineAssistOptions) {
       {error && <div className="px-3 py-2 text-xs text-red-600">{error}</div>}
       {suggestion !== null ? (
         <div className="p-2" data-testid="assist-suggestion">
-          <div className="mb-2 rounded bg-indigo-50 px-2 py-1.5 whitespace-pre-wrap text-zinc-800" data-testid="assist-suggestion-text">
+          <div className="mb-2 rounded bg-copper-50 px-2 py-1.5 whitespace-pre-wrap text-zinc-800" data-testid="assist-suggestion-text">
             {suggestion}
           </div>
           <div className="flex items-center justify-end gap-2 text-xs">
             <button type="button" onMouseDown={(e) => e.preventDefault()} onClick={close} className="rounded px-2 py-1 text-zinc-600 hover:bg-zinc-100">
               Keep mine <kbd className="text-zinc-400">Esc</kbd>
             </button>
-            <button type="button" data-testid="assist-accept" onMouseDown={(e) => e.preventDefault()} onClick={accept} className="rounded bg-indigo-600 px-2 py-1 font-medium text-white">
-              Replace <kbd className="text-indigo-200">↵</kbd>
+            <button type="button" data-testid="assist-accept" onMouseDown={(e) => e.preventDefault()} onClick={accept} className="rounded bg-primary px-2 py-1 font-medium text-on-primary">
+              Replace <kbd className="opacity-70">↵</kbd>
             </button>
           </div>
         </div>
@@ -266,7 +266,7 @@ export function useInlineAssist(opts: InlineAssistOptions) {
                 onMouseDown={(e) => e.preventDefault()}
                 onMouseEnter={() => setActive(i)}
                 onClick={() => void run(a)}
-                className={`flex cursor-pointer items-baseline justify-between gap-3 px-3 py-1.5 ${i === active ? 'bg-indigo-50 text-indigo-900' : ''}`}
+                className={`flex cursor-pointer items-baseline justify-between gap-3 px-3 py-1.5 ${i === active ? 'bg-copper-50 text-copper-900' : ''}`}
               >
                 <span>✦ {a.label}</span>
                 <span className="text-[11px] text-zinc-400">{a.hint}</span>

@@ -73,7 +73,7 @@ export function MembersPanel({ channel, onClose }: { channel: Channel; onClose: 
               </option>
             ))}
           </select>
-          <button type="submit" disabled={!adding} className="rounded-md bg-indigo-600 px-2.5 py-1 text-[12.5px] font-medium text-white disabled:opacity-40" data-testid="messenger-member-add">
+          <button type="submit" disabled={!adding} className="rounded-md bg-primary px-2.5 py-1 text-[12.5px] font-medium text-on-primary disabled:opacity-40" data-testid="messenger-member-add">
             Add
           </button>
         </form>

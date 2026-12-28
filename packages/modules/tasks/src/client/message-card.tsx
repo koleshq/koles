@@ -82,7 +82,7 @@ export function TaskCard({ id }: { id: string }) {
               · {project ? <ProjectDot p={project} size={8} /> : <Icon.lock size={10} />} {project?.name ?? 'Private'}
             </span>
             {can && open && t.assigneeId !== me.account.id && (
-              <button type="button" onClick={() => run({ assigneeId: me.account.id }, `${t.key}: taken by you`)} className="rounded-md px-1.5 py-0.5 font-medium text-indigo-700 hover:bg-indigo-50" data-testid="task-card-take">
+              <button type="button" onClick={() => run({ assigneeId: me.account.id }, `${t.key}: taken by you`)} className="rounded-md px-1.5 py-0.5 font-medium text-copper-700 hover:bg-copper-50" data-testid="task-card-take">
                 Take it
               </button>
             )}

@@ -227,12 +227,12 @@ function renderInline(xs: readonly Inline[], r: RenderCtx): ReactNode {
         );
       case 'link':
         return (
-          <a key={i} href={x.href} target={x.href.startsWith('/') ? undefined : '_blank'} rel="noopener noreferrer nofollow" className="break-all text-indigo-700 hover:underline">
+          <a key={i} href={x.href} target={x.href.startsWith('/') ? undefined : '_blank'} rel="noopener noreferrer nofollow" className="break-all text-copper-700 hover:underline">
             {renderInline(x.c, r)}
           </a>
         );
       case 'mention': {
-        const cls = `rounded px-0.5 font-medium ${x.id === r.selfId ? 'bg-amber-100 text-amber-900' : 'text-indigo-700'}`;
+        const cls = `rounded px-0.5 font-medium ${x.id === r.selfId ? 'bg-amber-100 text-amber-900' : 'text-copper-700'}`;
         const person = r.person;
         const to = person?.href(x.id);
         if (!person || !to)
@@ -264,7 +264,7 @@ function renderInline(xs: readonly Inline[], r: RenderCtx): ReactNode {
             key={i}
             href={r.href(x.id) ?? '#'}
             data-entity={x.id}
-            className="font-medium text-indigo-700 hover:underline"
+            className="font-medium text-copper-700 hover:underline"
             onClick={(e) => {
               if (!plainClick(e) && r.href(x.id)) return; // ⌘-click: the browser opens the address
               e.preventDefault();
@@ -317,7 +317,7 @@ function renderBlocks(bs: readonly Block[], r: RenderCtx): ReactNode {
             data-testid="message-quote"
             onClick={r.onQuoteClick}
             title="Show the original"
-            className="my-0.5 block w-full max-w-xl rounded-r border-l-2 border-indigo-300 bg-indigo-50/60 py-0.5 pl-2 text-left text-zinc-600 hover:bg-indigo-50"
+            className="my-0.5 block w-full max-w-xl rounded-r border-l-2 border-copper-300 bg-copper-50/60 py-0.5 pl-2 text-left text-zinc-600 hover:bg-copper-50"
           >
             {renderBlocks(b.blocks, { ...r, onQuoteClick: undefined })}
           </button>

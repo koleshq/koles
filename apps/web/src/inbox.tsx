@@ -160,7 +160,7 @@ export function InboxScreen() {
         <span className="text-[15px] font-semibold">Inbox</span>
         <span className="hidden text-[12.5px] text-zinc-500 sm:inline">· Needs you</span>
         {inbox.open > 0 && (
-          <span className="rounded-full bg-indigo-50 px-1.5 text-[11px] font-semibold text-indigo-700 tabular-nums" data-testid="inbox-count">
+          <span className="rounded-full bg-copper-50 px-1.5 text-[11px] font-semibold text-copper-700 tabular-nums" data-testid="inbox-count">
             {inbox.open}
           </span>
         )}
@@ -238,7 +238,7 @@ function SectionTitle({ title, count }: { title: string; count: number }) {
 function Empty() {
   return (
     <div className="flex flex-col items-center px-8 pt-20 pb-10 text-center" data-testid="inbox-empty">
-      <span className="flex h-12 w-12 items-center justify-center rounded-full bg-indigo-50 text-xl text-indigo-600">✓</span>
+      <span className="flex h-12 w-12 items-center justify-center rounded-full bg-copper-50 text-xl text-copper-600">✓</span>
       <div className="mt-4 text-[16px] font-semibold">You’re all caught up</div>
       <p className="mt-1 max-w-[340px] text-[13px] text-zinc-500">New mentions and anything that needs you land here. Nothing needs you right now.</p>
     </div>
@@ -292,12 +292,12 @@ function InboxRow({ item, selected, laterOpen, onSelect, onOpen, onDone, onLater
         }}
         {...swipe.handlers}
         style={{ transform: swipe.dx ? `translateX(${swipe.dx}px)` : undefined, touchAction: 'pan-y' }}
-        className={`group relative flex cursor-pointer gap-3 px-2.5 py-2.5 transition-colors ${selected ? 'bg-indigo-50/70' : 'bg-white hover:bg-zinc-50'} ${swipe.dx ? '' : 'transition-transform'}`}
+        className={`group relative flex cursor-pointer gap-3 px-2.5 py-2.5 transition-colors ${selected ? 'bg-copper-50/70' : 'bg-white hover:bg-zinc-50'} ${swipe.dx ? '' : 'transition-transform'}`}
       >
         {d.actorId ? (
           <Avatar id={d.actorId} name={who} size={30} />
         ) : (
-          <span className="flex h-[30px] w-[30px] shrink-0 items-center justify-center rounded-full bg-indigo-100 text-indigo-600">⏰</span>
+          <span className="flex h-[30px] w-[30px] shrink-0 items-center justify-center rounded-full bg-copper-100 text-copper-600">⏰</span>
         )}
         <div className="min-w-0 flex-1">
           <div className="flex min-w-0 items-center gap-1.5 text-[12px] whitespace-nowrap">

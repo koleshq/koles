@@ -33,9 +33,9 @@ export function Citations({ citations, onOpen }: { citations: readonly AiCitatio
             data-entity={c.entityId}
             data-message={c.messageId}
             onClick={() => open(c)}
-            className="flex w-full items-baseline gap-1.5 rounded px-1.5 py-1 text-left text-[12px] hover:bg-indigo-50 focus-visible:bg-indigo-50 focus-visible:outline-none"
+            className="flex w-full items-baseline gap-1.5 rounded px-1.5 py-1 text-left text-[12px] hover:bg-copper-50 focus-visible:bg-copper-50 focus-visible:outline-none"
           >
-            <span className="shrink-0 font-mono text-[11px] text-indigo-600">[{i + 1}]</span>
+            <span className="shrink-0 font-mono text-[11px] text-copper-600">[{i + 1}]</span>
             <span aria-hidden className="shrink-0">
               {iconOf(c.type)}
             </span>
@@ -79,7 +79,7 @@ export function AnswerText({ text, citations, onOpen }: { text: string; citation
             data-testid="ai-citation-marker"
             aria-label={`Source ${m[1]}: ${c.title}`}
             onClick={() => open(c)}
-            className="mx-px rounded px-0.5 align-super font-mono text-[10px] text-indigo-600 hover:bg-indigo-100"
+            className="mx-px rounded px-0.5 align-super font-mono text-[10px] text-copper-600 hover:bg-copper-100"
           >
             [{m[1]}]
           </button>

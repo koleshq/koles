@@ -3,53 +3,59 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'">
 <title>Privacy Policy | Koles</title>
 <meta name="description" content="What koles.app and self-hosted Koles do with your data: no ads, no analytics, no telemetry.">
-<meta name="color-scheme" content="light dark">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#07080A">
 <link rel="canonical" href="https://koles.app/privacy">
-<link rel="icon" href="/assets/icon.svg" type="image/svg+xml">
-<style>
-:root{--bg:#fff;--panel:#f7f7f8;--line:#e4e4e8;--text:#17171c;--soft:#5d5d69;--accent:#4f46e5;--accent-hover:#4338ca;--link:#4338ca;--shadow:0 24px 60px -24px rgb(20 20 50/.28)}
-@media (prefers-color-scheme:dark){:root{--bg:#0c0c10;--panel:#15151b;--line:#292932;--text:#f1f1f4;--soft:#a3a3b0;--accent:#5b53ee;--accent-hover:#6d66f2;--link:#a5a0ff;--shadow:0 24px 70px -20px rgb(0 0 0/.8)}}
-*{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--text);font:16px/1.6 Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-font-smoothing:antialiased}
-html{-webkit-text-size-adjust:100%}
-.wrap{width:min(1080px,100% - 40px);margin-inline:auto}
-a{color:var(--link);text-underline-offset:3px}
-:focus-visible{outline:2px solid var(--link);outline-offset:3px;border-radius:6px}
-header{display:flex;align-items:center;gap:24px;height:68px}
-.logo{display:flex;align-items:center;gap:10px;font-weight:650;color:var(--text);text-decoration:none;margin-right:auto}
-.logo img{width:26px;height:26px}
-nav{display:flex;gap:22px}
-nav a{color:var(--soft);text-decoration:none;font-size:15px}
-nav a:hover{color:var(--text)}
-h1,h2,h3{line-height:1.15;letter-spacing:-.022em;text-wrap:balance;margin:0}
-p{margin:0}
-.soft{color:var(--soft)}
-code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:.9em}
-footer{margin-top:clamp(80px,11vw,136px);padding:28px 0 44px;border-top:1px solid var(--line);display:flex;flex-wrap:wrap;gap:10px 24px;font-size:14px;color:var(--soft)}
-footer span{margin-right:auto}
-main{max-width:68ch;padding-top:clamp(40px,7vw,80px)}
-h1{font-size:clamp(2rem,5vw,2.9rem);font-weight:670;letter-spacing:-.03em}
-h2{font-size:1.3rem;font-weight:630;margin-top:44px}
-main p,main ul{margin-top:14px}
-main ul{padding-left:20px;margin-bottom:0}
-li{margin-top:8px}
-</style>
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://koles.app/privacy">
+<meta property="og:title" content="Privacy Policy | Koles">
+<meta property="og:description" content="What koles.app and self-hosted Koles do with your data: no ads, no analytics, no telemetry.">
+<meta property="og:image" content="https://koles.app/assets/messenger.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="./assets/icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="./assets/site.css">
+<script src="./assets/site.js" defer></script>
 </head>
 <body>
-<div class="wrap">
-<header>
-  <a class="logo" href="/"><img src="/assets/icon.svg" alt="" width="26" height="26">Koles</a>
-  <nav aria-label="Main">
-    <a href="https://github.com/koleshq/koles">GitHub</a>
-  </nav>
+<a class="skip" href="#main">Skip to content</a>
+<header class="top">
+  <div class="wrap">
+    <a class="brand" href="/"><img src="./assets/icon.svg" alt="" width="26" height="26">Koles</a>
+    <nav class="nav" aria-label="Main">
+      <a href="/#product">Product</a>
+      <a href="/#mcp" data-tab="t-claude">MCP</a>
+      <a href="/#self-host" data-tab="t-docker">Self-Host</a>
+      <a href="/#pricing">Pricing</a>
+      <a href="/support">Support</a>
+    </nav>
+    <div class="acts">
+      <a class="btn sm gh" href="https://github.com/koleshq/koles" aria-label="GitHub"><svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 0a8 8 0 0 0-2.53 15.59c.4.07.55-.17.55-.38l-.01-1.49c-2.23.48-2.7-.95-2.7-.95-.36-.92-.89-1.17-.89-1.17-.73-.5.05-.49.05-.49.8.06 1.23.83 1.23.83.71 1.22 1.87.87 2.33.66.07-.52.28-.87.5-1.07-1.77-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.6 7.6 0 0 1 4 0c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48l-.01 2.2c0 .21.15.46.55.38A8 8 0 0 0 8 0Z"/></svg><span>GitHub</span></a>
+      <a class="btn sm pri" href="/#self-host" data-tab="t-docker">Deploy in 60s</a>
+      <details class="menu">
+        <summary aria-label="Menu"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M2 5.5h12M2 10.5h12"/></svg></summary>
+        <nav aria-label="Mobile">
+      <a href="/#product">Product</a>
+      <a href="/#mcp" data-tab="t-claude">MCP</a>
+      <a href="/#self-host" data-tab="t-docker">Self-Host</a>
+      <a href="/#pricing">Pricing</a>
+      <a href="/support">Support</a>
+        </nav>
+      </details>
+    </div>
+  </div>
 </header>
 
-<main>
-  <h1>Privacy Policy</h1>
-  <p class="soft">Last updated: December 28, 2026</p>
-  <p>This policy covers the website koles.app and explains what the self-hosted Koles software does with data.</p>
+<main id="main">
+<div class="wrap doc">
+  <div class="doc-h">
+    <h1>Privacy Policy</h1>
+    <p>Last updated: December 28, 2026</p>
+  </div>
+  <article class="prose">
+<p>This policy covers the website koles.app and explains what the self-hosted Koles software does with data.</p>
 
   <h2>The website</h2>
   <p>koles.app is a set of static pages. It has no accounts, no advertising, no analytics and no tracking scripts, and we set no cookies.</p>
@@ -71,6 +77,15 @@ li{margin-top:8px}
   </ul>
   <p>If you use a Koles server run by your company or someone else, they are responsible for your data on it. Please send questions and requests about it to them.</p>
 
+  <h2>AI clients and MCP tokens</h2>
+  <p>You can connect an AI client, such as Claude Code or Cursor, to a Koles server through its built-in MCP server. This is optional. It starts only when you create a personal access token (<code>koles_pat_…</code>) and give it to the client.</p>
+  <ul>
+    <li><strong>What the client can access.</strong> It acts as you, in one Koles space, with the permissions of the token. It can read what you can already see and, with write permission, create and change content. Deleting requires a separate permission. Fields marked as restricted in Koles are not available to AI clients.</li>
+    <li><strong>Where the data goes.</strong> Requests go between the AI client and the Koles server you connect it to. They do not pass through us. The results are sent to the client, and its provider processes them under its own terms and privacy policy, which we do not control.</li>
+    <li><strong>What the server stores.</strong> Token records, with the token itself kept only as a hash. Tokens last 30 days by default and 90 days at most.</li>
+    <li><strong>How to stop it.</strong> Revoke the token in Koles at any time. This stops new requests, but does not remove what the AI provider has already received. Contact the provider about that data.</li>
+  </ul>
+
   <h2>Your choices</h2>
   <p>You can ask what we hold about you, or ask us to correct or delete it. Write to <a href="mailto:hello@koles.app">hello@koles.app</a>. Depending on where you live, you may also have the right to complain to a data protection authority.</p>
 
@@ -79,15 +94,40 @@ li{margin-top:8px}
 
   <h2>Contact</h2>
   <p>Privacy and general questions: <a href="mailto:hello@koles.app">hello@koles.app</a>. Security problems: <a href="mailto:security@koles.app">security@koles.app</a>.</p>
+  </article>
+</div>
 </main>
 
-<footer>
-  <span>Koles, AGPL-3.0</span>
-  <a href="https://github.com/koleshq/koles">Source</a>
-  <a href="https://github.com/koleshq/koles/blob/main/SECURITY.md">Security</a>
-  <a href="/privacy">Privacy</a>
-  <a href="/terms">Terms</a>
+<footer class="foot">
+  <div class="wrap">
+    <div>
+      <a class="brand" href="/"><img src="./assets/icon.svg" alt="" width="26" height="26">Koles</a>
+      <p>Team chat and tasks on one server. Open source under AGPL-3.0. This site sets no cookies and runs no trackers.</p>
+    </div>
+    <nav aria-label="Project">
+      <h2>Project</h2>
+      <ul>
+        <li><a href="https://github.com/koleshq/koles">GitHub</a></li>
+        <li><a href="https://github.com/koleshq/koles/releases">Releases</a></li>
+        <li><a href="https://github.com/koleshq/koles/blob/main/docs/open-core-model.md">Open-Core Model</a></li>
+      </ul>
+    </nav>
+    <nav aria-label="Legal and support">
+      <h2>Site</h2>
+      <ul>
+        <li><a href="/privacy">Privacy</a></li>
+        <li><a href="/terms">Terms</a></li>
+        <li><a href="/support">Support</a></li>
+      </ul>
+    </nav>
+    <div>
+      <h2>Contact</h2>
+      <ul>
+        <li><a href="mailto:hello@koles.app">hello@koles.app</a></li>
+        <li><a href="mailto:security@koles.app">security@koles.app</a></li>
+      </ul>
+    </div>
+  </div>
 </footer>
-</div>
 </body>
 </html>

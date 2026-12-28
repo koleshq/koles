@@ -43,7 +43,7 @@ export function CycleView(props: LayoutViewProps) {
 
 type Quick = { people: string[]; mine: boolean; types: TaskType[]; epic: string | null; stuck: boolean; noEst: boolean };
 const chip = (key: string, on: boolean, toggle: () => void, label: ReactNode) => (
-  <button type="button" key={key} data-quick={key} aria-pressed={on} onClick={toggle} className={cx('inline-flex h-6 items-center gap-1 rounded-full border px-2 text-[12px] whitespace-nowrap', on ? 'border-indigo-200 bg-indigo-50 font-medium text-indigo-700' : 'border-zinc-200 text-zinc-500 hover:text-zinc-900')}>
+  <button type="button" key={key} data-quick={key} aria-pressed={on} onClick={toggle} className={cx('inline-flex h-6 items-center gap-1 rounded-full border px-2 text-[12px] whitespace-nowrap', on ? 'border-copper-200 bg-copper-50 font-medium text-copper-700' : 'border-zinc-200 text-zinc-500 hover:text-zinc-900')}>
     {label}
   </button>
 );
@@ -92,7 +92,7 @@ function CycleBoard({ tasks, project, cycle, list, defaults, opts, setOpts }: La
             <button type="button" disabled={!prev} onClick={() => go(prev)} className="rounded p-0.5 text-zinc-400 hover:bg-zinc-100 hover:text-zinc-900 disabled:opacity-30" aria-label="Previous cycle" data-testid="cycle-prev">
               <Icon.chevron size={14} className="rotate-180" />
             </button>
-            <CycleGlyph size={15} className={st === 'current' ? 'text-indigo-600' : 'text-zinc-400'} />
+            <CycleGlyph size={15} className={st === 'current' ? 'text-copper-600' : 'text-zinc-400'} />
             <span className="text-[14px] font-semibold" data-testid="cycle-name">
               {cycleName(cycle)}
             </span>
@@ -132,7 +132,7 @@ function CycleBoard({ tasks, project, cycle, list, defaults, opts, setOpts }: La
         <div className="min-w-[220px] flex-1" data-testid="cycle-progress" data-total={total} data-done={done}>
           <div className="flex h-2 overflow-hidden rounded-full bg-zinc-100">
             <span className="bg-emerald-500" style={{ width: `${total ? (done / total) * 100 : 0}%` }} />
-            <span className="bg-indigo-300" style={{ width: `${total ? (doing / total) * 100 : 0}%` }} />
+            <span className="bg-copper-300" style={{ width: `${total ? (doing / total) * 100 : 0}%` }} />
           </div>
           <div className="mt-1 flex flex-wrap gap-x-3 text-[11px] text-zinc-500 tabular-nums">
             <span>
@@ -156,7 +156,7 @@ function CycleBoard({ tasks, project, cycle, list, defaults, opts, setOpts }: La
         </div>
         {st !== 'upcoming' && <Burnup cycle={cycle} points={points} labels today={data.today} />}
         <div className="flex items-center gap-2">
-          <button type="button" onClick={() => setBacklogOpen(!backlogOpen)} aria-pressed={backlogOpen} data-testid="toggle-backlog" className={cx('inline-flex h-7 items-center gap-1 rounded-md border px-2.5 text-[12px]', backlogOpen ? 'border-indigo-200 bg-indigo-50 text-indigo-700' : 'border-zinc-200 text-zinc-500 hover:bg-zinc-50 hover:text-zinc-900')}>
+          <button type="button" onClick={() => setBacklogOpen(!backlogOpen)} aria-pressed={backlogOpen} data-testid="toggle-backlog" className={cx('inline-flex h-7 items-center gap-1 rounded-md border px-2.5 text-[12px]', backlogOpen ? 'border-copper-200 bg-copper-50 text-copper-700' : 'border-zinc-200 text-zinc-500 hover:bg-zinc-50 hover:text-zinc-900')}>
             <Icon.stack size={12} /> Backlog · {backlog.length}
           </button>
           <button type="button" onClick={() => ctx.openCycle(cycle.id)} data-testid="open-cycle-page" className="inline-flex h-7 items-center gap-1 rounded-md border border-zinc-200 px-2.5 text-[12px] text-zinc-500 hover:bg-zinc-50 hover:text-zinc-900">
@@ -168,7 +168,7 @@ function CycleBoard({ tasks, project, cycle, list, defaults, opts, setOpts }: La
         {people.length > 1 && (
           <div className="mr-1 flex -space-x-1">
             {people.map((p) => (
-              <button type="button" key={p} onClick={() => flip('people', p)} data-quick-person={p} aria-pressed={q.people.includes(p)} title={data.personName(p)} className={cx('rounded-full ring-2', q.people.includes(p) ? 'z-10 ring-indigo-500' : 'ring-white hover:z-10')}>
+              <button type="button" key={p} onClick={() => flip('people', p)} data-quick-person={p} aria-pressed={q.people.includes(p)} title={data.personName(p)} className={cx('rounded-full ring-2', q.people.includes(p) ? 'z-10 ring-copper-500' : 'ring-white hover:z-10')}>
                 <Avatar id={p} name={data.personName(p)} size={22} />
               </button>
             ))}
@@ -177,7 +177,7 @@ function CycleBoard({ tasks, project, cycle, list, defaults, opts, setOpts }: La
         {chip('mine', q.mine, () => setQ((x) => ({ ...x, mine: !x.mine })), <><Icon.user size={11} /> Only mine</>)}
         {types.map((ty) => chip(`type-${ty}`, q.types.includes(ty), () => flip('types', ty), <><TypeIcon type={ty} size={11} /> {TYPE_LABEL[ty]}</>))}
         {epics.length > 0 && (
-          <select data-testid="quick-epic" aria-label="Only the work of an epic" value={q.epic ?? '*'} onChange={(e) => setQ((x) => ({ ...x, epic: e.target.value === '*' ? null : e.target.value }))} className={cx('h-6 rounded-full border px-2 text-[12px]', q.epic !== null ? 'border-indigo-200 bg-indigo-50 text-indigo-700' : 'border-zinc-200 bg-white text-zinc-500')}>
+          <select data-testid="quick-epic" aria-label="Only the work of an epic" value={q.epic ?? '*'} onChange={(e) => setQ((x) => ({ ...x, epic: e.target.value === '*' ? null : e.target.value }))} className={cx('h-6 rounded-full border px-2 text-[12px]', q.epic !== null ? 'border-copper-200 bg-copper-50 text-copper-700' : 'border-zinc-200 bg-white text-zinc-500')}>
             <option value="*">Any epic</option>
             {epics.map((e) => (
               <option key={e.id} value={e.id}>
@@ -229,7 +229,7 @@ function Backlog({ tasks, cycle }: { tasks: Task[]; cycle: Cycle }) {
   const pts = sumPoints(data.points, tasks);
   const ordered = tasks.toSorted((a, b) => (a.rank < b.rank ? -1 : a.rank > b.rank ? 1 : 0));
   return (
-    <aside ref={setNodeRef} className={cx('flex w-[240px] shrink-0 flex-col border-l border-zinc-200 transition-colors xl:w-[272px] xl:border-zinc-100', isOver && dragging && fromBoard ? 'bg-indigo-50/70' : 'bg-zinc-50/60')} data-testid="cycle-backlog">
+    <aside ref={setNodeRef} className={cx('flex w-[240px] shrink-0 flex-col border-l border-zinc-200 transition-colors xl:w-[272px] xl:border-zinc-100', isOver && dragging && fromBoard ? 'bg-copper-50/70' : 'bg-zinc-50/60')} data-testid="cycle-backlog">
       <div className="flex h-9 shrink-0 items-center gap-1.5 px-3 text-[12.5px] font-medium">
         <Icon.stack size={13} className="text-zinc-400" /> Backlog
         <span className="text-zinc-400 tabular-nums">{tasks.length}</span>
@@ -270,7 +270,7 @@ function BacklogCard({ task }: { task: Task }) {
         ctx.setCursor(task.id);
       }}
       onDoubleClick={() => ctx.openTask(task)}
-      className={cx('flex h-8 cursor-grab items-center gap-1.5 rounded-md border bg-white px-2 text-[12.5px] select-none hover:border-zinc-300', isDragging && 'opacity-40', ctx.selected.has(task.id) ? 'border-indigo-300 bg-indigo-50' : ctx.cursor === task.id ? 'border-indigo-400 ring-1 ring-indigo-400' : 'border-zinc-200')}
+      className={cx('flex h-8 cursor-grab items-center gap-1.5 rounded-md border bg-white px-2 text-[12.5px] select-none hover:border-zinc-300', isDragging && 'opacity-40', ctx.selected.has(task.id) ? 'border-copper-300 bg-copper-50' : ctx.cursor === task.id ? 'border-copper-400 ring-1 ring-copper-400' : 'border-zinc-200')}
     >
       <TypeIcon type={typeOf(task)} size={13} />
       <span className="shrink-0 font-mono text-[10.5px] text-zinc-400">{task.key}</span>

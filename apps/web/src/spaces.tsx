@@ -93,7 +93,7 @@ function Invites({ invites, emails, onLater }: { invites: Array<PendingInvite & 
                 {i.invitedBy} · as {i.role}
               </div>
             </div>
-            <button className="rounded-md bg-zinc-900 px-3 py-1 text-sm text-white hover:bg-zinc-800 disabled:opacity-50" disabled={!!busy} onClick={() => void accept(i)} data-testid={`accept-${i.space.slug}`}>
+            <button className="rounded-md bg-primary px-3 py-1 text-sm text-on-primary hover:bg-primary-hover disabled:opacity-50" disabled={!!busy} onClick={() => void accept(i)} data-testid={`accept-${i.space.slug}`}>
               {busy === i.id ? 'Joining…' : 'Join'}
             </button>
           </li>
@@ -159,7 +159,7 @@ export function AccountSpaces({ accounts, current, onPick, onSignOut }: { accoun
 }
 
 export function SpaceIcon({ name, kind }: { name: string; kind: string }) {
-  return <span className={`grid size-6 shrink-0 place-items-center rounded text-[11px] font-semibold text-white ${kind === 'personal' ? 'bg-emerald-600' : 'bg-indigo-600'}`}>{name.slice(0, 1).toUpperCase()}</span>;
+  return <span className={`grid size-6 shrink-0 place-items-center rounded text-[11px] font-semibold ${kind === 'personal' ? 'bg-emerald-600 text-white' : 'bg-primary text-on-primary'}`}>{name.slice(0, 1).toUpperCase()}</span>;
 }
 
 /** `/new` (optionally `?account=<id>`): a space for that account, or the device default. */
@@ -342,7 +342,7 @@ function ColleagueList({ view }: { view: AccountView }) {
               )}
             </div>
             {s.member ? (
-              <button className="rounded-md bg-zinc-900 px-3 py-1 text-sm text-white hover:bg-zinc-800" onClick={() => void nav({ href: spacePath(s.slug) })} data-testid={`open-${s.slug}`}>
+              <button className="rounded-md bg-primary px-3 py-1 text-sm text-on-primary hover:bg-primary-hover" onClick={() => void nav({ href: spacePath(s.slug) })} data-testid={`open-${s.slug}`}>
                 Open
               </button>
             ) : s.request ? (
@@ -351,7 +351,7 @@ function ColleagueList({ view }: { view: AccountView }) {
               </span>
             ) : (
               <button
-                className={s.policy === 'auto' ? 'rounded-md bg-zinc-900 px-3 py-1 text-sm text-white hover:bg-zinc-800 disabled:opacity-50' : 'rounded-md border border-zinc-300 px-3 py-1 text-sm hover:bg-zinc-50 disabled:opacity-50'}
+                className={s.policy === 'auto' ? 'rounded-md bg-primary px-3 py-1 text-sm text-on-primary hover:bg-primary-hover disabled:opacity-50' : 'rounded-md border border-zinc-300 px-3 py-1 text-sm hover:bg-zinc-50 disabled:opacity-50'}
                 disabled={!!busy}
                 onClick={() => void join(s)}
                 data-testid={`join-${s.slug}`}

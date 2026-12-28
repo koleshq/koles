@@ -208,7 +208,7 @@ function MoveSheet({ task, onClose }: { task: Task; onClose: () => void }) {
           data-testid="mobile-move-input"
           aria-label="A day to move it to"
         />
-        <button type="submit" disabled={!typed} className="h-11 shrink-0 rounded-md bg-accent px-4 text-[14px] font-medium text-on-accent disabled:opacity-40" data-testid="mobile-move-day">
+        <button type="submit" disabled={!typed} className="h-11 shrink-0 rounded-md bg-primary px-4 text-[14px] font-medium text-on-primary disabled:opacity-40" data-testid="mobile-move-day">
           {typed ? `${shortDay(typed.day, data.today)}${typed.time ? ` ${typed.time}` : ''}` : 'Move'}
         </button>
       </form>
@@ -234,7 +234,7 @@ export function AddButton({ onClick, lifted }: { onClick: () => void; lifted: bo
       onClick={onClick}
       aria-label="New task"
       data-testid="mobile-add-task"
-      className="fixed right-4 z-30 flex size-14 items-center justify-center rounded-full bg-accent text-on-accent shadow-pop active:scale-95"
+      className="fixed right-4 z-30 flex size-14 items-center justify-center rounded-full bg-primary text-on-primary shadow-pop active:scale-95"
       style={{ bottom: lifted ? 'calc(76px + env(safe-area-inset-bottom))' : 'calc(16px + env(safe-area-inset-bottom))' }}
     >
       <Icon.plus size={24} />

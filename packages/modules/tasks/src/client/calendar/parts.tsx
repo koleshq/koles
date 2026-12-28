@@ -136,7 +136,7 @@ export function CalChip({ item, ctx, grabDay, showRange, className, style }: { i
         'flex h-5 min-w-0 cursor-pointer items-center gap-1 rounded-[4px] pr-1 pl-[7px] text-[11.5px] outline-none hover:bg-zinc-100',
         tone.overdue ? 'bg-red-50 text-red-700' : 'text-zinc-800',
         tone.closed && 'text-zinc-400 line-through opacity-70',
-        clicks.selected ? 'bg-indigo-100' : clicks.cursor && 'ring-1 ring-indigo-400',
+        clicks.selected ? 'bg-copper-100' : clicks.cursor && 'ring-1 ring-copper-400',
         moving && 'opacity-40',
         className,
       )}
@@ -213,8 +213,8 @@ export function SpanBar({ item, ctx, cutL, cutR, contL, contR, style }: { item: 
         realEnd ? 'rounded-r-[4px]' : 'rounded-r-none',
         tone.overdue ? 'bg-red-100 text-red-700' : 'text-zinc-800',
         tone.closed && 'text-zinc-400 line-through opacity-60',
-        clicks.cursor && 'ring-1 ring-indigo-400',
-        clicks.selected && 'ring-2 ring-indigo-400',
+        clicks.cursor && 'ring-1 ring-copper-400',
+        clicks.selected && 'ring-2 ring-copper-400',
         moving && 'opacity-40',
       )}
     >
@@ -262,13 +262,13 @@ export function TimedBlock({ item, style, ctx }: { item: TaskItem; style: CSSPro
       onClick={clicks.onClick}
       onDoubleClick={clicks.onDoubleClick}
       title={`${task.key} ${task.title} · ${task.startTime}`}
-      style={{ background: tone.overdue ? undefined : `color-mix(in srgb, ${tone.color} 18%, white)`, borderLeftColor: tone.overdue ? '#dc2626' : tone.color, ...style }}
+      style={{ background: tone.overdue ? undefined : `color-mix(in srgb, ${tone.color} 18%, var(--color-white))`, borderLeftColor: tone.overdue ? '#dc2626' : tone.color, ...style }}
       className={cx(
-        'absolute flex cursor-pointer flex-col overflow-hidden rounded-[5px] border-l-[3px] py-0.5 pr-1 pl-1.5 text-[11.5px] leading-tight shadow-[0_0_0_1px_white] outline-none hover:z-10 hover:brightness-95',
+        'absolute flex cursor-pointer flex-col overflow-hidden rounded-[5px] border-l-[3px] py-0.5 pr-1 pl-1.5 text-[11.5px] leading-tight shadow-[0_0_0_1px_var(--color-white)] outline-none hover:z-10 hover:brightness-95',
         tone.overdue ? 'bg-red-100 text-red-700' : 'text-zinc-800',
         tone.closed && 'text-zinc-400 line-through opacity-60',
-        clicks.cursor && 'ring-1 ring-indigo-400',
-        clicks.selected && 'ring-2 ring-indigo-400',
+        clicks.cursor && 'ring-1 ring-copper-400',
+        clicks.selected && 'ring-2 ring-copper-400',
         moving && 'opacity-40',
       )}
     >
