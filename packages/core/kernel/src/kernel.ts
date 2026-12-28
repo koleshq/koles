@@ -14,9 +14,12 @@ import { z } from 'zod';
 import { as, CORE_ROLE, Db, ident, moduleRole, type Tx } from './db.ts';
 import { actionsOf, searchTextOf, type CommandContext, type DomainEvent, type EntityChange, type EntityRow, type MemberInfo, type ModuleManifest, type NotifyInput, type RelationTypeDef, type Role, type Source } from './manifest.ts';
 import { exportManifest, type ManifestJson } from './export.ts';
+import { scopeOf, type Grant } from './grant.ts';
 import { DevMailer, type Mailer } from './mailer.ts';
 import { CORE_COMMANDS, type CoreCommandContext, type CoreCommandDef } from './spaces.ts';
 import { CORE_ENTITIES, FILE_COMMANDS, FILE_TYPE, fileLimits, purgeFiles, refreshAttachments, spacesWithExpiredFiles, sweepUploads, type FileLimits } from './files.ts';
+import { TOKEN_COMMANDS } from './tokens.ts';
+import { purgeCalls } from './mcp/audit.ts';
 import { checkJobs } from './jobs.ts';
 import { CORE_RELATIONS, GRAPH_COMMANDS, link, unlink, type GraphWriter } from './graph.ts';
 import { DISCUSSION_COMMANDS, discussionApi, purgeDeletedMessages, spacesToPurge } from './discussion.ts';
@@ -33,6 +36,7 @@ import {
   FIELD_COMMANDS,
   fieldLens,
   groupsOf,
+  holdsAction,
   reclass,
   redactQueryResult,
   searchTextIn,
@@ -76,6 +80,13 @@ export class KolesError extends Error {
   }
 }
 
+/** A field that is not there — or is closed, which must sound the same. It repeats the caller's own word and nothing else. */
+export class UnknownField extends KolesError {
+  constructor(message: string) {
+    super('bad_input', message);
+  }
+}
+
 export interface ExecuteRequest {
   tenantId: string;
   actorId: string;
@@ -84,6 +95,10 @@ export interface ExecuteRequest {
   input: unknown;
   /** Idempotency key; a retry with the same key returns the stored result without re-running. */
   key?: string;
+  /** The call comes through a token: what it may do and which modules it reaches (ADR 0023). */
+  grant?: Grant;
+  /** Attribution written to the audit. */
+  meta?: Record<string, unknown>;
 }
 
 export interface ExecuteResult {
@@ -122,6 +137,12 @@ export interface BatchRequest {
   replay?: boolean;
   /** Attribution written to the audit of every step, e.g. `{runId, provider, model}` for an AI plan. */
   meta?: Record<string, unknown>;
+  /** As in `ExecuteRequest`: every step is checked against it. */
+  grant?: Grant;
+  /** What the caller asked for under this `txId`: a retry with another one is a `conflict`, not the stored result. */
+  fingerprint?: string;
+  /** Run every step, report `changes`, keep nothing: no letter, no event, no undo entry. */
+  dry?: boolean;
 }
 
 export interface BatchResult {
@@ -132,6 +153,17 @@ export interface BatchResult {
   ms: number;
   /** The batch had already been applied (a retry of the same txId): nothing ran, this is the stored result. */
   replayed?: boolean;
+  /** Of a `dry` batch: what it would have changed. */
+  changes?: TxChange[];
+}
+
+/** Carries the outcome of a dry batch out of the transaction it rolls back. */
+class DryRun extends Error {
+  readonly outcome: Pick<BatchResult, 'results' | 'changes'>;
+  constructor(outcome: Pick<BatchResult, 'results' | 'changes'>) {
+    super('dry run');
+    this.outcome = outcome;
+  }
 }
 
 /** What a command transaction changed about one entity (core.command_tx.changes). */
@@ -153,6 +185,8 @@ export interface TxChange {
   kind?: 'relation' | 'inverse';
   relation?: { type: string; fromId: string; toId: string; meta: Record<string, unknown> | null };
   inverse?: { command: string; input: Record<string, unknown> };
+  /** Of a dry batch: the entity ends up deleted. */
+  deleted?: boolean;
 }
 
 export interface UndoEntry {
@@ -180,7 +214,23 @@ export const UNDO_WINDOW_MS = 30 * 60_000;
 type Target =
   | { kind: 'core'; def: CoreCommandDef }
   | { kind: 'local'; module: string; manifest: ModuleManifest; def: ModuleManifest['commands'][string] }
-  | { kind: 'remote'; remote: RemoteModule };
+  | { kind: 'remote'; module: string; remote: RemoteModule };
+
+/** What `Kernel.allow` established about the actor before a command's input is looked at. */
+interface Allowed {
+  role: Role | null;
+  /** A module's command: the space's field classes and the actor's groups. */
+  lens: FieldLens | null;
+  can: (action: string) => boolean;
+}
+
+/** Every id in an input, however deep. */
+function idsIn(v: unknown, out = new Set<string>()): Set<string> {
+  if (typeof v === 'string') {
+    if (/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(v)) out.add(v.toLowerCase());
+  } else if (v && typeof v === 'object') for (const x of Object.values(v)) idsIn(x, out);
+  return out;
+}
 
 interface RunAcc {
   events: Array<{ name: string; payload: unknown }>;
@@ -246,7 +296,7 @@ export interface KernelCommandContext extends CoreCommandContext {
 
 // Built on first use: spaces.ts and files.ts import this module, so their tables may not exist yet while it evaluates.
 let coreCommands: Record<string, CoreCommandDef> | undefined;
-const allCoreCommands = () => (coreCommands ??= { ...CORE_COMMANDS, ...FILE_COMMANDS, ...GRAPH_COMMANDS, ...DISCUSSION_COMMANDS, ...INBOX_COMMANDS, ...FIELD_COMMANDS });
+const allCoreCommands = () => (coreCommands ??= { ...CORE_COMMANDS, ...FILE_COMMANDS, ...GRAPH_COMMANDS, ...DISCUSSION_COMMANDS, ...INBOX_COMMANDS, ...FIELD_COMMANDS, ...TOKEN_COMMANDS });
 
 /**
  * Internal jobs of the core (ADR 0017 §1 mechanism, ADR 0018 §2–3): run in every space that needs them as the system actor,
@@ -263,6 +313,8 @@ export const CORE_JOBS: Record<string, { schedule: string }> = {
   'field.reclass': { schedule: '* * * * *' },
   // files past their restore window: the bytes and the row go for good, with uploads a crash left unfinished
   'file.purge': { schedule: '37 * * * *' },
+  // ADR 0023: the journal of calls made with tokens keeps 30 days
+  'api.purge': { schedule: '17 3 * * *' },
 };
 
 export class Kernel {
@@ -359,6 +411,10 @@ export class Kernel {
   get localModules() {
     return [...this.modules.values()].flatMap((d) => (d.local ? [d.local] : []));
   }
+  /** Some module or the core has a command or a query of this name. */
+  knows(name: string): boolean {
+    return this.commandOwner.has(name) || this.queryOwner.has(name) || !!this.coreCommand(name);
+  }
   manifests(): ManifestJson[] {
     return [...this.modules.values()].map((d) => d.json);
   }
@@ -370,9 +426,15 @@ export class Kernel {
     return [...this.modules.values()].filter((d) => d.json.subscribes.includes(event)).map((d) => d.name);
   }
 
+  /** The modules switched on in this space — of those the transaction may see (`Db.tx`'s `modules`: a token's reach, ADR 0023). */
   async enabledModules(tx: Tx): Promise<Set<string>> {
     await as(tx, CORE_ROLE);
-    const rows = (await tx.query(`select module from core.tenant_module where enabled`)).rows;
+    const rows = (
+      await tx.query(
+        `select module from core.tenant_module
+         where enabled and (current_setting('app.modules', true) = '*' or module = any(string_to_array(current_setting('app.modules', true), ',')))`,
+      )
+    ).rows;
     return new Set(rows.map((r) => r.module as string).filter((m) => this.modules.has(m)));
   }
 
@@ -463,6 +525,10 @@ export class Kernel {
     return Object.hasOwn(all, name) ? all[name] : undefined;
   }
 
+  coreCommands(): Array<[string, CoreCommandDef]> {
+    return Object.entries(allCoreCommands());
+  }
+
   async execute(req: ExecuteRequest): Promise<ExecuteResult> {
     return this.run(req, {});
   }
@@ -471,10 +537,15 @@ export class Kernel {
   private async run(req: ExecuteRequest, how: { system?: boolean; meta?: unknown }): Promise<ExecuteResult> {
     const t0 = performance.now();
     const target = this.resolve(req.command);
-    if (target.kind === 'remote') return this.forward(target.remote, req, t0);
-    const input = this.parse(target, req.command, req.input);
-    const acc: RunAcc = { events: [], after: [], system: how.system === true && req.actorId === SYSTEM_ACTOR_ID, meta: how.meta, touched: new Map() };
-    const out = await this.db.tx(req.tenantId, req.actorId, (tx) => this.runIn(tx, target, req, input, req.key ?? randomUUID(), acc));
+    if (target.kind === 'remote') {
+      // the host checks everything again; a host older than grants would not check this one
+      if (req.grant) await this.db.tx(req.tenantId, req.actorId, (tx) => this.allow(tx, target, req, false), req.grant.modules);
+      return this.forward(target.remote, req, t0);
+    }
+    const system = how.system === true && req.actorId === SYSTEM_ACTOR_ID;
+    const input = await this.parseFor(target, req, system);
+    const acc: RunAcc = { events: [], after: [], system, meta: how.meta ?? req.meta, touched: new Map() };
+    const out = await this.db.tx(req.tenantId, req.actorId, (tx) => this.runIn(tx, target, req, input, req.key ?? randomUUID(), acc), req.grant?.modules);
     await this.afterCommit(acc, !!out.replayed);
     return { ...out, ms: performance.now() - t0 };
   }
@@ -524,29 +595,32 @@ export class Kernel {
     const t0 = performance.now();
     if (!req.steps.length) throw new KolesError('bad_input', 'a batch needs at least one step');
     if (req.steps.length > MAX_BATCH_STEPS) throw new KolesError('bad_input', `a batch has at most ${MAX_BATCH_STEPS} steps`);
-    const prepared = req.steps.map((st, i) => {
+    const who = { tenantId: req.tenantId, actorId: req.actorId, source: req.source, grant: req.grant };
+    const prepared: Array<{ target: Exclude<Target, { kind: 'remote' }>; input: unknown; command: string }> = [];
+    for (const [i, st] of req.steps.entries()) {
       try {
         const target = this.resolve(st.command);
         if (target.kind === 'remote') throw new KolesError('conflict', `${st.command} runs in another process and cannot join a batch`);
         if (target.kind === 'core' && target.def.scope !== 'space') throw new KolesError('unknown_command', `${st.command} has its own endpoint`);
-        return { target, input: this.parse(target, st.command, st.input), command: st.command };
+        prepared.push({ target, input: await this.parseFor(target, { ...who, command: st.command, input: st.input }, false), command: st.command });
       } catch (e) {
         throw stepError(e, i, st.command);
       }
-    });
+    }
+    const meta = req.fingerprint ? { ...req.meta, fingerprint: req.fingerprint } : (req.meta ?? null);
     const txId = req.txId ?? randomUUID();
     const acc: RunAcc = { events: [], after: [], journal: [], txId, meta: req.meta ?? null, touched: new Map() };
-    const out = await this.db.tx(req.tenantId, req.actorId, async (tx): Promise<{ results: unknown[]; seq: number | null; replayed?: boolean }> => {
+    const work = async (tx: Tx): Promise<{ results: unknown[]; seq: number | null; replayed?: boolean }> => {
       await as(tx, CORE_ROLE);
       const fresh = await tx.query(`insert into core.command_tx (id, tenant_id, actor_id, source, meta) values ($1, $2, $3, $4, $5) on conflict (id) do nothing returning id`, [
         txId,
         req.tenantId,
         req.actorId,
         req.source,
-        JSON.stringify(req.meta ?? null),
+        JSON.stringify(meta),
       ]);
       if (!fresh.rowCount) {
-        const prior = req.replay ? await this.priorBatch(tx, txId, req.actorId) : null;
+        const prior = req.replay ? await this.priorBatch(tx, txId, req) : null;
         if (!prior) throw new KolesError('conflict', 'this batch has already been applied');
         return { ...prior, replayed: true };
       }
@@ -554,7 +628,7 @@ export class Kernel {
       let seq: number | null = null;
       for (const [i, st] of prepared.entries()) {
         try {
-          const r = await this.runIn(tx, st.target, { tenantId: req.tenantId, actorId: req.actorId, source: req.source, command: st.command, input: st.input }, st.input, `${txId}:${i}`, acc);
+          const r = await this.runIn(tx, st.target, { ...who, command: st.command, input: st.input }, st.input, `${txId}:${i}`, acc);
           results.push(r.result);
           if (r.seq !== null) seq = r.seq;
         } catch (e) {
@@ -562,17 +636,30 @@ export class Kernel {
         }
       }
       await as(tx, CORE_ROLE);
+      if (req.dry) {
+        const gone = new Set((await tx.query(`select id from core.entity where id = any($1::uuid[]) and deleted_at is not null`, [acc.journal!.map((c) => c.id)])).rows.map((r) => r.id as string));
+        throw new DryRun({ results, changes: acc.journal!.map((c) => (gone.has(c.id) ? { ...c, deleted: true } : c)) });
+      }
       await tx.query(`update core.command_tx set changes = $2 where id = $1`, [txId, JSON.stringify(acc.journal)]);
       return { results, seq };
-    });
+    };
+    let out: Awaited<ReturnType<typeof work>>;
+    try {
+      out = await this.db.tx(req.tenantId, req.actorId, work, req.grant?.modules);
+    } catch (e) {
+      if (e instanceof DryRun) return { txId, ...e.outcome, seq: null, ms: performance.now() - t0 };
+      throw e;
+    }
     await this.afterCommit(acc, !!out.replayed);
     return { txId, ...out, ms: performance.now() - t0 };
   }
 
   /** The stored result of an applied batch of this actor (its steps' command_log rows `${txId}:${i}`), or null. */
-  private async priorBatch(tx: Tx, txId: string, actorId: string): Promise<{ results: unknown[]; seq: number | null } | null> {
-    const row = (await tx.query(`select actor_id from core.command_tx where id = $1`, [txId])).rows[0] as { actor_id: string } | undefined;
-    if (!row || row.actor_id !== actorId) return null; // another space's or another person's transaction: never replayed to them
+  private async priorBatch(tx: Tx, txId: string, req: BatchRequest): Promise<{ results: unknown[]; seq: number | null } | null> {
+    const row = (await tx.query(`select actor_id, meta from core.command_tx where id = $1`, [txId])).rows[0] as { actor_id: string; meta: { tokenId?: string; fingerprint?: string } | null } | undefined;
+    // another space's, another person's or another token's transaction: never replayed to them
+    if (!row || row.actor_id !== req.actorId || (req.grant && row.meta?.tokenId !== req.grant.tokenId)) return null;
+    if (req.fingerprint && row.meta?.fingerprint !== req.fingerprint) throw new KolesError('conflict', 'this transaction id was used for other commands');
     const rows = (await tx.query(`select key, result, seq from core.command_log where key like $1 || ':%'`, [txId])).rows as Array<{ key: string; result: unknown; seq: string | number | null }>;
     const byStep = rows.map((r) => ({ i: Number(r.key.slice(txId.length + 1)), result: r.result, seq: r.seq === null ? null : Number(r.seq) })).toSorted((a, b) => a.i - b.i);
     const seqs = byStep.flatMap((r) => (r.seq === null ? [] : [r.seq]));
@@ -584,18 +671,19 @@ export class Kernel {
    * through the ordinary bus with the caller's rights (`source=undo`) — created → deleted, changed → back to the earlier
    * snapshot, deleted → restored — all in one transaction. An entity someone changed after the batch is left alone and
    * reported as a conflict: an undo never silently drops another person's edit. Only the person who ran the batch may
-   * undo it, within `undoWindowMs`.
+   * undo it, within `undoWindowMs`. A token (`grant`) undoes only what it did itself; the inverse commands then need no
+   * scope of their own — a token that may create may take its creation back.
    */
-  async undo(req: { tenantId: string; actorId: string; txId: string }): Promise<UndoResult> {
+  async undo(req: { tenantId: string; actorId: string; txId: string; grant?: Grant; meta?: Record<string, unknown> }): Promise<UndoResult> {
     const t0 = performance.now();
     const undoTxId = randomUUID();
-    const acc: RunAcc = { events: [], after: [], journal: [], txId: undoTxId, meta: { undoOf: req.txId }, touched: new Map() };
+    const acc: RunAcc = { events: [], after: [], journal: [], txId: undoTxId, meta: { ...req.meta, undoOf: req.txId }, touched: new Map() };
     const out = await this.db.tx(req.tenantId, req.actorId, async (tx) => {
       await as(tx, CORE_ROLE);
-      const row = (await tx.query(`select actor_id, created_at, undone_at, changes from core.command_tx where id = $1 for update`, [req.txId])).rows[0] as
-        | { actor_id: string; created_at: Date; undone_at: Date | null; changes: TxChange[] }
+      const row = (await tx.query(`select actor_id, created_at, undone_at, changes, meta from core.command_tx where id = $1 for update`, [req.txId])).rows[0] as
+        | { actor_id: string; created_at: Date; undone_at: Date | null; changes: TxChange[]; meta: { tokenId?: string } | null }
         | undefined;
-      if (!row || row.actor_id !== req.actorId) throw new KolesError('not_found', 'nothing to undo');
+      if (!row || row.actor_id !== req.actorId || (req.grant && row.meta?.tokenId !== req.grant.tokenId)) throw new KolesError('not_found', 'nothing to undo');
       acc.restores = new Map(row.changes.flatMap((c) => (!c.kind && c.prev ? [[c.id, c.prev.data] as const] : [])));
       if (row.undone_at) throw new KolesError('conflict', 'already undone');
       if (Date.now() - new Date(row.created_at).getTime() > this.undoWindowMs) throw new KolesError('conflict', 'the undo window has passed');
@@ -645,7 +733,7 @@ export class Kernel {
       await tx.query(`update core.command_tx set undone_at = now(), undone_by = $2 where id = $1`, [req.txId, undoTxId]);
       await tx.query(`update core.command_tx set changes = $2 where id = $1`, [undoTxId, JSON.stringify(acc.journal)]);
       return { undone, conflicts, seq };
-    });
+    }, req.grant?.modules);
     await this.afterCommit(acc, false);
     return { txId: req.txId, undoTxId, ...out, ms: performance.now() - t0 };
   }
@@ -754,7 +842,7 @@ export class Kernel {
     const moduleName = this.commandOwner.get(command);
     if (!moduleName) throw new KolesError('unknown_command', `unknown command ${command}`);
     const d = this.modules.get(moduleName)!;
-    if (d.remote) return { kind: 'remote', remote: d.remote };
+    if (d.remote) return { kind: 'remote', module: moduleName, remote: d.remote };
     return { kind: 'local', module: moduleName, manifest: d.local, def: d.local.commands[command]! };
   }
 
@@ -764,9 +852,78 @@ export class Kernel {
     return parsed.data;
   }
 
-  /** Validate a command's input without running it (an AI plan is checked before it is shown). Remote commands pass. */
+  /**
+   * The input, parsed. A refusal of it describes the command's schema, so it goes only to a caller who may run the command
+   * (ADR 0023): anyone else gets the refusal of the command itself.
+   */
+  private async parseFor(target: Exclude<Target, { kind: 'remote' }>, req: ExecuteRequest, system: boolean): Promise<unknown> {
+    try {
+      return this.parse(target, req.command, req.input);
+    } catch (e) {
+      await this.db.tx(req.tenantId, req.actorId, (tx) => this.allow(tx, target, req, system), req.grant?.modules);
+      throw e;
+    }
+  }
+
+  /**
+   * Whether the actor may run this command at all: role, module switch, action, source and — through a token — scope. Knows
+   * nothing of the input. The rights are read now, in the caller's transaction. Core role afterwards.
+   */
+  private async allow(tx: Tx, target: Target, req: Pick<ExecuteRequest, 'actorId' | 'source' | 'command' | 'grant'>, system: boolean): Promise<Allowed> {
+    const role = await this.roleOf(tx, req.actorId);
+    const scoped = (effect: CoreCommandDef['effect']) => {
+      if (req.grant && !req.grant.scopes.includes(scopeOf(effect))) throw new KolesError('forbidden', `this token may not ${req.command}`);
+    };
+    if (target.kind === 'core') {
+      const { roles, effect, token } = target.def;
+      if (req.grant && token === false) throw new KolesError('forbidden', `a token may not ${req.command}`);
+      if (roles !== 'any') {
+        if (!role) throw new KolesError('not_a_member', 'not a member of this space');
+        if (!roles.includes(role)) throw new KolesError('forbidden', `${role} may not ${req.command}`);
+      }
+      scoped(effect);
+      return { role, lens: null, can: () => false };
+    }
+    const module = target.module;
+    const m = this.modules.get(module)!.json;
+    const def = m.commands[req.command]!;
+    if (def.system && !system) throw new KolesError('forbidden', `${req.command} is run only by the system`);
+    if (!system && !role) throw new KolesError('forbidden', 'not a member of this space');
+    if (!(await this.enabledModules(tx)).has(module)) throw new KolesError('module_disabled', `module ${module} is not enabled`);
+    // The space's field classes and the actor's groups, read once before the module runs (ADR 0018 §5–6): `ctx.getEntity`
+    // cuts with them and never switches roles under the module's code (a module may read the graph concurrently).
+    const lens = await fieldLens(this, tx, system ? [] : [req.actorId]);
+    // The role's actions or any of the actor's groups' in this module; a guest's groups do not act (fieldLens drops them).
+    const mine = lens.groupsOf(req.actorId);
+    const byGroups = Object.entries(m.permissions.groups ?? {}).flatMap(([g, actions]) => (mine.has(`${module}.${g}`) ? actions : []));
+    const can = (action: string) => system || (!!role && (actionsOf(m.permissions.roles, role).includes(action) || byGroups.includes(action)));
+    if (!def.system && !can(def.action)) throw new KolesError('forbidden', `${role} may not ${def.action}`);
+    if (def.sources && !def.sources.includes(req.source)) throw new KolesError('forbidden', `${req.command} is run only by ${def.sources.join(', ')}`);
+    scoped(def.effect);
+    return { role, lens, can };
+  }
+
+  /**
+   * A token's call names only objects its modules reach (ADR 0023): whatever a handler does with an id, an object of any
+   * other module is as absent as one of another space. An id nobody has yet (a client's own for a new object) passes.
+   */
+  private async reach(tx: Tx, input: unknown): Promise<void> {
+    const ids = [...idsIn(input)];
+    if (!ids.length) return;
+    const enabled = await this.enabledModules(tx);
+    const rows = (await tx.query(`select module, data->>'parentModule' as "parentModule" from core.entity where id = any($1::uuid[])`, [ids])).rows as Array<{ module: string; parentModule: string | null }>;
+    if (rows.some((r) => !inModules(enabled, r.module, r))) throw new KolesError('not_found', 'object not found');
+  }
+
+  /** Validate a command's or a query's input without running it (an AI plan is checked before it is shown). Remote ones pass. */
   validate(command: string, input: unknown): { ok: true } | { ok: false; error: KolesError } {
     try {
+      const query = this.modules.get(this.queryOwner.get(command) ?? '');
+      if (query) {
+        const parsed = query.local?.queries?.[command]?.input.safeParse(input);
+        if (parsed && !parsed.success) throw new KolesError('bad_input', `invalid input for ${command}`, z.treeifyError(parsed.error));
+        return { ok: true };
+      }
       const target = this.resolve(command);
       if (target.kind !== 'remote') this.parse(target, command, input);
       return { ok: true };
@@ -789,18 +946,15 @@ export class Kernel {
     // A key stands for one command: another one under it is a mistake or an attempt to pass for it, never a retry.
     if (cached && cached.command !== req.command) throw new KolesError('conflict', 'this idempotency key was used for another command');
     if (cached) return { result: cached.result, seq: cached.seq === null ? null : Number(cached.seq), replayed: true };
-    const role = await this.roleOf(tx, req.actorId);
+    const system = target.kind === 'local' && acc.system === true;
+    const { role, lens, can } = await this.allow(tx, target, req, system);
+    if (req.grant) await this.reach(tx, input);
     let result: unknown;
     let seq: number | null;
     let audited: unknown = input;
-    const system = target.kind === 'local' && acc.system === true;
     const graph: GraphWriter = { tx, kernel: this, tenantId: req.tenantId, actorId: req.actorId, system, journal: acc.journal, events: [], lastSeq: null, touched: acc.touched };
     if (target.kind === 'core') {
       const def = target.def;
-      if (def.roles !== 'any') {
-        if (!role) throw new KolesError('not_a_member', 'not a member of this space');
-        if (!def.roles.includes(role)) throw new KolesError('forbidden', `${role} may not ${req.command}`);
-      }
       const entities: EntityChange[] = [];
       const ctx: KernelCommandContext = {
         tx,
@@ -822,17 +976,6 @@ export class Kernel {
       if (def.audit) audited = def.audit(input);
     } else {
       const { module: moduleName, manifest, def } = target;
-      if (def.system && !system) throw new KolesError('forbidden', `${req.command} is run only by the system`);
-      if (!system && !role) throw new KolesError('forbidden', 'not a member of this space');
-      if (!(await this.enabledModules(tx)).has(moduleName)) throw new KolesError('module_disabled', `module ${moduleName} is not enabled`);
-      // The space's field classes and the actor's groups, read once before the module runs (ADR 0018 §5–6): `ctx.getEntity`
-      // cuts with them and never switches roles under the module's code (a module may read the graph concurrently).
-      const lens = await fieldLens(this, tx, system ? [] : [req.actorId]);
-      // The role's actions or any of the actor's groups' in this module; a guest's groups do not act (fieldLens drops them).
-      const mine = lens.groupsOf(req.actorId);
-      const byGroups = Object.entries(manifest.permissions.groups ?? {}).flatMap(([g, actions]) => (mine.has(`${moduleName}.${g}`) ? actions : []));
-      const can = (action: string) => system || (!!role && (actionsOf(manifest.permissions.roles, role).includes(action) || byGroups.includes(action)));
-      if (!def.system && !can(def.action ?? '')) throw new KolesError('forbidden', `${role} may not ${def.action}`);
       // D65: the module says what of the input the audit keeps (an anonymous answer — only what identifies the act)
       if (def.audit) audited = def.audit(input);
       const targetId = def.target?.(input);
@@ -852,6 +995,7 @@ export class Kernel {
           throw new Error(`${moduleName} may only write its own relation types or core.related, got ${type}`);
         }
       };
+      const enabled = await this.enabledModules(tx);
       await as(tx, moduleRole(moduleName));
       const ctx: CommandContext = {
         tenantId: req.tenantId,
@@ -876,10 +1020,10 @@ export class Kernel {
           const row = (await tx.query(`select *, ${visibleSql('$2')} as koles_visible from core.entity where id = $1 and deleted_at is null`, [id, req.actorId])).rows[0] as
             | (EntityRow & { koles_visible?: boolean; class_audience?: unknown })
             | undefined;
-          if (!row || !(system || row.koles_visible)) return null;
+          if (!row || !(system || row.koles_visible) || !inModules(enabled, row.module, row.data)) return null;
           delete row.koles_visible;
           // Cut like any read (ADR 0018 §5): the system actor is in no audience — its module reads its own tables instead.
-          row.data = lens.view(row.type, row.data, row.class_audience, req.actorId);
+          row.data = lens!.view(row.type, row.data, row.class_audience, req.actorId);
           delete row.class_audience;
           return row;
         },
@@ -917,8 +1061,8 @@ export class Kernel {
       result = (await def.handler(ctx, input)) ?? null;
       await as(tx, CORE_ROLE);
       // D61: a person changes only the fields they read; the system actor is not checked.
-      const writer = system ? undefined : { lens, actorId: req.actorId, restores: acc.restores };
-      seq = await this.writeEntities(tx, req.tenantId, moduleName, entities, acc.journal, req.actorId, { classes: lens.classes, writer });
+      const writer = system ? undefined : { lens: lens!, actorId: req.actorId, restores: acc.restores };
+      seq = await this.writeEntities(tx, req.tenantId, moduleName, entities, acc.journal, req.actorId, { classes: lens!.classes, writer });
       for (const r of relations) {
         if (r.op === 'link') await link(graph, r);
         else {
@@ -934,7 +1078,7 @@ export class Kernel {
       for (const n of notices) await notify(graph, moduleName, n);
       seq = maxSeq(seq, graph.lastSeq);
       // A field an admin made non-public leaves the payload on its way out (the declared ones were refused by `emit`).
-      for (const e of events) e.payload = eventPayloadIn(lens.classes, manifest, e.payload);
+      for (const e of events) e.payload = eventPayloadIn(lens!.classes, manifest, e.payload);
       for (const e of events) {
         await tx.query(`insert into core.outbox (id, tenant_id, name, actor_id, payload) values ($1, $2, $3, $4, $5)`, [randomUUID(), req.tenantId, e.name, req.actorId, e.payload]);
       }
@@ -1077,6 +1221,8 @@ export class Kernel {
   async runCoreJob(name: string, opts: { tenantId?: string; now?: Date } = {}): Promise<JobRun> {
     if (!Object.hasOwn(CORE_JOBS, name)) throw new KolesError('not_found', `no core job ${name}`);
     const now = opts.now ?? new Date();
+    // of the installation rather than of a space
+    if (name === 'api.purge') return { job: 'core.api.purge', tick: now.toISOString(), ran: [{ tenantId: SYSTEM_ACTOR_ID, result: await purgeCalls(this, now), replayed: false }], failed: [] };
     const out: JobRun = { job: `core.${name}`, tick: now.toISOString(), ran: [], failed: [] };
     const job =
       name === 'inbox.wake'
@@ -1194,6 +1340,7 @@ export class Kernel {
     if (!moduleName) throw new KolesError('unknown_command', `unknown query ${req.command}`);
     const d = this.modules.get(moduleName)!;
     if (d.remote) {
+      if (req.grant) await this.db.tx(req.tenantId, req.actorId, (tx) => this.allowQuery(tx, d.json, req), req.grant.modules);
       const res = await fetch(`${d.remote.url}/internal/queries/${encodeURIComponent(req.command)}`, {
         method: 'POST',
         headers: { 'content-type': 'application/json', 'x-koles-internal': this.secret! },
@@ -1204,12 +1351,11 @@ export class Kernel {
       return body.result;
     }
     const def = d.local.queries![req.command]!;
-    const parsed = def.input.safeParse(req.input);
-    if (!parsed.success) throw new KolesError('bad_input', `invalid input for ${req.command}`, z.treeifyError(parsed.error));
     return this.db.tx(req.tenantId, req.actorId, async (tx) => {
-      const role = await this.roleOf(tx, req.actorId);
-      if (!role) throw new KolesError('forbidden', 'not a member of this space');
-      if (!(await this.enabledModules(tx)).has(moduleName)) throw new KolesError('module_disabled', `module ${moduleName} is not enabled`);
+      const role = await this.allowQuery(tx, d.json, req);
+      // After the rights: a refusal of the input describes the query's schema.
+      const parsed = def.input.safeParse(req.input);
+      if (!parsed.success) throw new KolesError('bad_input', `invalid input for ${req.command}`, z.treeifyError(parsed.error));
       await as(tx, moduleRole(moduleName));
       const member = role !== 'guest'; // the members marker of an audience (ADR 0019 §1)
       const result = await def.handler(
@@ -1218,7 +1364,18 @@ export class Kernel {
       );
       // The query API gives objects with the fields the caller may not read cut (ADR 0014 §3, ADR 0018 §5).
       return redactQueryResult(this, tx, moduleName, req.actorId, result);
-    });
+    }, req.grant?.modules);
+  }
+
+  /** Whether the actor may ask this query: a member, the module on, the query's action held (`QueryDef.action`), a token's scope. */
+  private async allowQuery(tx: Tx, m: ManifestJson, req: Omit<ExecuteRequest, 'key' | 'source'>): Promise<Role> {
+    const role = await this.roleOf(tx, req.actorId);
+    if (!role) throw new KolesError('forbidden', 'not a member of this space');
+    if (!(await this.enabledModules(tx)).has(m.name)) throw new KolesError('module_disabled', `module ${m.name} is not enabled`);
+    const { action } = m.queries[req.command]!;
+    if (action !== undefined && action !== '*' && !(await holdsAction(this, tx, m.name, m.permissions.roles, role, req.actorId, action))) throw new KolesError('forbidden', `${role} may not ${action}`);
+    if (req.grant && (action === undefined || !req.grant.scopes.includes('read'))) throw new KolesError('forbidden', `this token may not ${req.command}`);
+    return role;
   }
 
   /* ---------------------------------------------------------------- events */

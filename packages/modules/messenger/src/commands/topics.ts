@@ -30,6 +30,7 @@ export const topicCommands = {
     input: inputs.topicSetTitle,
     description: 'Give a topic of a threads channel its title (empty clears it); `ai` — the AI’s suggested title, accepted as it was',
     action: 'topic.title',
+    effect: 'write',
     target: (i) => i.channelId,
     handler: async (ctx, i) => {
       const { row } = await loadChannel(ctx, i.channelId);
@@ -54,9 +55,10 @@ export const topicCommands = {
     input: inputs.topicRevert,
     description: 'Undo: a topic title back as it was',
     action: 'channel.revert',
+    effect: 'write',
+    sources: ['undo'],
     ai: false,
     handler: async (ctx, i) => {
-      if (ctx.source !== 'undo') throw new KolesError('forbidden', 'only an undo reverts a title');
       const t = await topicOf(ctx, i.id);
       const { row } = await loadChannel(ctx, t.channelId);
       const [next] = await ctx.db.update(topicMeta).set({ title: i.title, ai: !!i.ai }).where(eq(topicMeta.id, t.id)).returning();
@@ -69,9 +71,10 @@ export const topicCommands = {
     input: inputs.channelId,
     description: 'Undo of a first title: the topic has none again',
     action: 'channel.revert',
+    effect: 'destructive',
+    sources: ['undo'],
     ai: false,
     handler: async (ctx, i) => {
-      if (ctx.source !== 'undo') throw new KolesError('forbidden', 'only an undo discards a title');
       const t = await topicOf(ctx, i.id);
       const { row } = await loadChannel(ctx, t.channelId);
       const [next] = await ctx.db.update(topicMeta).set({ discardedAt: new Date().toISOString() }).where(eq(topicMeta.id, t.id)).returning();

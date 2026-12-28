@@ -58,6 +58,7 @@ export const channelCommands = {
     input: inputs.channelCreate,
     description: 'Create a channel: public (everyone in the space but guests sees it) or private (only its members). Modes: threads (default) or chat',
     action: 'channel.create',
+    effect: 'write',
     handler: async (ctx, i) => {
       await nameFree(ctx, i.name);
       return open(ctx, { id: i.id, discussionId: i.discussionId, kind: 'channel', name: i.name, topic: i.topic?.trim() ?? '', isPrivate: !!i.isPrivate, mode: i.mode ?? 'threads', memberIds: i.memberIds ?? [], dmKey: null });
@@ -68,6 +69,7 @@ export const channelCommands = {
     input: inputs.dmOpen,
     description: 'Open the direct message with these people (1:1 or a group) — the existing one, or a new one',
     action: 'dm.open',
+    effect: 'write',
     handler: async (ctx, i) => {
       const people = [...new Set([ctx.actorId, ...i.memberIds])];
       if (people.length < 2) throw new KolesError('bad_input', 'a direct message is with someone else');
@@ -82,6 +84,7 @@ export const channelCommands = {
     input: inputs.channelUpdate,
     description: 'Rename a channel or change its topic line (its members or an admin)',
     action: 'channel.update',
+    effect: 'write',
     target: (i) => i.id,
     handler: async (ctx, i) =>
       change(ctx, i.id, async (row, members) => {
@@ -96,6 +99,7 @@ export const channelCommands = {
     input: inputs.setMode,
     description: 'Switch a channel between threads (every post starts a topic) and chat (a flat feed); no message is lost either way',
     action: 'channel.update',
+    effect: 'write',
     target: (i) => i.id,
     handler: async (ctx, i) =>
       change(ctx, i.id, async (row, members) => {
@@ -109,6 +113,7 @@ export const channelCommands = {
     input: inputs.channelId,
     description: 'Archive a channel: it leaves the sidebars and becomes read-only — its history stays readable, nobody writes, edits or reacts in it (ADR 0019 §2); messenger.channel.restore opens it again',
     action: 'channel.update',
+    effect: 'write',
     target: (i) => i.id,
     handler: async (ctx, i) =>
       change(ctx, i.id, async (row) => {
@@ -122,6 +127,7 @@ export const channelCommands = {
     input: inputs.channelId,
     description: 'Bring an archived channel back: people write in it again',
     action: 'channel.update',
+    effect: 'write',
     target: (i) => i.id,
     handler: async (ctx, i) =>
       change(ctx, i.id, async (row) => {
@@ -134,6 +140,7 @@ export const channelCommands = {
     input: inputs.channelId,
     description: 'Join a public channel',
     action: 'channel.join',
+    effect: 'write',
     target: (i) => i.id,
     handler: async (ctx, i) =>
       change(ctx, i.id, async (row, members) => {
@@ -149,6 +156,7 @@ export const channelCommands = {
     input: inputs.channelId,
     description: 'Leave a channel or a group DM (a private one is then no longer seen)',
     action: 'channel.leave',
+    effect: 'write',
     target: (i) => i.id,
     handler: async (ctx, i) =>
       change(ctx, i.id, async (row, members) => {
@@ -163,6 +171,7 @@ export const channelCommands = {
     input: inputs.member,
     description: 'Add a person of the space to a channel (a guest sees only the channels they are added to)',
     action: 'channel.invite',
+    effect: 'write',
     target: (i) => i.id,
     handler: async (ctx, i) =>
       change(ctx, i.id, async (row, members) => {
@@ -178,6 +187,7 @@ export const channelCommands = {
     input: inputs.member,
     description: 'Remove a person from a channel',
     action: 'channel.invite',
+    effect: 'write',
     target: (i) => i.id,
     handler: async (ctx, i) =>
       change(ctx, i.id, async (row, members) => {
@@ -195,9 +205,10 @@ export const channelCommands = {
     input: inputs.channelRevert,
     description: 'Undo: put a channel back as it was (name, topic, privacy, mode, members, archive)',
     action: 'channel.revert',
+    effect: 'write',
+    sources: ['undo'],
     ai: false,
     handler: async (ctx, i) => {
-      if (ctx.source !== 'undo') throw new KolesError('forbidden', 'only an undo reverts a channel');
       const { row, memberIds } = await loadChannel(ctx, i.id);
       if (row.kind === 'channel' && i.name && i.name !== row.name) await nameFree(ctx, i.name, row.id);
       const [next] = await ctx.db
@@ -216,9 +227,10 @@ export const channelCommands = {
     input: inputs.channelId,
     description: 'Undo of a creation: the channel is gone (its discussion is archived by the same undo)',
     action: 'channel.revert',
+    effect: 'destructive',
+    sources: ['undo'],
     ai: false,
     handler: async (ctx, i) => {
-      if (ctx.source !== 'undo') throw new KolesError('forbidden', 'only an undo discards a channel');
       const { row, memberIds } = await loadChannel(ctx, i.id);
       const [next] = await ctx.db.update(channel).set({ discardedAt: new Date().toISOString() }).where(eq(channel.id, row.id)).returning();
       publishChannel(ctx, next!, memberIds, memberIds);

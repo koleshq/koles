@@ -56,11 +56,6 @@ export const notFound = (what = 'task') => new KolesError('not_found', `${what} 
 export const conflict = (m: string) => new KolesError('conflict', m);
 export const forbidden = (m: string) => new KolesError('forbidden', m);
 
-/** Commands that write a snapshot back verbatim exist for the core's undo only (ADR 0016 §4). */
-export function undoOnly(ctx: CommandContext, command: string) {
-  if (ctx.source !== 'undo') throw forbidden(`${command} is run by undo only`);
-}
-
 export const nowIso = () => new Date().toISOString();
 
 /** "Today" of the actor: the day the client sent, else the calendar day in their time zone (ADR 0017 §2; the system — UTC). */

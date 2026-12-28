@@ -28,6 +28,7 @@ export default defineModule({
       input: z.object({ id: z.uuid().optional(), title: z.string().min(1), secret: z.boolean().default(false) }),
       description: 'create an item',
       action: 'write',
+      effect: 'write',
       handler: async (ctx, i) => {
         const [r] = await ctx.db.insert(item).values({ id: i.id ?? randomUUID(), tenantId: ctx.tenantId, title: i.title, secret: i.secret, hits: 0 }).returning();
         ctx.entity({ id: r!.id, type: 'probe.item', title: r!.title, state: 'open', audience: r!.secret ? [ctx.actorId] : null, data: { title: r!.title, hits: 0 } });
@@ -38,6 +39,7 @@ export default defineModule({
       input: z.object({ id: z.uuid(), secret: z.boolean() }),
       description: 'make an item private or public',
       action: 'write',
+      effect: 'write',
       target: (i) => i.id,
       handler: async (ctx, i) => {
         const [r] = await ctx.db.update(item).set({ secret: i.secret }).where(eq(item.id, i.id)).returning();
@@ -50,6 +52,7 @@ export default defineModule({
       input: z.object({ id: z.uuid(), title: z.string().min(1).optional() }),
       description: 'rename an item',
       action: 'write',
+      effect: 'write',
       target: (i) => i.id,
       handler: async (ctx, i) => {
         const [r] = await ctx.db.update(item).set(i.title ? { title: i.title } : {}).where(eq(item.id, i.id)).returning();
@@ -61,6 +64,7 @@ export default defineModule({
       input: z.object({ id: z.uuid() }),
       description: 'delete an item',
       action: 'write',
+      effect: 'destructive',
       target: (i) => i.id,
       handler: async (ctx, i) => {
         const [r] = await ctx.db.select().from(item).where(eq(item.id, i.id));
@@ -71,6 +75,7 @@ export default defineModule({
       input: z.object({ id: z.uuid() }),
       description: 'restore a deleted item',
       action: 'write',
+      effect: 'write',
       ai: false,
       handler: async (ctx, i) => {
         const [r] = await ctx.db.select().from(item).where(eq(item.id, i.id));
@@ -82,6 +87,7 @@ export default defineModule({
       input: z.object({ id: z.uuid() }),
       description: 'emit an event about an item',
       action: 'write',
+      effect: 'write',
       target: (i) => i.id,
       handler: async (ctx, i) => ctx.emit('probe.item.poked', { id: i.id }),
     }),
@@ -89,6 +95,7 @@ export default defineModule({
       input: z.object({ id: z.uuid() }),
       description: 'count a delivery',
       action: 'write',
+      effect: 'write',
       ai: false,
       handler: async (ctx, i) => {
         const [r] = await ctx.db.update(item).set({ hits: sql`${item.hits} + 1` }).where(eq(item.id, i.id)).returning();
@@ -100,6 +107,7 @@ export default defineModule({
       input: z.object({ id: z.uuid() }),
       description: 'atomicity check',
       action: 'write',
+      effect: 'write',
       ai: false,
       handler: async (ctx, i) => {
         await ctx.db.insert(item).values({ id: i.id, tenantId: ctx.tenantId, title: 'doomed', secret: false, hits: 0 });
@@ -130,13 +138,14 @@ export default defineModule({
       input: z.object({ accountId: z.string() }),
       description: 'role, can and a time zone',
       action: 'write',
+      effect: 'write',
       ai: false,
       handler: async (ctx, i) => ({ role: ctx.role, canWrite: ctx.can('write'), canFly: ctx.can('fly'), timeZone: await ctx.timeZoneOf(i.accountId) }),
     }),
   },
   queries: {
     'probe.zone': defineQuery({ input: z.object({ accountId: z.string() }), description: 'a member time zone', handler: async (ctx, i) => ctx.timeZoneOf(i.accountId) }),
-    'probe.item.count': defineQuery({ input: z.object({}), description: 'count items', handler: async (ctx) => (await ctx.db.select().from(item)).length }),
+    'probe.item.count': defineQuery({ input: z.object({}), description: 'count items', action: '*', handler: async (ctx) => (await ctx.db.select().from(item)).length }),
   },
   subscribes: {
     'probe.item.poked': (e: DomainEvent<{ id: string }>) => [{ command: 'probe.item.hit', input: { id: e.payload.id } }],

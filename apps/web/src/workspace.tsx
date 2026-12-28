@@ -184,6 +184,7 @@ const SHELL_TITLES: Record<string, TabTitle> = {
   inbox: { title: 'Inbox', icon: '📥' },
   settings: { title: 'Space settings', icon: '⚙' },
   'settings/members': { title: 'Members', icon: '👥' },
+  'settings/tokens': { title: 'API tokens and MCP', icon: '🔑' },
   dev: { title: 'API · metrics', icon: '⚙' },
   search: { title: 'Search', icon: '🔍' },
   you: { title: 'You', icon: '👤' },

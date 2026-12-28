@@ -20,7 +20,7 @@
  */
 import { eq } from 'drizzle-orm';
 import { z } from 'zod';
-import { defineCommand, KolesError, type CommandContext, type DomainEvent, type EntityRow } from '@koles/core';
+import { defineCommand, type CommandContext, type DomainEvent, type EntityRow } from '@koles/core';
 import { asked, channel } from './schema.ts';
 import { membersOf } from './repo.ts';
 import {
@@ -162,9 +162,10 @@ export const needsCommands = {
     input: trackInput,
     description: 'A message of a channel arrived or was edited: the people it needs get it in their inbox, what it answers leaves the author’s',
     action: 'needs.address',
+    effect: 'write',
+    sources: ['event'],
     ai: false,
     handler: async (ctx, i) => {
-      if (ctx.source !== 'event') throw new KolesError('forbidden', 'the inbox follows the messages themselves');
       const x = await load(ctx, i.messageId);
       if (!x || x.discussionId !== i.discussionId) return { questions: 0, thread: 0, answered: 0 };
       const { m, conv } = x;

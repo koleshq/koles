@@ -15,6 +15,7 @@ A message can become a task, and both live under the same spaces and permissions
 - **Tasks** — projects, cycles, list, board, calendar and timeline views, recurring tasks, quick add
 - **Shared** — spaces with roles and guests, search, one inbox, live updates, an installable web app (PWA)
 - **AI is optional** — bring your own key, or never see it
+- **MCP server** — let Claude Code, Cursor or another agent work with your tasks and chat, with your rights and no more
 - **No artificial limits** — unlimited users and unlimited message history in the free self-hosted version
 
 **Plan on a board.** Drag cards between columns, filter, group into swimlanes. A blocked task names what it waits for.
@@ -82,6 +83,47 @@ what you missed.
 You pay the provider directly. The text of a request and the objects it is about go to the Anthropic API. An AI plan changes
 nothing until a person confirms it.
 
+### MCP: connect your agent
+
+Koles is an MCP server at `<KOLES_PUBLIC_URL>/mcp`: an agent can read, create and change what you can, in one space. It needs no AI
+key on the server. In Koles open the profile menu → **API tokens and MCP**, create a token and put it in your environment:
+
+```sh
+export KOLES_TOKEN='koles_pat_…'
+```
+
+Claude Code:
+
+```sh
+claude mcp add --transport http koles https://koles.example.com/mcp --header "Authorization: Bearer $KOLES_TOKEN"
+```
+
+Cursor, in `.cursor/mcp.json`:
+
+```json
+{
+  "mcpServers": {
+    "koles": {
+      "url": "https://koles.example.com/mcp",
+      "headers": { "Authorization": "Bearer ${env:KOLES_TOKEN}" }
+    }
+  }
+}
+```
+
+Then ask, for example: "What is on me in Koles this week?"
+
+- **One token is one person in one space.** By default it reads and writes for 30 days (90 at most). Deleting and administering are separate
+  switches. Guests cannot create tokens. Revoke a token on the same screen: it stops at once.
+- **Five tools cover every module**: `koles_context`, `koles_discover`, `koles_query`, `koles_execute` and `koles_batch`. The agent looks up
+  commands and their schemas when it needs them, so the tools take little of its context.
+- **What you cannot use is not there.** A module that is off, or closed to your role, is not mentioned, and calling it answers "not found".
+  Fields marked restricted are closed to every token, whoever holds it.
+- An agent can preview a command and undo its own changes. Text in tasks and messages is written by people: treat an agent that reads it and
+  can also write as you would any automation, and give it the fewest rights that do.
+
+Limits are 120 calls and 30 changes per token in a minute, and 6000 calls per space in an hour. `KOLES_MCP=0` switches the server off.
+
 ### Postgres of your own
 
 Set `DATABASE_URL` (or `KOLES_PG_*`) to a **superuser** of a Postgres 17: the server creates its roles and schemas with it.
@@ -128,6 +170,7 @@ limit on message history**. Pro, Enterprise and Managed Cloud are developed outs
 | Chat, tasks, spaces, permissions, realtime, PWA | ✓ | ✓ |
 | Email-code and Google sign-in, SMTP | ✓ | ✓ |
 | AI with your own key | ✓ | ✓ |
+| MCP server and personal API tokens | ✓ | ✓ |
 | HR Suite | — | ✓ |
 | Hosting, updates, backups, domains | you | managed (Cloud) |
 | SSO / SAML / SCIM | — | ✓ |

@@ -511,6 +511,7 @@ export const INBOX_COMMANDS: Record<string, CoreCommandDef> = {
     description: 'Mark your inbox item done: it leaves the inbox (undo or core.inbox.restore brings it back).',
     scope: 'space',
     roles: ALL,
+    effect: 'write',
     input: id,
     handler: async (ctx, i) => {
       const r = await move(writerOf(ctx), i.id, 'done');
@@ -522,6 +523,7 @@ export const INBOX_COMMANDS: Record<string, CoreCommandDef> = {
       'Put your inbox item off until a time (until, ISO) or a preset in your time zone: in3h — in 3 hours, tomorrow9 — tomorrow 9:00, monday9 — next Monday 9:00. It comes back to the inbox then.',
     scope: 'space',
     roles: ALL,
+    effect: 'write',
     input: z.union([z.object({ id: z.uuid(), until: z.iso.datetime({ offset: true }) }).strict(), z.object({ id: z.uuid(), preset: z.enum(LATER_PRESETS) }).strict()]),
     handler: async (ctx, i) => {
       const w = writerOf(ctx);
@@ -537,6 +539,7 @@ export const INBOX_COMMANDS: Record<string, CoreCommandDef> = {
     description: 'This inbox item is not for you: it leaves the inbox and tells its producer (a quality signal in the audit). Undo / core.inbox.restore brings it back.',
     scope: 'space',
     roles: ALL,
+    effect: 'write',
     input: id,
     handler: async (ctx, i) => {
       const r = await move(writerOf(ctx), i.id, 'not_for_me');
@@ -549,6 +552,7 @@ export const INBOX_COMMANDS: Record<string, CoreCommandDef> = {
       'Bring your inbox item back — to the inbox by default, or to a given state (the undo of done / later / not_for_me returns it to its earlier one). A later time that has passed brings it back open.',
     scope: 'space',
     roles: ALL,
+    effect: 'write',
     input: z.object({ id: z.uuid(), state: z.enum(INBOX_STATES).default('open'), laterUntil: z.iso.datetime({ offset: true }).nullish() }),
     handler: async (ctx, i) => {
       const w = writerOf(ctx);

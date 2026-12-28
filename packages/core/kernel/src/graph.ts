@@ -16,13 +16,13 @@
 import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import { as, CORE_ROLE, type Tx } from './db.ts';
-import { inModules, KolesError, modulesSql, visible, visibleSql, type Kernel, type TxChange } from './kernel.ts';
+import { inModules, KolesError, UnknownField, modulesSql, visible, visibleSql, type Kernel, type TxChange } from './kernel.ts';
 import { type RelationTypeDef, type Role } from './manifest.ts';
 import type { CoreCommandContext, CoreCommandDef } from './spaces.ts';
 import type { ClientEntity } from './sync.ts';
 import { editActionOf } from './files.ts';
 import { mayChangeCoreEntity } from './discussion.ts';
-import { holdsAction, redactEntities } from './fields.ts';
+import { fieldLens, holdsAction, redactEntities } from './fields.ts';
 
 /** The core's own relation types (ADR 0018 §1): `core.related` — "related", set by a person. */
 export const CORE_RELATIONS: Record<string, RelationTypeDef> = { related: { from: '*', to: '*', cardinality: 'many', title: 'Related' } };
@@ -257,6 +257,7 @@ export const GRAPH_COMMANDS: Record<string, CoreCommandDef> = {
     description: 'Relate two entities with a relation type (ADR 0018 §1). Needs the right to change the `from` entity and to see both ends.',
     scope: 'space',
     roles: ALL,
+    effect: 'write',
     input: z.object({ type: relationType, fromId: z.uuid(), toId: z.uuid(), meta: z.record(z.string(), z.unknown()).nullish() }),
     handler: async (ctx, i) => {
       await typeOf(ctx.kernel, ctx.tx, i.type);
@@ -268,6 +269,7 @@ export const GRAPH_COMMANDS: Record<string, CoreCommandDef> = {
     description: 'Remove a relation (ADR 0018 §1); undo links it again. Needs the right to change its `from` entity.',
     scope: 'space',
     roles: ALL,
+    effect: 'write',
     input: z.object({ id: z.uuid() }),
     handler: async (ctx, i) => {
       await as(ctx.tx, CORE_ROLE);
@@ -401,6 +403,49 @@ export interface PageQuery {
   /** The `next` cursor of the previous page. */
   before?: string;
   limit?: number | string;
+  /** The rest is what a token's reads add (ADR 0023). Exactly these entities. */
+  ids?: string[];
+  /** Entities of these types only; an empty list is no type at all. */
+  types?: readonly string[];
+  /** Entities that belong to this one: seen through it, its children, the messages of its discussion, what is about it. */
+  within?: string;
+  where?: Where;
+  /** The only modules to read. */
+  modules?: readonly string[];
+}
+
+export type Scalar = string | number | boolean;
+export type Condition = Scalar | null | { in: Scalar[] } | { has: Scalar } | { null: boolean } | { lt?: string | number; lte?: string | number; gt?: string | number; gte?: string | number };
+/** Conditions on the snapshot's public fields (and `state`), all of them at once. */
+export type Where = Record<string, Condition>;
+export const WHERE_MAX = 6;
+const FIELD = /^[A-Za-z_][A-Za-z0-9_]{0,63}$/;
+const COMPARE = { lt: '<', lte: '<=', gt: '>', gte: '>=' } as const;
+
+/** Conditions → SQL; names and values are bind parameters added to `params`. */
+function whereSql(where: Where, params: unknown[]): string {
+  const bind = (v: unknown, type: string) => `$${params.push(v)}::${type}`;
+  return Object.entries(where)
+    .map(([name, c]) => {
+      const f = name === 'state' ? `to_jsonb(e.state)` : `(e.data -> ${bind(name, 'text')})`;
+      const isNull = `coalesce(${f}, 'null'::jsonb) = 'null'::jsonb`;
+      if (c === null) return isNull;
+      if (typeof c !== 'object') return `${f} = ${bind(JSON.stringify(c), 'jsonb')}`;
+      if ('null' in c) return c.null ? isNull : `not (${isNull})`;
+      if ('in' in c) return `${f} = any(${bind(c.in.map((v) => JSON.stringify(v)), 'jsonb[]')})`;
+      if ('has' in c) return `(jsonb_typeof(${f}) = 'array' and ${f} @> ${bind(JSON.stringify(c.has), 'jsonb')})`;
+      return Object.entries(c)
+        .map(([op, v]) => {
+          const sign = COMPARE[op as keyof typeof COMPARE];
+          // a case: the cast must not meet a value of another type, whatever order the planner takes
+          return typeof v === 'number'
+            ? `case when jsonb_typeof(${f}) = 'number' then (${f} #>> '{}')::numeric ${sign} ${bind(v, 'numeric')} else false end`
+            : `case when jsonb_typeof(${f}) = 'string' then (${f} #>> '{}') collate "C" ${sign} ${bind(v, 'text')} else false end`;
+        })
+        .join(' and ');
+    })
+    .map((s) => ` and (${s})`)
+    .join('');
 }
 
 export interface Page {
@@ -429,29 +474,36 @@ export function pageLimit(raw: number | string | undefined): number {
 /** One page of entities the caller may read — the history of a lazy type, a root's children, a person's objects. */
 export async function page(k: Kernel, tenantId: string, actorId: string, q: PageQuery): Promise<Page> {
   const limit = pageLimit(q.limit);
-  for (const [name, v] of [['aclRef', q.aclRef], ['parent', q.parent], ['owner', q.owner]] as const) {
+  for (const [name, v] of [['aclRef', q.aclRef], ['parent', q.parent], ['owner', q.owner], ['within', q.within], ...(q.ids ?? []).map((id) => ['ids', id] as const)] as const) {
     if (v !== undefined && !uuidRe.test(v)) throw new KolesError('bad_input', `${name} is an id`);
   }
-  if (!q.type && !q.aclRef && !q.parent && !q.owner) throw new KolesError('bad_input', 'a page needs type, aclRef, parent or owner');
+  if (!q.type && !q.aclRef && !q.parent && !q.owner && !q.ids && !q.within) throw new KolesError('bad_input', 'a page needs type, aclRef, parent or owner');
   const cur = q.before ? parseCursor(q.before) : null;
+  const fields = Object.keys(q.where ?? {});
+  if (fields.length > WHERE_MAX) throw new KolesError('bad_input', `where takes at most ${WHERE_MAX} conditions`);
   return k.db.tx(tenantId, actorId, async (tx) => {
     if (!(await k.roleOf(tx, actorId))) throw new KolesError('forbidden', 'not a member of this space');
     const enabled = [...(await k.enabledModules(tx))];
     await as(tx, CORE_ROLE);
     let root = q.aclRef ?? null;
     if (root) root = ((await tx.query(`select coalesce(acl_ref, id) as root from core.entity where id = $1`, [root])).rows[0]?.root as string | undefined) ?? root;
+    const params: unknown[] = [enabled, actorId, q.type ?? null, root, q.parent ?? null, q.owner ?? null, cur?.at ?? null, cur?.id ?? null, limit + 1, q.ids ?? null, q.types ?? null, q.within ?? null];
+    const scope = `${readableSql('e.', '$1', '$2')}
+           and ($3::text is null or e.type = $3) and ($4::uuid is null or e.acl_ref = $4) and ($5::text is null or e.data->>'parentId' = $5)
+           and ($6::uuid is null or e.owner_id = $6) and ($10::uuid[] is null or e.id = any($10)) and ($11::text[] is null or e.type = any($11))
+           and ($12::uuid is null or e.acl_ref = $12 or $12::text in (e.data->>'parentId', e.data->>'discussionId', e.data->>'subjectId'))`;
+    if (q.where && !(await fieldsKnown(k, tx, q, fields, scope, params))) return { entities: [], relations: [], next: null };
+    const filter = q.where ? whereSql(q.where, params) : '';
     const rows = (
       await tx.query(
         `select e.id, e.type, e.module, e.title, e.state, e.data, e.version, e.acl_ref,
                 to_char(e.created_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') as at
          from core.entity e
-         where ${readableSql('e.', '$1', '$2')}
-           and ($3::text is null or e.type = $3) and ($4::uuid is null or e.acl_ref = $4) and ($5::text is null or e.data->>'parentId' = $5)
-           and ($6::uuid is null or e.owner_id = $6)
+         where ${scope}${filter}
            and ($7::timestamptz is null or (e.created_at, e.id) < ($7::timestamptz, $8::uuid))
          order by e.created_at desc, e.id desc
          limit $9`,
-        [enabled, actorId, q.type ?? null, root, q.parent ?? null, q.owner ?? null, cur?.at ?? null, cur?.id ?? null, limit + 1],
+        params,
       )
     ).rows as Array<ClientEntity & { acl_ref: string | null; at: string }>;
     const more = rows.length > limit;
@@ -463,7 +515,28 @@ export async function page(k: Kernel, tenantId: string, actorId: string, q: Page
     await sight.load(touching.flatMap((r) => [r.fromId, r.toId]));
     const last = slice.at(-1);
     return { entities, relations: touching.filter((r) => sight.seesRelation(r)), next: more && last ? cursorOf(last.at, last.id) : null };
-  });
+  }, q.modules);
+}
+
+/**
+ * Only public fields may be asked about: `salary > N` asked often enough reads the value without showing it. A closed field
+ * and one that no object the caller sees has are refused with the same words; false — there is nothing to filter at all.
+ */
+async function fieldsKnown(k: Kernel, tx: Tx, q: PageQuery, names: string[], scope: string, params: unknown[]): Promise<boolean> {
+  // the scope alone: its parameters are $1–$12, the unused ones ($7–$9) still need a type
+  const typed = `$7::timestamptz is not distinct from $7 and $8::uuid is not distinct from $8 and $9::int is not null`;
+  const any = async (more: string, extra: unknown[]) => !!(await tx.query(`select 1 from core.entity e where ${scope} and ${typed} ${more} limit 1`, [...params, ...extra])).rowCount;
+  if (!(await any('', []))) return false;
+  const lens = await fieldLens(k, tx, []);
+  const types = q.type ? [q.type] : (q.types ?? []);
+  await as(tx, CORE_ROLE);
+  for (const f of names) {
+    if (f === 'state') continue;
+    if (!FIELD.test(f) || types.some((t) => lens.classes.classOf(t, f) !== 'public') || !(await any(`and e.data ? $13::text`, [f]))) {
+      throw new UnknownField(`where: no field ${JSON.stringify(f.slice(0, 64))} to filter by`);
+    }
+  }
+  return true;
 }
 
 /**

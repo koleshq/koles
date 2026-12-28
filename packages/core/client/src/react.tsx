@@ -15,7 +15,8 @@ export interface Me extends AccountMe {
   /** Whether this server has AI (its operator's key) and transcribes recordings; absent — a server older than the switch. */
   ai?: { enabled: boolean; transcripts: boolean };
   enabled: string[];
-  installed: Array<{ name: string; title: string }>;
+  /** Every module of the server — owners and admins only: they switch them on. */
+  installed?: Array<{ name: string; title: string }>;
   /** Commands of the enabled modules the caller's role (or one of their groups) may run; the server re-checks every call. */
   commands: Array<{ name: string; module: string; description: string; needsInput: boolean }>;
   /** Groups of the enabled modules (ADR 0018 §6): `<module>.<name>`, the actions it adds, who is in it. */

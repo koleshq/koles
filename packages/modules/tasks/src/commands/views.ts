@@ -39,6 +39,7 @@ export const viewCommands = {
     input: inputs.viewCreate,
     description: 'Save a view of tasks: scope, filter, layout, grouping and sorting; optionally shared with a project',
     action: 'view.manage',
+    effect: 'write',
     handler: async (ctx, i) => {
       await checkShare(ctx, i.sharedProjectId);
       const id = i.id ?? randomUUID();
@@ -65,6 +66,7 @@ export const viewCommands = {
     input: inputs.viewUpdate,
     description: 'Change a saved view (name, scope, filter, layout, grouping, sorting, board options, sharing)',
     action: 'view.manage',
+    effect: 'write',
     target: (i) => i.id,
     handler: async (ctx, i) => {
       const v = await viewRow(ctx, i.id);
@@ -97,6 +99,7 @@ export const viewCommands = {
     input: inputs.byId,
     description: 'Delete a saved view',
     action: 'view.manage',
+    effect: 'destructive',
     target: (i) => i.id,
     handler: async (ctx, i) => {
       const v = await viewRow(ctx, i.id);
@@ -111,6 +114,7 @@ export const viewCommands = {
     input: inputs.byId,
     description: 'Bring a deleted saved view back',
     action: 'view.manage',
+    effect: 'write',
     ai: false,
     handler: async (ctx, i) => {
       const v = await viewRow(ctx, i.id, true);

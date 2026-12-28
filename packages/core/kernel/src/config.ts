@@ -7,6 +7,7 @@
  */
 import type { RegistrationMode } from './registration.ts';
 import { smtpFromEnv, type SmtpConfig } from './mailer.ts';
+import { limitFromEnv, mcpRateFromEnv, type McpRate } from './rate-limit.ts';
 
 export type Env = Record<string, string | undefined>;
 
@@ -31,6 +32,8 @@ export interface ServerConfig {
   internalSecret: string | null;
   /** Null: development mode, letters go to the dev mailbox. */
   smtp: SmtpConfig | null;
+  /** MCP for agents at `/mcp` (ADR 0023); null: KOLES_MCP=0, the path does not exist. */
+  mcp: { rate: McpRate; maxChars?: number } | null;
 }
 
 export class ConfigError extends Error {
@@ -94,6 +97,16 @@ export function adminEmailOf(env: Env = process.env): string | null {
   return v;
 }
 
+/** KOLES_MCP=0 switches `/mcp` off; its limits, and how long one answer may be (4 000 – 40 000 characters). */
+export function mcpOf(env: Env = process.env): ServerConfig['mcp'] {
+  const on = env.KOLES_MCP?.trim() || '1';
+  if (on !== '0' && on !== '1') throw new ConfigError(`KOLES_MCP is 1 or 0, got ${JSON.stringify(on)}`);
+  const rate = checked(() => mcpRateFromEnv(env));
+  const maxChars = checked(() => limitFromEnv(env, 'KOLES_MCP_MAX_CHARS', 16_000));
+  if (maxChars < 4000 || maxChars > 40_000) throw new ConfigError(`KOLES_MCP_MAX_CHARS must be from 4000 to 40000, got ${maxChars}`);
+  return on === '0' ? null : { rate, maxChars };
+}
+
 function checked<T>(read: () => T): T {
   try {
     return read();
@@ -129,5 +142,5 @@ export function serverConfig(env: Env = process.env): ServerConfig {
   const modules = named.length ? named : DEFAULT_MODULES.filter((m) => !remotes[m]);
 
   // Development mode listens on this machine only unless told otherwise: the dev mailbox must not be on the local network.
-  return { dev, seed, publicUrl, host: env.KOLES_HOST?.trim() || (dev ? '127.0.0.1' : '0.0.0.0'), port: portOf(env.PORT), modules, remotes, internalSecret, smtp };
+  return { dev, seed, publicUrl, host: env.KOLES_HOST?.trim() || (dev ? '127.0.0.1' : '0.0.0.0'), port: portOf(env.PORT), modules, remotes, internalSecret, smtp, mcp: mcpOf(env) };
 }

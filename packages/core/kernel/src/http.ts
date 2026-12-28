@@ -2,7 +2,7 @@
  * HTTP + WebSocket surface generated from the registry (principle 9: the SPA is the first consumer of this API).
  *   POST /v1/commands/:name   POST /v1/queries/:name   (module commands and the space-scoped core.* commands)
  *   GET  /v1/sync/bootstrap   GET  /v1/sync/changes?since=   WS /v1/ws?space=<slug>
- *   GET  /v1/openapi.json     GET  /v1/ai/tools
+ *   GET  /v1/openapi.json     GET  /v1/ai/tools   (what the caller may use in the space, nothing about the rest — ADR 0023)
  *   POST /v1/ai/plan  POST /v1/ai/apply  POST /v1/ai/undo  POST /v1/ai/suggest   (AI v0: draft → confirm → one transaction → undo)
  *   POST /v1/ai/ask   POST /v1/ai/catchup   (AI v1, ADR 0018 §4: an answer with citations, in the viewers' shared rights; a catch-up)
  *                     (`/v1/ai/ask { post: true, discussionId, messageId }` — `@ai`: the server posts the answer, `source: ai`, D52)
@@ -22,6 +22,10 @@
  *   POST /v1/join             (join a team space through your mail domain, ADR 0012 §4 — at once or as a request)
  *   GET  /v1/auth-config      /api/auth/*                   (Better Auth: email code, Google, device sessions)
  *   GET  /v1/accounts         POST /v1/accounts/active      POST /v1/accounts/sign-out   (accounts signed in on this device)
+ *   POST /mcp                 (MCP for agents, by a personal token instead of cookies — ADR 0023, mcp/server.ts)
+ *   GET  /v1/tokens  POST /v1/tokens  DELETE /v1/tokens/:id      (the caller's tokens in the space; the token is shown once)
+ *   GET  /v1/space/tokens  GET|PUT /v1/space/api-policy  GET /v1/space/api-calls   (owners and admins)
+ *   GET|PUT /v1/files/ticket/:ticket   (a file's bytes by a link an agent got, 5 minutes)
  *   GET  /v1/dev/mail?to=     POST /v1/dev/age-session      (KOLES_DEV=1 only: the dev mailbox, the 7-day re-check hook)
  *   POST /v1/dev/reset-space  (KOLES_DEV=1 only: recreate the space's data with a new epoch — clients drop their caches)
  *   POST /internal/commands/:name  POST /internal/queries/:name  GET /internal/manifest   (process-to-process)
@@ -61,7 +65,14 @@ import { actionsOf, type Role, type Source } from './manifest.ts';
 import { declaredGroups, fieldReads, groupActions, readRestricted, sessionIdOf, typeDef } from './fields.ts';
 import { guardUpgrades } from './upgrade.ts';
 import { isLoopbackUrl } from './config.ts';
-import { AI_RATE, RateLimit, type AiRate } from './rate-limit.ts';
+import { AI_RATE, RateLimit, type AiRate, type McpRate } from './rate-limit.ts';
+import { openInvites } from './core-queries.ts';
+import { apiPolicyOf, authenticate, callerOf, listTokens, newToken, TOKEN_PROOF_MS, tokenHash, TokenRequest, type TokenCaller } from './tokens.ts';
+import { catalogFor, grantOf } from './mcp/catalog.ts';
+import { listCalls } from './mcp/audit.ts';
+import { createMcp, MCP_BODY_MAX } from './mcp/server.ts';
+import { ticketKeyFrom, Tickets } from './mcp/tickets.ts';
+import { plainName } from './spaces.ts';
 import { z } from 'zod';
 
 export interface Account {
@@ -78,6 +89,9 @@ export interface Session {
   role: Role;
   /** The device session's id for the audit of restricted reads (a hash, never the token); '' outside a session. */
   sid: string;
+  email: string;
+  /** The last sign-in proof, ms. */
+  verifiedAt: number;
 }
 
 export const SPACE_HEADER = 'x-koles-space';
@@ -120,6 +134,10 @@ export interface HttpOptions {
   auth?: Auth;
   /** Behind a reverse proxy: the client's address is the last one in X-Forwarded-For (KOLES_TRUST_PROXY=1). */
   trustProxy?: boolean;
+  /** MCP at `/mcp` (ADR 0023); null — off, the path answers 404. Its limits: absent — the defaults, null — none. */
+  mcp?: { rate?: McpRate | null; maxChars?: number } | null;
+  /** Signs the links to files agents get; absent — a key of this process. */
+  ticketKey?: Buffer;
   /** The clock (ms) for the 7-day re-check of team spaces; tests move it. */
   now?: () => number;
 }
@@ -169,6 +187,9 @@ function parseBody<T extends z.ZodType>(schema: T, body: unknown): z.infer<T> {
   if (!r.success) throw new KolesError('bad_input', 'invalid request body', z.treeifyError(r.error));
   return r.data;
 }
+
+const only = <T>(all: Record<string, T>, has: ReadonlyMap<string, unknown>) => Object.fromEntries(Object.entries(all).filter(([n]) => has.has(n)));
+const numberOf = (v: string | undefined) => (v && /^\d{1,15}$/.test(v) ? Number(v) : undefined);
 
 /** Refuses a request whose body is larger, before it is read. */
 const limitBody = (maxSize: number) =>
@@ -250,7 +271,7 @@ export function createHttp(k: Kernel, hub: RealtimeHub | null, opts: HttpOptions
     c.header('x-content-type-options', 'nosniff');
     c.header('referrer-policy', 'strict-origin-when-cross-origin');
     if (https) c.header('strict-transport-security', 'max-age=31536000');
-    if (!/^\/(?:v1|api|internal)(?:\/|$)/.test(c.req.path)) {
+    if (!/^\/(?:v1|api|internal|mcp|\.well-known)(?:\/|$)/.test(c.req.path)) {
       c.header('x-frame-options', 'DENY');
       c.header('content-security-policy', PAGE_CSP);
     }
@@ -258,7 +279,8 @@ export function createHttp(k: Kernel, hub: RealtimeHub | null, opts: HttpOptions
 
   const apiBody = limitBody(BODY_MAX_BYTES.api);
   app.use('/api/*', limitBody(BODY_MAX_BYTES.auth));
-  app.use('/v1/*', (c, next) => (c.req.path === '/v1/files' ? next() : apiBody(c, next)));
+  app.use('/v1/*', (c, next) => (c.req.path === '/v1/files' || c.req.path.startsWith('/v1/files/ticket/') ? next() : apiBody(c, next)));
+  app.use('/mcp', limitBody(MCP_BODY_MAX));
   app.use('/internal/*', limitBody(BODY_MAX_BYTES.internal));
 
   /** The account a request acts as: the pinned one (`x-koles-account`, must be signed in on this device) or the device default. */
@@ -305,7 +327,7 @@ export function createHttp(k: Kernel, hub: RealtimeHub | null, opts: HttpOptions
     if (!t || !members.length) throw new KolesError('not_a_member', 'none of your accounts is a member of this space', { accounts: cands.map((d) => d.email) });
     const d = members.find((m) => !stale(m, t.kind));
     if (!d) throw new KolesError('reauth_required', 'confirm it is you: enter the code we email you', { accountId: members[0]!.accountId, email: members[0]!.email });
-    return { accountId: d.accountId, tenantId: t.id, slug: t.slug, role: roles.get(d.accountId)!, sid: d.token ? sessionIdOf(d.token) : '' };
+    return { accountId: d.accountId, tenantId: t.id, slug: t.slug, role: roles.get(d.accountId)!, sid: d.token ? sessionIdOf(d.token) : '', email: d.email, verifiedAt: d.verifiedAt };
   }
 
   const withAccount = async (c: Context, next: () => Promise<void>) => {
@@ -344,8 +366,15 @@ export function createHttp(k: Kernel, hub: RealtimeHub | null, opts: HttpOptions
 
   /* ------------------------------------------------------------ public API */
 
-  app.get('/v1/health', (c) => c.json({ ok: true, modules: k.moduleNames, realtime: hub?.connections ?? null, ai: provider?.name ?? 'off' }));
-  app.get('/v1/openapi.json', (c) => c.json(openapi(k.manifests())));
+  app.get('/v1/health', (c) => c.json({ ok: true }));
+  // Only what the caller may use here (ADR 0023): neither a stranger nor a member learns of a module that is not theirs.
+  app.use('/v1/openapi.json', authed);
+  app.get('/v1/openapi.json', async (c) => {
+    const s = c.get('session');
+    const cat = await catalogFor(k, { tenantId: s.tenantId, actorId: s.accountId }, null);
+    const seen = k.manifests().filter((m) => cat.modules.some((x) => x.name === m.name));
+    return c.json(openapi(seen.map((m) => ({ ...m, commands: only(m.commands, cat.commands), queries: only(m.queries, cat.queries) })), (n) => cat.commands.has(n)));
+  });
 
   const accountRow = (id: string) =>
     k.db.systemTx(async (tx) => {
@@ -421,7 +450,7 @@ export function createHttp(k: Kernel, hub: RealtimeHub | null, opts: HttpOptions
         .flatMap((m) => Object.entries(m.entities).map(([t, d]) => ({ type: `${m.name}.${t}`, title: d.title, declared: d.fields ?? {} }))),
       overrides: overrides.filter((o) => typeDef(k, o.type)),
     };
-    return c.json({ ...view, ...rest, role: s.role, ai: { enabled: !!provider, transcripts: !!k.transcriber }, commands, groups, ...(fields ? { fields } : {}), installed: k.manifests().map((m) => ({ name: m.name, title: m.title })) });
+    return c.json({ ...view, ...rest, role: s.role, ai: { enabled: !!provider, transcripts: !!k.transcriber }, commands, groups, ...(fields ? { fields } : {}), ...(s.role === 'owner' || s.role === 'admin' ? { installed: k.manifests().map((m) => ({ name: m.name, title: m.title })) } : {}) });
   });
 
   // The account's time zone (ADR 0017 §2): an account-level core command — there is no space, so it is journalled under
@@ -492,17 +521,73 @@ export function createHttp(k: Kernel, hub: RealtimeHub | null, opts: HttpOptions
   app.get('/v1/space/invites', async (c) => {
     const s = c.get('session');
     manager(s);
-    const rows = await k.db.tx(s.tenantId, s.accountId, async (tx) => {
-      await as(tx, CORE_ROLE);
-      return (
-        await tx.query(
-          `select i.id, i.email, i.role, i.created_at as "createdAt", i.expires_at as "expiresAt", a.name as "invitedBy" from core.invite i
-           join core.account a on a.id = i.invited_by where i.accepted_at is null and i.revoked_at is null and i.expires_at > now() order by i.created_at desc`,
-        )
-      ).rows;
-    });
-    return c.json({ invites: rows });
+    return c.json({ invites: await k.db.tx(s.tenantId, s.accountId, openInvites) });
   });
+
+  /* ------------------------------------------------------------ API tokens and MCP (ADR 0023) */
+
+  app.use('/v1/tokens', authed);
+  app.use('/v1/tokens/*', authed);
+  app.get('/v1/tokens', async (c) => {
+    const s = c.get('session');
+    return c.json({ tokens: await listTokens(k, s.tenantId, s.accountId), policy: await apiPolicyOf(k, s.tenantId, s.accountId), mcp: mcp !== null });
+  });
+  app.post('/v1/tokens', async (c) => {
+    const s = c.get('session');
+    const input = parseBody(TokenRequest, await c.req.json().catch(() => ({})));
+    if (now() - s.verifiedAt > TOKEN_PROOF_MS) throw new KolesError('reauth_required', 'confirm it is you: enter the code we email you', { accountId: s.accountId, email: s.email });
+    const token = newToken();
+    // the bus writes its input and result down, so it gets the hash alone
+    const r = await k.execute({ tenantId: s.tenantId, actorId: s.accountId, source: 'ui', command: 'core.token.create', input: { ...input, id: randomUUID(), hash: tokenHash(token), hint: token.slice(-4) } });
+    c.header('cache-control', 'no-store');
+    return c.json({ token, ...(r.result as object) }, 201);
+  });
+  app.delete('/v1/tokens/:id', async (c) => {
+    const s = c.get('session');
+    await k.execute({ tenantId: s.tenantId, actorId: s.accountId, source: 'ui', command: 'core.token.revoke', input: { id: c.req.param('id') } });
+    return c.json({ ok: true });
+  });
+  app.get('/v1/space/tokens', async (c) => {
+    const s = c.get('session');
+    return c.json({ tokens: await listTokens(k, s.tenantId, s.accountId, true) });
+  });
+  app.get('/v1/space/api-policy', async (c) => {
+    const s = c.get('session');
+    manager(s);
+    return c.json(await apiPolicyOf(k, s.tenantId, s.accountId));
+  });
+  app.put('/v1/space/api-policy', async (c) => {
+    const s = c.get('session');
+    const r = await k.execute({ tenantId: s.tenantId, actorId: s.accountId, source: 'ui', command: 'core.apiPolicy.set', input: await c.req.json().catch(() => ({})) });
+    return c.json(r.result as object);
+  });
+  app.get('/v1/space/api-calls', async (c) => {
+    const s = c.get('session');
+    manager(s);
+    return c.json(await listCalls(k, s.tenantId, s.accountId, { before: numberOf(c.req.query('before')), limit: numberOf(c.req.query('limit')) }));
+  });
+
+  const tickets = new Tickets(opts.ticketKey ?? ticketKeyFrom(undefined), now);
+  const mcp = opts.mcp === null ? null : createMcp(k, { tickets, rate: opts.mcp?.rate === undefined && opts.dev ? null : opts.mcp?.rate, maxChars: opts.mcp?.maxChars, now });
+  if (mcp) {
+    const failures = new RateLimit(30, 15 * 60_000, now);
+    // The token is the whole identity here: cookies and the x-koles-* headers mean nothing.
+    app.all('/mcp', async (c) => {
+      checkOrigin(c); // GET too: a page of another site must not reach a server on this machine (DNS rebinding)
+      if (c.req.method !== 'POST') return c.json({ error: { code: 'bad_input', message: 'POST only' } }, 405, { allow: 'POST' });
+      const token = /^Bearer +(\S+)$/i.exec(c.req.header('authorization') ?? '')?.[1];
+      const who: TokenCaller | null = token ? await authenticate(k, token) : null;
+      if (!who) {
+        // only failures wait: people behind the same address with a good token are not held up by a bad one
+        const wait = failures.take(clientIp(c) ?? 'unknown');
+        if (wait) throw new KolesError('rate_limited', `too many failed attempts: try again in ${Math.ceil(wait / 60)} min`, { retryAfter: wait });
+        return c.json({ error: { code: 'unauthenticated', message: 'a valid Koles API token is required: Authorization: Bearer koles_pat_…' } }, 401, { 'www-authenticate': 'Bearer' });
+      }
+      return mcp.fetch(c.req.raw, who, plainName(c.req.header('user-agent')) || null);
+    });
+  }
+  // Clients look for OAuth here; the web app's page must not pass for an answer.
+  app.all('/.well-known/*', (c) => c.json({ error: { code: 'not_found', message: 'no such endpoint' } }, 404));
 
   app.use('/v1/commands/*', authed);
   app.post('/v1/commands/:name', async (c) => {
@@ -620,6 +705,28 @@ export function createHttp(k: Kernel, hub: RealtimeHub | null, opts: HttpOptions
       durationMs: durationOf(c.req.query('durationMs')),
     });
     return c.json(r, 201);
+  });
+  // A link from koles_query / koles_execute: it names who may do what, and everything about them is checked again.
+  const byTicket = async (c: Context, op: 'get' | 'put') => {
+    const t = tickets.read(c.req.param('ticket') ?? '');
+    const who = t && mcp && t.op === op ? await callerOf(k, t.tenantId, t.actorId, t.tokenId) : null;
+    if (!t || !who || !who.scopes.includes(op === 'get' ? 'read' : 'write')) throw new KolesError('not_found', 'this link does not work: it is wrong, used too late, or its token no longer does');
+    return { t, who, grant: grantOf(who.tokenId, who.scopes, await catalogFor(k, who, who)) };
+  };
+  app.get('/v1/files/ticket/:ticket', async (c) => {
+    const { t, grant } = await byTicket(c, 'get');
+    if (t.op !== 'get' || !k.blobs) throw new KolesError('not_found', 'file not found');
+    const f = await readableFile(k, t.tenantId, t.actorId, t.file, grant.modules);
+    return new Response(await k.blobs.get(f.storageKey), { status: 200, headers: { ...downloadHeaders(f, true), 'content-length': String(f.size), 'cache-control': 'no-store' } });
+  });
+  app.put('/v1/files/ticket/:ticket', async (c) => {
+    const { t, who, grant } = await byTicket(c, 'put');
+    if (t.op !== 'put') throw new KolesError('not_found', 'file not found');
+    const len = c.req.header('content-length');
+    const length = len && /^\d+$/.test(len) ? Number(len) : null;
+    if (length !== null && length !== t.size) throw new KolesError('bad_input', `the link is for ${t.size} bytes, the request has ${length}`);
+    const r = await uploadFile(k, t.tenantId, t.actorId, { parent: t.parent, name: t.name, mime: t.mime, length: t.size, body: c.req.raw.body, source: 'api', key: `mcp-upload:${t.once}`, grant, meta: { via: 'mcp', tokenId: who.tokenId, tool: 'core.file.upload' } });
+    return c.json({ id: r.id, name: r.name, size: r.size, sha256: r.sha256 }, 201);
   });
   app.use('/v1/files/usage', authed);
   app.get('/v1/files/usage', async (c) => {

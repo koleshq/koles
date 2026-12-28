@@ -111,7 +111,7 @@ describe('what is off stays off', () => {
     }
     expect((await off.json(alex, 'GET', '/v1/ai/tools', undefined, 'acme')).body).toEqual({ provider: null, model: null, tools: [] });
     expect((await off.json(alex, 'GET', '/v1/me', undefined, 'acme')).body.ai).toEqual({ enabled: false, transcripts: false });
-    expect((await off.json(null, 'GET', '/v1/health')).body.ai).toBe('off');
+    expect((await off.json(null, 'GET', '/v1/health')).body).toEqual({ ok: true }); // what runs here is nobody's business (ADR 0023)
     expect((await web.json(await web.signIn(DEV_EMAIL.alex), 'GET', '/v1/me', undefined, 'acme')).body.ai).toEqual({ enabled: true, transcripts: false });
   });
 });

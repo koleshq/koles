@@ -5,7 +5,7 @@
  */
 import { randomUUID } from 'node:crypto';
 import { eq } from 'drizzle-orm';
-import { defineCommand, KolesError, type CommandContext } from '@koles/core';
+import { defineCommand, type CommandContext } from '@koles/core';
 import { sidebarPref } from '../schema.ts';
 import { inputs, SIDEBAR_PREF, type SidebarPrefData } from '../shared.ts';
 
@@ -22,6 +22,7 @@ export const sidebarCommands = {
     input: inputs.sidebarArrange,
     description: 'Arrange your Messages sidebar: the starred conversations and the order of your channels',
     action: 'sidebar.arrange',
+    effect: 'write',
     ai: false,
     handler: async (ctx, i) => {
       const [prev] = await ctx.db.select().from(sidebarPref).where(eq(sidebarPref.accountId, ctx.actorId));
@@ -43,9 +44,10 @@ export const sidebarCommands = {
     input: inputs.channelId,
     description: 'Undo of a first arrangement: the sidebar is arranged by default again',
     action: 'channel.revert',
+    effect: 'destructive',
+    sources: ['undo'],
     ai: false,
     handler: async (ctx, i) => {
-      if (ctx.source !== 'undo') throw new KolesError('forbidden', 'only an undo discards an arrangement');
       const [r] = await ctx.db.update(sidebarPref).set({ discardedAt: new Date().toISOString() }).where(eq(sidebarPref.id, i.id)).returning();
       if (r) publish(ctx, r);
       return { id: i.id };

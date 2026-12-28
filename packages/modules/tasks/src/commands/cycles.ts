@@ -15,7 +15,7 @@ import { cadence, cycle, project, task } from '../schema.ts';
 import { inputs } from '../shared.ts';
 import { clampCadence, cycleLabel, cyclesOf, DEFAULT_CADENCE, mapCycle, planCycles, redateFuture, startedCycle, syncCycles, type CadenceLike, type CycleLike, type DevTask } from '../domain/cycles.ts';
 import { plusDays, utcDay } from '../domain/dates.ts';
-import { badInput, cadenceFamily, cadenceSnapshots, conflict, cycleSnapshots, cyclesOfCadences, logActivity, notFound, nowIso, projectRow, Publisher, rows, todayOf, treeOrder, undoOnly, type ProjectRow } from '../repo.ts';
+import { badInput, cadenceFamily, cadenceSnapshots, conflict, cycleSnapshots, cyclesOfCadences, logActivity, notFound, nowIso, projectRow, Publisher, rows, todayOf, treeOrder, type ProjectRow } from '../repo.ts';
 
 type Ctx = CommandContext;
 
@@ -130,6 +130,7 @@ export const cycleCommands = {
     input: inputs.cadenceUpdate,
     description: 'Change the rhythm of cycles of a development project (every project sharing it follows): length 1–4 weeks, start weekday, cooldown 0–1 week, cycles planned ahead 1–4. The running cycle keeps its dates; upcoming ones move',
     action: 'cadence.manage',
+    effect: 'write',
     target: (i) => i.projectId ?? i.cadenceId,
     handler: async (ctx, i) => {
       let cadenceId = i.cadenceId;
@@ -157,6 +158,7 @@ export const cycleCommands = {
     input: inputs.projectShareCadence,
     description: 'Make a development project share the cycles of another one (the same Cycle N), or give it a rhythm of its own again; its open work keeps its place in time',
     action: 'cadence.manage',
+    effect: 'write',
     target: (i) => i.projectId,
     handler: async (ctx, i) => {
       const p = await projectRow(ctx, i.projectId);
@@ -218,6 +220,7 @@ export const cycleCommands = {
     input: inputs.cycleUpdate,
     description: 'Name a cycle, set its goal, or override how many points a person can take in it (capacity)',
     action: 'cycle.update',
+    effect: 'write',
     target: (i) => i.id,
     handler: async (ctx, i) => {
       const c = await cycleRow(ctx, i.id);
@@ -246,9 +249,10 @@ export const cycleCommands = {
     input: inputs.cadenceRevert,
     description: 'Undo only: write a rhythm back to an earlier snapshot',
     action: 'cadence.manage',
+    effect: 'write',
+    sources: ['undo'],
     ai: false,
     handler: async (ctx, i) => {
-      undoOnly(ctx, 'tasks.cadence.revert');
       const c = await cadenceRow(ctx, i.id);
       await ctx.db
         .update(cadence)
@@ -263,9 +267,10 @@ export const cycleCommands = {
     input: inputs.byId,
     description: 'Undo only: remove a rhythm that the undone command made',
     action: 'cadence.manage',
+    effect: 'destructive',
+    sources: ['undo'],
     ai: false,
     handler: async (ctx, i) => {
-      undoOnly(ctx, 'tasks.cadence.discard');
       const [c] = await ctx.db.select().from(cadence).where(eq(cadence.id, i.id));
       if (!c) return { id: i.id };
       const users = await ctx.db.select({ id: project.id }).from(project).where(eq(project.cadenceId, c.id));
@@ -288,9 +293,10 @@ export const cycleCommands = {
     input: inputs.cycleRevert,
     description: 'Undo only: write a cycle back to an earlier snapshot',
     action: 'cycle.update',
+    effect: 'write',
+    sources: ['undo'],
     ai: false,
     handler: async (ctx, i) => {
-      undoOnly(ctx, 'tasks.cycle.revert');
       const c = await cycleRow(ctx, i.id);
       await ctx.db
         .update(cycle)
@@ -316,9 +322,10 @@ export const cycleCommands = {
     input: inputs.byId,
     description: 'Undo only: remove a cycle that the undone command made',
     action: 'cycle.update',
+    effect: 'destructive',
+    sources: ['undo'],
     ai: false,
     handler: async (ctx, i) => {
-      undoOnly(ctx, 'tasks.cycle.discard');
       const [c] = await ctx.db.select().from(cycle).where(eq(cycle.id, i.id));
       if (!c) return { id: i.id };
       const planned = await ctx.db

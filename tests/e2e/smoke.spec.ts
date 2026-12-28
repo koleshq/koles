@@ -36,8 +36,8 @@ test('a team space is created and offers exactly Tasks and Messages', async () =
   await expect(page).toHaveURL(new RegExp(`/${SLUG}/m/tasks$`));
   await expect(page.getByTestId('conn')).toHaveText('online');
   await expect(page.getByTestId('nav-messenger')).toBeVisible();
-  const { modules } = (await (await page.request.get('/v1/health')).json()) as { modules: string[] };
-  expect(modules.toSorted()).toEqual(['messenger', 'tasks']);
+  const { installed } = (await (await page.request.get('/v1/me', { headers: { 'x-koles-space': SLUG } })).json()) as { installed: Array<{ name: string }> };
+  expect(installed.map((m) => m.name).toSorted()).toEqual(['messenger', 'tasks']);
   await shot('space');
 });
 

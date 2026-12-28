@@ -3,7 +3,26 @@
  * and for a process that hosts a module remotely — the caller learns the module from this, not from its code.
  */
 import { z } from 'zod';
-import type { EntityTypeDef, ModuleManifest, RelationTypeDef, Role } from './manifest.ts';
+import type { Effect, EntityTypeDef, ModuleManifest, RelationTypeDef, Role, Source } from './manifest.ts';
+
+export interface CommandJson {
+  description: string;
+  action: string;
+  ai: boolean;
+  system: boolean;
+  input: unknown;
+  /** ADR 0023; absent in a manifest of a process that predates them — then the strictest reading applies. */
+  effect?: Effect;
+  sources?: readonly Source[];
+  examples?: readonly unknown[];
+}
+
+export interface QueryJson {
+  description: string;
+  input: unknown;
+  action?: string;
+  examples?: readonly unknown[];
+}
 
 export interface ManifestJson {
   name: string;
@@ -15,8 +34,8 @@ export interface ManifestJson {
   /** Roles' actions and the module's groups (ADR 0018 §6). */
   permissions: { roles: Partial<Record<Role, string[]>>; groups?: Record<string, string[]> };
   /** `system` — run only by the system actor (ADR 0017 §1); such a command has no action (`''`) and is never an AI tool. */
-  commands: Record<string, { description: string; action: string; ai: boolean; system: boolean; input: unknown }>;
-  queries: Record<string, { description: string; input: unknown }>;
+  commands: Record<string, CommandJson>;
+  queries: Record<string, QueryJson>;
   events: Record<string, unknown>;
   subscribes: string[];
   /** Job name → its cron and system command (ADR 0017 §1); the process hosting the module schedules them. */
@@ -36,9 +55,21 @@ export function exportManifest(m: ModuleManifest): ManifestJson {
     relations: m.relations ?? {},
     permissions: m.permissions,
     commands: Object.fromEntries(
-      Object.entries(m.commands).map(([k, c]) => [k, { description: c.description, action: c.action ?? '', ai: c.ai !== false && !c.system, system: c.system === true, input: schema(c.input) }]),
+      Object.entries(m.commands).map(([k, c]) => [
+        k,
+        {
+          description: c.description,
+          action: c.action ?? '',
+          ai: c.ai !== false && !c.system,
+          system: c.system === true,
+          input: schema(c.input),
+          ...(c.effect ? { effect: c.effect } : {}),
+          ...(c.sources ? { sources: c.sources } : {}),
+          ...(c.examples ? { examples: c.examples } : {}),
+        },
+      ]),
     ),
-    queries: Object.fromEntries(Object.entries(m.queries ?? {}).map(([k, q]) => [k, { description: q.description, input: schema(q.input) }])),
+    queries: Object.fromEntries(Object.entries(m.queries ?? {}).map(([k, q]) => [k, { description: q.description, input: schema(q.input), ...(q.action ? { action: q.action } : {}), ...(q.examples ? { examples: q.examples } : {}) }])),
     events: Object.fromEntries(Object.entries(m.events?.publishes ?? {}).map(([k, e]) => [k, schema(e)])),
     subscribes: Object.keys(m.subscribes ?? {}),
     jobs: Object.fromEntries(Object.entries(m.jobs ?? {}).map(([k, j]) => [k, { schedule: j.schedule, command: j.command }])),

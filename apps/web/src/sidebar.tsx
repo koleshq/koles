@@ -328,7 +328,7 @@ export function ModuleToggles({ testPrefix }: { testPrefix: string }) {
   };
   return (
     <div className="flex flex-col">
-      {me.installed.map((m) => (
+      {me.installed?.map((m) => (
         <label key={m.name} className="flex h-6 items-center gap-2 px-1 text-[12.5px]">
           <input type="checkbox" data-testid={`${testPrefix}-${m.name}`} checked={local[m.name]?.value ?? me.enabled.includes(m.name)} onChange={(e) => void toggle(m.name, e.target.checked)} className="accent-indigo-600" />
           {m.title}

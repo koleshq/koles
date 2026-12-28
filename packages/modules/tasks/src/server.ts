@@ -94,6 +94,7 @@ export default defineModule({
   queries: {
     'tasks.task.activity': defineQuery({
       input: inputs.activity,
+      action: '*',
       description: 'History of a task: created, status, assignee, dates, project, parent, trash, duplicates',
       handler: async (ctx, i) => {
         const snap = (await taskSnapshots(ctx.db, [i.taskId])).get(i.taskId);
@@ -105,6 +106,7 @@ export default defineModule({
     // L5d-2 (grill B4): time in the column is derived from the activity — the Cycle board asks for the cards it shows at once
     'tasks.task.statusSince': defineQuery({
       input: z.object({ ids: z.array(z.uuid()).max(500) }),
+      action: '*',
       description: 'When each of these tasks got its current status (the last status change, else its creation) — for “days in the column”',
       handler: async (ctx, i) => {
         if (!i.ids.length) return {};
@@ -127,6 +129,7 @@ export default defineModule({
     }),
     'tasks.task.trash': defineQuery({
       input: inputs.none,
+      action: '*',
       description: 'Trash: deleted tasks the caller sees (each with the subtasks that went with it — `with`: their ids, keys, titles) and the days left before they go for good',
       handler: async (ctx) => {
         const all = await rows<{ id: string; key: string; title: string; parentId: string | null; deletedAt: string }>(
@@ -165,6 +168,7 @@ export default defineModule({
     }),
     'tasks.task.byKey': defineQuery({
       input: z.object({ key: z.string().min(3).max(20) }),
+      action: '*',
       description: 'Find a task by its key or an old key (links never break)',
       handler: async (ctx, i) => {
         const key = i.key.trim().toUpperCase();
