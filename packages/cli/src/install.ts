@@ -136,7 +136,7 @@ export async function install(o: InstallOptions, io: Io, net: Net = NET): Promis
   fs.copyFileSync(TEMPLATE, yml, fs.constants.COPYFILE_EXCL);
   writeSecret(env, envFile({ ...o, project }));
   io.say(`Wrote ${yml} and ${env}`);
-  if (!o.start) return io.say(`Look through .env, then: docker compose --project-directory ${dir} up -d`);
+  if (!o.start) return io.say(`Look through .env, then: ${typed(compose(dir, 'up', '-d'))}`);
 
   try {
     for (const c of start()) await io.run(c);
@@ -145,12 +145,12 @@ export async function install(o: InstallOptions, io: Io, net: Net = NET): Promis
     throw new Fail(`${(e as Error).message}\nKoles is installed in ${dir} but did not start. When the cause is gone, go on with:\n  ${start().map(typed).join(' && ')}\nThe setup link is then in its log: ${typed(compose(dir, 'logs', 'koles'))}`);
   }
   const url = healthOf(readEnv(env));
-  if (!(await net.healthy(url, 120_000))) throw new Fail(`Koles does not answer at ${url}. Its log: docker compose --project-directory ${dir} logs koles`);
+  if (!(await net.healthy(url, 120_000))) throw new Fail(`Koles does not answer at ${url}. Its log: ${typed(compose(dir, 'logs', 'koles'))}`);
   io.say(`Koles ${o.version} is running at ${url.replace('/v1/health', '')}`);
   const link = /https?:\/\/\S+\/setup#token=[\w-]+/.exec(await io.run(compose(dir, 'logs', '--no-log-prefix', 'koles')))?.[0];
   if (link) io.say(`Create the first administrator within an hour:\n\n  ${link}\n`);
   if (o.url.startsWith('https://')) io.say(`Point your HTTPS proxy for ${o.url} at 127.0.0.1:${o.port}, WebSocket included.`);
-  io.say('To invite people, set KOLES_SMTP_* in .env and run docker compose up -d again.');
+  io.say(`To invite people, set KOLES_SMTP_* in .env, then: ${typed(compose(dir, 'up', '-d'))}`);
 }
 
 export interface UpgradeOptions {
@@ -200,7 +200,7 @@ export async function upgrade(o: UpgradeOptions, io: Io, net: Net = NET): Promis
   }
   throw new Fail(
     [
-      `${failed}. Its log: docker compose --project-directory ${dir} logs koles`,
+      `${failed}. Its log: ${typed(compose(dir, 'logs', 'koles'))}`,
       saved
         ? `To go back: set KOLES_VERSION=${now} in ${file}, then: kolesctl restore ${saved} --dir ${dir} --yes`
         : `There is no backup of this upgrade (--no-backup): setting KOLES_VERSION=${now} back works only if the new release did not change the database.`,

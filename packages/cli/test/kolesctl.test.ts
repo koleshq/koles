@@ -224,7 +224,9 @@ describe('install', () => {
     expect(env.POSTGRES_PASSWORD).toMatch(/^[0-9a-f]{64}$/);
     expect(env.POSTGRES_PASSWORD).not.toBe(env.KOLES_AUTH_SECRET);
     expect(fs.statSync(path.join(at(), '.env')).mode & 0o777).toBe(0o600);
-    expect(c.commands().slice(3, 5)).toEqual([`docker compose --project-directory ${at()} pull`, `docker compose --project-directory ${at()} up -d`]);
+    const compose = `docker compose -p ${env.COMPOSE_PROJECT_NAME} --project-directory ${at()}`;
+    expect(c.commands().slice(3, 5)).toEqual([`${compose} pull`, `${compose} up -d`]);
+    expect(c.text()).toContain(`set KOLES_SMTP_* in .env, then: ${compose} up -d`);
     expect(c.text()).toContain(link);
     expect(c.text()).not.toContain(env.KOLES_AUTH_SECRET);
   });
@@ -262,7 +264,9 @@ describe('install', () => {
     const c = world({ answers: (x) => (x.args.includes('pull') ? new Fail('TLS handshake timeout') : undefined) });
     const said = await code(installArgs(), c.w);
     expect(said).toMatch(/TLS handshake timeout[\s\S]*did not start/);
-    expect(said).toContain(`docker compose --project-directory ${at()} pull && docker compose --project-directory ${at()} up -d`);
+    const compose = `docker compose -p ${readEnv(path.join(at(), '.env')).COMPOSE_PROJECT_NAME} --project-directory ${at()}`;
+    expect(said).toContain(`${compose} pull && ${compose} up -d`);
+    expect(said).toContain(`${compose} logs koles`);
     expect(fs.readdirSync(at()).toSorted()).toEqual(['.env', 'docker-compose.yml']);
   });
 
@@ -272,11 +276,21 @@ describe('install', () => {
     expect(await code(installArgs(), c.w)).toBe(0);
     const project = readEnv(path.join(at(), '.env')).COMPOSE_PROJECT_NAME;
     const here = c.ran.filter((x) => x.args.includes('--project-directory'));
-    expect(here.map((x) => x.env)).toEqual(here.map(() => ({ COMPOSE_PROJECT_NAME: project })));
+    expect(here.map((x) => x.args.slice(0, 3))).toEqual(here.map(() => ['compose', '-p', project]));
     expect(here.length).toBeGreaterThan(2);
     const b = world();
     expect(await code(['backup', '--dir', at(), '--to', dir], b.w)).toBe(0);
-    expect(b.ran.every((x) => x.env?.COMPOSE_PROJECT_NAME === project)).toBe(true);
+    expect(b.ran.every((x) => x.args[2] === project)).toBe(true);
+    // the printed ones too: a person repeats them in that same shell
+    const silent = { net: { healthy: () => Promise.resolve(false) } };
+    const printed = [
+      await code(['upgrade', '--dir', at(), '--version', 'v99.0.0', '--no-backup'], world(silent).w),
+      await code(['install', '--dir', path.join(dir, 'b'), '--url', 'http://localhost:8080'], world(silent).w),
+    ].flatMap((s) => String(s).match(/docker compose .*/g) ?? []);
+    expect(printed).toEqual([`docker compose -p ${project} --project-directory ${at()} logs koles`, expect.stringMatching(/^docker compose -p koles-[0-9a-f]{8} --project-directory .*\/b logs koles$/)]);
+    const only = world();
+    expect(await code(['install', '--dir', path.join(dir, 'c'), '--url', 'http://localhost:8080', '--no-start'], only.w)).toBe(0);
+    expect(only.text()).toMatch(/then: docker compose -p koles-[0-9a-f]{8} --project-directory .*\/c up -d/);
   });
 
   it('--dry-run writes and runs nothing; --no-start only writes', async () => {
@@ -355,11 +369,14 @@ describe('upgrade', () => {
 
 const HERE = { DATABASE_URL: 'postgres://koles:pa%24s@db.example:6000/work', KOLES_FILES_DIR: '/srv/files' };
 
-// stands in for the container: runs its shell line here, with the environment the container would have
-const inContainer = (filesDir: string | undefined) => {
+// stands in for the container: runs its shell line here, with the environment and the mounts the container would have
+const mount = (at: string, type = 'ext4', n = 2) => `${n} 1 254:32 /var/lib/docker/volumes/x ${at.replaceAll(' ', '\\040')} rw,relatime - ${type} /dev/vdc rw`;
+const inContainer = (filesDir: string | undefined, mounts: string[] = [mount(dir)]) => {
   const c = world();
   const fake = c.w.run;
-  c.w.run = (x) => (x.args.includes('sh') ? run({ cmd: 'sh', args: x.args.slice(x.args.indexOf('sh') + 1), env: { KOLES_FILES_DIR: filesDir ?? '' }, stdin: x.stdin, stdout: x.stdout }) : fake(x));
+  const info = path.join(root, `mountinfo-${n++}`);
+  fs.writeFileSync(info, [mount('/', 'overlay', 1), ...mounts, ''].join('\n'));
+  c.w.run = (x) => (x.args.includes('sh') ? run({ cmd: 'sh', args: x.args.slice(x.args.indexOf('sh') + 1).map((a) => a.replaceAll('/proc/self/mountinfo', info)), env: { KOLES_FILES_DIR: filesDir ?? '' }, stdin: x.stdin, stdout: x.stdout }) : fake(x));
   return c;
 };
 const down = (x: Cmd) => (x.args.includes('up') ? new Fail('port is already allocated') : undefined);
@@ -437,6 +454,31 @@ describe('backup and restore', () => {
       for (const f of fs.readdirSync(dir)) if (f.startsWith('uploads.before-')) fs.rmSync(path.join(dir, f), { recursive: true });
     }
     expect(await code(['backup', '--dir', dir, '--to', path.join(dir, 'c')], inContainer(path.join(dir, 'gone')).w)).toMatch(/there is no folder of uploaded files .*gone/);
+  });
+
+  // its entry point makes the folder in every container, so it is there, and empty, in the one that reads the files
+  it('with Docker Compose, files outside every volume are never a backup without files, and never restored into a container that goes', async () => {
+    fs.writeFileSync(path.join(dir, '.env'), 'KOLES_VERSION=v0.4.0\n');
+    const uploads = path.join(dir, 'srv', 'my uploads');
+    fs.mkdirSync(uploads, { recursive: true });
+    const to = path.join(dir, 'b');
+    const tryIt = (mounts: string[], ...more: string[]) => code(['backup', '--dir', dir, '--to', to, ...more], inContainer(uploads, mounts).w);
+    for (const mounts of [[], [mount('/data')], [mount(`${uploads}-other`)], [mount(path.join(dir, 'srv')), mount(uploads, 'tmpfs', 3)]]) {
+      expect(await tryIt(mounts)).toMatch(/my uploads \(KOLES_FILES_DIR\) is in no volume[\s\S]*under \/data; or use --no-files/);
+      expect(fs.readdirSync(to)).toEqual([]);
+    }
+    expect(await tryIt([], '--no-files')).toBe(0);
+    fs.rmSync(to, { recursive: true });
+    // a volume over the folder, and one mounted as the folder itself
+    for (const at of [path.join(dir, 'srv'), uploads]) {
+      expect(await tryIt([mount('/data'), mount(at)])).toBe(0);
+      expect(await code(['restore', path.join(to, fs.readdirSync(to)[0]!), '--dir', dir, '--yes'], inContainer(uploads, []).w)).toMatch(/is in no volume[\s\S]*The current data was not changed/);
+      fs.rmSync(to, { recursive: true });
+    }
+    // a link in the volume that leads out of it
+    const link = path.join(dir, 'link');
+    fs.symlinkSync(uploads, link);
+    expect(await code(['backup', '--dir', dir, '--to', to], inContainer(link, [mount(link)]).w)).toMatch(/is in no volume/);
   });
 
   it('restore: a folder of files that is a mount of its own is refused before anything is loaded', async () => {

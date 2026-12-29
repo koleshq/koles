@@ -62,6 +62,10 @@ export function portableRoles(sql: string): string {
   return `${out.join('\n')}\n`;
 }
 
+/** Stops where the uploaded files are in no volume. */
+const mustBeKept = (place: Place, otherwise: string) =>
+  place.filesKept ? `${place.filesKept} || { echo "the folder of uploaded files $FILES (KOLES_FILES_DIR) is in no volume: what is in it is lost with the container of Koles. Copy the files out with docker compose cp before the container is replaced, and keep them in a folder under /data${otherwise}" >&2; exit 3; }; ` : '';
+
 /** An older `pg_dump` refuses a newer server, and an older `pg_restore` a newer dump — after the work has begun. */
 async function checkTools(place: Place, io: Io, program: 'pg_dump' | 'pg_restore') {
   const said = await io.run(place.pg(program, ['--version']));
@@ -78,7 +82,7 @@ export async function backup(place: Place, opts: { to: string; files: boolean; d
   const dump = place.pg('pg_dump', ['--format=custom', `--dbname=${place.database}`], { stdout: path.join(work, DUMP) });
   const roles = place.pg('pg_dumpall', ['--roles-only', '--no-role-passwords']);
   // GNU tar ends with 1 when an upload came or went meanwhile: the archive is whole, that file is not in the dump either
-  const files = place.files('[ -d "$FILES" ] || { echo "there is no folder of uploaded files $FILES: check KOLES_FILES_DIR, or use --no-files" >&2; exit 3; }; { tar -C "$FILES" -czf - . || { [ $? = 1 ] && tar --version | grep -q GNU; }; }', { stdout: path.join(work, FILES) });
+  const files = place.files('[ -d "$FILES" ] || { echo "there is no folder of uploaded files $FILES: check KOLES_FILES_DIR, or use --no-files" >&2; exit 3; }; ' + mustBeKept(place, '; or use --no-files') + '{ tar -C "$FILES" -czf - . || { [ $? = 1 ] && tar --version | grep -q GNU; }; }', { stdout: path.join(work, FILES) });
 
   if (opts.dryRun) {
     io.say(`Would back up ${place.title} to ${target}:`);
@@ -151,7 +155,7 @@ export async function restore(place: Place, opts: { from: string; yes: boolean; 
 
   // The old files are moved aside and the new ones into their place: a folder that is a mount of its own cannot be moved, and
   // what is unpacked beside it would be outside the volume. Asked before anything is loaded.
-  const canMove = place.files('if grep -qsF " $FILES " /proc/self/mountinfo; then echo "$FILES is a volume of its own and cannot be replaced as a whole: mount the folder above it, or unpack files.tar.gz into it by hand" >&2; exit 3; fi');
+  const canMove = place.files(mustBeKept(place, '') + 'if grep -qsF " $FILES " /proc/self/mountinfo; then echo "$FILES is a volume of its own and cannot be replaced as a whole: mount the folder above it, or unpack files.tar.gz into it by hand" >&2; exit 3; fi');
   const prepare: Cmd[] = [
     ...(hasFiles ? [canMove] : []),
     { ...place.pg('psql', ['--no-psqlrc', '--quiet', '--set=ON_ERROR_STOP=1', '--dbname=postgres', '--file=-']), stdin: path.join(from, ROLES) },
