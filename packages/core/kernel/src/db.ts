@@ -100,12 +100,15 @@ export class Db {
    * Tenant-scoped transaction. Tenant and actor go into transaction-local settings read by RLS policies;
    * the caller switches roles with `as()` for each step. `modules` — the only modules this transaction may see
    * (`Kernel.enabledModules`, ADR 0023: a token's reach); absent — every module enabled in the space.
+   *
+   * JIT is off in both kinds of transactions: it is on by default in Postgres, and once the tables have statistics it took a
+   * search query over its threshold and compiled it for 0.7 s, every time, to save a few ms of its run (an AI answer: 4 s for 40 ms).
    */
   async tx<T>(tenantId: string, actorId: string, fn: (tx: Tx) => Promise<T>, modules?: readonly string[] | null): Promise<T> {
     const client = await this.pool.connect();
     try {
       await client.query('begin');
-      await client.query(`select set_config('app.tenant_id', $1, true), set_config('app.actor_id', $2, true), set_config('statement_timeout', $3, true), set_config('app.modules', $4, true)`, [
+      await client.query(`select set_config('app.tenant_id', $1, true), set_config('app.actor_id', $2, true), set_config('statement_timeout', $3, true), set_config('app.modules', $4, true), set_config('jit', 'off', true)`, [
         tenantId,
         actorId,
         modules ? this.tokenTimeout : this.statementTimeout,
@@ -138,7 +141,7 @@ export class Db {
     const client = await this.pool.connect();
     try {
       await client.query('begin');
-      await client.query(`set local role ${SYSTEM_ROLE}`);
+      await client.query(`set local role ${SYSTEM_ROLE}; set local jit = off`);
       const out = await fn(client);
       await client.query('commit');
       return out;
