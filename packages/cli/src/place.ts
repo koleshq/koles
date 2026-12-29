@@ -28,7 +28,15 @@ export interface Place {
   start: Cmd | null;
 }
 
-export const compose = (dir: string, ...args: string[]): Cmd => ({ cmd: 'docker', args: ['compose', '--project-directory', dir, ...args] });
+/**
+ * The project is the one named in the `.env` of the folder: Compose prefers a COMPOSE_PROJECT_NAME exported in the shell, and
+ * with it a command would reach the containers and volumes of another installation.
+ */
+export function compose(dir: string, ...args: string[]): Cmd {
+  const file = path.join(dir, '.env');
+  const project = fs.existsSync(file) ? readEnv(file).COMPOSE_PROJECT_NAME?.trim() : undefined;
+  return { cmd: 'docker', args: ['compose', '--project-directory', dir, ...args], ...(project && { env: { COMPOSE_PROJECT_NAME: project } }) };
+}
 
 /** The service of the app: `koles` in the files of kolesctl and `deploy/`, `app` in the repository's own Compose file. */
 export async function appService(dir: string, run: Run): Promise<string> {
@@ -51,8 +59,9 @@ export async function composePlace(dir: string, run: Run): Promise<Place> {
     // only as the first argument
     pg: (program, args, more) => ({ ...compose(dir, 'exec', '-T', 'db', program, ...args, '-U', 'koles'), ...more }),
     filesUnknown: null,
-    // a container of its own, so it works while the app is stopped; the entry point of the image gives it the right user
-    files: (line, more) => ({ ...compose(dir, 'run', '--rm', '--no-deps', '-T', app, 'sh', '-c', `FILES=/data/files; ${line}`), ...more }),
+    // a container of its own, so it works while the app is stopped; the entry point of the image gives it the right user. The folder
+    // is asked of its environment, where the server finds it too: .env may name another one than the image
+    files: (line, more) => ({ ...compose(dir, 'run', '--rm', '--no-deps', '-T', app, 'sh', '-c', `FILES="\${KOLES_FILES_DIR:-/data/files}"; FILES="\${FILES%/}"; ${line}`), ...more }),
     stop: compose(dir, 'stop', app),
     start: compose(dir, 'up', '-d', '--no-build', app),
   };

@@ -29,6 +29,8 @@ docker run --rm --user 1000:1000 "$IMAGE" sh -c 'test "$(id -u)" = 1000 && touch
 
 say "kolesctl install, first start without a mail server"
 ctl install --dir "$AT" --url http://localhost:8080 --no-start
+# a folder of files of the operator's own: the backup has to find it
+echo KOLES_FILES_DIR=/data/uploads >> "$AT/.env"
 dc up -d --wait --wait-timeout 120
 docker top "$(dc ps -q koles)" -eo pid,user:20,args | tee "$WORK/top"
 # by the init process (root, it only passes signals on) and by the server itself
@@ -48,14 +50,14 @@ ctl doctor --dir "$AT"
 
 say "kolesctl backup and restore"
 name() { dc exec -T db psql -U koles -d koles -Atc "select name from core.account where kind = 'person'"; }
-dc exec -T --user node koles sh -c 'echo kept > /data/files/marker'
+dc exec -T --user node koles sh -c 'echo kept > /data/uploads/marker'
 ctl backup --dir "$AT" --to "$WORK/backups"
 dc exec -T db psql -U koles -d koles -qc "update core.account set name = 'Changed' where kind = 'person'"
-dc exec -T --user node koles sh -c 'echo changed > /data/files/marker'
+dc exec -T --user node koles sh -c 'echo changed > /data/uploads/marker'
 ctl restore "$WORK"/backups/koles-* --dir "$AT" --yes
 dc up -d --wait --wait-timeout 120
 test "$(name)" = Ada
-test "$(dc exec -T koles cat /data/files/marker)" = kept
+test "$(dc exec -T koles cat /data/uploads/marker)" = kept
 echo "ok: restored"
 ctl doctor --dir "$AT"
 dc down -v

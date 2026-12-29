@@ -19,6 +19,8 @@ services:
       KOLES_PUBLIC_URL: ${KOLES_PUBLIC_URL:?set it in .env - the address people open, e.g. https://koles.example.com}
       KOLES_AUTH_SECRET: ${KOLES_AUTH_SECRET:?set it in .env - openssl rand -hex 32}
       KOLES_ADMIN_EMAIL: ${KOLES_ADMIN_EMAIL:?set it in .env - the address of the first administrator}
+      # the trial mailbox takes any sender: quick starts written before v0.4.0 do not name one. A real mail server needs yours
+      KOLES_SMTP_FROM: ${KOLES_SMTP_FROM:-${COMPOSE_PROFILES:+${KOLES_SMTP_HOST:+Koles <koles@example.com>}}}
       KOLES_PG_HOST: db
       KOLES_PG_PORT: "5432"
       KOLES_PG_USER: koles
