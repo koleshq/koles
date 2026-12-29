@@ -227,7 +227,7 @@ developed outside it. It is planned and not on sale yet, so its column is a plan
 | AI | optional, your own key | optional, your own key |
 | Telemetry | none | none |
 | Audit Log: screen, export, retention | — | planned |
-| SSO via OIDC (SAML 2.0 planned for Pro 1.0) | — (sign-in by email code or Google) | planned |
+| SSO via OIDC and SAML 2.0 (beta) | — (sign-in by email code or Google) | planned |
 | Support | community, as is | terms not set yet |
 
 The full boundary: [`docs/open-core-model.md`](docs/open-core-model.md).
