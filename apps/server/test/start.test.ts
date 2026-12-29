@@ -4,16 +4,16 @@
  */
 import { spawn, type ChildProcess } from 'node:child_process';
 import path from 'node:path';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterAll, describe, expect, it } from 'vitest';
 import { dbConfigFromEnv } from '../../../packages/core/kernel/src/index.ts';
 import { freshDatabase } from '../../../packages/core/kernel/test/harness.ts';
 import { licenseKey } from '../../../packages/core/kernel/test/license-kit.ts';
 
 const root = path.resolve(import.meta.dirname, '../../..');
 
-/** A failed check leaves its server running, and that one would answer the next run: stopped here. */
+/** A failed check leaves its server running, and that one would answer the next run: stopped at the end (the tests run side by side). */
 const children = new Set<ChildProcess>();
-afterEach(() => {
+afterAll(() => {
   for (const c of children) if (c.exitCode === null) c.kill('SIGKILL');
   children.clear();
 });
