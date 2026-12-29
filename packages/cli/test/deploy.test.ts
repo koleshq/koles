@@ -148,7 +148,12 @@ describe('the Docker quick start of the website', () => {
     expect(old).not.toBe(added);
     expect(serverConfig(serverOf(`${example}\n${old}\n`)).smtp).toMatchObject({ host: 'mailpit', from: 'Koles <koles@example.com>' });
     const without = (re: RegExp) => old.replace(re, '');
-    expect(() => serverConfig(serverOf(`${example}\n${without(/^COMPOSE_PROFILES=.*\n/m)}\n`))).toThrow(/KOLES_SMTP_FROM is required/);
+    // the profile of the mailbox may still be on when the mail goes to a real server
+    for (const text of [old, without(/^COMPOSE_PROFILES=.*\n/m)]) {
+      const real = text.replace('KOLES_SMTP_HOST=mailpit', 'KOLES_SMTP_HOST=smtp.corp.test');
+      expect(real).not.toBe(text);
+      expect(() => serverConfig(serverOf(`${example}\n${real}\n`))).toThrow(/KOLES_SMTP_FROM is required/);
+    }
     expect(serverConfig(serverOf(`${example}\n${without(/^KOLES_SMTP_\w+=.*\n/gm)}\n`)).smtp).toBeNull();
   });
 });

@@ -60,7 +60,9 @@ export interface SmtpConfig {
 export function smtpFromEnv(env: Record<string, string | undefined> = process.env): SmtpConfig | null {
   const v = (name: string) => env[`KOLES_SMTP_${name}`]?.trim() || undefined;
   const host = v('HOST');
-  const from = v('FROM');
+  // the trial mailbox of docker-compose.yml takes any sender, and quick starts from before v0.4.0 do not name one. A real mail
+  // server never gets an address that is not the operator's
+  const from = v('FROM') ?? (host === 'mailpit' ? 'Koles <koles@example.com>' : undefined);
   const user = v('USER');
   const pass = env.KOLES_SMTP_PASS || undefined; // as it is: a password may end with a space
   if (!host && !from && !user && !pass) return null;
