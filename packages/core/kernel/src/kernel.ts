@@ -478,7 +478,7 @@ export class Kernel {
     for (const m of modules) if (this.modules.get(m)?.json.license) return this.license.fresh();
   }
 
-  /** Whether the license lets this module write and be switched on; a module that is not paid for — always. */
+  /** Whether the license lets this module write and be switched on for the first time; a module that is not paid for — always. */
   licensed(module: string): boolean {
     const feature = this.modules.get(module)?.json.license?.feature;
     return feature === undefined || this.license.canWrite(feature);
@@ -492,14 +492,17 @@ export class Kernel {
   /** Tenant-level enable: a flag + the module's onEnable seed through its own commands. No DDL (ADR 0004). */
   async setEnabled(tenantId: string, actorId: string, module: string, enabled: boolean) {
     if (!this.modules.has(module)) throw new KolesError('not_found', `module ${module} is not installed`);
-    // switching off is free in any state
-    if (enabled) {
-      await this.licenseFor([module]);
-      if (!this.licensed(module)) throw new KolesError('license_required', `${this.modules.get(module)!.json.title} needs a license: ask your server admin.`);
-    }
+    if (enabled) await this.licenseFor([module]);
     const firstTime = await this.db.tx(tenantId, actorId, async (tx) => {
       await as(tx, CORE_ROLE);
       const prev = (await tx.query(`select enabled from core.tenant_module where module = $1`, [module])).rows[0];
+      // Off is free in any state, and so is back on: the space may have data there, and reading, exporting and erasing it
+      // never depend on the license (ADR 0025 §3); the bus keeps the module read-only. Only the first time asks for one, and
+      // switching off what was never on leaves no trace that would pass for it.
+      if (!prev && !this.licensed(module)) {
+        if (!enabled) return false;
+        throw new KolesError('license_required', `${this.modules.get(module)!.json.title} needs a license: ask your server admin.`);
+      }
       await tx.query(
         `insert into core.tenant_module (tenant_id, module, enabled) values ($1, $2, $3)
          on conflict (tenant_id, module) do update set enabled = excluded.enabled, changed_at = now()`,
@@ -572,11 +575,16 @@ export class Kernel {
   /** Core commands (spaces, invites, membership, files) — same bus, same checks, audit and idempotency as module commands. */
   coreCommand(name: string): CoreCommandDef | undefined {
     const all = allCoreCommands();
-    return Object.hasOwn(all, name) ? all[name] : undefined;
+    return Object.hasOwn(all, name) && this.offers(name) ? all[name] : undefined;
   }
 
   coreCommands(): Array<[string, CoreCommandDef]> {
-    return Object.entries(allCoreCommands());
+    return Object.entries(allCoreCommands()).filter(([name]) => this.offers(name));
+  }
+
+  /** A Community build has no license to enter: its API says nothing about one (ADR 0025). */
+  private offers(coreCommand: string): boolean {
+    return this.edition === 'pro' || !Object.hasOwn(LICENSE_COMMANDS, coreCommand);
   }
 
   async execute(req: ExecuteRequest): Promise<ExecuteResult> {

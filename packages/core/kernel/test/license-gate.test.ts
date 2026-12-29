@@ -81,10 +81,23 @@ describe.each(['in this process', 'in another process'])('a paid module %s', (wh
     expect(await code(sys.k.query({ ...alex, command: 'probe_pro.note.list', input: {} }))).toBe('ok');
     // Community code next to it
     expect(await run('probe.item.create', { title: 'free' })).toBe('ok');
-    // off — always; on — with a license
+    // off and back on — in any state: what is there stays readable and can be erased, and is no more writable than before
+    const c = await (async () => {
+      await enter(sys, 'active');
+      const id = await create('c');
+      await enter(sys, state);
+      return id;
+    })();
     await sys.k.setEnabled(DEV.acme, DEV.alex, 'probe_pro', false);
-    expect(await code(sys.k.setEnabled(DEV.acme, DEV.alex, 'probe_pro', true))).toBe(want);
-    await sys.admin.query(`update core.tenant_module set enabled = true where module = 'probe_pro'`);
+    expect(await code(sys.k.query({ ...alex, command: 'probe_pro.note.list', input: {} }))).toBe('module_disabled');
+    expect(await code(sys.k.setEnabled(DEV.acme, DEV.alex, 'probe_pro', true))).toBe('ok');
+    expect(await code(sys.k.query({ ...alex, command: 'probe_pro.note.list', input: {} }))).toBe('ok');
+    expect(await run('probe_pro.note.erase', { id: c })).toBe('ok');
+    expect(await run('probe_pro.note.create', { title: state })).toBe(want);
+    // on for the first time — with a license; switching it off beforehand is not a way around
+    await sys.k.setEnabled(DEV.globex, DEV.bob, 'probe_pro', false);
+    expect(await code(sys.k.setEnabled(DEV.globex, DEV.bob, 'probe_pro', true))).toBe(want);
+    await sys.admin.query(`delete from core.tenant_module where module = 'probe_pro' and tenant_id = $1`, [DEV.globex]);
   });
 
   it('the refusal is the same words, and comes after those that matter more', async () => {
@@ -121,7 +134,8 @@ describe('inside one process', () => {
     expect([r.status, r.body.error.code]).toEqual([402, 'license_required']);
     const batch = await web.json(jar, 'POST', '/v1/batch', { steps: [{ command: 'probe_pro.note.create', input: { title: 'x' } }] }, 'acme');
     expect([batch.status, batch.body.error.code]).toEqual([402, 'license_required']);
-    expect((await web.json(jar, 'PUT', '/v1/modules/probe_pro', { enabled: true }, 'acme')).status).toBe(402);
+    const bob = await web.signIn(DEV_EMAIL.bob);
+    expect((await web.json(bob, 'PUT', '/v1/modules/probe_pro', { enabled: true }, 'globex')).status).toBe(402);
     // a header cannot make a person the system
     expect((await web.json(jar, 'POST', '/v1/commands/probe_pro.note.create', { input: { title: 'x' } }, 'acme', { 'x-koles-source': 'system' })).status).toBe(402);
     expect((await web.json(jar, 'POST', '/v1/queries/probe_pro.note.list', { input: {} }, 'acme')).status).toBe(200);

@@ -304,6 +304,7 @@ export function ModuleToggles({ testPrefix }: { testPrefix: string }) {
   const me = useMe();
   const store = useStore();
   const [local, setLocal] = useState<Record<string, Override>>({});
+  const [refused, setRefused] = useState<string | null>(null);
   // An override goes once the server's module set, read after the click, agrees with it (or, read after the write was
   // saved, says otherwise — someone else switched it since). Not on any change of the set: the resync started by an
   // earlier click can land after a later click and used to flip the box back for a moment (realtime.spec flake).
@@ -316,13 +317,15 @@ export function ModuleToggles({ testPrefix }: { testPrefix: string }) {
   const toggle = async (name: string, enabled: boolean) => {
     const sentAt = readClock();
     const mine = (o: Override | undefined) => o?.sentAt === sentAt;
+    setRefused(null);
     setLocal((l) => ({ ...l, [name]: { value: enabled, sentAt } }));
     try {
       await store.http('PUT', `/v1/modules/${name}`, { enabled });
       const savedAt = readClock();
       setLocal((l) => (mine(l[name]) ? { ...l, [name]: { ...l[name]!, savedAt } } : l));
-    } catch {
-      // refused (the role changed): the box shows the server's state again
+    } catch (e) {
+      // refused (the role changed, a paid module without a license): the box shows the server's state again, and why
+      setRefused((e as Error).message);
       setLocal((l) => (mine(l[name]) ? Object.fromEntries(Object.entries(l).filter(([n]) => n !== name)) : l));
     }
   };
@@ -334,6 +337,11 @@ export function ModuleToggles({ testPrefix }: { testPrefix: string }) {
           {m.title}
         </label>
       ))}
+      {refused && (
+        <p className="px-1 py-1 text-[12px] text-red-600" role="alert" data-testid={`${testPrefix}-error`}>
+          {refused}
+        </p>
+      )}
     </div>
   );
 }
