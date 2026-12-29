@@ -7,7 +7,6 @@
  * own whose connections run as the core role — the request pool (`Db`) starts every transaction role-less.
  */
 import { AsyncLocalStorage } from 'node:async_hooks';
-import { randomUUID } from 'node:crypto';
 import pg from 'pg';
 import { drizzle } from 'drizzle-orm/node-postgres';
 import { betterAuth } from 'better-auth';
@@ -140,7 +139,9 @@ export function createAuth(opts: AuthOptions) {
     account: { modelName: 'auth_identity', accountLinking: { enabled: true } },
     session: { modelName: 'session', expiresIn: SESSION_DAYS * 24 * 3600, updateAge: 24 * 3600 },
     verification: { modelName: 'verification' },
-    advanced: { database: { generateId: () => randomUUID() }, cookiePrefix: 'koles', ipAddress: { ipAddressHeaders: [CLIENT_IP_HEADER] } },
+    // `uuid`, not a function of ours: an id the library derives itself (its lock while it takes over an account whose address was
+    // never proven, as an import makes them) then fits the column too. The ids of new rows are the schema's defaults.
+    advanced: { database: { generateId: 'uuid' }, cookiePrefix: 'koles', ipAddress: { ipAddressHeaders: [CLIENT_IP_HEADER] } },
     // Per client address. Sending and trying codes have their own budgets; the rest of the endpoints share the default one.
     rateLimit: {
       enabled: !!limits,

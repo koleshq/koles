@@ -51,7 +51,7 @@ On a developer's machine 8000 messages without files took about 20 seconds. File
 | Public channel | a channel; one with the same name is joined |
 | Private channel | a private channel with the same people. Whoever runs the import is not added unless they were in it. If the name is taken, `-slack` is added |
 | Direct and group messages | the same, when everyone in them has an account (9 people at most) |
-| Archived channel | an archived one |
+| Archived channel | an archived one. If a channel here has its name, `-archived` is added: the one here is neither joined nor archived. The report lists it |
 | Threads, message times, edited marks | kept |
 | Text, blocks, attachments | the markup of Koles |
 | Messages of applications and of people without an account | kept, under their name |
@@ -81,4 +81,4 @@ message over 10 000 characters is split.
 ## Running it again
 
 An edit made in Slack after the first import is not carried over. What you deleted in Koles stays deleted, and people you removed are not
-brought back. To take an import back, restore the backup.
+brought back. A channel that was joined with one of yours and has been archived in Slack since stays open here. To take an import back, restore the backup.

@@ -8,7 +8,7 @@ import path from 'node:path';
 import { Readable } from 'node:stream';
 import type { IncomingMessage } from 'node:http';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { DEV, entityById, FsBlobStore, search, type GetNet } from '@koles/core';
+import { createAuth, createHttp, DEV, DevMailer, entityById, FsBlobStore, search, type GetNet } from '@koles/core';
 import { boot, profileModules } from '../../core/kernel/test/harness.ts';
 import { parseCsv } from '../src/import/csv.ts';
 import { importFrom, type ImportOptions, type ImportWorld } from '../src/import/index.ts';
@@ -113,6 +113,17 @@ describe('reading', () => {
     expect(pieces(long).every((p) => p.length <= 10_000)).toBe(true);
     expect(pieces(long).join('')).toBe(long.replace('\n', ''));
   });
+});
+
+/** A channel of Acme by its name. */
+const channelOf = async (name: string) => (await sql(`select id, data from core.entity where type = 'messenger.channel' and tenant_id = $1 and data->>'name' = $2`, [DEV.acme, name]))[0];
+const bodiesOf = async (discussionId: string) => (await sql(`select body from core.message where discussion_id = $1`, [discussionId])).map((m) => m.body);
+/** #launch, archived in Slack or not, and #plans. */
+const archFiles = (archived: boolean, more: object[] = []): ReturnType<typeof slackFiles> => ({
+  'users.json': [{ id: 'U2', team_id: 'T0ARCH', name: 'nina', profile: { real_name: 'Nina Park', email: 'nina@acme.test' } }],
+  'channels.json': [{ id: 'C7', name: 'launch', creator: 'U2', members: ['U2'], is_archived: archived }, ...more],
+  'launch/2023-11-14.json': [{ type: 'message', user: 'U2', text: 'the launch of 2019', ts: ts(1) }],
+  'plans/2023-11-14.json': [{ type: 'message', user: 'U2', text: 'a plan', ts: ts(2) }],
 });
 
 describe('slack', () => {
@@ -297,6 +308,38 @@ describe('slack', () => {
     expect(again.counts).toEqual(turned(r.counts));
   });
 
+  it('an archived channel never joins a live one of its name, nor closes it: it comes under a name of its own, and the report says so', async () => {
+    const live = (await sys.k.execute({ tenantId: DEV.acme, actorId: DEV.alex, source: 'ui', command: 'messenger.channel.create', input: { name: 'launch', mode: 'chat' } })).result as { id: string; discussionId: string };
+    await sys.k.execute({ tenantId: DEV.acme, actorId: DEV.alex, source: 'ui', command: 'core.message.post', input: { discussionId: live.discussionId, body: 'ours' } });
+    // the archived one comes first, and a live one of the same export has a name an archived one here holds
+    const old = (await sys.k.execute({ tenantId: DEV.acme, actorId: DEV.alex, source: 'ui', command: 'messenger.channel.create', input: { name: 'plans', mode: 'chat' } })).result as { id: string };
+    await sys.k.execute({ tenantId: DEV.acme, actorId: DEV.alex, source: 'ui', command: 'messenger.channel.archive', input: { id: old.id } });
+    const file = put('arch.zip', zipOf(archFiles(true, [{ id: 'C8', name: 'plans', creator: 'U2', members: ['U2'] }])));
+    const before = await channelOf('launch');
+    const counted = (await go({ file, dryRun: true })).r;
+    const { r } = await go({ file });
+    whole(r);
+    expect([r.counts, r.changed]).toEqual([counted.counts, counted.changed]);
+    expect(r.counts.channels).toEqual({ found: 2, imported: 2, already: 0, lost: 0 });
+    expect(r.changed).toContainEqual({ kind: 'channels', id: 'C7', reason: 'archived in Slack, and its name is taken here: it is a channel of its own, #launch-archived' });
+    expect(r.changed).toContainEqual({ kind: 'channels', id: 'C8', reason: 'the channel of its name here is archived: it is a channel of its own, #plans-slack' });
+    expect(await channelOf('launch')).toEqual(before); // open, with its own people
+    expect(await bodiesOf(live.discussionId)).toEqual(['ours']);
+    const own = (await channelOf('launch-archived'))!;
+    expect([own.data.archived, await bodiesOf(own.data.discussionId as string)]).toEqual([true, ['the launch of 2019']]);
+    expect((await channelOf('plans'))!.data.archived).toBe(true);
+    expect((await channelOf('plans-slack'))!.data.archived).toBe(false);
+    const after = await world();
+    expect((await go({ file })).r.counts).toEqual(turned(r.counts));
+    expect(await world()).toEqual(after);
+
+    // joined while it was live in Slack, archived there since: ours stays open
+    const next = (archived: boolean) => put('since.zip', zipOf({ ...archFiles(archived), 'users.json': [{ id: 'U2', team_id: 'T0SINCE', name: 'nina', profile: { real_name: 'Nina Park', email: 'nina@acme.test' } }] }));
+    expect((await go({ file: next(false) })).r.changed).toContainEqual({ kind: 'channels', id: 'C7', reason: 'joined with the public channel of the same name that is here' });
+    expect((await go({ file: next(true) })).r.changed).toContainEqual({ kind: 'channels', id: 'C7', reason: 'archived in Slack since: the channel here it was joined with stays open' });
+    expect((await channelOf('launch'))!.data.archived).toBe(false);
+  });
+
   it('--people match makes no accounts', async () => {
     const files = slackFiles();
     files['users.json'] = [{ id: 'U7', team_id: 'T0ACME', name: 'new', profile: { real_name: 'New One', email: 'new@acme.test' } }];
@@ -442,6 +485,55 @@ describe('linear', () => {
 
   it('a key that is not accepted', async () => {
     await expect(go({ from: 'linear', tokenEnv: 'LINEAR_KEY', dryRun: true }, { fetch: linearApi('another').fetch })).rejects.toThrow('does not accept the key');
+  });
+});
+
+/** After both imports: what an account made by one is worth to a stranger, and how its owner gets in. */
+describe('accounts made by an import', () => {
+  it('have no password, no session and no key; nobody was written to; the code sent to the address is the only way in', async () => {
+    const made = await sql<{ id: string; email: string; source: string }>(
+      `select distinct a.id, a.email, split_part(m.source, ':', 1) as source from core.import_map m join core.account a on a.id = m.entity_id where m.external_id like 'person:%' and a.id <> all($1::uuid[])`,
+      [Object.values(DEV)],
+    );
+    expect(new Set(made.map((a) => a.source))).toEqual(new Set(['slack', 'linear']));
+    const ids = [...new Set(made.map((a) => a.id))];
+    for (const t of ['auth_identity', 'session', 'api_token', 'oauth_grant', 'push_subscriptions']) expect(await sql(`select 1 from core.${t} where account_id = any($1::uuid[])`, [ids]), t).toEqual([]);
+    expect(await sql(`select 1 from core.verification`)).toEqual([]);
+    expect(await sql(`select 1 from core.account where id = any($1::uuid[]) and email_verified`, [ids])).toEqual([]);
+
+    // a server as it runs outside development: people come by invitation only
+    const box = new DevMailer();
+    const auth = createAuth({ kernel: sys.k, mailer: box, publicUrl: sys.k.publicUrl, secret: 'x'.repeat(40), registration: { mode: 'invite_only', adminEmail: null }, codeLimits: null });
+    try {
+      const { app } = createHttp(sys.k, null, { auth, ai: null });
+      const email = 'nina@acme.test';
+      const { id } = made.find((a) => a.email === email)!;
+      const post = (p: string, body: unknown) => app.request(p, { method: 'POST', headers: { origin: sys.k.publicUrl, 'content-type': 'application/json' }, body: JSON.stringify(body) });
+      const sessions = () => sql(`select 1 from core.session where account_id = $1`, [id]);
+      for (const [p, body] of [
+        ['/api/auth/sign-in/email', { email, password: '' }],
+        ['/api/auth/sign-in/email', { email, password: 'password' }],
+        ['/api/auth/sign-up/email', { email, password: 'a long password', name: 'Not Nina' }],
+        ['/api/auth/request-password-reset', { email }],
+        ['/api/auth/email-otp/reset-password', { email, otp: '000000', password: 'a long password' }],
+        ['/api/auth/sign-in/email-otp', { email, otp: '000000' }],
+      ] as const) expect((await post(p, body)).ok, p).toBe(false);
+      // it answers everybody alike, and sends nothing
+      await post('/api/auth/email-otp/request-password-reset', { email });
+      expect([await sessions(), box.inbox(email)]).toEqual([[], []]);
+
+      expect((await post('/api/auth/email-otp/send-verification-otp', { email, type: 'sign-in' })).status).toBe(200);
+      const otp = /code is (\d{6})/.exec(box.inbox(email)[0]!.text)![1]!;
+      expect((await post('/api/auth/sign-in/email-otp', { email, otp: otp === '111111' ? '222222' : '111111' })).ok).toBe(false);
+      expect(await sessions()).toHaveLength(0);
+      const r = await post('/api/auth/sign-in/email-otp', { email, otp });
+      expect(r.status).toBe(200);
+      expect(((await r.json()) as { user: { id: string } }).user.id).toBe(id); // the account the import made, with what it holds
+      expect(await sessions()).toHaveLength(1);
+      expect(await sql(`select 1 from core.auth_identity where account_id = $1 and password is not null`, [id])).toEqual([]);
+    } finally {
+      await auth.close();
+    }
   });
 });
 

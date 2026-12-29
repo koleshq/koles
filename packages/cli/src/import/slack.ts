@@ -204,7 +204,9 @@ export class SlackImport {
 
     const base = normalizeName(str(c.raw.name)).slice(0, NAME_MAX - 12) || c.id.toLowerCase();
     const same = await this.#named(base);
-    if (same && !same.isPrivate && !isPrivate) {
+    // an archived channel is another conversation than a live one of its name: joined, it would mix into it or close it
+    const archived = !!c.raw.is_archived;
+    if (same && !same.isPrivate && !isPrivate && !same.archived && !archived) {
       // a public channel with this name (#general): one conversation, not two
       const missing = people.filter((p) => !same.memberIds.includes(p));
       if (!s.dry) for (const p of missing) await s.run('messenger.member.add', { id: same.id, accountId: p }, { key: `${what}:member:${p}` });
@@ -219,8 +221,9 @@ export class SlackImport {
     // whoever runs the import never becomes a member of what they were not in
     if (!owner && isPrivate) return no('a private channel in which nobody has a full account here: there is nobody to show it to');
     let name = base;
-    for (let n = 1; await this.#named(name); n++) name = `${base}-slack${n > 1 ? n : ''}`;
-    if (name !== str(c.raw.name)) report.change(kind, c.id, 'has another name here: the old one is taken or cannot be used');
+    for (let n = 1; await this.#named(name); n++) name = `${base}-${archived ? 'archived' : 'slack'}${n > 1 ? n : ''}`;
+    if (same && !isPrivate && !same.isPrivate) report.change(kind, c.id, archived ? `archived in Slack, and its name is taken here: it is a channel of its own, #${name}` : `the channel of its name here is archived: it is a channel of its own, #${name}`);
+    else if (name !== str(c.raw.name)) report.change(kind, c.id, 'has another name here: the old one is taken or cannot be used');
     const topic = mrkdwn(str(obj(c.raw.topic).value) || str(obj(c.raw.purpose).value), this.#refs()).replace(/\s+/g, ' ').trim();
     if (topic.length > 250) report.change(kind, c.id, 'its topic is cut to 250 characters');
     let at = { id, discussionId };
@@ -228,27 +231,29 @@ export class SlackImport {
     if (!s.dry) at = await s.run('messenger.channel.create', { id, discussionId, name, topic: topic.slice(0, 250), isPrivate, mode: 'chat', memberIds: people.slice(0, 500) }, { as: owner ?? s.actorId, key: what });
     // nobody joins a private channel by themselves
     if (!s.dry && isPrivate) for (const p of people.slice(500)) await s.run('messenger.member.add', { id: at.id, accountId: p }, { as: owner!, key: `${what}:member:${p}` });
-    this.#made.set(name, { id: at.id, discussionId: at.discussionId, isPrivate, memberIds: people });
+    this.#made.set(name, { id: at.id, discussionId: at.discussionId, isPrivate, archived, memberIds: people });
     await s.remember(what, at.id);
     report.done(kind, 'imported');
     return { discussionId: at.discussionId, sees };
   }
 
   /** Channels of this run: a dry run has not written them. */
-  readonly #made = new Map<string, { id: string; discussionId: string; isPrivate: boolean; memberIds: string[] }>();
+  readonly #made = new Map<string, { id: string; discussionId: string; isPrivate: boolean; archived: boolean; memberIds: string[] }>();
   async #named(name: string) {
     if (this.#made.has(name)) return this.#made.get(name);
     // the entity, not a query of the module: a private channel is not shown to an admin outside it, and its name is still taken
-    const [r] = await this.#s.rows<{ id: string; data: { discussionId: string; isPrivate: boolean; memberIds: string[] } }>(
+    const [r] = await this.#s.rows<{ id: string; data: { discussionId: string; isPrivate: boolean; archived?: boolean; memberIds: string[] } }>(
       `select id, data from core.entity where type = 'messenger.channel' and deleted_at is null and data->>'kind' = 'channel' and data->>'name' = $1`,
       [name],
     );
-    return r && { id: r.id, discussionId: r.data.discussionId, isPrivate: r.data.isPrivate, memberIds: r.data.memberIds ?? [] };
+    return r && { id: r.id, discussionId: r.data.discussionId, isPrivate: r.data.isPrivate, archived: !!r.data.archived, memberIds: r.data.memberIds ?? [] };
   }
 
   async #archive(c: Conversation) {
     const id = this.#s.map.get(`channel:${c.id}`)!;
     const s = this.#s;
+    // joined with a channel that was here (it was live in an earlier export): that one is not Slack's to close
+    if (id !== s.id(`channel:${c.id}`)) return s.report.change('channels', c.id, 'archived in Slack since: the channel here it was joined with stays open');
     if (s.dry) return;
     // a private channel is not seen by the one who runs the import: its creator archives it
     const by = str((await s.entity(id))?.data.createdBy);
