@@ -1,7 +1,8 @@
 # Koles on Railway
 
 Railway sets services up in its dashboard or from a template made there. `railway.toml` in this folder is for a fork that builds the
-`Dockerfile`; Railway reads such files until **2027-01-01** and only for services that use them already. Use the values below.
+`Dockerfile`. Railway is retiring such files: its end date for them is **2027-01-01**, and before it only services that already used
+them are served. Do not start with the file, whatever the date; use the values below.
 
 **Service `koles`** — Docker image `ghcr.io/koleshq/koles:v0.4.0`, public networking on port 8080, volume at `/data`, health check
 `/v1/health`, one replica.

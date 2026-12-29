@@ -8,8 +8,11 @@ services:
     image:
       url: ghcr.io/koleshq/koles:v0.4.0
     plan: 0.5c-512mb
-    # RENDER_EXTERNAL_URL is Render's own variable, there when the service runs. For your own domain set KOLES_PUBLIC_URL.
-    dockerCommand: sh -c 'export KOLES_PUBLIC_URL="${KOLES_PUBLIC_URL:-$RENDER_EXTERNAL_URL}"; exec node apps/server/src/main.ts'
+    # No dockerCommand, on purpose. Render documents it as replacing the image's CMD and does not say what happens to its
+    # ENTRYPOINT, which gives /data to the user `node` and leaves root. Without the field the image starts as it was built.
+    #
+    # KOLES_PUBLIC_URL is not here either: without it Koles takes RENDER_EXTERNAL_URL, which Render sets to the onrender.com
+    # address of the service. For your own domain add KOLES_PUBLIC_URL to the environment of the service in the dashboard.
     healthCheckPath: /v1/health
     disk:
       name: koles-files

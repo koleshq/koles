@@ -8,6 +8,7 @@ import path from 'node:path';
 import { parse as toml } from 'smol-toml';
 import { describe, expect, it } from 'vitest';
 import { parse as yaml } from 'yaml';
+import { serverConfig } from '@koles/core/config';
 import { dbConfigFromEnv } from '@koles/core/db';
 import { smtpFromEnv } from '@koles/core/mailer';
 import { VERSION } from '../src/version.ts';
@@ -17,7 +18,7 @@ const deploy = path.join(root, 'deploy');
 const read = (f: string) => fs.readFileSync(path.join(deploy, f), 'utf8');
 const all = (fs.readdirSync(deploy, { recursive: true }) as string[]).filter((f) => fs.statSync(path.join(deploy, f)).isFile());
 
-type Service = { image?: string; environment?: string[] | Record<string, string>; volumes?: unknown[]; ports?: unknown[]; container_name?: string; networks?: unknown; healthcheck?: { test: string[] }; build?: unknown };
+type Service = { image?: string; command?: unknown; entrypoint?: unknown; environment?: string[] | Record<string, string>; volumes?: unknown[]; ports?: unknown[]; container_name?: string; networks?: unknown; healthcheck?: { test: string[] }; build?: unknown };
 const composeOf = (text: string) => yaml(text) as { services: Record<string, Service>; volumes?: Record<string, unknown>; 'x-casaos'?: Record<string, unknown> };
 /** KEY=value lists and maps alike. */
 const envOf = (s: Service): Record<string, string> =>
@@ -52,7 +53,7 @@ describe.each(COMPOSE)('Compose: %s', (name, text, app) => {
   const env = envOf(services[app]!);
 
   it('starts the pinned release and an exact Postgres 17, each with its data in a volume', () => {
-    expect(services[app]!.image).toMatch(name === 'kolesctl' ? /^ghcr\.io\/koleshq\/koles:\$\{KOLES_VERSION:\?/ : new RegExp(`^ghcr\\.io/koleshq/koles:(\\$\\{KOLES_VERSION:-)?${VERSION.replaceAll('.', '\\.')}\\}?$`));
+    expect(services[app]!.image).toMatch(name === 'kolesctl' ? /^ghcr\.io\/koleshq\/koles:\$\{KOLES_VERSION:\?/ : new RegExp(`^ghcr\\.io/koleshq/koles:(\\$\\{KOLES_VERSION:-)?${VERSION.replaceAll('.', '\\.')}\\}?${name === 'umbrel' ? '(@sha256:[0-9a-f]{64})?' : ''}$`)); // Umbrel: pinned after the release
     expect(services.db!.image).toMatch(/^postgres:17\.\d+(@sha256:[0-9a-f]{64})?$/);
     expect(JSON.stringify(services[app]!.volumes)).toMatch(/\/data"/);
     expect(JSON.stringify(services.db!.volumes)).toContain('/var/lib/postgresql/data');
@@ -68,7 +69,12 @@ describe.each(COMPOSE)('Compose: %s', (name, text, app) => {
     for (const k of ['KOLES_AUTH_SECRET', 'KOLES_PUBLIC_URL']) expect(env, k).toHaveProperty(k);
     if (name !== 'kolesctl') for (const k of ['KOLES_ADMIN_EMAIL', 'KOLES_SMTP_HOST', 'KOLES_SMTP_FROM', 'KOLES_SMTP_PORT', 'KOLES_SMTP_SECURE', 'KOLES_SMTP_USER', 'KOLES_SMTP_PASS']) expect(env, k).toHaveProperty(k);
     for (const k of ['KOLES_SMTP_HOST', 'KOLES_SMTP_FROM']) expect(env[k] ?? '', `${k} is optional`).not.toContain('?');
-    for (const [k, v] of [...Object.entries(env), ...Object.entries(envOf(services.db!))]) if (/SECRET|PASS/.test(k)) expect([k, v]).toEqual([k, expect.stringMatching(/^$|^\$\{\w+(:[?-][^}]*)?\}$/)]);
+    for (const [k, v] of [...Object.entries(env), ...Object.entries(envOf(services.db!))]) if (/SECRET|PASS/.test(k)) expect([k, v]).toEqual([k, expect.stringMatching(k.endsWith('_FILE') ? /^\/secrets\/\w+$/ : /^$|^\$\{\w+(:[?-][^}]*)?\}$/)]);
+  });
+
+  // a setting made in a start command is hidden from `docker exec … kolesctl doctor`, and a replaced entry point stays root
+  it('starts the image as it was built', () => {
+    expect([services[app]!.command, services[app]!.entrypoint]).toEqual([undefined, undefined]);
   });
 });
 
@@ -148,6 +154,24 @@ describe('what each platform asks for', () => {
     expect((c.services.koles!.ports as Array<{ published: string }>)[0]!.published).toBe(x.port_map);
     expect(envOf(c.services.koles!).KOLES_PUBLIC_URL).toMatch(new RegExp(`:${x.port_map}$`));
     expect(x.description.en_US).toMatch(/142 MB idle[\s\S]*No minimum has been tested/);
+  });
+
+  it('CasaOS: the server reads the two secrets from the files the database makes', () => {
+    const { services } = composeOf(read('casaos/docker-compose.yml'));
+    expect(envOf(services.koles!)).toMatchObject({ KOLES_AUTH_SECRET: '', KOLES_AUTH_SECRET_FILE: '/secrets/auth', KOLES_PG_PASSWORD_FILE: '/secrets/postgres' });
+    expect(services.koles!.volumes).toContainEqual(expect.objectContaining({ target: '/secrets', read_only: true }));
+    expect(JSON.stringify(services.db!.command)).toContain('for name in auth postgres');
+  });
+
+  it('Render: the image keeps its entry point, which leaves root, and the address comes from Render', () => {
+    const text = read('render/render.yaml');
+    const app = (yaml(text) as { services: Array<Record<string, unknown> & { envVars: Array<{ key: string; value?: string }> }> }).services[0]!;
+    // Render's documentation does not say whether dockerCommand keeps the ENTRYPOINT of the image
+    expect(app).not.toHaveProperty('dockerCommand');
+    const dockerfile = fs.readFileSync(path.join(root, 'Dockerfile'), 'utf8');
+    expect(dockerfile).toMatch(/^ENTRYPOINT \["koles-entrypoint"\]\nCMD \["node", "apps\/server\/src\/main\.ts"\]$/m);
+    const env = { ...Object.fromEntries(app.envVars.map((v) => [v.key, v.value ?? ''])), KOLES_AUTH_SECRET: 'a'.repeat(44), RENDER_EXTERNAL_URL: 'https://koles.onrender.com' };
+    expect(serverConfig(env).publicUrl).toBe('https://koles.onrender.com');
   });
 
   it('Portainer: the entry asks for every variable of the stack that has no default', () => {

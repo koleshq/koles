@@ -9,7 +9,9 @@ services:
       PROXY_AUTH_ADD: "false"
 
   server:
-    # The store needs tag@sha256 of the multi-platform index: add it once v0.4.0 is published (README.md).
+    # RELEASE STEP, digest not pinned yet: the store needs tag@sha256 of the multi-platform index, which exists only after the
+    # tag v0.4.0 is published. Then make the line below (deploy/README.md, "After a release"):
+    #   image: ghcr.io/koleshq/koles:v0.4.0@sha256:<digest>
     image: ghcr.io/koleshq/koles:v0.4.0
     restart: on-failure
     init: true

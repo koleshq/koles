@@ -27,7 +27,8 @@ On a server of your own the shortest way is [`kolesctl install`](../README.md#ko
 | `DATABASE_URL` | `postgres://koles@<host>:5432/koles`, without a password: the server adds `KOLES_PG_PASSWORD`. The login must be a **superuser** of Postgres 17: Koles creates its own roles. Managed databases often have none, so every template brings its own Postgres |
 | `KOLES_PG_PASSWORD` | The database password, the same value as the `POSTGRES_PASSWORD` of the `db` service. The server encodes it and never logs it. A password inside `DATABASE_URL` wins over it |
 | `KOLES_AUTH_SECRET` | Signs sessions, at least 32 characters. Changing it signs everybody out |
-| `KOLES_PUBLIC_URL` | The one address people open, with the scheme and without a path. Sign-in does not work at another |
+| `KOLES_AUTH_SECRET_FILE`, `KOLES_PG_PASSWORD_FILE` | A file that holds the value, instead of the variable: CasaOS uses them. The variable wins unless it is empty. The user Koles runs as (`node`, 1000) must be able to read the file |
+| `KOLES_PUBLIC_URL` | The one address people open, with the scheme and without a path. Sign-in does not work at another. On Render it may stay unset: Koles then takes `RENDER_EXTERNAL_URL`, the onrender.com address that Render gives the service. With your own domain set it |
 | `KOLES_ADMIN_EMAIL` | The first administrator. May stay empty, with a mail server too: then only the setup link makes the first account, and it asks for the address |
 | `KOLES_SMTP_HOST`, `_FROM`, `_PORT`, `_USER`, `_PASS` | Optional at first, see below. `_USER` and `_PASS` go together |
 | `KOLES_SMTP_SECURE` | Leave it empty: port 465 implies TLS from the first byte, any other port STARTTLS. `1` asks for TLS from the first byte on another port, `0` for STARTTLS on 465 |
@@ -69,7 +70,8 @@ grows. Keep both volumes in your backups: `/data` and the one of Postgres.
 
 **What does the health check cover?** `GET /v1/health` answers `{"ok":true}` while the server runs; the image and the templates rely on that path.
 It does not ask the database, and there is no separate readiness check. The `db` service has its own, `pg_isready`. For the whole picture run
-`kolesctl doctor` in the container.
+`kolesctl doctor` in the container: `docker exec <container> kolesctl doctor` needs nothing more, because every template gives the server its
+settings as the container's own and none in a start command.
 
 **Does `/data` need an owner?** No. The container starts as root, gives `/data` to the user `node` (1000) and drops to it. If you start it as
 another user yourself, that user must be able to write there.
@@ -96,6 +98,18 @@ in a marketplace do not follow by themselves: each needs its own update after a 
 
 **How do I back these up?** `kolesctl backup` and `restore` are for Docker Compose on your own server (`--dir`), or for a machine that
 reaches the database and the files (`DATABASE_URL`, `KOLES_FILES_DIR`). On a hosted platform use `pg_dumpall`, which also saves the roles, and copy `/data`.
+
+## After a release
+
+For the maintainers, once the tag `vX.Y.Z` is pushed and the **Docker image** workflow has published it:
+
+- [ ] Read the digest of the multi-platform index, the first `Digest:` line, not the one of a single platform:
+      `docker buildx imagetools inspect ghcr.io/koleshq/koles:vX.Y.Z`
+- [ ] Pin it in `deploy/umbrel/docker-compose.yml`: `server.image` becomes `ghcr.io/koleshq/koles:vX.Y.Z@sha256:<digest>`, and the
+      "RELEASE STEP" comment above it goes. Do it in a commit after the tag: the digest does not exist before.
+- [ ] Check that the pinned name pulls: `docker pull ghcr.io/koleshq/koles:vX.Y.Z@sha256:<digest>`
+- [ ] At the next version bump take the old digest off together with the old tag: Docker follows the digest and ignores the tag.
+- [ ] Update the copies in marketplaces; Umbrel has its own list in [`umbrel/README.md`](umbrel/README.md).
 
 ## What is checked, and what is not
 
