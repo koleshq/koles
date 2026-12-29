@@ -10,12 +10,6 @@ services:
     depends_on:
       db:
         condition: service_healthy
-    command:
-      - sh
-      - -c
-      - |
-        export KOLES_AUTH_SECRET="$${KOLES_AUTH_SECRET:-$$(cat /secrets/auth)}" KOLES_PG_PASSWORD="$$(cat /secrets/postgres)"
-        exec node apps/server/src/main.ts
     ports:
       - target: 8080
         published: "8247"
@@ -23,8 +17,11 @@ services:
     environment:
       # The address you open Koles at: sign-in works at this one only. Use http://<ip of the device>:8247 if the name does not open.
       KOLES_PUBLIC_URL: http://casaos.local:8247
-      # Empty: /DATA/AppData/koles/secrets/auth
+      # Empty: the server reads /DATA/AppData/koles/secrets/auth. As settings of the container, not of a start command, both
+      # files are also seen by `docker exec <container> kolesctl doctor`.
       KOLES_AUTH_SECRET: ""
+      KOLES_AUTH_SECRET_FILE: /secrets/auth
+      KOLES_PG_PASSWORD_FILE: /secrets/postgres
       # May stay empty: the setup link in the log then asks for the address, with a mail server or without.
       KOLES_ADMIN_EMAIL: ""
       # Optional: without a mail server the log shows a one-time setup link for the administrator.
@@ -35,7 +32,7 @@ services:
       KOLES_SMTP_SECURE: ""
       KOLES_SMTP_USER: ""
       KOLES_SMTP_PASS: ""
-      # the password is not in the address: the server adds KOLES_PG_PASSWORD to it, whatever characters it has
+      # the password is not in the address: the server adds the one of KOLES_PG_PASSWORD_FILE to it, whatever characters it has
       DATABASE_URL: postgres://koles@db:5432/koles
     volumes:
       - type: bind

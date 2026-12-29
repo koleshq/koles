@@ -1,11 +1,15 @@
 /** Start-up checks (config.ts), the database addresses (db.ts), the SMTP mailer against a server on this machine, the rate limit. */
+import fs from 'node:fs';
 import net from 'node:net';
 import type { AddressInfo } from 'node:net';
+import os from 'node:os';
+import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { authEnv, ConfigError, dbConfigFromEnv, newVapidKeys, RateLimit, serverConfig, SmtpMailer, smtpFromEnv } from '../src/index.ts';
 
 const SECRET = 'a'.repeat(32);
 const PROD = { KOLES_PUBLIC_URL: 'https://koles.example.com', KOLES_AUTH_SECRET: SECRET, KOLES_SMTP_HOST: 'smtp.example.com', KOLES_SMTP_FROM: 'Koles <koles@example.com>' };
+const passwordOf = (env: Record<string, string>) => decodeURIComponent(new URL(dbConfigFromEnv(undefined, env).adminUrl).password);
 const refuses = (env: Record<string, string | undefined>, message: RegExp) => {
   expect(() => serverConfig(env)).toThrow(message);
   expect(() => serverConfig(env)).toThrow(ConfigError);
@@ -20,6 +24,38 @@ describe('start-up configuration', () => {
     refuses({ ...PROD, KOLES_AUTH_SECRET: 'short' }, /at least 32/);
     refuses({ ...PROD, KOLES_AUTH_SECRET: 'koles-dev-only-secret-never-use-in-production-0000' }, /well-known/);
     refuses({ ...PROD, KOLES_PUBLIC_URL: 'https://koles.example.com/app' }, /without a path/);
+  });
+
+  it('the address on Render is its own variable until KOLES_PUBLIC_URL is set', () => {
+    const render = { ...PROD, KOLES_PUBLIC_URL: '', RENDER_EXTERNAL_URL: 'https://koles.onrender.com' };
+    expect(serverConfig(render).publicUrl).toBe('https://koles.onrender.com');
+    expect(serverConfig({ ...render, KOLES_PUBLIC_URL: 'https://chat.example.com' }).publicUrl).toBe('https://chat.example.com');
+  });
+
+  it('secrets from files: the variable wins unless empty, and a bad file is named without its content', () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'koles-secrets-'));
+    try {
+      const put = (name: string, text: string) => {
+        fs.writeFileSync(path.join(dir, name), text);
+        return path.join(dir, name);
+      };
+      const auth = { ...PROD, KOLES_AUTH_SECRET: '', KOLES_AUTH_SECRET_FILE: put('auth', `${'f'.repeat(64)}\n`) };
+      expect(authEnv(false, auth).secret).toBe('f'.repeat(64));
+      expect(authEnv(false, { ...auth, KOLES_AUTH_SECRET: SECRET }).secret).toBe(SECRET);
+      refuses({ ...auth, KOLES_AUTH_SECRET_FILE: path.join(dir, 'none') }, /KOLES_AUTH_SECRET_FILE: cannot read .*none \(ENOENT\)/);
+      refuses({ ...auth, KOLES_AUTH_SECRET_FILE: put('empty', '\n') }, /KOLES_AUTH_SECRET_FILE: .* is empty/);
+      refuses({ ...auth, KOLES_AUTH_SECRET_FILE: put('short', 'hunter2') }, /^(?!.*hunter2).*at least 32/);
+
+      const db = { DATABASE_URL: 'postgres://koles@db:5432/koles', KOLES_PG_PASSWORD_FILE: put('pg', ' p@ss/%x \n') };
+      expect(passwordOf(db)).toBe(' p@ss/%x ');
+      expect(passwordOf({ KOLES_PG_HOST: 'db', KOLES_PG_PASSWORD_FILE: db.KOLES_PG_PASSWORD_FILE })).toBe(' p@ss/%x ');
+      expect(passwordOf({ ...db, KOLES_PG_PASSWORD: 'own' })).toBe('own');
+      // an address with a password needs no file
+      expect(passwordOf({ DATABASE_URL: 'postgres://koles:in@db/koles', KOLES_PG_PASSWORD_FILE: '/none' })).toBe('in');
+      expect(() => dbConfigFromEnv(undefined, { ...db, KOLES_PG_PASSWORD_FILE: '/none' })).toThrow(/KOLES_PG_PASSWORD_FILE: cannot read/);
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
   });
 
   it('development mode: this machine only, never with NODE_ENV=production', () => {

@@ -9,6 +9,7 @@ import type { RegistrationMode } from './registration.ts';
 import { smtpFromEnv, type SmtpConfig } from './mailer.ts';
 import { vapidFromEnv, type VapidKeys } from './push/vapid.ts';
 import { limitFromEnv, mcpRateFromEnv, type McpRate } from './rate-limit.ts';
+import { secretFrom } from './secret-file.ts';
 
 export type Env = Record<string, string | undefined>;
 
@@ -61,8 +62,11 @@ export function isLoopbackUrl(url: string): boolean {
   return h === 'localhost' || h.endsWith('.localhost') || h === '[::1]' || /^127\.\d{1,3}\.\d{1,3}\.\d{1,3}$/.test(h);
 }
 
+/** The address as it was given: KOLES_PUBLIC_URL, else the one Render gives every web service (its onrender.com address). */
+export const givenPublicUrl = (env: Env = process.env) => env.KOLES_PUBLIC_URL?.trim() || env.RENDER_EXTERNAL_URL?.trim() || undefined;
+
 function publicUrlOf(env: Env): string {
-  const raw = env.KOLES_PUBLIC_URL?.trim() || 'http://localhost:5210';
+  const raw = givenPublicUrl(env) ?? 'http://localhost:5210';
   const url = URL.canParse(raw) ? new URL(raw) : null;
   if (!url || !/^https?:$/.test(url.protocol)) throw new ConfigError(`KOLES_PUBLIC_URL must be an http(s) address, got ${JSON.stringify(raw)}`);
   if (url.pathname !== '/' || url.search || url.hash) throw new ConfigError('KOLES_PUBLIC_URL is an origin such as https://koles.example.com, without a path');
@@ -85,9 +89,9 @@ export function internalSecretOf(env: Env = process.env): string | null {
   return s;
 }
 
-/** The secret that signs sessions. Only development mode has a default. */
+/** The secret that signs sessions: KOLES_AUTH_SECRET, or the file KOLES_AUTH_SECRET_FILE. Only development mode has a default. */
 export function authSecretOf(env: Env = process.env): string | undefined {
-  const s = env.KOLES_AUTH_SECRET?.trim();
+  const s = checked(() => secretFrom(env, 'KOLES_AUTH_SECRET'))?.trim();
   if (isDev(env)) return s || undefined;
   if (!s) throw new ConfigError('KOLES_AUTH_SECRET is required (openssl rand -hex 32); a default exists only with KOLES_DEV=1');
   if (s === DEV_AUTH_SECRET) throw new ConfigError('KOLES_AUTH_SECRET has the well-known development value: set your own (openssl rand -hex 32)');

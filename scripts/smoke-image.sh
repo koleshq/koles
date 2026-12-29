@@ -79,3 +79,6 @@ docker compose -p koles-casaos -f deploy/casaos/docker-compose.yml restart
 docker compose -p koles-casaos -f deploy/casaos/docker-compose.yml up -d --wait --wait-timeout 120
 curl -fsS http://localhost:8247/v1/health
 echo " ok"
+# as people run it: nothing exported first, so doctor must find both secrets where the server does
+docker exec "$(docker compose -p koles-casaos -f deploy/casaos/docker-compose.yml ps -q koles)" kolesctl doctor
+echo "ok: doctor in the CasaOS container"

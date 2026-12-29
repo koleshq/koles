@@ -161,6 +161,27 @@ describe('doctor', () => {
     expect((await look(parts)).of('Postgres')).toMatchObject({ status: 'ok', detail: 'pg:5432/koles, version 17' });
   });
 
+  it('secrets in files and the address of Render are seen as the server sees them', async () => {
+    const [auth, pgFile] = ['auth', 'postgres'].map((f) => path.join(dir, f)) as [string, string];
+    fs.writeFileSync(auth, 'b'.repeat(64));
+    fs.writeFileSync(pgFile, 'from-file');
+    let asked = '';
+    const db = (url: string) => {
+      asked = url;
+      return well.db(url);
+    };
+    const files = { ...ENV, KOLES_AUTH_SECRET: '', KOLES_PG_PASSWORD: undefined, KOLES_AUTH_SECRET_FILE: auth, KOLES_PG_PASSWORD_FILE: pgFile };
+    const r = await look(files, { db });
+    expect([r.ok, new URL(asked).password]).toEqual([true, 'from-file']);
+    expect(report(r.checks)).not.toMatch(/from-file|bbbb/);
+    const gone = await look({ ...files, KOLES_AUTH_SECRET_FILE: `${auth}-no`, KOLES_PG_PASSWORD_FILE: `${pgFile}-no` });
+    expect(gone.of('Settings').detail).toContain('KOLES_AUTH_SECRET_FILE: cannot read');
+    expect(gone.of('Postgres')).toMatchObject({ status: 'fail', detail: expect.stringContaining('KOLES_PG_PASSWORD_FILE: cannot read'), fix: expect.stringContaining('readable') });
+
+    const render = await look({ ...ENV, KOLES_PUBLIC_URL: undefined, RENDER_EXTERNAL_URL: 'https://koles.onrender.com' });
+    expect([render.ok, render.of('Settings').detail]).toEqual([true, 'https://koles.onrender.com']);
+  });
+
   it('little space is a note; --skip-health and a bucket leave their checks out', async () => {
     expect((await look(ENV, { disk: () => ({ free: 500 * 1024 ** 2, writable: true }) })).of('Files').status).toBe('warn');
     const r = await look({ ...ENV, KOLES_BLOB: 's3' }, { health: () => Promise.reject(new Error('down')), disk: () => { throw new Error('no disk'); } }, { health: false });

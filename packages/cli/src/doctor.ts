@@ -8,7 +8,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import pg from 'pg';
-import { serverConfig } from '@koles/core/config';
+import { givenPublicUrl, serverConfig } from '@koles/core/config';
 import { dbConfigFromEnv } from '@koles/core/db';
 import { SmtpMailer, type SmtpConfig } from '@koles/core/mailer';
 import type { Env } from './env.ts';
@@ -93,8 +93,8 @@ export async function doctor(env: Env, opts: { health?: string | false } = {}, p
   // every missing one at once, before the first-problem-only check of the server
   const missing = [
     ...(seen(env.DATABASE_URL) || seen(env.KOLES_DB_ADMIN_URL) || seen(env.KOLES_PG_HOST) ? [] : ['DATABASE_URL (postgres://user:password@host:5432/koles, or KOLES_PG_*)']),
-    ...(seen(env.KOLES_AUTH_SECRET) || env.KOLES_DEV === '1' ? [] : ['KOLES_AUTH_SECRET (openssl rand -hex 32)']),
-    ...(seen(env.KOLES_PUBLIC_URL) || env.KOLES_DEV === '1' ? [] : ['KOLES_PUBLIC_URL (the address people open, such as https://koles.example.com)']),
+    ...(seen(env.KOLES_AUTH_SECRET) || seen(env.KOLES_AUTH_SECRET_FILE) || env.KOLES_DEV === '1' ? [] : ['KOLES_AUTH_SECRET (openssl rand -hex 32)']),
+    ...(givenPublicUrl(env) || env.KOLES_DEV === '1' ? [] : ['KOLES_PUBLIC_URL (the address people open, such as https://koles.example.com)']),
   ];
   let cfg: ReturnType<typeof serverConfig> | null = null;
   try {
@@ -121,7 +121,7 @@ export async function doctor(env: Env, opts: { health?: string | false } = {}, p
         add('Postgres', 'fail', `${host}${pathname}: ${said(e)}`, bare ? 'the address has no password: set KOLES_PG_PASSWORD (as it is, without percent-encoding), or check that Postgres is running and reachable from here' : 'check that Postgres is running and reachable from here, and the login and password');
       }
     } catch (e) {
-      add('Postgres', 'fail', said(e), 'correct DATABASE_URL, or leave it out and set KOLES_PG_HOST, _PORT, _USER, _PASSWORD and KOLES_DB_NAME');
+      add('Postgres', 'fail', said(e), said(e).startsWith('KOLES_PG_PASSWORD_FILE') ? 'the file must exist, hold the password and be readable for the user Koles runs as' : 'correct DATABASE_URL, or leave it out and set KOLES_PG_HOST, _PORT, _USER, _PASSWORD and KOLES_DB_NAME');
     }
   }
 

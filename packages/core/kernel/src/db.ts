@@ -1,5 +1,6 @@
 import crypto from 'node:crypto';
 import pg from 'pg';
+import { secretFrom } from './secret-file.ts';
 
 export interface DbConfig {
   /** Runtime gateway role: LOGIN NOINHERIT — has no privileges until a transaction does SET LOCAL ROLE. */
@@ -20,6 +21,7 @@ export const QUEUE_LOGIN = 'koles_queue';
  *   gateway, queue KOLES_DB_URL / KOLES_QUEUE_URL, else the administrator's address with the logins `koles_app` / `koles_queue`
  *
  * An address without a password takes KOLES_PG_PASSWORD, which needs no percent-encoding: deploy templates pass it that way.
+ * KOLES_PG_PASSWORD_FILE names a file that holds it instead.
  *
  * The passwords of those two logins are KOLES_DB_APP_PASSWORD / KOLES_DB_QUEUE_PASSWORD, or are derived from the
  * administrator's password (HMAC), and the installer sets them on the roles (migrate.ts) — so one password is enough to start.
@@ -44,9 +46,9 @@ export function dbConfigFromEnv(database?: string, env: Record<string, string | 
     : parse('KOLES_PG_*', `postgres://${of('KOLES_PG_HOST') ?? 'localhost'}:${of('KOLES_PG_PORT') ?? '54329'}/${encodeURIComponent(of('KOLES_DB_NAME') ?? 'koles')}`);
   if (!given) {
     admin.username = encodeURIComponent(of('KOLES_PG_USER') ?? 'postgres');
-    admin.password = encodeURIComponent(env.KOLES_PG_PASSWORD ?? '');
+    admin.password = encodeURIComponent(secretFrom(env, 'KOLES_PG_PASSWORD') ?? '');
   }
-  else if (!admin.password && env.KOLES_PG_PASSWORD) admin.password = encodeURIComponent(env.KOLES_PG_PASSWORD);
+  else if (!admin.password) admin.password = encodeURIComponent(secretFrom(env, 'KOLES_PG_PASSWORD') ?? '');
   const adminPassword = decodeURIComponent(admin.password);
 
   const login = (name: string, urlVar: string, passwordVar: string) => {

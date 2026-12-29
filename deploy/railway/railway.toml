@@ -1,6 +1,6 @@
 # Deploys a fork of Koles on Railway from its Dockerfile. In the service: Settings → Config-as-code → /deploy/railway/railway.toml
 #
-# Railway is retiring this file: it reads railway.toml until 2027-01-01, for services that use it already. A new service is set
+# Only for services that already use it: Railway is retiring railway.toml, with 2027-01-01 as the end date. A new service is set
 # up in the dashboard or from a template: README.md beside this file has every value. The file cannot name a ready image either.
 "$schema" = "https://railway.com/railway.schema.json"
 

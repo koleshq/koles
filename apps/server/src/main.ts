@@ -7,7 +7,7 @@
  *   KOLES_MODULES=tasks,messenger   modules hosted here (this is the default)
  *   KOLES_REMOTE=tasks=http://localhost:4011   modules hosted by another process; both need the same KOLES_INTERNAL_SECRET,
  *     without which a server has no /internal/* endpoints at all
- *   KOLES_AUTH_SECRET, KOLES_PUBLIC_URL   required outside development
+ *   KOLES_AUTH_SECRET (or KOLES_AUTH_SECRET_FILE), KOLES_PUBLIC_URL   required outside development
  *   KOLES_SMTP_*   the mail server; without it, or without KOLES_ADMIN_EMAIL, a fresh server prints a link for its first administrator (ADR 0026)
  *   KOLES_PUSH=0   switches web push off; KOLES_VAPID_* are its keys, made and kept in the database when not set
  *   KOLES_REGISTRATION_MODE=invite_only|open, KOLES_ADMIN_EMAIL   who may create an account
