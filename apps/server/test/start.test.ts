@@ -2,18 +2,26 @@
  * The start of a server as a person runs it: Community from `main.ts` with no key, with a rubbish one, and another build
  * that calls `startServer` with a paid module (ADR 0025).
  */
-import { spawn } from 'node:child_process';
+import { spawn, type ChildProcess } from 'node:child_process';
 import path from 'node:path';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 import { dbConfigFromEnv } from '../../../packages/core/kernel/src/index.ts';
 import { freshDatabase } from '../../../packages/core/kernel/test/harness.ts';
 import { licenseKey } from '../../../packages/core/kernel/test/license-kit.ts';
 
 const root = path.resolve(import.meta.dirname, '../../..');
 
+/** A failed check leaves its server running, and that one would answer the next run: stopped here. */
+const children = new Set<ChildProcess>();
+afterEach(() => {
+  for (const c of children) if (c.exitCode === null) c.kill('SIGKILL');
+  children.clear();
+});
+
 async function start(entry: string, port: number, env: Record<string, string>, name = `koles_test_start_${port}`, fresh = true) {
   if (fresh) await freshDatabase(name);
   const child = spawn(process.execPath, [path.join(root, entry)], { env: { ...process.env, KOLES_DB_NAME: name, KOLES_DEV: '1', KOLES_SEED: '1', KOLES_ANTHROPIC_API_KEY: '', KOLES_ADMIN_EMAIL: 'alex@acme.test', PORT: String(port), ...env }, stdio: ['ignore', 'pipe', 'pipe'] });
+  children.add(child);
   let out = '';
   child.stdout.on('data', (d: Buffer) => (out += d.toString()));
   child.stderr.on('data', (d: Buffer) => (out += d.toString()));
