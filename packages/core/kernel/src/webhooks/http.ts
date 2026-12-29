@@ -50,20 +50,23 @@ export function mountWebhooks(app: App, k: Kernel, webhooks: Webhooks, o: Webhoo
     return (await k.execute({ tenantId: s.tenantId, actorId: s.accountId, source: 'ui', command, input })).result as { id: string };
   };
 
+  /** Checks an address a person entered; for the audit — whether it leads into a private network. */
+  const privately = async (url: string) => ((await webhooks.check(url)).isPrivate ? { isPrivate: true } : {});
+
   app.get('/v1/webhooks', async (c) => {
     const s = c.get('session');
-    return c.json({ webhooks: await listWebhooks(k, s.tenantId, s.accountId), events: webhookEvents(k) });
+    return c.json({ webhooks: await listWebhooks(k, s.tenantId, s.accountId), events: webhookEvents(k), allowPrivate: webhooks.allowPrivate });
   });
   app.post('/v1/webhooks', async (c) => {
     const input = await read(c, WebhookRequest);
-    await webhooks.check(input.url);
+    const marks = await privately(input.url);
     const secret = newWebhookSecret();
-    return once(c, { ...(await run(c, 'core.webhook.create', { ...input, id: randomUUID(), secret })), secret }, 201);
+    return once(c, { ...(await run(c, 'core.webhook.create', { ...input, ...marks, id: randomUUID(), secret })), secret }, 201);
   });
   app.patch('/v1/webhooks/:id', async (c) => {
     const input = await read(c, WebhookChange);
-    if (input.url !== undefined) await webhooks.check(input.url);
-    return c.json(await run(c, 'core.webhook.update', { ...input, id: c.req.param('id') }));
+    const marks = input.url === undefined ? {} : await privately(input.url);
+    return c.json(await run(c, 'core.webhook.update', { ...input, ...marks, id: c.req.param('id') }));
   });
   app.delete('/v1/webhooks/:id', async (c) => c.json(await run(c, 'core.webhook.delete', { id: c.req.param('id') })));
   app.post('/v1/webhooks/:id/secret', async (c) => {

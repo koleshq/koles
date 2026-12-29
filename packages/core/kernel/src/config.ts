@@ -40,8 +40,8 @@ export interface ServerConfig {
   oauth: Record<string, never> | null;
   /** Web push (ADR 0026); null: KOLES_PUSH=0. `keys` null — the pair kept in the database. */
   push: { keys: VapidKeys | null; subject?: string } | null;
-  /** Webhooks, outgoing and incoming (ADR 0027); false: KOLES_WEBHOOKS=0. */
-  webhooks: boolean;
+  /** Webhooks, outgoing and incoming (ADR 0027); null: KOLES_WEBHOOKS=0. `allowPrivate` — outgoing ones may reach a private network. */
+  webhooks: { allowPrivate: boolean } | null;
   /** A password for one demo account, for a public stand (KOLES_DEMO_LOGIN=1); null — there is no such way in. */
   demo: DemoLogin | null;
 }
@@ -142,11 +142,13 @@ export function pushOf(env: Env = process.env): ServerConfig['push'] {
   return on === '0' ? null : { keys, ...(subject && { subject }) };
 }
 
-/** KOLES_WEBHOOKS=0 switches webhooks off, outgoing and incoming. */
-export function webhooksOf(env: Env = process.env): boolean {
+/** KOLES_WEBHOOKS=0 switches webhooks off, outgoing and incoming; KOLES_WEBHOOKS_ALLOW_PRIVATE=1 lets outgoing ones reach the private network. */
+export function webhooksOf(env: Env = process.env): ServerConfig['webhooks'] {
   const on = env.KOLES_WEBHOOKS?.trim() || '1';
   if (on !== '0' && on !== '1') throw new ConfigError(`KOLES_WEBHOOKS is 1 or 0, got ${JSON.stringify(on)}`);
-  return on === '1';
+  const lan = env.KOLES_WEBHOOKS_ALLOW_PRIVATE?.trim() || '0';
+  if (lan !== '0' && lan !== '1') throw new ConfigError(`KOLES_WEBHOOKS_ALLOW_PRIVATE is 1 or 0, got ${JSON.stringify(lan)}`);
+  return on === '0' ? null : { allowPrivate: lan === '1' };
 }
 
 const MIN_DEMO_PASSWORD = 16;

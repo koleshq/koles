@@ -5,7 +5,8 @@
  *            private project) is never sent and leaves no trace in the log. Checked when the event comes and again when the
  *            request is made. The body carries the event's ids and the object as it is at that moment, with its public fields.
  *   where    a public https address: the checks of `oauth/net.ts` run for every attempt, the connection goes to the address that
- *            was checked, a redirect is an answer like any other and is not followed. The answer's body is never read.
+ *            was checked, a redirect is an answer like any other and is not followed. The answer's body is never read. With
+ *            KOLES_WEBHOOKS_ALLOW_PRIVATE=1 also an address in a private network, never this machine or a cloud's metadata.
  *   when     the dispatcher puts a wanted event into the queue `core.webhook.event`; it becomes one `core.webhook_delivery` per
  *            webhook, and each is sent through `core.webhook.send`. Anything but 2xx is tried again by `RETRY_S`, then given
  *            up. The job `webhook.sweep` takes what a restart lost and erases the log after `KEEP_DAYS`.
@@ -18,7 +19,7 @@ import { as, CORE_ROLE, type Tx } from '../db.ts';
 import { fieldClassesIn } from '../fields.ts';
 import { inModules, KolesError, type Kernel } from '../kernel.ts';
 import type { DomainEvent, Role } from '../manifest.ts';
-import { FetchRefused, POST_NET, postTo, publicAddress, type PostNet } from '../oauth/net.ts';
+import { FetchRefused, POST_NET, postTo, targetOf, type PostNet } from '../oauth/net.ts';
 import { hasControls, type CoreCommandDef } from '../spaces.ts';
 import { AUDIENCE_MEMBERS, SYSTEM_ACTOR_ID } from '../system.ts';
 import { signatureHeaders } from './sign.ts';
@@ -155,9 +156,11 @@ export class Webhooks {
   private readonly k: Kernel;
   private readonly net: PostNet;
   readonly limits: WebhookLimits;
+  readonly allowPrivate: boolean;
 
-  constructor(k: Kernel, opts: { net?: PostNet; limits?: Partial<WebhookLimits> } = {}) {
+  constructor(k: Kernel, opts: { net?: PostNet; limits?: Partial<WebhookLimits>; allowPrivate?: boolean } = {}) {
     this.k = k;
+    this.allowPrivate = opts.allowPrivate ?? false;
     this.net = opts.net ?? POST_NET;
     this.limits = { ...WEBHOOK_LIMITS, ...opts.limits };
   }
@@ -170,9 +173,10 @@ export class Webhooks {
   }
 
   /** Whether an address may be used at all; said when a person enters it, checked again before every request. */
-  async check(url: string): Promise<void> {
+  async check(url: string): Promise<{ isPrivate: boolean }> {
     try {
-      await publicAddress(url, this.net);
+      const { isPrivate } = await targetOf(url, this.net, { allowPrivate: this.allowPrivate });
+      return { isPrivate };
     } catch (e) {
       if (e instanceof FetchRefused) throw new KolesError('bad_input', `this address cannot be used: ${e.message}`);
       throw e;
@@ -238,7 +242,7 @@ export class Webhooks {
     let refused = false;
     try {
       const headers = { 'content-type': 'application/json', 'user-agent': 'Koles-Webhooks', ...signatureHeaders(job.secret, job.id, job.text) };
-      const r = await postTo(job.url, headers, Buffer.from(job.text), this.net);
+      const r = await postTo(job.url, headers, Buffer.from(job.text), this.net, { allowPrivate: this.allowPrivate });
       status = r.status;
       if (/^\d{1,9}$/.test(r.retryAfter ?? '')) retryAfter = Math.min(Number(r.retryAfter), RETRY_AFTER_MAX_S);
       if (status >= 300 && status < 400) error = 'it answered with a redirect, which is not followed';
@@ -259,7 +263,7 @@ export class Webhooks {
       );
       if (state === 'delivered') await tx.query(`update core.webhook set failures = 0 where id = $1 and failures > 0`, [job.webhookId]);
       if (state !== 'failed') return;
-      const off = gone ? 'the receiver answered 410 Gone' : refused ? 'its address is not a public one' : null;
+      const off = gone ? 'the receiver answered 410 Gone' : refused ? (this.allowPrivate ? 'its address is neither public nor in a private network' : 'its address is not a public one') : null;
       await tx.query(
         `update core.webhook set failures = failures + 1, enabled = enabled and $2::text is null and failures + 1 < $3,
            disabled_reason = case when enabled and ($2::text is not null or failures + 1 >= $3) then coalesce($2, 'too many deliveries failed in a row') else disabled_reason end
@@ -303,6 +307,9 @@ const Events = z.array(z.string().min(1).max(200)).min(1).max(100);
 export const WebhookRequest = z.object({ name: HookName, url: Url, events: Events });
 export const WebhookChange = z.object({ name: HookName.optional(), url: Url.optional(), events: Events.optional(), enabled: z.boolean().optional() });
 
+/** The audit's: the address leads into a private network. Said by the endpoint, which resolved it. */
+const IsPrivate = z.literal(true).optional();
+
 const hostOf = (url: string) => (URL.canParse(url) ? new URL(url).host : null);
 /** An address may carry a secret of its receiver: what is kept and shown of it is where it leads and how it ends. */
 export const maskUrl = (url: string) => {
@@ -324,7 +331,7 @@ export const WEBHOOK_COMMANDS: Record<string, CoreCommandDef> = {
   'core.webhook.create': def({
     ...manage,
     description: 'Send this space’s events to an address.',
-    input: WebhookRequest.extend({ id: z.uuid(), secret: z.string().regex(/^whsec_/) }),
+    input: WebhookRequest.extend({ id: z.uuid(), secret: z.string().regex(/^whsec_/), isPrivate: IsPrivate }),
     audit: ({ secret: _secret, url, ...rest }) => ({ ...rest, host: hostOf(url) }),
     handler: async (ctx, i) => {
       const { tx, kernel: k } = ctx;
@@ -341,7 +348,7 @@ export const WEBHOOK_COMMANDS: Record<string, CoreCommandDef> = {
   'core.webhook.update': def({
     ...manage,
     description: 'Rename a webhook, change its address or events, switch it on or off.',
-    input: WebhookChange.extend({ id: z.uuid() }),
+    input: WebhookChange.extend({ id: z.uuid(), isPrivate: IsPrivate }),
     audit: ({ url, ...rest }) => ({ ...rest, ...(url !== undefined && { host: hostOf(url) }) }),
     handler: async (ctx, i) => {
       if (i.events) checkEvents(ctx.kernel, i.events);

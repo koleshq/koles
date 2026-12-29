@@ -5,7 +5,7 @@ import type { AddressInfo } from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { authEnv, ConfigError, dbConfigFromEnv, newVapidKeys, RateLimit, serverConfig, SmtpMailer, smtpFromEnv } from '../src/index.ts';
+import { authEnv, ConfigError, dbConfigFromEnv, newVapidKeys, RateLimit, serverConfig, SmtpMailer, smtpFromEnv, webhooksOf } from '../src/index.ts';
 
 const SECRET = 'a'.repeat(32);
 const PROD = { KOLES_PUBLIC_URL: 'https://koles.example.com', KOLES_AUTH_SECRET: SECRET, KOLES_SMTP_HOST: 'smtp.example.com', KOLES_SMTP_FROM: 'Koles <koles@example.com>' };
@@ -100,6 +100,13 @@ describe('start-up configuration', () => {
     refuses({ ...PROD, KOLES_VAPID_PUBLIC_KEY: a.publicKey, KOLES_VAPID_PRIVATE_KEY: b.privateKey }, /does not belong/);
     refuses({ ...PROD, KOLES_VAPID_PUBLIC_KEY: a.publicKey, KOLES_VAPID_PRIVATE_KEY: 'short' }, /32 bytes/);
     refuses({ ...PROD, KOLES_VAPID_SUBJECT: 'ops' }, /KOLES_VAPID_SUBJECT/);
+  });
+
+  it('webhooks are on and public only by default; the private network is asked for by name', () => {
+    expect([webhooksOf({}), webhooksOf({ KOLES_WEBHOOKS_ALLOW_PRIVATE: '0' })]).toEqual([{ allowPrivate: false }, { allowPrivate: false }]);
+    expect(webhooksOf({ KOLES_WEBHOOKS_ALLOW_PRIVATE: '1' })).toEqual({ allowPrivate: true });
+    expect(webhooksOf({ KOLES_WEBHOOKS: '0', KOLES_WEBHOOKS_ALLOW_PRIVATE: '1' })).toBeNull();
+    expect(() => webhooksOf({ KOLES_WEBHOOKS_ALLOW_PRIVATE: 'true' })).toThrow(/KOLES_WEBHOOKS_ALLOW_PRIVATE is 1 or 0/);
   });
 
   it('registration: invite-only outside development, open in it; limits on codes outside it', () => {

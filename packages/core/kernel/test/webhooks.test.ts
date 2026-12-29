@@ -212,6 +212,43 @@ describe('outgoing', () => {
     for (const s of ['whsec_', 'secret-part']) expect(logs).not.toContain(s);
   });
 
+  it('a private address: refused; taken when the server allows it, and the audit says so; the option taken back switches it off', async () => {
+    const were = sys.k.webhooks!;
+    address = '192.168.1.20';
+    const lan = { name: 'n8n', url: 'http://n8n:5678/webhook/secret-part-n8n', events: ['core.message.posted'] };
+    try {
+      const no = await api('POST', '/v1/webhooks', lan);
+      expect([no.status, no.body.error.message]).toEqual([400, 'this address cannot be used: the address must be a public https address']);
+
+      const allow = (allowPrivate: boolean) => Object.assign(were, { allowPrivate });
+      allow(true);
+      expect((await api('GET', '/v1/webhooks')).body.allowPrivate).toBe(true);
+      const made = await api('POST', '/v1/webhooks', lan);
+      expect(made.status).toBe(201);
+      const { id } = made.body as { id: string };
+      const [row] = (await sys.admin.query(`select input from core.audit_log where command = 'core.webhook.create' order by at desc limit 1`)).rows as Array<{ input: object }>;
+      expect(row!.input).toMatchObject({ host: 'n8n:5678', isPrivate: true });
+      expect(JSON.stringify(row)).not.toContain('secret-part');
+      sent.length = 0;
+      await api('POST', `/v1/webhooks/${id}/ping`);
+      expect((await settled(id))[0]).toMatchObject({ state: 'delivered', status: 200 });
+      expect(sent[0]!.url).toBe(lan.url);
+
+      address = '169.254.169.254';
+      expect((await api('POST', '/v1/webhooks', { ...lan, url: 'http://metadata.google.internal/' })).status).toBe(400);
+      address = '192.168.1.20';
+      allow(false);
+      await api('POST', `/v1/webhooks/${id}/ping`);
+      const off = await until(async () => (await api('GET', '/v1/webhooks')).body.webhooks.find((w: { id: string; enabled: boolean }) => w.id === id && !w.enabled));
+      expect(off.disabledReason).toBe('its address is not a public one');
+      expect(sent).toHaveLength(1);
+      await remove(id);
+    } finally {
+      Object.assign(were, { allowPrivate: false });
+      address = '93.184.215.14';
+    }
+  });
+
   it('a ping; the sweep takes what no queue holds and erases old rows', async () => {
     const w = await hook();
     sent.length = 0;

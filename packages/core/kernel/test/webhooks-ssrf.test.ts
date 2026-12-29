@@ -1,8 +1,9 @@
 /** SSRF (ADR 0027): an outgoing webhook reaches public https hosts only, at the address that was checked, and follows nothing. */
+import { createServer as createHttpServer } from 'node:http';
 import { createServer, type AddressInfo } from 'node:net';
 import { describe, expect, it } from 'vitest';
-import { isOpenUrl, isPublicIp } from '../src/index.ts';
-import { FetchRefused, POST_NET, postTo, type PostNet } from '../src/oauth/net.ts';
+import { isOpenUrl, isPrivateIp, isPublicIp } from '../src/index.ts';
+import { FetchRefused, POST_NET, postTo, targetOf, type PostNet } from '../src/oauth/net.ts';
 
 const net = (answers: string[][], status = 200) => {
   const calls = { lookups: 0, posts: [] as string[] };
@@ -16,6 +17,8 @@ const net = (answers: string[][], status = 200) => {
   return { fake, calls };
 };
 const send = (url: string, n: PostNet) => postTo(url, {}, Buffer.from('{}'), n);
+/** The same with KOLES_WEBHOOKS_ALLOW_PRIVATE=1. */
+const lan = (url: string, n: PostNet) => postTo(url, {}, Buffer.from('{}'), n, { allowPrivate: true });
 
 describe('blocked addresses', () => {
   it.each([
@@ -82,5 +85,77 @@ describe('after the check', () => {
     const { fake, calls } = net([['93.184.215.14']], 302);
     expect((await send('https://hooks.example.com/', fake)).status).toBe(302);
     expect(calls.posts).toHaveLength(1);
+  });
+});
+
+describe('with KOLES_WEBHOOKS_ALLOW_PRIVATE=1', () => {
+  it.each([
+    ['http://192.168.1.20:5678/webhook/x', '192.168.1.20'], ['http://10.0.0.7/', '10.0.0.7'], ['https://172.16.0.1:8443/', '172.16.0.1'], ['http://172.31.255.254/', '172.31.255.254'],
+    ['http://n8n:5678/webhook/x', '172.18.0.4'], ['http://printer.local/', '192.168.0.9'], ['https://ci.corp/', '10.2.3.4'], ['http://hooks.example.com/', '10.2.3.4'],
+    ['http://[fd12:3456::1]:8080/', 'fd12:3456::1'], ['http://nas.local/', 'fc00::5'],
+  ])('%s at %s is reached, and only when it is on', async (url, ip) => {
+    expect([isPrivateIp(ip), isPublicIp(ip)]).toEqual([true, false]);
+    const on = net([[ip]]);
+    await lan(url, on.fake);
+    expect(on.calls.posts).toEqual([ip]);
+    expect(await targetOf(url, on.fake, { allowPrivate: true })).toMatchObject({ isPrivate: true });
+    const off = net([[ip]]);
+    await expect(send(url, off.fake)).rejects.toThrow('the address must be a public https address');
+    expect(off.calls.posts).toEqual([]);
+  });
+
+  it.each([
+    ['loopback', '127.0.0.1'], ['loopback, not .1', '127.8.8.8'], ['IPv6 loopback', '::1'], ['this host', '0.0.0.0'], ['IPv6 any', '::'],
+    ['link-local', '169.254.10.10'], ['IPv6 link-local', 'fe80::1'], ['IPv6 link-local with a zone', 'fe80::1%eth0'],
+    ['cloud metadata', '169.254.169.254'], ['ECS credentials', '169.254.170.2'], ['Alibaba metadata', '100.100.100.200'], ['Azure’s host', '168.63.129.16'],
+    ['AWS IPv6 metadata', 'fd00:ec2::254'], ['AWS IPv6 credentials', 'fd00:ec2::23'], ['AWS metadata in full', 'fd00:0ec2:0:0:0:0:0:254'], ['Google IPv6 metadata', 'fd20:ce::254'], ['Oracle IPv6 metadata', 'fd00:c1::a9fe:a9fe'], ['Scaleway IPv6 metadata', 'fd00:42::42'], ['with a zone', 'fd00:ec2::254%eth0'],
+    ['mapped loopback', '::ffff:127.0.0.1'], ['mapped metadata', '::ffff:169.254.169.254'], ['mapped private', '::ffff:10.0.0.1'], ['NAT64 metadata', '64:ff9b::a9fe:a9fe'], ['6to4 loopback', '2002:7f00:1::'],
+    ['carrier NAT', '100.64.0.1'], ['multicast', '224.0.0.1'], ['broadcast', '255.255.255.255'],
+  ])('%s %s stays closed, over http and https', async (_what, ip) => {
+    expect([isPrivateIp(ip), isPublicIp(ip)]).toEqual([false, false]);
+    for (const url of ['http://inside.local/', 'https://inside.local/', 'https://hooks.example.com/']) {
+      const { fake, calls } = net([[ip]]);
+      await expect(lan(url, fake)).rejects.toThrow(FetchRefused);
+      expect(calls.posts).toEqual([]);
+    }
+  });
+
+  it.each(['http://127.0.0.1/', 'http://localhost:4010/', 'http://2130706433/', 'http://0x7f000001/', 'http://0177.0.0.1/', 'http://127.1/', 'http://[::1]/', 'http://[::ffff:127.0.0.1]/', 'http://169.254.169.254/latest/meta-data/', 'http://[fd00:ec2::254]/latest/'])('%s, resolved for real, stays closed', async (url) => {
+    const posts: string[] = [];
+    const post: PostNet['post'] = (u) => {
+      posts.push(u.href);
+      return Promise.resolve({ status: 200, retryAfter: null });
+    };
+    await expect(lan(url, { lookup: POST_NET.lookup, post })).rejects.toThrow(FetchRefused);
+    expect(posts).toEqual([]);
+  });
+
+  it('a public host is still https on 443 only; a name with a private and any other address is refused', async () => {
+    for (const url of ['http://hooks.example.com/', 'https://hooks.example.com:8443/', 'https://93.184.215.14/', 'http://intranet/']) {
+      const { fake, calls } = net([['93.184.215.14']]);
+      await expect(lan(url, fake), url).rejects.toThrow(FetchRefused);
+      expect(calls.posts).toEqual([]);
+    }
+    expect(await targetOf('https://hooks.example.com/', net([['93.184.215.14']]).fake, { allowPrivate: true })).toMatchObject({ isPrivate: false });
+    for (const mix of [['10.0.0.1', '93.184.215.14'], ['10.0.0.1', '127.0.0.1'], ['192.168.0.2', '169.254.169.254']]) await expect(lan('https://hooks.example.com/', net([mix]).fake), mix.join()).rejects.toThrow(FetchRefused);
+  });
+
+  it('no credentials, no other protocol; the name is asked once and a redirect is not followed', async () => {
+    for (const url of ['ftp://10.0.0.1/', 'file:///etc/passwd', 'http://user:pass@10.0.0.1/', 'gopher://10.0.0.1/', '']) await expect(lan(url, net([['10.0.0.1']]).fake), url).rejects.toThrow(FetchRefused);
+    const { fake, calls } = net([['10.0.0.1'], ['127.0.0.1']], 302);
+    expect((await lan('http://rebind.local/', fake)).status).toBe(302);
+    expect(calls).toEqual({ lookups: 1, posts: ['10.0.0.1'] });
+  });
+
+  it('the real client speaks http to the address that was checked', async () => {
+    let got = '';
+    const server = createHttpServer((q, s) => {
+      q.on('data', (d: Buffer) => (got += d.toString())).on('end', () => s.writeHead(204).end());
+    });
+    await new Promise<void>((ok) => server.listen(0, '127.0.0.1', ok));
+    const { port } = server.address() as AddressInfo;
+    expect(await POST_NET.post(new URL(`http://no-such-host.invalid:${port}/`), { address: '127.0.0.1', family: 4 }, {}, Buffer.from('x'), AbortSignal.timeout(3000))).toEqual({ status: 204, retryAfter: null });
+    expect(got).toBe('x');
+    server.close();
   });
 });

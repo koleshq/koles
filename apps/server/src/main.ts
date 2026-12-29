@@ -10,7 +10,8 @@
  *   KOLES_AUTH_SECRET (or KOLES_AUTH_SECRET_FILE), KOLES_PUBLIC_URL   required outside development
  *   KOLES_SMTP_*   the mail server; without it, or without KOLES_ADMIN_EMAIL, a fresh server prints a link for its first administrator (ADR 0026)
  *   KOLES_PUSH=0   switches web push off; KOLES_VAPID_* are its keys, made and kept in the database when not set
- *   KOLES_WEBHOOKS=0   switches off webhooks, outgoing and incoming (ADR 0027)
+ *   KOLES_WEBHOOKS=0   switches off webhooks, outgoing and incoming (ADR 0027); KOLES_WEBHOOKS_ALLOW_PRIVATE=1 lets the outgoing
+ *     ones reach a private network
  *   KOLES_REGISTRATION_MODE=invite_only|open, KOLES_ADMIN_EMAIL   who may create an account
  *   KOLES_DEV=1   development on this machine: dev mailbox (GET /v1/dev/mail?to=, letters also printed here), a fixed auth
  *     secret; refused with NODE_ENV=production or a public KOLES_PUBLIC_URL. KOLES_SEED=1 adds the demo identity and data.
@@ -109,7 +110,7 @@ async function main() {
   const mailer = smtp ? new SmtpMailer(smtp) : dev ? new DevMailer() : new NoMailer();
   const k = new Kernel({ db, modules, remotes, internalSecret, mailer, publicUrl, blobs, files: fileLimitsFromEnv(), undoWindowMs: undoMinutes * 60_000, inviteRate: inviteRateFromEnv() });
   if (push) k.push = new Push(k, push);
-  if (webhooks) k.webhooks = new Webhooks(k);
+  if (webhooks) k.webhooks = new Webhooks(k, webhooks);
   const ai = pickProvider();
   const mail = dev || !!smtp;
   const auth = createAuth({ kernel: k, mailer: k.mailer, publicUrl, mail, ...authEnv(dev) });
@@ -130,6 +131,7 @@ async function main() {
   console.log(`koles server ${host}:${port} hosts [${hosted.join(', ')}] remote [${Object.keys(remoteSpec).join(', ')}] files [${blobs.kind}] ai [${ai ? `${ai.name}/${ai.model}` : 'off'}] registration [${auth.registration.mode}]`);
   if (mcp && (await tenantBySlug(k, 'mcp'))) console.warn('a space has the address /mcp, which now belongs to MCP: its pages open from inside the app but not by a direct link; KOLES_MCP=0 gives the address back');
   if (mcp && oauth && !publicUrl.startsWith('https://') && !isLoopbackUrl(publicUrl)) console.warn('OAuth for /mcp is off: KOLES_PUBLIC_URL is not https; personal tokens work');
+  if (webhooks?.allowPrivate) console.warn('KOLES_WEBHOOKS_ALLOW_PRIVATE=1: owners and admins of every space can make this server send requests into its private network, over http too; loopback, link-local and cloud metadata addresses stay closed');
   if (demo) console.warn(`demo sign-in by a password is ON for ${demo.email}: only for a stand without real data`);
   if (dev) console.warn('development mode: sign-in codes are printed here and served at /v1/dev/mail — never expose this server');
   if (auth.setupLink) {

@@ -46,7 +46,7 @@ const time = (iso: string) => new Date(iso).toLocaleString(undefined, { day: 'nu
 export function WebhooksScreen() {
   const me = useMe();
   const store = useStore();
-  const [data, setData] = useState<{ webhooks: Hook[]; events: string[]; hooks: Incoming[] } | null>(null);
+  const [data, setData] = useState<{ webhooks: Hook[]; events: string[]; allowPrivate: boolean; hooks: Incoming[] } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [off, setOff] = useState(false);
   const [turn, setTurn] = useState(0);
@@ -54,7 +54,7 @@ export function WebhooksScreen() {
   const manager = me.role === 'owner' || me.role === 'admin';
   useEffect(() => {
     if (!manager) return;
-    void Promise.all([store.http<{ webhooks: Hook[]; events: string[] }>('GET', '/v1/webhooks'), store.http<{ hooks: Incoming[] }>('GET', '/v1/incoming-webhooks')]).then(
+    void Promise.all([store.http<{ webhooks: Hook[]; events: string[]; allowPrivate: boolean }>('GET', '/v1/webhooks'), store.http<{ hooks: Incoming[] }>('GET', '/v1/incoming-webhooks')]).then(
       ([a, b]) => {
         setData({ ...a, ...b });
         setError(null);
@@ -73,7 +73,7 @@ export function WebhooksScreen() {
         <Problem text={error} />
         {data && (
           <>
-            <Outgoing hooks={data.webhooks} events={data.events} onChanged={load} />
+            <Outgoing hooks={data.webhooks} events={data.events} allowPrivate={data.allowPrivate} onChanged={load} />
             <IncomingHooks hooks={data.hooks} onChanged={load} />
           </>
         )}
@@ -126,7 +126,7 @@ function Once({ title, label, text, testId, onDone, children }: { title: string;
 
 /* ------------------------------------------------------------------ outgoing */
 
-function Outgoing({ hooks, events, onChanged }: { hooks: Hook[]; events: string[]; onChanged: () => void }) {
+function Outgoing({ hooks, events, allowPrivate, onChanged }: { hooks: Hook[]; events: string[]; allowPrivate: boolean; onChanged: () => void }) {
   const store = useStore();
   const [name, setName] = useState('');
   const [url, setUrl] = useState('');
@@ -147,7 +147,7 @@ function Outgoing({ hooks, events, onChanged }: { hooks: Hook[]; events: string[
   return (
     <section className="mt-5 border-t border-line pt-5">
       <h2 className="text-[14px] font-semibold">Koles tells other services</h2>
-      <p className="mt-0.5 mb-2 text-[12.5px] text-muted">Events go to a public https address, signed. Only what every member of the space sees is sent: never private channels, direct messages or private projects.</p>
+      <p className="mt-0.5 mb-2 text-[12.5px] text-muted">Events go to a public https address{allowPrivate && ' or one in the server’s private network'}, signed. Only what every member of the space sees is sent: never private channels, direct messages or private projects.</p>
       {secret && (
         <Once title="Signing secret" label="Secret" text={secret} testId="webhook-secret" onDone={() => setSecret(null)}>
           The receiver checks with it that a request is from here.

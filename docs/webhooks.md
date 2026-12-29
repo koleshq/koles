@@ -5,7 +5,7 @@ server. Creating, changing, rotating and deleting are written to the audit log, 
 
 ## Koles tells other services
 
-Name a public `https` address and choose the events, or take all. The signing secret (`whsec_…`) is shown once. **Send a test** sends
+Name a public `https` address (or [one in your own network](#a-receiver-in-your-own-network), if the server allows it) and choose the events, or take all. The signing secret (`whsec_…`) is shown once. **Send a test** sends
 `webhook.ping`.
 
 **Only what every member of the space sees is sent.** An event about a private channel, a direct message or a private project is never
@@ -75,8 +75,27 @@ is kept with a delivery, waiting ones included. The receiver's answer is not rea
 
 Only `https` on port 443, to a name whose addresses are all public. Loopback, private, link-local, cloud metadata and other reserved ranges are
 refused, in IPv4, IPv6 and IPv4 written inside IPv6. The name is resolved once per attempt and the connection goes to the address
-that was checked, so a name that changes its answer gains nothing. Redirects are not followed. A receiver inside your own network
-therefore needs a public address.
+that was checked, so a name that changes its answer gains nothing. Redirects are not followed.
+
+#### A receiver in your own network
+
+Whoever runs the server can allow it with `KOLES_WEBHOOKS_ALLOW_PRIVATE=1` (off by default; a restart applies it). An outgoing webhook may then
+also lead to a private address, over `http` or `https` and on any port: `http://192.168.1.20:5678/…`, `http://nas.local/…`, or the name of a
+service in the same Docker network, `http://n8n:5678/…`.
+
+| | |
+|---|---|
+| Allowed | `10.0.0.0/8`, `172.16.0.0/12`, `192.168.0.0/16`, `fc00::/7`; a name counts by what it resolves to, and all its addresses must be private |
+| Always refused | loopback (`localhost`, `127.0.0.0/8`, `::1`), link-local (`169.254.0.0/16`, `fe80::/10`), carrier NAT (`100.64.0.0/10`, Tailscale's range too), cloud metadata: `169.254.169.254`, `fd00:ec2::/64`, `fd20:ce::/64`, `fd00:c1::/64`, `fd00:42::/64`, `168.63.129.16` |
+| Unchanged | a public address still needs `https` on port 443; redirects are not followed, answers are not read |
+
+- **It is for the whole server.** The owners and admins of every space can then make it send a `POST` to any device it reaches. On a server where
+  strangers have spaces, leave it off.
+- Over `http` the event travels unencrypted; the signature still shows that it is from Koles and unchanged.
+- `https` needs a certificate the server trusts: for your own authority set `NODE_EXTRA_CA_CERTS`.
+- A `.local` name works only if the server can resolve it; inside a container it usually cannot. Use the IP address then.
+- The server says in its log at start that the option is on, and the audit log marks a webhook to a private address with `isPrivate`.
+- Switched off again, such a webhook is turned off at its next event.
 
 ## Other services write to Koles
 

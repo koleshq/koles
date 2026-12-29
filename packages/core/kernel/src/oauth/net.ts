@@ -3,9 +3,13 @@
  * browser's push service (ADR 0026). The danger is this server's own
  * network, so: https on a public name only, every address the name resolves to must be public, the connection goes to exactly
  * the address that was checked (a second DNS answer cannot move it), no redirects, a time and a size limit.
+ *
+ * One exception, for webhooks alone and only when the server's administrator asks for it (KOLES_WEBHOOKS_ALLOW_PRIVATE=1, ADR 0027):
+ * a target in a private network. Loopback, link-local and the addresses where clouds keep a machine's credentials stay closed.
  */
 import { lookup as dnsLookup, type LookupAddress } from 'node:dns';
 import { request as httpsRequest } from 'node:https';
+import { request as httpRequest } from 'node:http';
 import { BlockList, isIP } from 'node:net';
 import type { IncomingMessage } from 'node:http';
 
@@ -15,7 +19,7 @@ export const POST_TIMEOUT_MS = 10_000;
 
 const closed = new BlockList();
 for (const [net, bits] of [
-  ['0.0.0.0', 8], ['10.0.0.0', 8], ['100.64.0.0', 10], ['127.0.0.0', 8], ['169.254.0.0', 16], ['172.16.0.0', 12], ['192.0.0.0', 24], ['192.0.2.0', 24],
+  ['0.0.0.0', 8], ['10.0.0.0', 8], ['100.64.0.0', 10], ['127.0.0.0', 8], ['169.254.0.0', 16], ['168.63.129.16', 32], ['172.16.0.0', 12], ['192.0.0.0', 24], ['192.0.2.0', 24],
   ['192.88.99.0', 24], ['192.168.0.0', 16], ['198.18.0.0', 15], ['198.51.100.0', 24], ['203.0.113.0', 24], ['224.0.0.0', 4], ['240.0.0.0', 4],
 ] as const) closed.addSubnet(net, bits, 'ipv4');
 const global6 = new BlockList();
@@ -29,6 +33,28 @@ export function isPublicIp(ip: string): boolean {
   const v = isIP(ip);
   if (v === 4) return !closed.check(ip, 'ipv4');
   return v === 6 && global6.check(ip, 'ipv6') && !closed6.check(ip, 'ipv6');
+}
+
+const lan = new BlockList();
+for (const [net, bits] of [['10.0.0.0', 8], ['172.16.0.0', 12], ['192.168.0.0', 16]] as const) lan.addSubnet(net, bits, 'ipv4');
+const lan6 = new BlockList(); // of its own: a list compares IPv4 written inside IPv6 with its IPv4 nets
+lan6.addSubnet('fc00::', 7, 'ipv6');
+/** Unique local, and still a cloud's own services with the machine's credentials: AWS, Google Cloud, Oracle, Scaleway. */
+const cloud6 = new BlockList();
+for (const net of ['fd00:ec2::', 'fd20:ce::', 'fd00:c1::', 'fd00:42::']) cloud6.addSubnet(net, 64, 'ipv6');
+
+/** An address of a private network (RFC 1918, unique local IPv6). Not loopback, link-local, carrier NAT or a cloud's metadata. */
+export function isPrivateIp(ip: string): boolean {
+  const v = isIP(ip);
+  if (v === 4) return lan.check(ip, 'ipv4');
+  return v === 6 && !ip.includes('%') && lan6.check(ip, 'ipv6') && !cloud6.check(ip, 'ipv6');
+}
+
+/** An address that may lead into a private network: http or https, any name, IP or port; where it leads is known once it is resolved. */
+function isPlainUrl(raw: string): boolean {
+  if (!URL.canParse(raw)) return false;
+  const u = new URL(raw);
+  return /^https?:$/.test(u.protocol) && !!u.hostname && !u.username && !u.password && !u.hash;
 }
 
 /** An address worth resolving at all: https, a dotted name rather than an IP, no credentials, no other port, no fragment. */
@@ -71,11 +97,13 @@ export interface PostNet {
   post(url: URL, address: LookupAddress, headers: Record<string, string>, body: Buffer, signal: AbortSignal): Promise<{ status: number; retryAfter: string | null }>;
 }
 
+const plain = (url: URL) => url.protocol === 'http:';
+
 export const POST_NET: PostNet = {
   lookup: (host) => NET.lookup(host),
   post: (url, address, headers, body, signal) =>
     new Promise((ok, no) => {
-      const req = httpsRequest(url, { method: 'POST', agent: false, signal, lookup: pinned(address), headers: { ...headers, 'content-length': String(body.length) } }, (res) => {
+      const req = (plain(url) ? httpRequest : httpsRequest)(url, { method: 'POST', agent: false, signal, lookup: pinned(address), headers: { ...headers, 'content-length': String(body.length) } }, (res) => {
         // only the status matters: the body is never read, so it cannot be endless
         ok({ status: res.statusCode ?? 0, retryAfter: res.headers['retry-after'] ?? null });
         res.destroy();
@@ -85,21 +113,37 @@ export const POST_NET: PostNet = {
     }),
 };
 
-/** An address of a public host to connect to; every address its name has must be public. */
-export async function publicAddress(raw: string, net: Pick<Net, 'lookup'>): Promise<LookupAddress> {
-  if (!isOpenUrl(raw)) throw new FetchRefused('the address must be a public https address');
-  const all = await net.lookup(new URL(raw).hostname).catch(() => []);
-  if (!all.length) throw new FetchRefused('its address was not found');
-  if (!all.every((a) => isPublicIp(a.address))) throw new FetchRefused('the address must be a public https address');
-  return all[0]!;
+export interface Reach {
+  /** A private network is allowed too, over http or https (KOLES_WEBHOOKS_ALLOW_PRIVATE=1). */
+  allowPrivate?: boolean;
+}
+export interface Target {
+  address: LookupAddress;
+  /** It is in a private network. */
+  isPrivate: boolean;
 }
 
+/** Where to connect: every address its name has must be public or, if they are allowed, every one private. */
+export async function targetOf(raw: string, net: Pick<Net, 'lookup'>, { allowPrivate = false }: Reach = {}): Promise<Target> {
+  const no = () => new FetchRefused(allowPrivate ? 'the address must be a public https address or one in a private network' : 'the address must be a public https address');
+  const open = isOpenUrl(raw);
+  if (!open && !(allowPrivate && isPlainUrl(raw))) throw no();
+  const all = await net.lookup(new URL(raw).hostname.replace(/^\[|\]$/g, '')).catch(() => []);
+  if (!all.length) throw new FetchRefused('its address was not found');
+  if (open && all.every((a) => isPublicIp(a.address))) return { address: all[0]!, isPrivate: false };
+  if (allowPrivate && all.every((a) => isPrivateIp(a.address))) return { address: all[0]!, isPrivate: true };
+  throw no();
+}
+
+/** An address of a public host to connect to; every address its name has must be public. */
+export const publicAddress = async (raw: string, net: Pick<Net, 'lookup'>): Promise<LookupAddress> => (await targetOf(raw, net)).address;
+
 /** Posts to a public https address; redirects are not followed. Throws `FetchRefused` when the address may not be reached. */
-export async function postTo(raw: string, headers: Record<string, string>, body: Buffer, net: PostNet = POST_NET, timeoutMs = POST_TIMEOUT_MS) {
+export async function postTo(raw: string, headers: Record<string, string>, body: Buffer, net: PostNet = POST_NET, { timeoutMs = POST_TIMEOUT_MS, ...reach }: Reach & { timeoutMs?: number } = {}) {
   const signal = AbortSignal.timeout(timeoutMs);
   const late = new Promise<never>((_, no) => signal.addEventListener('abort', () => no(new Error('it did not answer in time')), { once: true }));
   late.catch(() => {});
-  return Promise.race([publicAddress(raw, net).then((address) => net.post(new URL(raw), address, headers, body, signal)), late]);
+  return Promise.race([targetOf(raw, net, reach).then(({ address }) => net.post(new URL(raw), address, headers, body, signal)), late]);
 }
 
 /** A GET whose body is the caller's to read and to destroy: `openGet` checks the address, not what comes. */

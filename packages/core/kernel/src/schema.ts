@@ -7,6 +7,7 @@
  * Not described here (drizzle does not model them): RLS policies, grants, roles, functions, triggers and
  * extensions — they live in hand-written core migrations (0002_core_security).
  */
+import { randomUUID } from 'node:crypto';
 import { sql } from 'drizzle-orm';
 import { bigint, bigserial, boolean, check, customType, foreignKey, index, integer, jsonb, pgSchema, primaryKey, text, timestamp, uniqueIndex, uuid, type AnyPgColumn } from 'drizzle-orm/pg-core';
 
@@ -22,7 +23,7 @@ const tsvector = customType<{ data: string }>({ dataType: () => 'tsvector' });
 export const account = core.table(
   'account',
   {
-    id: uuid().primaryKey(),
+    id: uuid().primaryKey().$defaultFn(() => randomUUID()),
     email: text().notNull(),
     name: text().notNull(),
     emailVerified: boolean('email_verified').notNull().default(false),
@@ -49,7 +50,7 @@ export const account = core.table(
 export const authIdentity = core.table(
   'auth_identity',
   {
-    id: uuid().primaryKey(),
+    id: uuid().primaryKey().$defaultFn(() => randomUUID()),
     /** The provider's id of the person (Better Auth `accountId`). */
     accountId: text('provider_account_id').notNull(),
     providerId: text('provider_id').notNull(),
@@ -79,7 +80,7 @@ export const authIdentity = core.table(
 export const session = core.table(
   'session',
   {
-    id: uuid().primaryKey(),
+    id: uuid().primaryKey().$defaultFn(() => randomUUID()),
     token: text().notNull().unique('session_token_key'),
     userId: uuid('account_id')
       .notNull()
@@ -99,7 +100,7 @@ export const session = core.table(
 export const verification = core.table(
   'verification',
   {
-    id: uuid().primaryKey(),
+    id: uuid().primaryKey().$defaultFn(() => randomUUID()),
     identifier: text().notNull(),
     value: text().notNull(),
     expiresAt: at('expires_at').notNull(),
@@ -859,7 +860,10 @@ export const pushSubscriptions = core.table(
 );
 
 // Webhooks and import (ADR 0027). RLS, the policies and the grants are in the hand-written 0045_webhooks_import_security.
-/** An address of another service the space's events are sent to. */
+/**
+ * An address of another service the space's events are sent to. `webhook_https` keeps its first name; http is for a private network
+ * (KOLES_WEBHOOKS_ALLOW_PRIVATE=1), which only the server can tell: it checks every address when it is entered and before each request.
+ */
 export const webhook = core.table(
   'webhook',
   {
@@ -881,7 +885,7 @@ export const webhook = core.table(
     createdBy: uuid('created_by').notNull().references(() => account.id, { name: 'webhook_created_by_fkey' }),
     createdAt: at('created_at').notNull().defaultNow(),
   },
-  (t) => [index('webhook_tenant').on(t.tenantId), check('webhook_https', sql`${t.url} like 'https://%' and length(${t.url}) <= 2048`), check('webhook_events_check', sql`cardinality(${t.events}) between 1 and 100`)],
+  (t) => [index('webhook_tenant').on(t.tenantId), check('webhook_https', sql`${t.url} ~ '^https?://' and length(${t.url}) <= 2048`), check('webhook_events_check', sql`cardinality(${t.events}) between 1 and 100`)],
 );
 
 /** One event for one webhook: the log a person reads, and the queue's state. The body is never kept, only its redacted preview. */
