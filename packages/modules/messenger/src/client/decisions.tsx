@@ -107,7 +107,7 @@ export const decisionActions: MessageActionsSlot = (m, ctx) => {
       title: 'Record decision',
       icon: '⚖',
       command: 'messenger.decision.record',
-      run: () => decisionRequest.open({ mode: 'record', draft: { sourceMessageId: m.id, decidedBy: [m.authorId], text: draftText(m.body) } }),
+      run: () => decisionRequest.open({ mode: 'record', draft: { sourceMessageId: m.id, decidedBy: m.authorName ? [] : [m.authorId], text: draftText(m.body) } }),
     },
   ];
 };
@@ -247,7 +247,7 @@ function DecisionDialog({ request, onClose }: { request: DecisionRequest; onClos
         <DecisionFields value={value} onChange={setValue} />
         {source && (
           <div className="rounded-md bg-zinc-50 px-2 py-1.5 text-[11.5px] text-zinc-500" data-testid="decision-source">
-            <span className="font-medium">Source:</span> {people.name(source.authorId)} — “{excerpt(source.body, 90)}”
+            <span className="font-medium">Source:</span> {people.author(source)} — “{excerpt(source.body, 90)}”
           </div>
         )}
         {error && <div className="text-[12px] text-red-600">{error}</div>}

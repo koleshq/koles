@@ -113,7 +113,7 @@ async function evidenceOf(k: Kernel, tenantId: string, actorId: string, ctx: AiC
         type: item.type,
         title: titles.get(d.discussionId as string) ?? 'a discussion',
         text: plain(String(d.body)),
-        authorName: name(d.authorId) ?? 'Someone',
+        authorName: (d.authorName as string | null) ?? name(d.authorId) ?? 'Someone',
         createdAt: typeof d.createdAt === 'string' ? d.createdAt.slice(0, 10) : undefined,
         where: titles.get(d.discussionId as string),
         ...(scopeDiscussion && d.discussionId === scopeDiscussion && { inScope: true }),

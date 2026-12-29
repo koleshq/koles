@@ -15,7 +15,7 @@
         "stackfile": "deploy/portainer/docker-compose.yml"
       },
       "env": [
-        { "name": "KOLES_VERSION", "label": "Version", "default": "v0.4.0" },
+        { "name": "KOLES_VERSION", "label": "Version", "default": "v0.5.0" },
         { "name": "KOLES_PUBLIC_URL", "label": "Public URL", "description": "The address people open, without a path. Example: https://koles.example.com" },
         { "name": "KOLES_AUTH_SECRET", "label": "Auth secret", "description": "At least 32 characters: openssl rand -hex 32" },
         { "name": "POSTGRES_PASSWORD", "label": "Database password", "description": "openssl rand -hex 24" },

@@ -262,7 +262,7 @@ const thread = tool({
     if (w) await audited(c, made, itemFields(w));
     const tasks = w ? made.map((e) => ({ ...itemOf(w, home.url, e), from: id(e.data?.[w.fields.source!]) })) : [];
     const names = (await people(c, [c.who.actorId, all.map((m) => m.data.authorId), tasks.map((t) => t.assigneeId)])) ?? {};
-    const messages = all.map((m) => ({ id: m.id, author: names[String(m.data.authorId)] ?? 'someone', authorId: id(m.data.authorId), at: text(m.data.createdAt) ?? '', body: text(m.data.body) ?? '' }));
+    const messages = all.map((m) => ({ id: m.id, author: text(m.data.authorName) ?? names[String(m.data.authorId)] ?? 'someone', authorId: id(m.data.authorId), at: text(m.data.createdAt) ?? '', body: text(m.data.body) ?? '' }));
     const today = dayIn(await myZone(c));
     const title = where ? clean(where.title) : null;
     const can = w ? actions(c, w) : null;

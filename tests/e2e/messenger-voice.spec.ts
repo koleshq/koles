@@ -83,6 +83,9 @@ async function post(p: Page, discussionId: string, body: string) {
   );
 }
 
+/** Seconds of sound the microphone has given: under load it runs slower than the clock on the wall. */
+const heard = (p: Page) => p.evaluate(() => (window as unknown as { __mic: AudioContext }).__mic.currentTime);
+
 /** The files of a message in the person's store. */
 async function filesOf(p: Page, messageId: string) {
   return p.evaluate(
@@ -133,8 +136,10 @@ test('(a) a 3 s voice message: audio/webm on the message, the player and the fak
   const rec = composer.getByTestId('composer-recording');
   await expect(rec).toHaveAttribute('data-phase', 'recording');
   await expect(composer.getByTestId('composer-input')).toHaveCount(0); // the recorder holds the composer
-  await alex.waitForTimeout(3200);
-  await expect(composer.getByTestId('composer-record-time')).toContainText('0:03');
+  // 3 s of sound, not of waiting: a recording holds what the microphone gave
+  const from = await heard(alex);
+  await expect.poll(async () => (await heard(alex)) - from, { timeout: 15_000, intervals: [100] }).toBeGreaterThan(3.2);
+  await expect(composer.getByTestId('composer-record-time')).toHaveText(/^0:(?:0[3-9]|1\d) /);
   await composer.getByTestId('composer-record-stop').click();
   await expect(composer.getByTestId('composer-input')).toBeVisible({ timeout: 10_000 }); // back to text once it is sent
 

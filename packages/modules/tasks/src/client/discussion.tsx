@@ -136,9 +136,9 @@ function Latest({ subjectId, discussion }: { subjectId: string; discussion: Disc
     <div className="mt-1 space-y-1.5">
       {last.map((m) => (
         <div key={m.id} className="flex gap-2 rounded-md border border-zinc-200 px-2.5 py-2" data-testid="recent-message" data-msg={m.id}>
-          <Avatar id={m.data.authorId} name={people.name(m.data.authorId)} size={20} />
+          <Avatar id={m.data.authorName ?? m.data.authorId} name={people.author(m.data)} size={20} />
           <div className="min-w-0 text-[13px]">
-            <span className="font-medium">{people.name(m.data.authorId)}</span> <span className="text-[11px] text-zinc-400">{ago(m.data.createdAt)}</span>
+            <span className="font-medium">{people.author(m.data)}</span> <span className="text-[11px] text-zinc-400">{ago(m.data.createdAt)}</span>
             <div className="truncate text-zinc-600">{excerpt(m.data.body, 200) || 'A file'}</div>
           </div>
         </div>
@@ -293,11 +293,11 @@ function LinkedRow({ link, onUnlink }: { link: Linked; onUnlink: () => void }) {
   const m = view.message;
   return (
     <div className="group flex gap-2 rounded-md border border-zinc-200 bg-white px-2.5 py-2" data-testid="linked-message" data-linked={link.messageId}>
-      <Avatar id={m.authorId} name={people.name(m.authorId)} size={20} />
+      <Avatar id={m.authorName ?? m.authorId} name={people.author(m)} size={20} />
       <div className="min-w-0 flex-1 text-[13px]">
         <div className="flex flex-wrap items-center gap-x-1.5">
           <span className="font-medium" data-testid="linked-author">
-            {people.name(m.authorId)}
+            {people.author(m)}
           </span>
           <span className="text-[11.5px] text-zinc-400">
             {place ? `in ${place} · ` : ''}

@@ -228,7 +228,7 @@ export class Push {
         },
         encryptPush(JSON.stringify(message), t),
         this.net,
-        TIMEOUT_MS,
+        { timeoutMs: TIMEOUT_MS },
       ));
     } catch (e) {
       this.metrics.failed++;

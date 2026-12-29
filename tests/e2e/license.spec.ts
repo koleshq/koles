@@ -47,7 +47,7 @@ test.describe('a Pro build', () => {
     execFileSync('psql', ['-h', 'localhost', '-p', process.env.KOLES_PG_PORT ?? '54329', '-U', 'postgres', '-q', '-c', `drop database if exists ${db} with (force)`, '-c', `create database ${db}`, 'postgres']);
     const out = path.join(dir, 'keys.json');
     start(process.execPath, ['tests/pro/server.ts'], { KOLES_DB_NAME: db, KOLES_DEV: '1', KOLES_SEED: '1', KOLES_ANTHROPIC_API_KEY: '', KOLES_ADMIN_EMAIL: EMAIL.Alex, KOLES_PUBLIC_URL: web, PORT: String(API), KOLES_TEST_KEYS_OUT: out });
-    start(process.execPath, ['node_modules/vite/bin/vite.js', '--bypass-lock'], { KOLES_API: `http://localhost:${API}`, PORT: String(WEB) }, path.join(root, 'apps/web'));
+    start(process.execPath, ['node_modules/vite/bin/vite.js', '--bypass-lock'], { KOLES_API: `http://localhost:${API}`, PORT: String(WEB), KOLES_VITE_CACHE: `node_modules/.vite-license-${WEB}` }, path.join(root, 'apps/web'));
     await up(`http://localhost:${API}/v1/health`);
     await up(web);
     keys = JSON.parse(fs.readFileSync(out, 'utf8')) as typeof keys;

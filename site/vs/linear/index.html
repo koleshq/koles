@@ -160,14 +160,8 @@
 </section>
 <section>
 <h2 id="moving-from-linear">Moving from Linear</h2>
-<p><strong>Koles has no importer today.</strong> A manual move looks like this:</p>
-<ol>
-<li>Set up Koles, then create a space and one project per active Linear project.</li>
-<li>Recreate open issues only. The quick-add field accepts a pasted list, which helps with titles.</li>
-<li>Set assignees, dates and dependencies by hand, or let an agent do it through MCP and check the preview first.</li>
-<li>Finish the current cycle in Linear, then start the next one in Koles.</li>
-</ol>
-<p>Comments, history and issue numbers do not come across. Importers are planned, Slack and Linear first, then Notion, Plane and Mattermost. We give no dates.</p>
+<p><strong>Since v0.5.0 Koles imports from Linear.</strong> One command, <code>kolesctl import linear</code>, brings teams, issues with their numbers, labels and subtasks, and with an API key comments, relations and files. A dry run counts everything first, and a report names every loss.</p>
+<p>It has been tested on synthetic data, not on a large real workspace, so back up first and try it on a copy. <a href="/migrate/linear/">Moving from Linear</a> has the steps and the list of what does not come over.</p>
 </section>
 <section>
 <h2 id="what-koles-does-not-have-yet">What Koles does not have yet</h2>
@@ -177,7 +171,7 @@
 <li>Collaborative docs or a wiki</li>
 <li>SSO (OIDC, or SAML as a beta): planned for a paid edition</li>
 <li>Native mobile and desktop apps</li>
-<li>Importers from other tools</li>
+<li>Importers from tools other than Slack and Linear</li>
 <li>A public demo to click through</li>
 <li>A team without email: invites need an SMTP server, and so does signing in on another device unless you set up Google sign-in</li>
 </ul>
@@ -201,7 +195,7 @@
 <div class="cmp-q" itemscope itemprop="mainEntity" itemtype="https://schema.org/Question">
 <h3 itemprop="name">Can I import Linear issues into Koles?</h3>
 <div itemscope itemprop="acceptedAnswer" itemtype="https://schema.org/Answer"><div itemprop="text">
-<p>Not today. Koles has no importer yet. A Linear importer is planned and is one of the first two we intend to build. For now you recreate open work by hand or have an agent create tasks through MCP.</p>
+<p>Yes, since v0.5.0, with <code>kolesctl import linear</code>. It has been tested on synthetic data, so make a backup and start with a dry run. A report lists what could not come over.</p>
 </div></div>
 </div>
 <div class="cmp-q" itemscope itemprop="mainEntity" itemtype="https://schema.org/Question">

@@ -139,7 +139,7 @@ function FromMessageForm({ message, onClose }: { message: DiscussionMessage; onC
     const input: Record<string, unknown> = { id, title: t, projectId: projectId || null, sourceMessageId: message.id };
     if (assigneeId) input.assigneeId = assigneeId;
     if (dueOn) input.dueOn = dueOn;
-    if (copy) input.description = `From ${people.name(message.authorId)}:\n\n${message.body
+    if (copy) input.description = `From ${people.author(message)}:\n\n${message.body
       .split('\n')
       .map((l) => `> ${l}`)
       .join('\n')}`;
@@ -199,7 +199,7 @@ function FromMessageForm({ message, onClose }: { message: DiscussionMessage; onC
           </span>
         </label>
         <div className="rounded-md bg-zinc-50 px-2 py-1.5 text-[11.5px] text-zinc-500">
-          <span className="font-medium">Source:</span> {people.name(message.authorId)} — “{excerpt(message.body, 90)}”
+          <span className="font-medium">Source:</span> {people.author(message)} — “{excerpt(message.body, 90)}”
         </div>
         {error && <div className="text-[12px] text-red-600">{error}</div>}
         <div className="flex justify-end gap-2">
@@ -240,9 +240,9 @@ export function SourceMessage({ messageId }: { messageId: string }) {
         <span className="truncate">Message{place ? ` in ${place}` : ''}</span> <Icon.arrowOut size={11} />
       </button>
       <div className="mt-0.5 flex min-w-0 items-center gap-1.5">
-        <Avatar id={m.authorId} name={people.name(m.authorId)} size={16} />
+        <Avatar id={m.authorName ?? m.authorId} name={people.author(m)} size={16} />
         <span className="shrink-0 font-medium" data-testid="task-source-author">
-          {people.name(m.authorId)}
+          {people.author(m)}
         </span>
       </div>
       <div className="line-clamp-2 text-zinc-500" data-testid="task-source-text">

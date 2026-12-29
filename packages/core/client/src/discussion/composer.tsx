@@ -194,7 +194,7 @@ export function Composer({ target, parentId, draftKey, placeholder, audience, au
     const text = draft.text.trim();
     if (!text && !files.length && !draft.quote) return;
     const quote = draft.quote ?? null;
-    const body = withQuote(quote, quote ? people.name(quote.authorId) : '', text);
+    const body = withQuote(quote, quote ? people.author(quote) : '', text);
     if (body.length > BODY_MAX) {
       setError(`A message is at most ${BODY_MAX.toLocaleString('en-US')} characters (this one has ${body.length.toLocaleString('en-US')}).`);
       return;
@@ -274,8 +274,8 @@ export function Composer({ target, parentId, draftKey, placeholder, audience, au
       e.preventDefault();
       try {
         const q = JSON.parse(raw) as Partial<QuoteRef>;
-        const { id, authorId, body = '' } = q;
-        if (id && authorId) setDraft((d) => ({ ...d, quote: { id, authorId, body } }));
+        const { id, authorId, authorName, body = '' } = q;
+        if (id && authorId) setDraft((d) => ({ ...d, quote: { id, authorId, authorName, body } }));
       } catch {
         /* not ours */
       }
@@ -306,7 +306,7 @@ export function Composer({ target, parentId, draftKey, placeholder, audience, au
           <div className="mx-2 mt-2 flex items-start gap-2 rounded-md border-l-2 border-copper-400 bg-copper-50/60 py-1.5 pr-1 pl-2 text-[12.5px]" data-testid={`${testId}-quote`}>
             <span aria-hidden className="text-copper-500">❝</span>
             <span className="min-w-0 flex-1">
-              <span className="font-semibold">{people.name(draft.quote.authorId)}</span>
+              <span className="font-semibold">{people.author(draft.quote)}</span>
               <span className="line-clamp-2 text-zinc-500">{excerpt(draft.quote.body, 200) || 'Attachment'}</span>
             </span>
             <button type="button" aria-label="Remove quote" onClick={() => setDraft((d) => ({ ...d, quote: null }))} className="rounded px-1 text-zinc-400 hover:bg-zinc-100 hover:text-zinc-700">

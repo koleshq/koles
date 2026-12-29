@@ -157,6 +157,10 @@ describe('conversations', () => {
       expect(again.data.tasks).toMatchObject([{ title: 'Write the post', from: reply }]);
       expect(again.text).toContain('Tasks from it:');
     }
+    // an author without an account keeps the name they wrote under (ADR 0027)
+    const old = '00000000-0000-4000-8000-0000000001d0';
+    await sys.k.execute({ tenantId: DEV.acme, actorId: DEV.alex, source: 'import', command: 'core.import.messages', input: { source: 'slack:T1', discussionId: await discussion(open.id), messages: [{ id: old, authorId: null, authorName: 'Lena Gone', body: 'From long ago', createdAt: '2023-01-02T10:00:00.000Z' }] } });
+    expect((await view(token, 'koles_thread', { message: old })).data.messages).toMatchObject([{ author: 'Lena Gone', at: expect.stringContaining('2023-01-02') }]);
     const lost = await say(secret.id, 'only the board');
     expect(await view(token, 'koles_thread', { message: lost })).toEqual(await view(token, 'koles_thread', { message: '00000000-0000-4000-8000-00000000dead' }));
 

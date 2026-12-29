@@ -182,7 +182,7 @@ function ForwardDialog({ messageId, onClose }: { messageId: string; onClose: () 
     <Dialog title="Forward message" onClose={onClose} testId="forward-dialog">
       {src && (
         <div className="mb-3 rounded-md border-l-2 border-zinc-300 bg-zinc-50 px-2.5 py-1.5 text-[12.5px] text-zinc-600">
-          <span className="font-semibold text-zinc-800">{people.name(src.data.authorId)}</span> <span className="line-clamp-2">{src.data.body || 'Voice message or files'}</span>
+          <span className="font-semibold text-zinc-800">{people.author(src.data)}</span> <span className="line-clamp-2">{src.data.body || 'Voice message or files'}</span>
         </div>
       )}
       <form onSubmit={submit}>
@@ -350,7 +350,7 @@ function Forwarded({ sourceId, sourceChannelId }: { sourceId: string; sourceChan
     <div className="mt-0.5 mb-1 max-w-[560px] border-l-2 border-zinc-300 pl-2.5" data-testid="forward" data-source={src.e.id}>
       <div className="flex flex-wrap items-center gap-1.5 text-[12px] text-zinc-500">
         <span>
-          ↪ Forwarded from {where ? <span data-testid="forward-where">{where}</span> : 'a discussion'} · <span className="font-medium text-zinc-700" data-testid="forward-author">{people.name(d.authorId)}</span> · {timeLabel(d.createdAt)}
+          ↪ Forwarded from {where ? <span data-testid="forward-where">{where}</span> : 'a discussion'} · <span className="font-medium text-zinc-700" data-testid="forward-author">{people.author(d)}</span> · {timeLabel(d.createdAt)}
         </span>
         <button type="button" onClick={() => host.open(src.e.id)} className="inline-flex items-center gap-0.5 text-copper-700 hover:underline" data-testid="forward-open">
           View original ↗

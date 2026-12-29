@@ -22,11 +22,13 @@ async function show(page: Page, request: APIRequestContext, token: string, tool:
   const [opened, told, outside]: string[][] = [[], [], []];
   const host = await page.context().newPage();
   await host.setViewportSize({ width: o.width ?? 720, height: 900 });
+  // an address, as a real host has: a sandboxed frame inside about:blank, which has none, can take Chrome itself down
+  await host.route('https://host.test/', (r) => r.fulfill({ contentType: 'text/html', body: `<!doctype html><body style="margin:0;padding:16px;background:${o.theme === 'dark' ? '#111113' : '#fafafa'}"><iframe id="w" sandbox="allow-scripts" style="width:100%;height:200px;border:0;color-scheme:normal"></iframe></body>` }));
+  await host.goto('https://host.test/');
   host.on('request', (r) => { if (/^https?:/.test(r.url())) outside!.push(r.url()); });
   host.on('console', (m) => { if (m.type() === 'error') outside!.push(m.text()); });
   await host.exposeFunction('hostCall', (name: string, a: unknown) => mcp(request, token, 'tools/call', { name, arguments: a }));
   await host.exposeFunction('hostNote', (kind: string, v: string) => void (kind === 'open' ? opened! : told!).push(v));
-  await host.setContent(`<body style="margin:0;padding:16px;background:${o.theme === 'dark' ? '#111113' : '#fafafa'}"><iframe id="w" sandbox="allow-scripts" style="width:100%;height:200px;border:0;color-scheme:normal"></iframe></body>`);
   await host.evaluate(
     (given) => {
       const w = document.querySelector('iframe')!;

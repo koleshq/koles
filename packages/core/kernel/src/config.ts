@@ -40,6 +40,8 @@ export interface ServerConfig {
   oauth: Record<string, never> | null;
   /** Web push (ADR 0026); null: KOLES_PUSH=0. `keys` null — the pair kept in the database. */
   push: { keys: VapidKeys | null; subject?: string } | null;
+  /** Webhooks, outgoing and incoming (ADR 0027); null: KOLES_WEBHOOKS=0. `allowPrivate` — outgoing ones may reach a private network. */
+  webhooks: { allowPrivate: boolean } | null;
   /** A password for one demo account, for a public stand (KOLES_DEMO_LOGIN=1); null — there is no such way in. */
   demo: DemoLogin | null;
   adminEmail: string | null;
@@ -143,6 +145,15 @@ export function pushOf(env: Env = process.env): ServerConfig['push'] {
   return on === '0' ? null : { keys, ...(subject && { subject }) };
 }
 
+/** KOLES_WEBHOOKS=0 switches webhooks off, outgoing and incoming; KOLES_WEBHOOKS_ALLOW_PRIVATE=1 lets outgoing ones reach the private network. */
+export function webhooksOf(env: Env = process.env): ServerConfig['webhooks'] {
+  const on = env.KOLES_WEBHOOKS?.trim() || '1';
+  if (on !== '0' && on !== '1') throw new ConfigError(`KOLES_WEBHOOKS is 1 or 0, got ${JSON.stringify(on)}`);
+  const lan = env.KOLES_WEBHOOKS_ALLOW_PRIVATE?.trim() || '0';
+  if (lan !== '0' && lan !== '1') throw new ConfigError(`KOLES_WEBHOOKS_ALLOW_PRIVATE is 1 or 0, got ${JSON.stringify(lan)}`);
+  return on === '0' ? null : { allowPrivate: lan === '1' };
+}
+
 /**
  * KOLES_LICENSE_KEY and KOLES_LICENSE_REFRESH (ADR 0025). The key is not checked here: with a wrong one the server starts,
  * reports it and works without a license.
@@ -201,5 +212,5 @@ export function serverConfig(env: Env = process.env, extra: readonly string[] = 
   const modules = named.length ? named : [...DEFAULT_MODULES, ...extra].filter((m) => !remotes[m]);
 
   // Development mode listens on this machine only unless told otherwise: the dev mailbox must not be on the local network.
-  return { dev, seed, publicUrl, host: env.KOLES_HOST?.trim() || (dev ? '127.0.0.1' : '0.0.0.0'), port: portOf(env.PORT), modules, remotes, internalSecret, smtp, mcp: mcpOf(env), oauth: oauthOf(env), push: pushOf(env), demo: demoOf(env), adminEmail: adminEmailOf(env), license: licenseOf(env) };
+  return { dev, seed, publicUrl, host: env.KOLES_HOST?.trim() || (dev ? '127.0.0.1' : '0.0.0.0'), port: portOf(env.PORT), modules, remotes, internalSecret, smtp, mcp: mcpOf(env), oauth: oauthOf(env), push: pushOf(env), webhooks: webhooksOf(env), demo: demoOf(env), adminEmail: adminEmailOf(env), license: licenseOf(env) };
 }

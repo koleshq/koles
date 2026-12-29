@@ -23,6 +23,9 @@ import { License, LICENSE_COMMANDS, type LicenseOptions } from './license-store.
 import { UNUSED_DAYS } from './oauth/clients.ts';
 import { OAUTH_COMMANDS, purgeOAuth } from './oauth/grants.ts';
 import { purgeCalls } from './mcp/audit.ts';
+import { WEBHOOK_COMMANDS, type SendJob, type Webhooks } from './webhooks/outgoing.ts';
+import { INCOMING_COMMANDS } from './webhooks/incoming.ts';
+import { IMPORT_COMMANDS } from './import/commands.ts';
 import { checkJobs } from './jobs.ts';
 import { CORE_RELATIONS, GRAPH_COMMANDS, link, unlink, type GraphWriter } from './graph.ts';
 import { DISCUSSION_COMMANDS, discussionApi, purgeDeletedMessages, spacesToPurge } from './discussion.ts';
@@ -314,7 +317,7 @@ export interface KernelCommandContext extends CoreCommandContext {
 
 // Built on first use: spaces.ts and files.ts import this module, so their tables may not exist yet while it evaluates.
 let coreCommands: Record<string, CoreCommandDef> | undefined;
-const allCoreCommands = () => (coreCommands ??= { ...CORE_COMMANDS, ...FILE_COMMANDS, ...GRAPH_COMMANDS, ...DISCUSSION_COMMANDS, ...INBOX_COMMANDS, ...FIELD_COMMANDS, ...TOKEN_COMMANDS, ...OAUTH_COMMANDS, ...LICENSE_COMMANDS });
+const allCoreCommands = () => (coreCommands ??= { ...CORE_COMMANDS, ...FILE_COMMANDS, ...GRAPH_COMMANDS, ...DISCUSSION_COMMANDS, ...INBOX_COMMANDS, ...FIELD_COMMANDS, ...TOKEN_COMMANDS, ...OAUTH_COMMANDS, ...WEBHOOK_COMMANDS, ...INCOMING_COMMANDS, ...IMPORT_COMMANDS, ...LICENSE_COMMANDS });
 
 /**
  * Internal jobs of the core (ADR 0017 §1 mechanism, ADR 0018 §2–3): run in every space that needs them as the system actor,
@@ -333,6 +336,8 @@ export const CORE_JOBS: Record<string, { schedule: string }> = {
   'file.purge': { schedule: '37 * * * *' },
   // ADR 0023: the journal of calls made with tokens keeps 30 days; ADR 0024: what is over of OAuth goes with it
   'api.purge': { schedule: '17 3 * * *' },
+  // ADR 0027: deliveries of webhooks a restart left without a queue, and the end of their log
+  'webhook.sweep': { schedule: '* * * * *' },
 };
 
 export class Kernel {
@@ -360,6 +365,10 @@ export class Kernel {
   push: Push | null = null;
   /** Put pushes about new inbox items into the queue — set by the process's `EventBus`. */
   onPush?: (job: PushJob) => void;
+  /** Webhooks, outgoing and incoming (ADR 0027); null — off. */
+  webhooks: Webhooks | null = null;
+  /** Put a delivery into the queue — set by the process's `EventBus`; without it the sweep takes it. */
+  onWebhook?: (job: SendJob) => void;
   /** The license of this server (ADR 0025); asked only for paid modules. */
   readonly license: License;
   readonly adminEmail: string | null;
@@ -565,7 +574,7 @@ export class Kernel {
       // Order matters (no retry pass here, unlike the module loop above): message_reaction/message_revision and
       // discussion.subject_id reference entity.id, message.discussion_id references discussion.id — so reactions and
       // revisions go first, then messages, then discussions, and only then entity.
-      for (const t of ['file', 'relation', 'inbox_item', 'join_request', 'message_reaction', 'message_revision', 'message', 'discussion', 'entity', 'sync_log', 'command_log', 'audit_log', 'outbox', 'tenant_sync'])
+      for (const t of ['webhook_delivery', 'webhook', 'incoming_hook', 'import_map', 'file', 'relation', 'inbox_item', 'join_request', 'message_reaction', 'message_revision', 'message', 'discussion', 'entity', 'sync_log', 'command_log', 'audit_log', 'outbox', 'tenant_sync'])
         await tx.query(`delete from core.${t}`);
       await tx.query(`update core.tenant set data_epoch = gen_random_uuid() where id = $1`, [tenantId]);
       return enabled;
@@ -1299,6 +1308,12 @@ export class Kernel {
     if (name === 'api.purge') {
       const result = { ...(await purgeCalls(this, now)), oauth: (await purgeOAuth(this, now, UNUSED_DAYS)).purged };
       return { job: 'core.api.purge', tick: now.toISOString(), ran: [{ tenantId: SYSTEM_ACTOR_ID, result, replayed: false }], failed: [] };
+    }
+    if (name === 'webhook.sweep') {
+      const due = (await this.webhooks?.due()) ?? [];
+      for (const job of due) this.onWebhook?.(job);
+      const result = { queued: due.length, purged: (await this.webhooks?.purge(now))?.purged ?? 0 };
+      return { job: 'core.webhook.sweep', tick: now.toISOString(), ran: [{ tenantId: SYSTEM_ACTOR_ID, result, replayed: false }], failed: [] };
     }
     const out: JobRun = { job: `core.${name}`, tick: now.toISOString(), ran: [], failed: [] };
     const job =

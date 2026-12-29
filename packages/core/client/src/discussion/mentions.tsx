@@ -8,13 +8,14 @@ import { useMe } from '../react.tsx';
 import { personColours } from '../person-colour.ts';
 import type { Person } from './model.ts';
 
-/** Names of the space's members by id (a former member: “Former member”). */
-export function usePeople(): { byId: Map<string, Person>; name: (id: string) => string; list: Person[] } {
+/** Names of the space's members by id (a former member: “Former member”); `author` — who wrote a message, with or without an account. */
+export function usePeople(): { byId: Map<string, Person>; name: (id: string) => string; author: (m: { authorId: string; authorName?: string | null }) => string; list: Person[] } {
   const me = useMe();
   return useMemo(() => {
     const list = me.members.map((m) => ({ id: m.id, name: m.name || m.email, role: m.role }));
     const byId = new Map(list.map((p) => [p.id, p]));
-    return { byId, list, name: (id: string) => byId.get(id)?.name ?? 'Former member' };
+    const name = (id: string) => byId.get(id)?.name ?? 'Former member';
+    return { byId, list, name, author: (m) => m.authorName ?? name(m.authorId) };
   }, [me.members]);
 }
 

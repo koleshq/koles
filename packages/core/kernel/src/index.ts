@@ -14,6 +14,7 @@ export {
   MESSAGE_TYPE,
   BODY_MAX,
   EMOJI_KINDS_MAX,
+  MENTIONS_MAX,
   DELETED_TITLE,
   digest,
   excerptOf,
@@ -78,8 +79,10 @@ export { claimSetup, issueSetupToken, releaseSetup, setupNotice, setupOpen, setu
 export { Push, PUSH_QUEUE, PUSH_PER_ACCOUNT, type PushJob, type PushMessage, type PushOptions } from './push/push.ts';
 export { areBrowserKeys, encryptPush, PUSH_MAX_BYTES, type BrowserKeys } from './push/encrypt.ts';
 export { checkVapidKeys, newVapidKeys, storedVapidKeys, vapidFromEnv, vapidHeader, type VapidKeys } from './push/vapid.ts';
+export { Webhooks, FAILURES_MAX, KEEP_DAYS as WEBHOOK_KEEP_DAYS, RETRY_S, WEBHOOK_LIMITS, type WebhookLimits } from './webhooks/outgoing.ts';
+export { newWebhookSecret, signatureHeaders, verifyWebhook } from './webhooks/sign.ts';
 export { DevMailer, NoMailer, SmtpMailer, smtpFromEnv, escapeHtml, type Mail, type Mailer, type SentMail, type SmtpConfig } from './mailer.ts';
-export { serverConfig, isDev, isLoopbackUrl, internalSecretOf, authSecretOf, adminEmailOf, licenseOf, mcpOf, oauthOf, demoOf, pushOf, ConfigError, DEFAULT_MODULES, type DemoLogin, type ServerConfig } from './config.ts';
+export { serverConfig, isDev, isLoopbackUrl, internalSecretOf, authSecretOf, adminEmailOf, licenseOf, mcpOf, oauthOf, demoOf, pushOf, webhooksOf, ConfigError, DEFAULT_MODULES, type DemoLogin, type ServerConfig } from './config.ts';
 export { mayRegister, hasPeople, type Registration, type RegistrationMode } from './registration.ts';
 export { RateLimit, AI_RATE, INVITE_RATE, MCP_RATE, Gate, aiRateFromEnv, inviteRateFromEnv, mcpRateFromEnv, type AiRate, type InviteRate, type McpRate } from './rate-limit.ts';
 export {
@@ -88,6 +91,7 @@ export {
   PUBLIC_DOMAINS,
   isPublicDomain,
   slugify,
+  plainName,
   baseSlug,
   spacesOf,
   tenantBySlug,
@@ -108,7 +112,9 @@ export {
   type JoinRequestData,
 } from './spaces.ts';
 export { newToken, isToken, tokenHash, authenticate, listTokens, apiPolicyOf, TOKEN_DAYS, TOKEN_DAYS_MAX, TOKENS_PER_PERSON, type ApiPolicy, type TokenCaller, type TokenRow } from './tokens.ts';
-export { isPublicIp, isOpenUrl, readJson, FetchRefused, FETCH_MAX_BYTES, type Net, type PostNet } from './oauth/net.ts';
+export { isPrivateIp, isPublicIp, isOpenUrl, openGet, readJson, FetchRefused, FETCH_MAX_BYTES, GET_NET, type GetNet, type Net, type PostNet } from './oauth/net.ts';
+export { attachmentText, blocksText, emojiOf, linkAddress, mrkdwn, type Refs } from './slack/markup.ts';
+export { MESSAGES_BATCH, PEOPLE_BATCH, type ImportedMessage } from './import/commands.ts';
 export { isRedirectUri, redirectAllowed, OAuthError, type OAuthClient } from './oauth/clients.ts';
 export { newSecret, isSecret, verifies, listGrants, purgeOAuth, ACCESS_TTL_S, CODE_TTL_S, REFRESH_TTL_S, REUSE_LEEWAY_S, type GrantView } from './oauth/grants.ts';
 export { OAUTH_RATE, type OAuthOptions, type OAuthRate } from './oauth/http.ts';

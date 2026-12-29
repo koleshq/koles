@@ -8,6 +8,7 @@
  */
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { bootstrap, changes, Db, DEV, Kernel, syncHead } from '../src/index.ts';
+import type { Tx } from '../src/db.ts';
 import { forgetInstallation } from '../src/sync.ts';
 import probe from './probe/probe.ts';
 import { boot, profileModules } from './harness.ts';
@@ -33,6 +34,12 @@ async function kernelWith(max: number) {
 function within<T>(p: Promise<T>, ms: number): Promise<T> {
   return Promise.race([p, new Promise<never>((_, reject) => setTimeout(() => reject(new Error(`still waiting after ${ms} ms: the pool is deadlocked`)), ms))]);
 }
+
+const jit = async (tx: Tx) => (await tx.query('show jit')).rows[0]!.jit as string;
+
+it('no transaction of the server compiles its queries: JIT costs a search far more than it saves', async () => {
+  expect([await sys.db.tx(DEV.acme, DEV.alex, jit), await sys.db.systemTx(jit)]).toEqual(['off', 'off']);
+});
 
 describe('the sync head never takes a second pool client inside a transaction', () => {
   it('a pool of 1: a head, a bootstrap and changes with the identity to be read again all finish', async () => {

@@ -7,6 +7,7 @@
  * Not described here (drizzle does not model them): RLS policies, grants, roles, functions, triggers and
  * extensions — they live in hand-written core migrations (0002_core_security).
  */
+import { randomUUID } from 'node:crypto';
 import { sql } from 'drizzle-orm';
 import { bigint, bigserial, boolean, check, customType, foreignKey, index, integer, jsonb, pgSchema, primaryKey, text, timestamp, uniqueIndex, uuid, type AnyPgColumn } from 'drizzle-orm/pg-core';
 
@@ -38,7 +39,7 @@ export const license = core.table(
 export const account = core.table(
   'account',
   {
-    id: uuid().primaryKey(),
+    id: uuid().primaryKey().$defaultFn(() => randomUUID()),
     email: text().notNull(),
     name: text().notNull(),
     emailVerified: boolean('email_verified').notNull().default(false),
@@ -65,7 +66,7 @@ export const account = core.table(
 export const authIdentity = core.table(
   'auth_identity',
   {
-    id: uuid().primaryKey(),
+    id: uuid().primaryKey().$defaultFn(() => randomUUID()),
     /** The provider's id of the person (Better Auth `accountId`). */
     accountId: text('provider_account_id').notNull(),
     providerId: text('provider_id').notNull(),
@@ -95,7 +96,7 @@ export const authIdentity = core.table(
 export const session = core.table(
   'session',
   {
-    id: uuid().primaryKey(),
+    id: uuid().primaryKey().$defaultFn(() => randomUUID()),
     token: text().notNull().unique('session_token_key'),
     userId: uuid('account_id')
       .notNull()
@@ -115,7 +116,7 @@ export const session = core.table(
 export const verification = core.table(
   'verification',
   {
-    id: uuid().primaryKey(),
+    id: uuid().primaryKey().$defaultFn(() => randomUUID()),
     identifier: text().notNull(),
     value: text().notNull(),
     expiresAt: at('expires_at').notNull(),
@@ -418,6 +419,8 @@ export const message = core.table(
     /** People the message mentions — only those who saw the discussion when it was written. */
     mentions: uuid().array().notNull().default(sql`'{}'::uuid[]`),
     source: text().notNull(),
+    /** Who it is from when that is not an account: an incoming webhook, a person of an import who has none (ADR 0027). Then `author_id` is the system actor. */
+    authorName: text('author_name'),
     /** Number of revisions (edits) so far. */
     rev: integer().notNull().default(0),
     editedAt: at('edited_at'),
@@ -432,7 +435,8 @@ export const message = core.table(
     index('message_thread').on(t.tenantId, t.parentId, t.createdAt, t.id).where(sql`parent_id is not null`),
     index('message_purge').on(t.tenantId, t.deletedAt).where(sql`deleted_at is not null and purged_at is null`),
     check('message_body_check', sql`length(${t.body}) <= 10000`),
-    check('message_source_check', sql`${t.source} in ('ui', 'api', 'ai', 'event', 'system', 'undo')`),
+    check('message_source_check', sql`${t.source} in ('ui', 'api', 'ai', 'event', 'system', 'undo', 'webhook', 'import')`),
+    check('message_author_name_check', sql`${t.authorName} is null or length(${t.authorName}) between 1 and 80`),
   ],
 );
 
@@ -869,4 +873,103 @@ export const pushSubscriptions = core.table(
     index('push_subscriptions_session').on(t.sessionId),
     check('push_subscriptions_https', sql`${t.endpoint} like 'https://%' and length(${t.endpoint}) <= 2048`),
   ],
+);
+
+// Webhooks and import (ADR 0027). RLS, the policies and the grants are in the hand-written 0045_webhooks_import_security.
+/**
+ * An address of another service the space's events are sent to. `webhook_https` keeps its first name; http is for a private network
+ * (KOLES_WEBHOOKS_ALLOW_PRIVATE=1), which only the server can tell: it checks every address when it is entered and before each request.
+ */
+export const webhook = core.table(
+  'webhook',
+  {
+    id: uuid().primaryKey(),
+    tenantId: uuid('tenant_id').notNull().references(() => tenant.id, { name: 'webhook_tenant_id_fkey' }),
+    name: text().notNull(),
+    url: text().notNull(),
+    /** Signs every request (HMAC-SHA256), so it is kept as it is; shown to a person once. */
+    secret: text().notNull(),
+    /** Names of events, or `*` for all of them. */
+    events: text().array().notNull(),
+    enabled: boolean().notNull().default(true),
+    /** Why the server switched it off; null: a person did, or it is on. */
+    disabledReason: text('disabled_reason'),
+    /** Deliveries in a row that were given up on. */
+    failures: integer().notNull().default(0),
+    /** Events not sent because the space was over its hourly limit. */
+    dropped: integer().notNull().default(0),
+    createdBy: uuid('created_by').notNull().references(() => account.id, { name: 'webhook_created_by_fkey' }),
+    createdAt: at('created_at').notNull().defaultNow(),
+  },
+  (t) => [index('webhook_tenant').on(t.tenantId), check('webhook_https', sql`${t.url} ~ '^https?://' and length(${t.url}) <= 2048`), check('webhook_events_check', sql`cardinality(${t.events}) between 1 and 100`)],
+);
+
+/** One event for one webhook: the log a person reads, and the queue's state. The body is never kept, only its redacted preview. */
+export const webhookDelivery = core.table(
+  'webhook_delivery',
+  {
+    /** Also the `webhook-id` header: the same for every attempt. */
+    id: uuid().primaryKey(),
+    tenantId: uuid('tenant_id').notNull(),
+    webhookId: uuid('webhook_id').notNull().references(() => webhook.id, { name: 'webhook_delivery_webhook_id_fkey', onDelete: 'cascade' }),
+    eventId: uuid('event_id').notNull(),
+    event: text().notNull(),
+    actorId: uuid('actor_id').notNull(),
+    /** The event's payload: ids and public fields. The object itself is read when the request is made. */
+    payload: jsonb().notNull(),
+    eventAt: at('event_at').notNull(),
+    state: text().notNull().default('pending'),
+    attempts: integer().notNull().default(0),
+    nextAttemptAt: at('next_attempt_at').notNull().defaultNow(),
+    lastAttemptAt: at('last_attempt_at'),
+    /** The receiver's last HTTP status; null: no answer. */
+    status: integer(),
+    error: text(),
+    durationMs: integer('duration_ms'),
+    preview: jsonb(),
+    createdAt: at('created_at').notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex('webhook_delivery_event').on(t.webhookId, t.eventId),
+    index('webhook_delivery_log').on(t.tenantId, t.webhookId, t.createdAt, t.id),
+    index('webhook_delivery_recent').on(t.tenantId, t.createdAt),
+    index('webhook_delivery_due').on(t.nextAttemptAt).where(sql`state = 'pending'`),
+    index('webhook_delivery_age').on(t.createdAt),
+    check('webhook_delivery_state_check', sql`${t.state} in ('pending', 'delivered', 'failed', 'skipped')`),
+  ],
+);
+
+/** An address of ours another service posts messages to (the payload of Slack's incoming webhooks). */
+export const incomingHook = core.table(
+  'incoming_hook',
+  {
+    id: uuid().primaryKey(),
+    tenantId: uuid('tenant_id').notNull().references(() => tenant.id, { name: 'incoming_hook_tenant_id_fkey' }),
+    /** Shown as the author of its messages. */
+    name: text().notNull(),
+    discussionId: uuid('discussion_id').notNull(),
+    tokenHash: text('token_hash').notNull().unique('incoming_hook_hash_key'),
+    hint: text().notNull(),
+    createdBy: uuid('created_by').notNull().references(() => account.id, { name: 'incoming_hook_created_by_fkey' }),
+    createdAt: at('created_at').notNull().defaultNow(),
+    lastUsedAt: at('last_used_at'),
+    revokedAt: at('revoked_at'),
+  },
+  (t) => [index('incoming_hook_tenant').on(t.tenantId)],
+);
+
+/** What an import made of an object of another product: the same export again finds it here and makes nothing twice. */
+export const importMap = core.table(
+  'import_map',
+  {
+    tenantId: uuid('tenant_id').notNull().references(() => tenant.id, { name: 'import_map_tenant_id_fkey' }),
+    /** The product and its workspace: `slack:T024BE7LD`. */
+    source: text().notNull(),
+    /** Its kind and id there: `channel:C024BE91L`. */
+    externalId: text('external_id').notNull(),
+    /** The entity here, or the account of a person. */
+    entityId: uuid('entity_id').notNull(),
+    createdAt: at('created_at').notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ name: 'import_map_pkey', columns: [t.tenantId, t.source, t.externalId] })],
 );

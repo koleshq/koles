@@ -100,7 +100,7 @@ export function useRowActions(opts: {
         setEditingId(null);
         live.current.openThread(id);
       },
-      quote: (m) => live.current.composer()?.quote({ id: m.id, authorId: m.data.authorId, body: m.data.body }),
+      quote: (m) => live.current.composer()?.quote({ id: m.id, authorId: m.data.authorId, authorName: m.data.authorName, body: m.data.body }),
       startEdit: (id) => setEditingId(id),
       cancelEdit: () => {
         setEditingId(null);

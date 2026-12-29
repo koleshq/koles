@@ -4,8 +4,8 @@ Templates for eight platforms. Each starts the same two containers — Koles and
 same settings, and none of them touches the Docker socket.
 
 > **State.** The files follow each platform's format, and CI checks what it can (below). None has been deployed on its platform yet, and
-> none is in a marketplace. They name `v0.4.0`: until that release is out, the image does not exist. It is also the
-> oldest one they work with: earlier releases need SMTP and a password inside `DATABASE_URL`.
+> none is in a marketplace. They name `v0.5.0`: until that release is out, the image does not exist. The
+> oldest release they work with is v0.4.0: earlier ones need SMTP and a password inside `DATABASE_URL`.
 
 | Platform | Files | Secrets | What to know first |
 |---|---|---|---|
@@ -37,7 +37,7 @@ On a server of your own the shortest way is [`kolesctl install`](../README.md#ko
 
 Render cannot put a host name into `DATABASE_URL`, so its template uses `KOLES_PG_HOST`, `_PORT`, `_USER`, `_PASSWORD` and `KOLES_DB_NAME`, and
 the server builds the address from them.
-These are the names v0.4.0 reads. The rest is in [`.env.example`](../.env.example); a Compose file passes on only the variables it lists, so add
+These are the names v0.5.0 reads. The rest is in [`.env.example`](../.env.example); a Compose file passes on only the variables it lists, so add
 any other one, such as `KOLES_REGISTRATION_MODE`, to its `environment`.
 
 ## The first administrator
@@ -67,7 +67,7 @@ grows. Keep both volumes in your backups: `/data` and the one of Postgres.
 ## Questions
 
 **Which image do I get on ARM?** The same tag. A release is one multi-platform index with `linux/amd64` and `linux/arm64`. To pin it by digest:
-`docker buildx imagetools inspect ghcr.io/koleshq/koles:v0.4.0`. The digest exists once the release does.
+`docker buildx imagetools inspect ghcr.io/koleshq/koles:v0.5.0`. The digest exists once the release does.
 
 **What does the health check cover?** `GET /v1/health` answers `{"ok":true}` while the server runs; the image and the templates rely on that path.
 It does not ask the database, and there is no separate readiness check. The `db` service has its own, `pg_isready`. For the whole picture run

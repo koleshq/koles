@@ -5,14 +5,14 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://static.cloudflareinsights.com; connect-src 'self' https://cloudflareinsights.com; style-src 'self'; img-src 'self'; font-src 'self'; base-uri 'none'; form-action 'none'">
 <title>Moving from Linear to Koles: what works today</title>
-<meta name="description" content="Koles has no Linear importer yet. See how to move open issues by hand with a CSV export as reference, what stays behind, and what is planned.">
+<meta name="description" content="Import Linear into Koles by API key or CSV: issues keep their numbers, comments and relations come too. What is lost, and how to check it first.">
 <meta name="color-scheme" content="light">
 <meta name="theme-color" content="#FFFFFF">
 <link rel="canonical" href="https://koles.app/migrate/linear/">
 <meta property="og:type" content="article">
 <meta property="og:url" content="https://koles.app/migrate/linear/">
 <meta property="og:title" content="Moving from Linear to Koles: what works today">
-<meta property="og:description" content="Koles has no Linear importer yet. See how to move open issues by hand with a CSV export as reference, what stays behind, and what is planned.">
+<meta property="og:description" content="Import Linear into Koles by API key or CSV: issues keep their numbers, comments and relations come too. What is lost, and how to check it first.">
 <meta property="og:image" content="https://koles.app/assets/og-task.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
@@ -60,29 +60,28 @@
 <article class="wrap cmp">
 <header class="cmp-h">
 <h1 id="moving-from-linear-to-koles-what-it-looks-like-today">Moving from Linear to Koles: what it looks like today</h1>
-<p><strong>Koles has no Linear importer today, and it does not read CSV files.</strong> You can move open work by hand, with a Linear CSV export next to you as a reference list. Comments, history and closed issues stay in Linear or in your export. An importer is planned, and this page keeps what exists apart from what does not.</p>
+<p><strong>Since v0.5.0 Koles imports from Linear.</strong> The command <code>kolesctl import linear</code> takes an API key, a CSV export or both. Open and closed issues come with their numbers; with a key also comments, relations and files. A dry run counts everything first, and a report shows what is lost and why.</p>
 <p class="cta"><a class="btn lg pri" href="#steps">See the steps</a><a class="btn lg" href="#stays-behind">Check what stays behind</a><a class="btn lg" href="/vs/linear/">Compare Koles and Linear</a></p>
 </header>
 <section>
 <h2 id="who-this-page-is-for">Who this page is for</h2>
-<p><strong>A manual move can work if:</strong></p>
+<p><strong>A move can work if:</strong></p>
 <ul>
 <li>You are a small team, and someone can run a server with Docker Compose.</li>
-<li>Your open issues are few enough for people to review one by one.</li>
 <li>You want tasks and team chat together on your own machine.</li>
-<li>Closed issues can stay in an archive.</li>
+<li>You can live without the change history of issues and without past cycles.</li>
 </ul>
 <p><strong>Wait, or stay on Linear, if:</strong></p>
 <ul>
-<li>You need closed issues, comments and history inside the new tool.</li>
-<li>You have hundreds of open issues with many relations between them.</li>
+<li>You need the activity history of issues, initiatives or milestones.</li>
+<li>You cannot test the import on a copy first. The importer is new.</li>
 <li>You rely on Linear&#39;s documents, Insights or ready-made integrations.</li>
 <li>Nobody wants to look after updates, backups and email delivery.</li>
 </ul>
 </section>
 <section>
 <h2 id="before-you-start-export-your-linear-data">Before you start: export your Linear data</h2>
-<p>Do this first, even if you are only testing. The export is both your archive and your working list.</p>
+<p>Do this first, even if you are only testing. The export is your archive, and the import can read it.</p>
 <div class="cmp-t" role="region" aria-label="Table" tabindex="0"><table>
 <thead><tr><th scope="col">Export</th><th scope="col">Who can do it</th><th scope="col">Limit</th></tr></thead>
 <tbody>
@@ -90,13 +89,15 @@
 <tr><th scope="row">Issues from a view</th><td>Members</td><td>Up to 250 issues</td></tr>
 <tr><th scope="row">Issues from a view</th><td>Admins</td><td>Up to 2,000 issues</td></tr>
 </tbody></table></div>
-<p><strong>CSV exports do not include attachment files.</strong> Download the attachments you still need separately.</p>
+<p><strong>CSV exports do not include comments, relations or attachment files.</strong> The import brings those with an API key.</p>
 <p>Source: <a href="https://linear.app/docs/exporting-data">Linear docs, exporting data</a>, checked on 2026-12-29.</p>
-<p>It helps to make two files: a full export for the archive, and a smaller one from a view with open issues only. The second one is your working list for step 4. Store both privately.</p>
+<p>A CSV does not say whether a team is private. A team imported from a CSV alone becomes a project everyone in the space can read, so use a key if you have private teams. If you have started with a CSV, a later import with a key and <code>--private-teams ENG</code> leaves only the people of that team in its project.</p>
+<p>You can give a CSV and a key together. A team the key does not see is then left out, because it may be private. If everyone in the space may read it, name its key: <code>--public-teams OPS,DESIGN</code>.</p>
+<p><strong>If you plan to use a key, use it from the first import.</strong> After an import from a CSV alone, a later run with a key adds comments, relations, links and files. But everyone in the space reads a private team that came from the CSV until you run the import with <code>--private-teams</code>, and it gets nothing new before that.</p>
 </section>
 <section>
-<h2 id="steps">What moving looks like today, step by step</h2>
-<p>Everything in this section works by hand with the current release.</p>
+<h2 id="steps">Moving step by step</h2>
+<p><strong>Tested on synthetic data only.</strong> The importer has run on exports we made in Linear&#39;s format, not on a large real workspace. Back up first, start with a dry run and read its report.</p>
 <h3 id="1-set-up-koles">1. Set up Koles</h3>
 <p>You need a machine with Docker Compose. Koles starts without a mail server and prints a link for its first administrator in the log. To invite people you need an SMTP server, because sign-in codes go by email.</p>
 <div class="island cmp-code"><pre tabindex="0"><code>git clone https://github.com/koleshq/koles.git &amp;&amp; cd koles
@@ -114,97 +115,86 @@ cp .env.example .env
 docker compose up -d</code></pre></div>
 <p>The app listens on <code>127.0.0.1:8080</code> by default. For a team, put a reverse proxy with HTTPS in front, let WebSocket upgrades through, set <code>KOLES_PUBLIC_URL</code> to the https address and set <code>KOLES_TRUST_PROXY=1</code>.</p>
 <p>Set up backups before people arrive: the <code>koles_db</code> and <code>koles_files</code> volumes, plus your <code>.env</code> file.</p>
-<h3 id="2-recreate-spaces-and-projects">2. Recreate spaces and projects</h3>
-<p>Create a space, then one project for each Linear project that is still active. Before you add tasks, agree on how your Linear statuses, labels, priorities and estimates will be represented. Nothing maps automatically, and the two tools may not have the same fields.</p>
-<h3 id="3-invite-people">3. Invite people</h3>
-<p>Do this before you create tasks, so you can assign them. Registration is invite-only by default. Check that sign-in codes arrive, then invite the rest of the team.</p>
-<h3 id="4-recreate-open-issues-by-hand">4. Recreate open issues by hand</h3>
-<p>Open the CSV of open issues and use it as a checklist.</p>
+<h3 id="2-count-first">2. Count first</h3>
+<p>Create a team space with Tasks switched on, and a personal API key in Linear, under Settings, Security &amp; access, with the right to read. The import needs Node 22.18 or later and pnpm on the machine where you run it. In the folder of Koles:</p>
+<div class="island cmp-code"><pre tabindex="0"><code>pnpm install
+read -rs LINEAR_API_KEY &amp;&amp; export LINEAR_API_KEY
+pnpm kolesctl import linear --token-env LINEAR_API_KEY --dir . --dry-run</code></pre></div>
+<p>Run the second line by itself, then paste the key and press Enter. The key is not shown and does not go into the shell history.</p>
+<p>With a CSV the command is <code>pnpm kolesctl import linear export.csv --dir . --dry-run</code>. With both, add <code>--token-env LINEAR_API_KEY</code> to it. The flag takes the name of the variable, never the key itself.</p>
+<p>Nothing is written. You see what would come, what would be lost and why. With a CSV alone, it also names the teams that everyone in the space will read. Files are counted and not downloaded, so some may still turn out to be gone.</p>
+<p>By default a server takes files up to 100 MiB each (<code>KOLES_FILE_MAX_BYTES</code>) and 1 GiB in one space (<code>KOLES_FILE_QUOTA_BYTES</code>). Files above a limit are lost, and the report lists them. The dry run does not check sizes here. To raise a limit, set it in bytes in <code>.env</code> and run <code>docker compose up -d</code> before the import.</p>
+<p>If the server has several team spaces, add <code>--space</code> and the address of one. An account is made for every active person with an email who has none. To make no accounts and match only people who are already in the space, add <code>--people match</code>.</p>
+<h3 id="3-back-up-and-import">3. Back up and import</h3>
+<div class="island cmp-code"><pre tabindex="0"><code>pnpm kolesctl backup --dir .
+pnpm kolesctl import linear --token-env LINEAR_API_KEY --dir .</code></pre></div>
+<p>The backup is your way back. It does not contain <code>.env</code>, so keep a copy of that file apart. If your server keeps files in a bucket (<code>KOLES_BLOB=s3</code>), they are not in the backup either.</p>
+<p>If it stops, run it again: what is here is skipped, the rest is added. Keep the key until the last import in step 5. No letters, notifications or outgoing webhooks are sent.</p>
+<h3 id="4-check-and-let-people-in">4. Check and let people in</h3>
 <ul>
-<li>Close or drop what nobody will do. Every issue you leave behind is one less to retype.</li>
-<li>Create a task for each remaining issue, with its title, description, owner and date. For titles only, you can paste several lines into the quick-add field: it shows a draft with a checkbox per line, up to 100 lines, and creates the checked ones in one batch.</li>
-<li>Put the Linear issue number or link in the description, so people can find the original.</li>
-<li>Add subtasks and dependencies after the tasks exist.</li>
-<li>Upload the attachments people still need.</li>
-<li>Mark the row as done in the CSV, so you can see what is left.</li>
+<li>Read the report. It lists lost things by id and reason. It is a file in the folder where you ran the command, <code>koles-import-linear-&lt;time&gt;.json</code>. It can contain email addresses, so keep it private.</li>
+<li>Look at the statuses of each project and at the members of the private ones. A CSV names a status and not its meaning: Koles knows the usual names and works out the others from the dates of their issues.</li>
+<li>People with an email get an account, and sign in with a code sent to that address.</li>
 </ul>
-<p>Finish the current cycle in Linear if you can, and start the next one in Koles. That avoids moving work that is about to close.</p>
 <figure class="cmp-fig"><img src="/assets/task-detail.webp" width="1600" height="1000" alt="A Koles task with subtasks, relations and a link to its source message" loading="lazy"></figure>
-<h3 id="5-optional-let-an-agent-help-with-the-typing">5. Optional: let an agent help with the typing</h3>
-<p>An AI agent connected through MCP can help create tasks from a list you paste. <strong>This is not an importer.</strong> It does not carry over comments, history or authors, it does not check for duplicates, and it can misread a row.</p>
-<p>The Koles MCP server is built in, with up to 11 tools and about 1,500 context tokens. To keep the work under control:</p>
-<ul>
-<li>Paste a small batch at a time. One Koles batch holds up to 25 commands.</li>
-<li>Ask for a preview and read it before anything runs.</li>
-<li>Compare each batch with your CSV. A person reviews everything.</li>
-<li>Go slowly. By default a token may make 30 changes a minute, and each command of a batch counts, so a second full batch has to wait.</li>
-<li>If a batch is wrong, undo it. The agent&#39;s own changes can be undone for 30 minutes. Tasks somebody has changed since are left as they are and reported.</li>
-<li>Leave deletion and administration switched off for this connection.</li>
-</ul>
-<p>The agent acts as the person who connected it, with that person&#39;s rights at most. The text you paste goes to the model provider you chose, so leave out anything confidential.</p>
-<h3 id="6-set-a-cut-over-day">6. Set a cut-over day</h3>
-<p>Koles does not sync with Linear. Choose a day, tell everyone, and stop creating issues in Linear after it. Before you cancel or downgrade a Linear plan, check with Linear what you will still be able to open.</p>
+<h3 id="5-set-a-cut-over-day">5. Set a cut-over day</h3>
+<p>Koles does not sync with Linear. Choose a day, tell everyone, and stop creating issues in Linear after it. Then run the import once more to bring new issues and comments, and delete the API key in Linear. Before you cancel or downgrade a Linear plan, check with Linear what you will still be able to open.</p>
 </section>
 <section>
-<h2 id="stays-behind">What does not carry over today</h2>
-<p>A manual move carries over what you retype or upload. Everything else stays in Linear or in your export.</p>
-<ul>
-<li><strong>Authors.</strong> A task belongs to the person, or the person behind the agent, who creates it in Koles.</li>
-<li><strong>Timestamps.</strong> Tasks get a new creation date. You can write the original date in the description.</li>
-<li><strong>Comments and discussion threads.</strong> Copy the conclusion into the description. Old comments do not come across as separate comments.</li>
-<li><strong>Activity history.</strong> Past changes of status, owner and date are not carried over.</li>
-<li><strong>Issue numbers and links.</strong> Tasks do not keep Linear numbers, and old links still point to Linear.</li>
-<li><strong>Attachments.</strong> The CSV does not include them. Download and upload each file you need.</li>
-<li><strong>Relations.</strong> Parent issues, dependencies and duplicates have to be set again by hand.</li>
-<li><strong>Past cycles and their statistics.</strong> Koles has cycles, but starts with an empty history.</li>
-<li><strong>Saved views.</strong> Koles has saved views, and you build them again.</li>
-<li><strong>Reactions.</strong> These are not carried over.</li>
-<li><strong>Documents.</strong> Koles has no docs or wiki yet, so keep documents elsewhere.</li>
-<li><strong>Integrations and automations.</strong> Check each one before you move. Koles has an MCP server and few ready-made integrations.</li>
-</ul>
-</section>
-<section>
-<h2 id="today-and-planned-side-by-side">Today and planned, side by side</h2>
-<div class="cmp-gaps">
-<p><strong>Planned, not available yet.</strong> The last column describes an importer that is pending for a future release. You cannot use it today. Its exact coverage is not final, and we give no date.</p>
-</div>
+<h2 id="comes-over">What comes over</h2>
 <div class="cmp-t" role="region" aria-label="Table" tabindex="0"><table>
-<thead><tr><th scope="col">Data</th><th scope="col">Today</th><th scope="col">Planned importer (pending)</th></tr></thead>
+<thead><tr><th scope="col">Data</th><th scope="col">What becomes of it</th></tr></thead>
 <tbody>
-<tr><th scope="row">Projects</th><td>Create by hand</td><td>Planned, coverage not final</td></tr>
-<tr><th scope="row">People</th><td>Invite by email</td><td>Planned, coverage not final</td></tr>
-<tr><th scope="row">Open issues</th><td>Recreate by hand from your CSV list</td><td>Planned, coverage not final</td></tr>
-<tr><th scope="row">Closed issues</th><td>Stay in your export</td><td>Planned, coverage not final</td></tr>
-<tr><th scope="row">Authors and timestamps</th><td>Not carried over</td><td>Planned, coverage not final</td></tr>
-<tr><th scope="row">Comments</th><td>Summarize by hand</td><td>Planned, coverage not final</td></tr>
-<tr><th scope="row">Attachments</th><td>Download and upload by hand</td><td>Planned, coverage not final</td></tr>
-<tr><th scope="row">Subtasks and dependencies</th><td>Set again by hand</td><td>Planned, coverage not final</td></tr>
-<tr><th scope="row">Cycles</th><td>Start fresh</td><td>Planned, coverage not final</td></tr>
-<tr><th scope="row">Check before importing</th><td>Not available</td><td>Planned: dry run</td></tr>
-<tr><th scope="row">List of what was lost</th><td>Keep your own notes</td><td>Planned: loss report</td></tr>
-<tr><th scope="row">Running it again</th><td>Not available</td><td>Planned: repeat without duplicates</td></tr>
+<tr><th scope="row">Teams</th><td>Projects with the same key. A private team becomes a private project of the same people</td></tr>
+<tr><th scope="row">Issues, open and closed</th><td>Tasks with title, description, status, priority, assignee, creator and dates</td></tr>
+<tr><th scope="row">Issue numbers</th><td>ENG-123 stays ENG-123 when the key is free. Otherwise the old number still finds the task, unless another task here has it</td></tr>
+<tr><th scope="row">Labels and Linear projects</th><td>Labels</td></tr>
+<tr><th scope="row">Estimates</th><td>Story points, for the values 1, 2, 3, 5, 8 and 13</td></tr>
+<tr><th scope="row">Sub-issues</th><td>Subtasks, up to three levels</td></tr>
+<tr><th scope="row">Comments, threads, reactions</th><td>The discussion of the task. API key only</td></tr>
+<tr><th scope="row">Blocks, related, duplicate</th><td>Relations. API key only</td></tr>
+<tr><th scope="row">Links and uploaded files</th><td>Links in the description, files downloaded. API key only</td></tr>
 </tbody></table></div>
-<p>&quot;Coverage not final&quot; means exactly that. A row in this table is not a promise that this data will be imported.</p>
+<p><strong>Creator and assignee need an account.</strong> If the creator has none, the task shows the person who runs the import as its creator, and the description ends with the real name if Linear gives one. If the assignee has none, or is not in the private team, the task has no assignee.</p>
+<p>The full list is in the <a href="https://github.com/koleshq/koles/blob/main/docs/migrate/linear.md">guide in the repository</a>.</p>
 </section>
 <section>
-<h2 id="what-the-planned-importer-is-meant-to-do">What the planned importer is meant to do</h2>
-<div class="cmp-gaps">
-<p><strong>Planned, not available yet</strong></p>
-</div>
-<p>The command-line tool <code>kolesctl</code> exists since v0.4.0 and installs, upgrades and backs up a server. The roadmap gives it an <code>import</code> command, with Slack and Linear as its first two sources. That command does not exist yet. The plan has three parts we consider essential:</p>
+<h2 id="stays-behind">What does not come over</h2>
 <ul>
-<li><strong>Dry run.</strong> See what an import would do before anything is written.</li>
-<li><strong>Loss report.</strong> Get a list of what could not be carried over, so gaps are visible.</li>
-<li><strong>Repeat without duplicates.</strong> Run the import again without creating the same items twice.</li>
+<li><strong>Activity history.</strong> Past changes of status, owner and date.</li>
+<li><strong>Cycles and milestones.</strong> The issue comes, which cycle or milestone it was in does not.</li>
+<li><strong>Initiatives, documents and project updates.</strong> Koles has no docs or wiki yet, so keep documents elsewhere.</li>
+<li><strong>Private teams the key&#39;s owner is not in.</strong></li>
+<li><strong>Private teams in which nobody has a full account here,</strong> for example only guests. The person who runs the import is not added to a private team they are not in.</li>
+<li><strong>Issues in the trash, and the description, dates and members of a Linear project.</strong></li>
+<li><strong>Saved views, templates and customer requests.</strong></li>
+<li><strong>Integrations and automations.</strong> Koles has an MCP server and webhooks, and few ready-made integrations.</li>
+<li><strong>Links to linear.app in your texts.</strong> They still point to Linear.</li>
 </ul>
-<p>We have not settled how the importer will treat tasks you already recreated by hand. If you expect to use it, keep your Linear export and the old issue numbers.</p>
-<p>This page will change when the importer ships. Until it does, treat this section as intent.</p>
+<p><strong>Some of this is not in the report, because the import does not read it:</strong> the history of issues, project updates, subscribers, views, templates, customer requests, and private teams the key&#39;s owner is not in. The report also does not name labels beyond the first 50 of an issue, or unused statuses dropped from a team with more than 18.</p>
+</section>
+<section>
+<h2 id="running-it-again">Running it again later</h2>
+<p>New issues, comments, relations, links and files are added, also to tasks that came from a CSV. Changes made in Linear to issues that are here already are not carried over, and what you deleted in Koles stays deleted.</p>
+<p>A team that became private in Linear since the first import gets nothing new while everyone reads its project here. A private project gets nothing new while somebody reads it here who has left the team. The report names each case.</p>
+<ul>
+<li><strong>The team became private, or it is private and came from a CSV:</strong> run the import again with the key and <code>--private-teams ENG</code>. Its project becomes private, and only the people of the team who have an account here stay in it. Whoever ran the import is taken out too, unless they are in the team. Labels that came with the first import stay visible to the whole space.</li>
+<li><strong>Somebody has left the team:</strong> run the import again with the same flag. It takes them out of the project and adds those who joined the team.</li>
+<li><strong>Somebody joined the team since the first import:</strong> new issues come, but the person is not added. Add them by hand, or use the same flag.</li>
+</ul>
+<p>Making the project private by hand is not always enough. Koles keeps some people in it: its creator, which is the person who ran the import if everyone could read the project, whoever makes it private and, if that is not an owner, the owners of the space. Without the flag, new things come only if all of them are in the team.</p>
+</section>
+<section>
+<h2 id="going-back">Going back</h2>
+<p><strong>No command removes only what was imported.</strong> To take an import back, restore the backup from step 3. Look at the plan first:</p>
+<div class="island cmp-code"><pre tabindex="0"><code>pnpm kolesctl restore backups/koles-TIME --dir . --dry-run
+pnpm kolesctl restore backups/koles-TIME --dir . --yes</code></pre></div>
+<p>Replace <code>koles-TIME</code> with the name of the folder that <code>backup</code> made. A restore replaces the data of the whole server, including everything people added after the backup. The replaced data is kept under another name. The import changes nothing in Linear.</p>
 </section>
 <section>
 <h2 id="what-koles-does-not-have-yet">What Koles does not have yet</h2>
 <div class="cmp-gaps">
 <ul>
-<li>Importers from Linear or any other tool, including CSV</li>
 <li>Collaborative docs or a wiki</li>
 <li>Voice and video calls</li>
 <li>Native mobile and desktop apps (the web app installs as a PWA)</li>
@@ -219,13 +209,11 @@ docker compose up -d</code></pre></div>
 <h2 id="checklist-before-you-switch">Checklist before you switch</h2>
 <ul>
 <li>The full Linear export is downloaded, opened once to check it, and stored privately.</li>
-<li>A second CSV lists open issues only, and its row count matches the view in Linear.</li>
-<li>Attachments you still need are downloaded separately.</li>
+<li>The dry run was read, and its losses are acceptable.</li>
 <li>Koles runs behind HTTPS, and sign-in codes reach every email domain you use.</li>
 <li>Backups of <code>koles_db</code>, <code>koles_files</code> and <code>.env</code> run, and you have tested a restore.</li>
-<li>The team agreed on how statuses, labels, priorities and estimates are represented.</li>
-<li>Every open issue is either a task in Koles or dropped on purpose.</li>
-<li>A person checked every task an agent created.</li>
+<li>The import report was read, and private projects have the right members.</li>
+<li>The Linear API key is deleted.</li>
 <li>Documents and integrations have a new home.</li>
 <li>Everyone knows the cut-over day and where the archive is.</li>
 <li>You know how you would go back if the trial does not work out.</li>
@@ -236,7 +224,7 @@ docker compose up -d</code></pre></div>
 <div class="cmp-q" itemscope itemprop="mainEntity" itemtype="https://schema.org/Question">
 <h3 itemprop="name">Can I import a Linear CSV file into Koles?</h3>
 <div itemscope itemprop="acceptedAnswer" itemtype="https://schema.org/Answer"><div itemprop="text">
-<p>Not today. Koles has no importer and does not read CSV files. You can keep the CSV open as a reference list and recreate open issues by hand. A Linear importer is planned for a future release.</p>
+<p>Yes, since v0.5.0, with <code>kolesctl import linear export.csv</code>. A CSV has issues only. With an API key comments, relations and files come too, and you can give both. It has been tested on synthetic data, so make a backup and start with <code>--dry-run</code>.</p>
 </div></div>
 </div>
 <div class="cmp-q" itemscope itemprop="mainEntity" itemtype="https://schema.org/Question">
@@ -246,35 +234,40 @@ docker compose up -d</code></pre></div>
 </div></div>
 </div>
 <div class="cmp-q" itemscope itemprop="mainEntity" itemtype="https://schema.org/Question">
-<h3 itemprop="name">Can an AI agent move my Linear issues to Koles?</h3>
+<h3 itemprop="name">Do I need an AI agent for the move?</h3>
 <div itemscope itemprop="acceptedAnswer" itemtype="https://schema.org/Answer"><div itemprop="text">
-<p>An agent connected through MCP can help create tasks from a list you paste, and a person has to review everything. This is not an importer. It does not bring over comments, history or original authors, and it has no loss report.</p>
+<p>No. The importer is an ordinary command and sends nothing to a model provider. An agent connected through MCP can help to tidy up afterwards.</p>
+</div></div>
+</div>
+<div class="cmp-q" itemscope itemprop="mainEntity" itemtype="https://schema.org/Question">
+<h3 itemprop="name">Is it safe to give the importer my Linear API key?</h3>
+<div itemscope itemprop="acceptedAnswer" itemtype="https://schema.org/Answer"><div itemprop="text">
+<p>The importer runs on your own server and sends the key only to Linear. It does not print the key, log it or write it to the report. A key with the right to read is enough. Delete it after the last import.</p>
 </div></div>
 </div>
 <div class="cmp-q" itemscope itemprop="mainEntity" itemtype="https://schema.org/Question">
 <h3 itemprop="name">Will my Linear issue numbers and links keep working?</h3>
 <div itemscope itemprop="acceptedAnswer" itemtype="https://schema.org/Answer"><div itemprop="text">
-<p>Tasks you create in Koles do not keep Linear issue numbers, and old links still point to Linear. You can write the old number or link in the task description so people can find the original.</p>
+<p>Numbers do: ENG-123 stays ENG-123 when the key is free, and otherwise the old number still finds the task, unless another task here has it. The report names those. Links to linear.app still point to Linear.</p>
 </div></div>
 </div>
 <div class="cmp-q" itemscope itemprop="mainEntity" itemtype="https://schema.org/Question">
-<h3 itemprop="name">Should I move now or wait for the importer?</h3>
+<h3 itemprop="name">What does the import cost?</h3>
 <div itemscope itemprop="acceptedAnswer" itemtype="https://schema.org/Answer"><div itemprop="text">
-<p>Wait if you need closed issues, comments and history inside the new tool. Move now if you only need open work and can accept the gaps listed on this page. We do not give a date for the importer, so do not plan a deadline around it.</p>
+<p>Nothing. It is part of the free Community edition. You provide the server and the time to check the result.</p>
 </div></div>
 </div>
 <div class="cmp-q" itemscope itemprop="mainEntity" itemtype="https://schema.org/Question">
-<h3 itemprop="name">Can we try Koles with one project first?</h3>
+<h3 itemprop="name">Can we try Koles before the team moves?</h3>
 <div itemscope itemprop="acceptedAnswer" itemtype="https://schema.org/Answer"><div itemprop="text">
-<p>Yes, and we recommend it. Pick one project, move its open issues and keep the rest in Linear. Koles does not sync with Linear, so update each issue in only one of the two tools.</p>
+<p>Yes, and we recommend it. Import into a test server first. Koles does not sync with Linear, so after the cut-over day update each issue in only one of the two tools.</p>
 </div></div>
 </div>
 </section>
 <section>
-<h2 id="try-it-with-one-project-first">Try it with one project first</h2>
-<p>Export your Linear data, set up Koles and move the open issues of one project. Koles Community is free under AGPL-3.0 for unlimited users. You provide the server and the time to run it.</p>
+<h2 id="try-it-first">Try it first</h2>
+<p>Export your Linear data, set up Koles on a test machine and import it there first. Koles Community is free under AGPL-3.0 for unlimited users. You provide the server and the time to run it.</p>
 <p class="cta"><a class="btn lg pri" href="https://github.com/koleshq/koles">Get Koles on GitHub</a><a class="btn lg" href="/vs/linear/">Read Koles vs Linear</a></p>
-<p>If you need your full history in the new tool, wait for the importer. You can watch releases on GitHub to see when it ships.</p>
 <p>Written by the Koles team, who make Koles. We are not affiliated with Linear. Linear is a trademark of its owner. Linear export facts checked on 2026-12-29 at <a href="https://linear.app/docs/exporting-data">https://linear.app/docs/exporting-data</a>. Tell us about mistakes at <a href="mailto:hello@koles.app">hello@koles.app</a>.</p>
 <p>Related: <a href="/vs/linear/">Koles vs Linear</a> · <a href="/migrate/slack/">Moving from Slack</a> · <a href="/">Home</a></p>
 </section>

@@ -648,7 +648,8 @@ export class Publisher {
    * title; emitted when one of them changed against the graph (one read for the whole flush), for tasks someone is on.
    */
   private async planned(next: readonly EntityChange[]) {
-    if (!next.length) return;
+    // an import brings the past: nobody's plan has changed (ADR 0027)
+    if (!next.length || this.ctx.source === 'import') return;
     const ids = next.map((e) => e.id);
     const before = (
       await this.ctx.db.execute(sql`select id, data->>'assigneeId' as "assigneeId", data->>'dueOn' as "dueOn", state, deleted_at is not null as deleted from core.entity where id = any(${`{${ids.join(',')}}`}::uuid[])`)

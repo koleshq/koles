@@ -14,6 +14,7 @@
  *            caller may record one; the same rules put the messenger's quiet chip under such a message.
  *            A decision step names its source message (`sourceMessageId`): the decision links to the message it came from.
  */
+import { SYSTEM_ACTOR_ID } from '../system.ts';
 import { KolesError, modulesSql, visibleSql, type Kernel } from '../kernel.ts';
 import { as, CORE_ROLE } from '../db.ts';
 import { messageText, transcriptsSql } from '../files.ts';
@@ -34,18 +35,18 @@ export async function loadSources(k: Kernel, tenantId: string, actorId: string, 
     await as(tx, CORE_ROLE);
     return (
       await tx.query(
-        `select m.id, m.body, m.author_id, m.discussion_id, d.subject_id, m.mentions, m.created_at, ${transcriptsSql('m')} as transcripts
+        `select m.id, m.body, m.author_id, m.author_name, m.discussion_id, d.subject_id, m.mentions, m.created_at, ${transcriptsSql('m')} as transcripts
          from core.message m join core.discussion d on d.id = m.discussion_id join core.entity e on e.id = m.id
          where m.id = any($1::uuid[]) and m.deleted_at is null and e.deleted_at is null and ${modulesSql('$2', 'e.')} and ${visibleSql('$3', 'e.audience')}`,
         [want, enabled, actorId],
       )
-    ).rows as Array<{ id: string; body: string; author_id: string; discussion_id: string; subject_id: string | null; mentions: string[]; created_at: Date; transcripts: string | null }>;
+    ).rows as Array<{ id: string; body: string; author_id: string; author_name: string | null; discussion_id: string; subject_id: string | null; mentions: string[]; created_at: Date; transcripts: string | null }>;
   });
   if (rows.length !== want.length) throw new KolesError('not_found', 'message not found');
   return want.map((id) => {
     const r = rows.find((x) => x.id === id)!;
     // M4: a voice message's words are its transcript (read with the message's rights)
-    return { id: r.id, body: messageText(r.body, r.transcripts), authorId: r.author_id, discussionId: r.discussion_id, subjectId: r.subject_id, mentions: r.mentions ?? [], createdAt: new Date(r.created_at).toISOString() };
+    return { id: r.id, body: messageText(r.body, r.transcripts), authorId: r.author_id, ...(r.author_name && { authorName: r.author_name }), discussionId: r.discussion_id, subjectId: r.subject_id, mentions: r.mentions ?? [], createdAt: new Date(r.created_at).toISOString() };
   });
 }
 
@@ -181,7 +182,7 @@ export function extractPlan(req: AiPlanRequest): AiPlanResult {
   const steps: AiProposedStep[] = decisions.map((d) => {
     const input: Record<string, unknown> = { text: d.text };
     if (d.src && decideProps.includes('sourceMessageId')) input.sourceMessageId = d.src.id;
-    if (d.src && decideProps.includes('decidedBy')) input.decidedBy = [d.src.authorId];
+    if (d.src && d.src.authorId !== SYSTEM_ACTOR_ID && decideProps.includes('decidedBy')) input.decidedBy = [d.src.authorId];
     return { command: DECISION_COMMAND, input, summary: `Record decision “${d.text}”` };
   });
   for (const i of items) {
@@ -189,7 +190,7 @@ export function extractPlan(req: AiPlanRequest): AiPlanResult {
     if (i.dueOn && props.includes('dueOn')) input.dueOn = i.dueOn;
     if (i.assigneeId && props.includes('assigneeId')) input.assigneeId = i.assigneeId;
     if (typeof project === 'string' && props.includes('projectId')) input.projectId = project;
-    if (props.includes('description')) input.description = `From ${i.source ? (nameOf(i.source.authorId) ?? 'a message') : 'a message'}: “${i.quote}”`;
+    if (props.includes('description')) input.description = `From ${i.source ? (i.source.authorName ?? nameOf(i.source.authorId) ?? 'a message') : 'a message'}: “${i.quote}”`;
     steps.push({ command: 'tasks.task.create', input });
   }
   const tasks = items.length;

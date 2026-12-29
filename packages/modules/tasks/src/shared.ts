@@ -254,6 +254,9 @@ const rrule = z
   .max(200)
   .refine((s) => parseRRule(s) !== null, 'RRULE subset: FREQ=DAILY|WEEKLY|MONTHLY|YEARLY, INTERVAL, BYDAY (MO…SU), BYMONTHDAY, UNTIL (YYYYMMDD), COUNT');
 const people = z.array(id).max(200);
+/** As many people as a private project holds: a whole team that moves in is one project. */
+export const PROJECT_PEOPLE_MAX = 1000;
+const projectPeople = z.array(id).max(PROJECT_PEOPLE_MAX);
 const statusIn = z.object({
   id: id.optional().describe('Existing status id to keep (or a new client-made id)'),
   name: z.string().trim().min(1).max(40),
@@ -346,7 +349,7 @@ export const inputs = {
     key: projectKey.optional().describe('Short uppercase key for task keys, e.g. ONB; derived from the name when omitted'),
     color: hue.optional().describe('Hue 0–359'),
     isPrivate: z.boolean().optional().describe('Only its members see the project and its tasks'),
-    memberIds: people.optional().describe('Members of a private project (the creator is always one)'),
+    memberIds: projectPeople.optional().describe('Members of a private project (the creator is always one)'),
     preset: z.enum(PRESETS).optional().describe('Workflow: simple (To do/Done), team (Backlog…In review…Done) or development'),
     firstCycleOn: isoDate.optional().describe('Development: the day the first cycle starts (a team already mid-cycle); default — this week’s start day'),
   }),
@@ -355,7 +358,7 @@ export const inputs = {
     name: z.string().trim().min(1).max(80).optional(),
     color: hue.optional(),
     isPrivate: z.boolean().optional(),
-    memberIds: people.optional(),
+    memberIds: projectPeople.optional(),
     archived: z.boolean().optional(),
     development: z.boolean().optional().describe('Development mode (ADR 0015): task type, story points, cycles; turning it on makes a rhythm of two-week cycles'),
     firstCycleOn: isoDate.optional().describe('Development: the day the first cycle starts when the project gets its rhythm now; default — this week’s start day'),
@@ -414,7 +417,7 @@ export const inputs = {
     name: z.string().trim().min(1).max(80).optional(),
     color: hue.optional(),
     isPrivate: z.boolean().optional(),
-    memberIds: people.optional(),
+    memberIds: projectPeople.optional(),
     archived: z.boolean().optional(),
     development: z.boolean().optional(),
     cadenceId: id.nullable().optional(),

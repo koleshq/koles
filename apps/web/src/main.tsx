@@ -7,7 +7,7 @@
  *   /                   where to go after sign-in: invites → the last space → the only one → pick / create
  *   /new                create a team (or personal) space
  *   /$space/…, /p/$slug/…   the shell: inbox, m/$module[/<subpath>], people/$id (a profile, W2), settings (Space settings,
- *                            I1), settings/members, settings/tokens (API tokens, ADR 0023), search and you (the phone's tabs, MB1), dev,
+ *                            I1), settings/members, settings/tokens (API tokens, ADR 0023), settings/webhooks (ADR 0027), search and you (the phone's tabs, MB1), dev,
  *                            dev/discussion[/$id] (dev builds)
  *
  * The routes of a space only match URLs: what is on screen is the workspace (`workspace.tsx`, ADR 0018 §7) — panes
@@ -58,6 +58,7 @@ function spaceChildren(parent: AnyRoute) {
     createRoute({ getParentRoute: () => parent, path: '/settings', component: InPane }),
     createRoute({ getParentRoute: () => parent, path: '/settings/members', component: InPane }),
     createRoute({ getParentRoute: () => parent, path: '/settings/tokens', component: InPane }),
+    createRoute({ getParentRoute: () => parent, path: '/settings/webhooks', component: InPane }),
     createRoute({ getParentRoute: () => parent, path: '/people/$id', component: InPane }),
     createRoute({ getParentRoute: () => parent, path: '/dev', component: InPane }),
     // dev builds only: the discussion UI of the core on its own (K3, ADR 0018 §2) — hand checks and e2e

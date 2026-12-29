@@ -17,6 +17,9 @@
  * sends `{ tenantId, fileId }` (`Kernel.onTranscribe`, one job per file), any consuming process runs it, a failure is
  * retried with backoff; the core job `file.transcribe` sweeps what the queue lost.
  *
+ * Webhooks (ADR 0027): an event some webhook wants goes to `core.webhook.event`, which makes the deliveries; each is sent through
+ * `core.webhook.send` and queued there again until it arrives or is given up.
+ *
  * Web push (ADR 0026) is a queue too, `core.push.send`: one job per inbox item, sent after its commit; what a push service did
  * not take is queued again for those browsers alone. Jobs of different people run side by side, those of one person in turn;
  * a job cut short by a crash runs again (the browser shows one notification per item).
@@ -26,6 +29,7 @@ import { CORE_JOBS, type Kernel } from './kernel.ts';
 import type { DomainEvent } from './manifest.ts';
 import { JOB_PREFIX, jobQueue, tickOf } from './jobs.ts';
 import { PUSH_QUEUE, PUSH_WORKERS, type PushJob } from './push/push.ts';
+import { WEBHOOK_EVENT_QUEUE, WEBHOOK_SEND_QUEUE, type EventJob, type SendJob } from './webhooks/outgoing.ts';
 import { TRANSCRIBE_QUEUE, transcribePending, type TranscribeJob } from './ai/transcribe.ts';
 
 const queueOf = (module: string) => `evt.${module}`;
@@ -70,6 +74,30 @@ export class EventBus {
             }),
           );
         });
+    }
+    const { webhooks } = this.k;
+    if (webhooks) {
+      if (!(await this.boss.getQueue(WEBHOOK_EVENT_QUEUE))) await this.boss.createQueue(WEBHOOK_EVENT_QUEUE, { notify: true, retryLimit: 5, retryBackoff: true });
+      if (!(await this.boss.getQueue(WEBHOOK_SEND_QUEUE))) await this.boss.createQueue(WEBHOOK_SEND_QUEUE, { notify: true, retryLimit: 0 });
+      const send = (job: SendJob, startAfter = 0) => this.boss.send(WEBHOOK_SEND_QUEUE, job, { startAfter }).catch((e: unknown) => console.error('[webhook] not queued (the sweep takes it):', e));
+      this.k.onWebhook = (job) => void send(job);
+      if (consume) {
+        await this.boss.work<EventJob>(WEBHOOK_EVENT_QUEUE, { batchSize: 10, burstWhenBatchFull: true, notifyPollingIntervalSeconds: 2 }, async (jobs) => {
+          for (const job of jobs) for (const d of await webhooks.accept(job.data)) await send(d);
+        });
+        // together, so one slow receiver holds up its own batch only by the time limit of one request
+        await this.boss.work<SendJob>(WEBHOOK_SEND_QUEUE, { batchSize: 20, burstWhenBatchFull: true, notifyPollingIntervalSeconds: 2 }, async (jobs) => {
+          await Promise.all(
+            jobs.map(async (job) => {
+              const again = await webhooks.send(job.data).catch((e: unknown) => {
+                console.error('[webhook]', e);
+                return null;
+              });
+              if (again) await send(job.data, again);
+            }),
+          );
+        });
+      }
     }
     if (consume) {
       // a failure throws: pg-boss retries it (5 times, backing off); what never succeeds stays pending for the sweep
@@ -160,8 +188,10 @@ export class EventBus {
   async dispatchOnce(): Promise<number> {
     return this.k.db.systemTx(async (tx) => {
       const rows = (await tx.query(`select * from core.outbox where dispatched_at is null order by at limit 100 for update skip locked`)).rows;
-      for (const r of rows) {
-        const event: DomainEvent = { id: r.id, name: r.name, tenantId: r.tenant_id, actorId: r.actor_id, payload: r.payload, at: r.at.toISOString() };
+      const events = rows.map((r): DomainEvent => ({ id: r.id, name: r.name, tenantId: r.tenant_id, actorId: r.actor_id, payload: r.payload, at: r.at.toISOString() }));
+      for (const event of (await this.k.webhooks?.wanted(tx, events)) ?? []) await this.boss.send(WEBHOOK_EVENT_QUEUE, { tenantId: event.tenantId, event }, { singletonKey: event.id });
+      for (const [i, r] of rows.entries()) {
+        const event = events[i]!;
         const enabled = new Set((await tx.query(`select module from core.tenant_module where tenant_id = $1 and enabled`, [r.tenant_id])).rows.map((x) => x.module));
         for (const m of this.k.subscribersOf(r.name)) {
           if (enabled.has(m)) await this.boss.send(queueOf(m), event, { singletonKey: `${event.id}:${m}` });
@@ -176,6 +206,7 @@ export class EventBus {
     clearInterval(this.timer);
     this.k.onTranscribe = undefined;
     this.k.onPush = undefined;
+    this.k.onWebhook = undefined;
     await this.boss.stop({ graceful: true, timeout: 3000 });
   }
 }
