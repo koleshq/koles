@@ -78,8 +78,10 @@ export { claimSetup, issueSetupToken, releaseSetup, setupNotice, setupOpen, SETU
 export { Push, PUSH_QUEUE, PUSH_PER_ACCOUNT, type PushJob, type PushMessage, type PushOptions } from './push/push.ts';
 export { areBrowserKeys, encryptPush, PUSH_MAX_BYTES, type BrowserKeys } from './push/encrypt.ts';
 export { checkVapidKeys, newVapidKeys, storedVapidKeys, vapidFromEnv, vapidHeader, type VapidKeys } from './push/vapid.ts';
+export { Webhooks, FAILURES_MAX, KEEP_DAYS as WEBHOOK_KEEP_DAYS, RETRY_S, WEBHOOK_LIMITS, type WebhookLimits } from './webhooks/outgoing.ts';
+export { newWebhookSecret, signatureHeaders, verifyWebhook } from './webhooks/sign.ts';
 export { DevMailer, NoMailer, SmtpMailer, smtpFromEnv, escapeHtml, type Mail, type Mailer, type SentMail, type SmtpConfig } from './mailer.ts';
-export { serverConfig, isDev, isLoopbackUrl, internalSecretOf, authSecretOf, mcpOf, oauthOf, demoOf, pushOf, ConfigError, DEFAULT_MODULES, type DemoLogin, type ServerConfig } from './config.ts';
+export { serverConfig, isDev, isLoopbackUrl, internalSecretOf, authSecretOf, mcpOf, oauthOf, demoOf, pushOf, webhooksOf, ConfigError, DEFAULT_MODULES, type DemoLogin, type ServerConfig } from './config.ts';
 export { mayRegister, hasPeople, type Registration, type RegistrationMode } from './registration.ts';
 export { RateLimit, AI_RATE, INVITE_RATE, MCP_RATE, Gate, aiRateFromEnv, inviteRateFromEnv, mcpRateFromEnv, type AiRate, type InviteRate, type McpRate } from './rate-limit.ts';
 export {

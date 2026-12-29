@@ -244,7 +244,10 @@ const TEMP_KEY = /^tmp\/[0-9a-f-]{36}$/;
 const ALL: readonly Role[] = ['owner', 'admin', 'member', 'guest'];
 
 /** Commands only their endpoints may run: the input carries facts the server computed (temp key, size, hash; a token's hash). */
-export const ENDPOINT_ONLY = new Set(['core.file.create', 'core.token.create', 'core.token.revoke', 'core.apiPolicy.set', 'core.oauth.grant', 'core.oauth.revoke']);
+export const ENDPOINT_ONLY = new Set(['core.file.create', 'core.token.create', 'core.token.revoke', 'core.apiPolicy.set', 'core.oauth.grant', 'core.oauth.revoke',
+  'core.webhook.create', 'core.webhook.update', 'core.webhook.rotate', 'core.webhook.delete', 'core.webhook.ping', 'core.webhook.redeliver',
+  'core.hook.create', 'core.hook.rotate', 'core.hook.revoke', 'core.hook.post',
+  'core.import.people', 'core.import.messages', 'core.import.file', 'core.import.map']);
 
 const def = <I extends z.ZodType>(d: CoreCommandDef<I>) => d;
 
@@ -393,6 +396,28 @@ export const FILE_COMMANDS: Record<string, CoreCommandDef> = {
     },
   }),
 };
+
+/** The file of an import (ADR 0027): with its owner and time there. The importer's own command checks who runs it. */
+export async function importFile(raw: CoreCommandContext, i: { id: string; parentId: string; ownerId: string | null; name: string; mime: string; size: number; sha256: string; tempKey: string; createdAt: string }) {
+  const ctx = withEntity(raw);
+  const { tx, kernel: k } = ctx;
+  if (!k.blobs) throw new KolesError('conflict', 'file storage is not configured');
+  await as(tx, CORE_ROLE);
+  const parent = (await tx.query(`select id, type, module, audience, deleted_at, data from core.entity where id = $1`, [i.parentId])).rows[0] as ParentRow | undefined;
+  if (!parent || parent.deleted_at) throw new KolesError('not_found', 'object not found');
+  if (i.size > k.fileLimits.maxBytes) tooLarge(k.fileLimits);
+  await lockQuota(tx, ctx.tenantId);
+  await checkSpace(tx, k.fileLimits, i.size);
+  const storageKey = storageKeyOf(ctx.tenantId, i.id);
+  const row = (
+    await tx.query(`insert into core.file (id, tenant_id, parent_id, name, mime, size, sha256, owner_id, storage_key, created_at) values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10) returning *`, [
+      i.id, ctx.tenantId, parent.id, i.name, i.mime, i.size, i.sha256, i.ownerId ?? SYSTEM_ACTOR_ID, storageKey, i.createdAt,
+    ])
+  ).rows[0] as FileRow;
+  ctx.entity({ ...snapshot(row, parent), ownerId: i.ownerId });
+  await k.blobs.commit(i.tempKey, storageKey);
+  return { id: row.id };
+}
 
 /* ------------------------------------------------------------------ endpoint helpers (http.ts) */
 

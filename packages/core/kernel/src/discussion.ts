@@ -83,6 +83,7 @@ interface MessageRow {
   body: string;
   mentions: string[];
   source: string;
+  author_name: string | null;
   rev: number;
   created_at: Date | string;
   edited_at: Date | string | null;
@@ -267,6 +268,7 @@ async function messageSnapshot(s: DiscussionScope, id: string): Promise<EntityCh
     subjectId: r.subject_id,
     parentId: r.parent_id,
     authorId: r.author_id,
+    ...(r.author_name && { authorName: r.author_name }),
     createdAt: iso(r.created_at),
     ...(deleted
       ? { body: '', deleted: true }
@@ -469,6 +471,8 @@ export interface PostInput {
   body: string;
   parentId?: string | null;
   mentions?: string[];
+  /** Of an incoming webhook: the name it posts under (the actor is the system). */
+  authorName?: string;
 }
 
 /** Post a message (a bound discussion is created by its first message). Returns its id and whom it mentions. */
@@ -495,8 +499,8 @@ export async function postMessage(s: DiscussionScope, i: PostInput): Promise<{ i
   if ((await tx.query(`select 1 from core.entity where id = $1`, [id])).rowCount) throw new KolesError('conflict', 'this id is taken');
   const row = (
     await tx.query(
-      `insert into core.message (tenant_id, id, discussion_id, parent_id, author_id, body, mentions, source) values ($1, $2, $3, $4, $5, $6, $7, $8) returning *`,
-      [s.w.tenantId, id, discussionId, i.parentId ?? null, s.w.actorId, i.body, mentions, s.source],
+      `insert into core.message (tenant_id, id, discussion_id, parent_id, author_id, body, mentions, source, author_name) values ($1, $2, $3, $4, $5, $6, $7, $8, $9) returning *`,
+      [s.w.tenantId, id, discussionId, i.parentId ?? null, s.w.actorId, i.body, mentions, s.source, i.authorName ?? null],
     )
   ).rows[0] as MessageRow;
   await tx.query(`update core.discussion set message_count = message_count + 1, last_message_at = greatest(last_message_at, $2) where id = $1`, [discussionId, row.created_at]);
@@ -506,6 +510,74 @@ export async function postMessage(s: DiscussionScope, i: PostInput): Promise<{ i
   s.w.events.push({ name: 'core.message.posted', payload: await eventPayload(s, row, mentions) });
   await notifyMentions(s.w, { id, authorId: row.author_id, body: row.body }, mentions); // §2 → §3: a mention is an inbox item
   return { id, discussionId, mentions };
+}
+
+export interface ImportInput {
+  discussionId?: string;
+  subjectId?: string;
+  messages: ReadonlyArray<{
+    id: string;
+    parentId: string | null;
+    authorId: string | null;
+    authorName: string | null;
+    body: string;
+    mentions: string[];
+    createdAt: string;
+    editedAt: string | null;
+    reactions: ReadonlyArray<{ emoji: string; accountIds: string[] }>;
+  }>;
+}
+
+/**
+ * Messages of an import (ADR 0027), oldest first: the authors and times as given, no event and no inbox item. One that is here
+ * already — even deleted since — is left alone. An archived conversation takes them too: it was archived there with them.
+ */
+export async function importMessages(s: DiscussionScope, i: ImportInput): Promise<{ discussionId: string; imported: string[] }> {
+  if (!!i.discussionId === !!i.subjectId) throw new KolesError('bad_input', 'messages go to a discussion (discussionId) or to an object (subjectId)');
+  const { tx } = s.w;
+  await as(tx, CORE_ROLE);
+  await tx.query(`select pg_advisory_xact_lock(hashtext('core.import'), hashtext($1))`, [s.w.tenantId]);
+  const have = new Set((await tx.query(`select id from core.message where id = any($1::uuid[])`, [i.messages.map((m) => m.id)])).rows.map((r) => r.id as string));
+  const fresh = i.messages.filter((m) => !have.has(m.id));
+  if (!fresh.length) return { discussionId: i.discussionId ?? '', imported: [] };
+  const discussionId = i.subjectId ? (await ensureFor(s, i.subjectId)).id : i.discussionId!;
+  if (!i.subjectId && !(await loadDiscussion(s, discussionId))) throw notFound();
+  await as(tx, CORE_ROLE);
+  const parents = [...new Set(fresh.flatMap((m) => (m.parentId ? [m.parentId] : [])))];
+  const inBatch = new Set(fresh.filter((m) => !m.parentId).map((m) => m.id));
+  const known = new Set((await tx.query(`select id from core.message where id = any($1::uuid[]) and discussion_id = $2 and parent_id is null`, [parents, discussionId])).rows.map((r) => r.id as string));
+  if (parents.some((p) => !inBatch.has(p) && !known.has(p))) throw notFound('message');
+  const accounts = new Set((await tx.query(`select account_id from core.membership`)).rows.map((r) => r.account_id as string));
+  for (const m of fresh) {
+    if (m.authorId ? !accounts.has(m.authorId) : !m.authorName) throw new KolesError('bad_input', 'an author is a member of this space or a name');
+    const mentions = await visibleMentions(s, discussionId, m.mentions);
+    await tx.query(
+      `insert into core.message (tenant_id, id, discussion_id, parent_id, author_id, author_name, body, mentions, source, created_at, edited_at)
+       values ($1, $2, $3, $4, $5, $6, $7, $8, 'import', $9, $10)`,
+      [s.w.tenantId, m.id, discussionId, m.parentId, m.authorId ?? SYSTEM_ACTOR_ID, m.authorName, m.body, mentions, m.createdAt, m.editedAt],
+    );
+  }
+  await tx.query(
+    `update core.discussion set message_count = message_count + $2, last_message_at = greatest(last_message_at, (select max(created_at) from core.message where discussion_id = $1 and deleted_at is null)) where id = $1`,
+    [discussionId, fresh.length],
+  );
+  // a message's snapshot is an entity, and a reaction points at that entity: so the messages first, those with reactions once more
+  const snaps: EntityChange[] = [];
+  for (const m of fresh) snaps.push({ ...(await messageSnapshot(s, m.id)), ownerId: m.authorId });
+  await s.w.kernel.writeCore(s.w, snaps);
+  await as(tx, CORE_ROLE);
+  const again = new Set([...known].filter((p) => parents.includes(p)));
+  for (const m of fresh) {
+    for (const r of m.reactions)
+      for (const [n, who] of r.accountIds.filter((a) => accounts.has(a)).entries()) {
+        const at = new Date(Date.parse(m.createdAt) + n).toISOString();
+        await tx.query(`insert into core.message_reaction (tenant_id, message_id, account_id, emoji, created_at) values ($1, $2, $3, $4, $5) on conflict do nothing`, [s.w.tenantId, m.id, who, r.emoji, at]);
+      }
+    if (m.reactions.length) again.add(m.id);
+  }
+  for (const id of again) await writeMessage(s, id, { derived: true });
+  await refreshDiscussion(s, discussionId, { derived: true });
+  return { discussionId, imported: fresh.map((m) => m.id) };
 }
 
 /**

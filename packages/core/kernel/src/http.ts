@@ -30,6 +30,7 @@
  *   POST /v1/demo/sign-in     (KOLES_DEMO_LOGIN=1 only: the one demo account of a public stand, by a password — ADR 0024)
  *   POST /v1/auth/bootstrap   (a server without accounts, and without SMTP or KOLES_ADMIN_EMAIL: the first administrator, by the link it printed — ADR 0026)
  *   GET  /v1/push/vapid-public-key  POST|DELETE /v1/push/subscribe   (web push of the caller's account in this browser — ADR 0026)
+ *   /v1/webhooks*  /v1/incoming-webhooks*  POST /v1/hooks/:token   (webhooks, outgoing and incoming — ADR 0027, webhooks/http.ts)
  *   GET  /v1/dev/mail?to=     POST /v1/dev/age-session      (KOLES_DEV=1 only: the dev mailbox, the 7-day re-check hook)
  *   POST /v1/dev/reset-space  (KOLES_DEV=1 only: recreate the space's data with a new epoch — clients drop their caches)
  *   POST /internal/commands/:name  POST /internal/queries/:name  GET /internal/manifest   (process-to-process)
@@ -82,6 +83,8 @@ import { hasControls, NAME_MAX, plainName } from './spaces.ts';
 import { hasAccount } from './registration.ts';
 import { claimSetup, releaseSetup, setupOpen } from './bootstrap.ts';
 import { PushSubscriptionInput } from './push/push.ts';
+import { HOOK_BODY_MAX } from './webhooks/incoming.ts';
+import { mountWebhooks } from './webhooks/http.ts';
 import { isSystemEmail } from './system.ts';
 import { z } from 'zod';
 
@@ -315,6 +318,7 @@ export function createHttp(k: Kernel, hub: RealtimeHub | null, opts: HttpOptions
   const apiBody = limitBody(BODY_MAX_BYTES.api);
   app.use('/api/*', limitBody(BODY_MAX_BYTES.auth));
   app.use('/v1/*', (c, next) => (c.req.path === '/v1/files' || c.req.path.startsWith('/v1/files/ticket/') ? next() : apiBody(c, next)));
+  app.use('/v1/hooks/*', limitBody(HOOK_BODY_MAX));
   app.use('/mcp', limitBody(MCP_BODY_MAX));
   app.use('/internal/*', limitBody(BODY_MAX_BYTES.internal));
 
@@ -564,6 +568,8 @@ export function createHttp(k: Kernel, hub: RealtimeHub | null, opts: HttpOptions
     const r = await k.execute({ tenantId: a.id, actorId: a.id, source: 'ui', command: 'core.account.setTimeZone', input: { timeZone: body.timeZone } });
     return c.json(r.result as { timeZone: string });
   });
+
+  if (k.webhooks) mountWebhooks(app, k, k.webhooks, { now, clientIp, authed });
 
   /* ------------------------------------------------------------ web push (ADR 0026) */
 

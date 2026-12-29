@@ -10,7 +10,7 @@ import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
 export type Role = 'owner' | 'admin' | 'member' | 'guest';
 export const ROLES: readonly Role[] = ['owner', 'admin', 'member', 'guest'];
 /** Who caused a command: a person in the UI or API, the AI (an applied plan), a domain event, the system, or an undo. */
-export type Source = 'ui' | 'api' | 'ai' | 'event' | 'system' | 'undo';
+export type Source = 'ui' | 'api' | 'ai' | 'event' | 'system' | 'undo' | 'webhook' | 'import';
 /** What a command does to the space (ADR 0023): decides which scope a token needs for it. */
 export type Effect = 'write' | 'destructive' | 'admin';
 

@@ -10,6 +10,7 @@
  *   KOLES_AUTH_SECRET, KOLES_PUBLIC_URL   required outside development
  *   KOLES_SMTP_*   the mail server; without it, or without KOLES_ADMIN_EMAIL, a fresh server prints a link for its first administrator (ADR 0026)
  *   KOLES_PUSH=0   switches web push off; KOLES_VAPID_* are its keys, made and kept in the database when not set
+ *   KOLES_WEBHOOKS=0   switches off webhooks, outgoing and incoming (ADR 0027)
  *   KOLES_REGISTRATION_MODE=invite_only|open, KOLES_ADMIN_EMAIL   who may create an account
  *   KOLES_DEV=1   development on this machine: dev mailbox (GET /v1/dev/mail?to=, letters also printed here), a fixed auth
  *     secret; refused with NODE_ENV=production or a public KOLES_PUBLIC_URL. KOLES_SEED=1 adds the demo identity and data.
@@ -53,6 +54,7 @@ import {
   tenantBySlug,
   ticketKeyFrom,
   waitForDb,
+  Webhooks,
   type ManifestJson,
   type ModuleManifest,
 } from '@koles/core';
@@ -76,7 +78,7 @@ async function fetchManifest(url: string, secret: string): Promise<ManifestJson[
 }
 
 async function main() {
-  const { dev, seed, publicUrl, host, port, modules: hosted, remotes: remoteSpec, internalSecret, smtp, mcp, oauth, push, demo } = serverConfig();
+  const { dev, seed, publicUrl, host, port, modules: hosted, remotes: remoteSpec, internalSecret, smtp, mcp, oauth, push, webhooks, demo } = serverConfig();
   const cfg = dbConfigFromEnv();
 
   const modules: ModuleManifest[] = [];
@@ -107,6 +109,7 @@ async function main() {
   const mailer = smtp ? new SmtpMailer(smtp) : dev ? new DevMailer() : new NoMailer();
   const k = new Kernel({ db, modules, remotes, internalSecret, mailer, publicUrl, blobs, files: fileLimitsFromEnv(), undoWindowMs: undoMinutes * 60_000, inviteRate: inviteRateFromEnv() });
   if (push) k.push = new Push(k, push);
+  if (webhooks) k.webhooks = new Webhooks(k);
   const ai = pickProvider();
   const mail = dev || !!smtp;
   const auth = createAuth({ kernel: k, mailer: k.mailer, publicUrl, mail, ...authEnv(dev) });
