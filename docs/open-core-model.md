@@ -56,9 +56,9 @@ Planned features:
 
 - **Audit Log**: a screen for the audit log, export and retention rules. The permission checks and the audit records Community
   already has stay in it.
-- **SSO via OIDC (SAML 2.0 planned for Pro 1.0)**: sign-in through your identity provider
+- **SSO via OIDC and SAML 2.0 (beta)**: sign-in through your identity provider
 
-SAML 2.0 comes after OIDC. Support terms for Pro are not set yet, so nothing is promised here.
+The first release is Pro 1.0.0: Audit Log, SSO via OIDC and SAML 2.0 (SAML beta). Support terms for Pro are not set yet, so nothing is promised here.
 
 How it is planned to work:
 
