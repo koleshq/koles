@@ -134,7 +134,7 @@
 <p>Cloud Free covers up to 12 users. The self-hosted Commercial Edition is free up to 12 seats per workspace, and licenses start at 10 seats. Enterprise Grid is by quote.</p>
 <p>Prices checked on 2026-12-29 at <a href="https://plane.so/pricing">plane.so/pricing</a>.</p>
 <p><strong>For a small team, price does not decide this.</strong> Ten people can use Plane for $0, hosted or self-hosted. If you self-host either product, add your server and your time. We do not quote a server price, because it depends on the machine you already run or rent. If you pay for a separate chat tool next to Plane, include that in your total.</p>
-<p><strong>What Koles needs from you.</strong> A mail server for sign-in codes, HTTPS through a reverse proxy, updates, and backups of two volumes (<code>koles_db</code>, <code>koles_files</code>) plus <code>.env</code>.</p>
+<p><strong>What Koles needs from you.</strong> HTTPS through a reverse proxy, updates, and backups of two volumes (<code>koles_db</code>, <code>koles_files</code>) plus <code>.env</code>. A mail server is optional to start: without one, Koles prints a one-time setup link for the first administrator in its log. For a team you need one, because invites and sign-in codes go by email.</p>
 </section>
 <section>
 <h2 id="ai-agents-and-mcp">AI agents and MCP</h2>
@@ -171,11 +171,11 @@
 <ul>
 <li>Voice and video calls</li>
 <li>Collaborative docs or a wiki</li>
-<li>SSO (SAML or OIDC)</li>
+<li>SSO (OIDC, or SAML as a beta): planned for a paid edition</li>
 <li>Native mobile and desktop apps</li>
 <li>Importers from other tools</li>
 <li>A public demo to click through</li>
-<li>Sign-in without email: inviting people and signing in on another device need an SMTP server</li>
+<li>A team without email: invites need an SMTP server, and so does signing in on another device unless you set up Google sign-in</li>
 </ul>
 <p>Koles is an early 0.x project. Read this list before you move a team.</p>
 </div>
@@ -219,7 +219,7 @@
 </section>
 <section>
 <h2 id="install">Try Koles on one project first</h2>
-<p>You need a machine with Docker Compose. To invite people you also need an SMTP server, because sign-in codes go by email.</p>
+<p>You need a machine with Docker Compose. Koles starts without a mail server and prints a one-time setup link for its first administrator in the log (<code>docker compose logs app</code>). To invite people you need an SMTP server, because invites and sign-in codes go by email.</p>
 <div class="island cmp-code"><pre tabindex="0"><code>git clone https://github.com/koleshq/koles.git &amp;&amp; cd koles
 cp .env.example .env
 

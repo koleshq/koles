@@ -137,7 +137,7 @@
 <li><strong>Commercial, Government and Defense</strong> plans are sold through &quot;Get pricing&quot; or a sales contact.</li>
 </ul>
 <p>Prices checked on 2026-12-29 at <a href="https://www.rocket.chat/pricing">rocket.chat/pricing</a>.</p>
-<p><strong>What Koles costs.</strong> There is no license fee. The server cost depends on the machine you already run or rent, so we do not quote a number. You also spend time on setup, HTTPS, a mail server for sign-in codes, updates and backups. Self-hosting Rocket.Chat takes server and staff time too, so count it on both sides.</p>
+<p><strong>What Koles costs.</strong> There is no license fee. The server cost depends on the machine you already run or rent, so we do not quote a number. You also spend time on setup, HTTPS, updates and backups, and for a team on a mail server that sends invites and sign-in codes. Self-hosting Rocket.Chat takes server and staff time too, so count it on both sides.</p>
 <p><strong>What you run.</strong> Two containers: the app and Postgres 17. There is no Redis and no Elasticsearch. In our own measurement, taken before v0.3.0, the app used about 142 MB of memory idle and 173 MB under load, with Postgres separate. We have not measured Rocket.Chat.</p>
 </section>
 <section>
@@ -174,12 +174,12 @@
 <ul>
 <li>Voice and video calls, or screen sharing</li>
 <li>Federation with other servers: not in Koles, and not on a published plan</li>
-<li>SSO (SAML or OIDC)</li>
+<li>SSO (OIDC, or SAML as a beta): planned for a paid edition</li>
 <li>Collaborative docs or a wiki</li>
 <li>Native mobile and desktop apps</li>
 <li>Importers from other tools</li>
 <li>A public demo to click through</li>
-<li>Sign-in without email: inviting people and signing in on another device need an SMTP server</li>
+<li>A team without email: invites need an SMTP server, and so does signing in on another device unless you set up Google sign-in</li>
 </ul>
 <p>Koles is an early 0.x project. Read this list before you move a team.</p>
 </div>
@@ -229,7 +229,7 @@
 </section>
 <section>
 <h2 id="install">Run Koles next to what you have</h2>
-<p>You need a machine with Docker Compose. To invite people you also need an SMTP server, because sign-in codes go by email.</p>
+<p>You need a machine with Docker Compose. Koles starts without a mail server and prints a one-time setup link for its first administrator in the log (<code>docker compose logs app</code>). To invite people you need an SMTP server, because invites and sign-in codes go by email.</p>
 <div class="island cmp-code"><pre tabindex="0"><code>git clone https://github.com/koleshq/koles.git &amp;&amp; cd koles
 cp .env.example .env
 

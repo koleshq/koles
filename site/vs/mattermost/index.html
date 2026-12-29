@@ -114,7 +114,7 @@
 <tr><th scope="row">Message history</th><td class="k">Shipped</td><td class="k">No limit</td><td>10,000 channel messages in Entry</td></tr>
 <tr><th scope="row">Task tracker</th><td class="k">Shipped</td><td class="k">Projects, cycles, board, calendar, timeline, subtasks, recurring tasks</td><td>Boards in Enterprise and in the free Entry</td></tr>
 <tr><th scope="row">Group calls and screen sharing</th><td class="k"><b class="ny">Not yet</b></td><td class="k">Planned</td><td>Professional, free Entry</td></tr>
-<tr><th scope="row">SSO (SAML, OIDC)</th><td class="k"><b class="ny">Not yet</b></td><td class="k">Planned for a paid edition</td><td>Professional, free Entry</td></tr>
+<tr><th scope="row">SSO (SAML, OIDC)</th><td class="k"><b class="ny">Not yet</b></td><td class="k">Planned for a paid edition, SAML as a beta</td><td>Professional, free Entry</td></tr>
 <tr><th scope="row">LDAP</th><td class="k">No</td><td class="k">No equivalent</td><td>Professional, free Entry</td></tr>
 <tr><th scope="row">Compliance export</th><td class="k">No</td><td class="k">No equivalent</td><td>Enterprise</td></tr>
 <tr><th scope="row">High availability</th><td class="k">No</td><td class="k">One app container</td><td>Enterprise</td></tr>
@@ -140,7 +140,7 @@
 </ul>
 <p>Prices checked on 2026-12-29 at <a href="https://mattermost.com/pricing/">mattermost.com/pricing</a>. Editions checked in the <a href="https://docs.mattermost.com/product-overview/editions-and-offerings.html">Mattermost documentation</a>.</p>
 <p><strong>License cost is a tie for a small team.</strong> Mattermost Team Edition and Koles Community are both free, and both need a server and someone to run it. We do not quote a server price, because it depends on the machine you already run or rent.</p>
-<p><strong>What Koles needs from you.</strong> A mail server for sign-in codes, HTTPS through a reverse proxy, updates, and backups of two volumes (<code>koles_db</code>, <code>koles_files</code>) plus <code>.env</code>. There is no Redis and no Elasticsearch. In our own measurement, taken before v0.3.0, the app used about 142 MB of memory idle and 173 MB under load, with Postgres separate. We have not measured Mattermost.</p>
+<p><strong>What Koles needs from you.</strong> HTTPS through a reverse proxy, updates, and backups of two volumes (<code>koles_db</code>, <code>koles_files</code>) plus <code>.env</code>. A mail server is optional to start: without one, Koles prints a one-time setup link for the first administrator in its log. For a team you need one, because invites and sign-in codes go by email. There is no Redis and no Elasticsearch. In our own measurement, taken before v0.3.0, the app used about 142 MB of memory idle and 173 MB under load, with Postgres separate. We have not measured Mattermost.</p>
 </section>
 <section>
 <h2 id="ai-agents-and-mcp">AI agents and MCP</h2>
@@ -176,11 +176,11 @@
 <ul>
 <li>Voice and video calls</li>
 <li>Collaborative docs or a wiki</li>
-<li>SSO (SAML or OIDC)</li>
+<li>SSO (OIDC, or SAML as a beta): planned for a paid edition</li>
 <li>Native mobile and desktop apps</li>
 <li>Importers from other tools</li>
 <li>A public demo to click through</li>
-<li>Sign-in without email: inviting people and signing in on another device need an SMTP server</li>
+<li>A team without email: invites need an SMTP server, and so does signing in on another device unless you set up Google sign-in</li>
 </ul>
 <p>Koles is an early 0.x project. Read this list before you move a team.</p>
 </div>
@@ -202,7 +202,7 @@
 <div class="cmp-q" itemscope itemprop="mainEntity" itemtype="https://schema.org/Question">
 <h3 itemprop="name">Does Koles support SSO or LDAP?</h3>
 <div itemscope itemprop="acceptedAnswer" itemtype="https://schema.org/Answer"><div itemprop="text">
-<p>No. Koles signs people in with codes sent by email, and Google sign-in is optional. SSO is planned for a paid edition that is not on sale. If you need SSO or LDAP now, Mattermost Professional lists both, and its free Entry does not exclude them.</p>
+<p>No. Koles signs people in with codes sent by email, and Google sign-in is optional. SSO is planned for a paid edition that is not on sale; its SAML part is a beta. If you need SSO or LDAP now, Mattermost Professional lists both, and its free Entry does not exclude them.</p>
 </div></div>
 </div>
 <div class="cmp-q" itemscope itemprop="mainEntity" itemtype="https://schema.org/Question">
@@ -230,7 +230,7 @@
 </section>
 <section>
 <h2 id="install">Run Koles next to what you have</h2>
-<p>You need a machine with Docker Compose. To invite people you also need an SMTP server, because sign-in codes go by email.</p>
+<p>You need a machine with Docker Compose. Koles starts without a mail server and prints a one-time setup link for its first administrator in the log (<code>docker compose logs app</code>). To invite people you need an SMTP server, because invites and sign-in codes go by email.</p>
 <div class="island cmp-code"><pre tabindex="0"><code>git clone https://github.com/koleshq/koles.git &amp;&amp; cd koles
 cp .env.example .env
 
