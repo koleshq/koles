@@ -80,8 +80,12 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
+      # the page of the package on GitHub takes the description of a multi-platform image from the annotations of its index, not from
+      # the labels. The label io.modelcontextprotocol.server.name is in the Dockerfile
       - name: Tags and labels
         id: meta
+        env:
+          DOCKER_METADATA_ANNOTATIONS_LEVELS: manifest,index
         uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6
         with:
           context: git
@@ -92,6 +96,18 @@ jobs:
             type=raw,value=latest,enable=${{ steps.version.outputs.latest }}
           labels: |
             org.opencontainers.image.title=Koles
+            org.opencontainers.image.description=Self-hosted team chat and task tracker in one server, with a built-in MCP server. Needs Postgres 17: the Compose file in the repository brings it.
+            org.opencontainers.image.url=https://koles.app
+            org.opencontainers.image.source=https://github.com/koleshq/koles
+            org.opencontainers.image.documentation=https://github.com/koleshq/koles/blob/main/deploy/README.md
+            org.opencontainers.image.licenses=AGPL-3.0-only
+            org.opencontainers.image.version=${{ steps.version.outputs.tag }}
+          annotations: |
+            org.opencontainers.image.title=Koles
+            org.opencontainers.image.description=Self-hosted team chat and task tracker in one server, with a built-in MCP server. Needs Postgres 17: the Compose file in the repository brings it.
+            org.opencontainers.image.url=https://koles.app
+            org.opencontainers.image.source=https://github.com/koleshq/koles
+            org.opencontainers.image.documentation=https://github.com/koleshq/koles/blob/main/deploy/README.md
             org.opencontainers.image.licenses=AGPL-3.0-only
             org.opencontainers.image.version=${{ steps.version.outputs.tag }}
 
@@ -102,6 +118,7 @@ jobs:
           push: true
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
+          annotations: ${{ steps.meta.outputs.annotations }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
 
