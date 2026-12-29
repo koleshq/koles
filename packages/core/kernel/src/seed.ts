@@ -44,7 +44,8 @@ export async function seedDev(adminUrl: string, k: Kernel, modules = k.moduleNam
     [DEV.acme, DEV.alex],
     [DEV.globex, DEV.bob],
   ] as const) {
-    for (const m of modules) await k.setEnabled(tenant, owner, m, true);
+    await k.licenseFor(modules);
+    for (const m of modules) if (k.licensed(m)) await k.setEnabled(tenant, owner, m, true);
   }
   if ((opts.demo ?? process.env.KOLES_SEED === '1') && modules.includes('tasks')) await seedTasks(k);
 }

@@ -15,7 +15,23 @@ export const core = pgSchema('core');
 const at = (name: string) => timestamp(name, { withTimezone: true, mode: 'string' });
 const tsvector = customType<{ data: string }>({ dataType: () => 'tsvector' });
 
-// Identity: accounts are global (ADR 0012) — the only tables without tenant_id; read by the core role only.
+/**
+ * The license key of the installation (ADR 0025): one row or none, the whole server's, so no tenant_id. Read and written by
+ * the core role only.
+ */
+export const license = core.table(
+  'license',
+  {
+    id: boolean().primaryKey().default(true),
+    key: text().notNull(),
+    /** The administrator who entered it; the system actor — a renewal (KOLES_LICENSE_REFRESH=1). */
+    setBy: uuid('set_by').notNull(),
+    setAt: at('set_at').notNull().defaultNow(),
+  },
+  (t) => [check('license_one_row', sql`${t.id}`)],
+);
+
+// Identity: accounts are global (ADR 0012) — with the license the only tables without tenant_id; read by the core role only.
 // Better Auth (ADR 0004: sign-in primitives only) reads and writes these four tables through its drizzle adapter:
 // its `user` model is core.account, its `account` model (a sign-in method) is core.auth_identity. Property keys
 // below are Better Auth field names; column names are ours.

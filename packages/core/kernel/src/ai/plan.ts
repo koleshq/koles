@@ -44,7 +44,10 @@ export async function toolsFor(k: Kernel, tenantId: string, actorId: string): Pr
     for (const m of on) groups.set(m, await groupActions(k, tx, m, actorId, r));
     return { enabled: on, role: r, byGroups: groups };
   });
-  return { tools: toolsFrom(k.manifests(), enabled, role, byGroups), role };
+  await k.licenseFor(enabled);
+  const tools = toolsFrom(k.manifests(), enabled, role, byGroups);
+  // ADR 0025: a paid module without a license takes no commands, so AI is not offered them
+  return { tools: tools.filter((t) => k.writable(t.command.split('.')[0]!, t.command)), role };
 }
 
 export interface PlanStep {
