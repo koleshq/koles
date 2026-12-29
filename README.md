@@ -7,7 +7,7 @@ A message can become a task, and both live under the same spaces and permissions
 
 ![A message in chat, its task dragged to In review on the board, the task page and the timeline](docs/screenshots/demo.gif)
 
-![Team chat in Koles: channels on the left, a conversation with live task cards, a thread on the right](docs/screenshots/messenger.png)
+![Team chat in Koles: channels on the left, a conversation with live task cards, a thread on the right](docs/screenshots/messenger.webp)
 
 ## What is inside
 
@@ -21,15 +21,15 @@ A message can become a task, and both live under the same spaces and permissions
 
 **Plan on a board.** Drag cards between columns, filter, group into swimlanes. A blocked task names what it waits for.
 
-![Task board with To do, In progress, In review and Done columns](docs/screenshots/tasks-board.png)
+![Task board with To do, In progress, In review and Done columns](docs/screenshots/tasks-board.webp)
 
 **Keep the conversation with the work.** A task remembers the message it came from and has its own discussion.
 
-![Task page with a checklist, subtasks, relations and links to chat messages](docs/screenshots/task-detail.png)
+![Task page with a checklist, subtasks, relations and links to chat messages](docs/screenshots/task-detail.webp)
 
 **See the whole plan.** The timeline shows dates, dependencies and milestones.
 
-![Gantt timeline with dependencies, today's line and a launch milestone](docs/screenshots/timeline.png)
+![Gantt timeline with dependencies, today's line and a launch milestone](docs/screenshots/timeline.webp)
 
 Koles is early software (0.x). Not there yet: push notifications, voice and video calls, native mobile apps. SSO is planned for
 Self-Hosted Pro, see [Open core](#open-core).
@@ -183,16 +183,16 @@ developed outside it. It is planned and not on sale yet, so its column is a plan
 
 | | Self-Hosted Community | Self-Hosted Pro (planned) |
 |---|---|---|
-| Price | $0, unlimited users and history | not announced yet, payment through Polar |
-| License | AGPL-3.0, no key | commercial, a signed key checked offline on your server |
+| Price | $0, unlimited users and history | to be announced, payment through Polar |
+| License | AGPL-3.0, no key | commercial, an Ed25519-signed key checked offline on your server |
 | Runs on | your server | your server |
 | Chat and tasks | everything | everything in Community |
 | MCP server: OAuth and personal API tokens | ✓ | ✓ |
 | AI | optional, your own key | optional, your own key |
 | Telemetry | none | none |
-| SSO (OIDC, SAML) | — (sign-in by email code or Google) | planned |
-| Audit log screen and export | — | planned |
-| Support | community, as is | priority |
+| Audit Log: screen, export, retention | — | planned |
+| SSO via OIDC | — (sign-in by email code or Google) | planned (SAML later) |
+| Support | community, as is | terms not set yet |
 
 The full boundary: [`docs/open-core-model.md`](docs/open-core-model.md).
 
