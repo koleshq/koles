@@ -79,12 +79,13 @@ export async function turnOnPush(accountId: string): Promise<PushState> {
 }
 
 export async function turnOffPush(accountId: string): Promise<PushState> {
-  localStorage.removeItem(flag(accountId));
   const s = await (await navigator.serviceWorker.ready).pushManager.getSubscription();
   if (s) {
     await api('DELETE', '/v1/push/subscribe', { endpoint: s.endpoint }, { account: accountId });
     if (!others(accountId)) await s.unsubscribe();
   }
+  // last: a request that failed leaves the switch on, as the server still sends
+  localStorage.removeItem(flag(accountId));
   return 'off';
 }
 

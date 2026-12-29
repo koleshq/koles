@@ -13,9 +13,11 @@ import { Card, inputCls, primaryCls } from './login.tsx';
 const labelCls = 'mb-1 block text-[13px] font-medium text-fg';
 const field = `${inputCls} !border-line-strong !bg-surface !text-fg`;
 
+const tokenInHash = () => new URLSearchParams(location.hash.slice(1)).get('token') ?? '';
+
 export function Setup() {
   const nav = useNavigate();
-  const [token] = useState(() => new URLSearchParams(location.hash.slice(1)).get('token') ?? '');
+  const [token, setToken] = useState(tokenInHash);
   const [cfg, setCfg] = useState<AuthConfig | null>(null);
   const [failed, setFailed] = useState(false);
   const [name, setName] = useState('');
@@ -25,17 +27,31 @@ export function Setup() {
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    if (location.hash) history.replaceState(history.state, '', '/setup');
-    void authConfig().then(setCfg, () => setFailed(true));
+    const load = () => {
+      if (location.hash) history.replaceState(history.state, '', '/setup');
+      void authConfig().then((c) => (setCfg(c), setFailed(false)), () => setFailed(true));
+    };
+    // a new link opened in the tab of the old one: only the fragment changes
+    const onHash = () => {
+      const next = tokenInHash();
+      if (!next) return;
+      setToken(next);
+      setError(null);
+      load();
+    };
+    load();
+    window.addEventListener('hashchange', onHash);
+    return () => window.removeEventListener('hashchange', onHash);
   }, []);
 
   if (failed) return <Card title="Set up this server" subtitle="The server does not answer. Check that it is running and reload the page.">{null}</Card>;
   if (!cfg) return null;
-  if (!cfg.setup || !token) {
+  const waits = !!cfg.setup && !cfg.setup.expired;
+  if (!cfg.setup || !waits || !token) {
     return (
       <Card
-        title={cfg.setup ? 'Open the link from the server’s log' : 'This setup link does not work'}
-        subtitle={cfg.setup ? 'The first administrator comes in by the setup link the server printed when it started.' : 'It was used, it is older than an hour, or the server already has its first administrator.'}
+        title={waits ? 'Open the link from the server’s log' : 'This setup link does not work'}
+        subtitle={waits ? 'The first administrator comes in by the setup link the server printed when it started.' : cfg.setup ? 'It is older than an hour.' : 'It was used, it is older than an hour, or the server already has its first administrator.'}
       >
         <div className="space-y-3 text-sm text-muted" data-testid="setup-closed">
           <p>
