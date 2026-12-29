@@ -19,6 +19,8 @@ export interface Place {
   version: string | null;
   /** A Postgres client program against the server; `database` — another one than Koles's. */
   pg(program: 'pg_dump' | 'pg_dumpall' | 'pg_restore' | 'psql', args: string[], io?: Pick<Cmd, 'stdin' | 'stdout'>): Cmd;
+  /** Why it is not known where the files are; null — it is. Guessed, a backup could be made of an empty folder. */
+  filesUnknown: string | null;
   /** A shell line where the files are; `$FILES` in it is their folder. */
   files(line: string, io?: Pick<Cmd, 'stdin' | 'stdout'>): Cmd;
   /** Before the data is replaced, and after. Null: the person does it. */
@@ -48,6 +50,7 @@ export async function composePlace(dir: string, run: Run): Promise<Place> {
     // inside the container of the database: its own client programs, its own socket, no password. The login goes last: --version is read
     // only as the first argument
     pg: (program, args, more) => ({ ...compose(dir, 'exec', '-T', 'db', program, ...args, '-U', 'koles'), ...more }),
+    filesUnknown: null,
     // a container of its own, so it works while the app is stopped; the entry point of the image gives it the right user
     files: (line, more) => ({ ...compose(dir, 'run', '--rm', '--no-deps', '-T', app, 'sh', '-c', `FILES=/data/files; ${line}`), ...more }),
     stop: compose(dir, 'stop', app),
@@ -66,7 +69,8 @@ export function herePlace(env: Env): Place {
   const database = decodeURIComponent(url.pathname.slice(1));
   const ssl = url.searchParams.get('sslmode');
   const login = { PGHOST: decodeURIComponent(url.hostname), PGPORT: url.port || '5432', PGUSER: decodeURIComponent(url.username), ...(url.password && { PGPASSWORD: decodeURIComponent(url.password) }), ...(ssl && { PGSSLMODE: ssl }) };
-  const files = path.resolve(env.KOLES_FILES_DIR?.trim() || '.local/files');
+  const named = env.KOLES_FILES_DIR?.trim();
+  const files = path.resolve(named || '.');
   const program = (name: string) => (env.PG_BIN ? path.join(env.PG_BIN, name) : name);
   return {
     kind: 'here',
@@ -75,6 +79,7 @@ export function herePlace(env: Env): Place {
     filesInBucket: env.KOLES_BLOB?.trim() === 's3',
     version: env.KOLES_VERSION ?? null,
     pg: (name, args, io) => ({ cmd: program(name), args, env: login, ...io }),
+    filesUnknown: named ? null : 'set KOLES_FILES_DIR to the folder where the server keeps uploaded files',
     files: (line, io) => ({ cmd: 'sh', args: ['-c', line], env: { FILES: files }, ...io }),
     stop: null,
     start: null,
