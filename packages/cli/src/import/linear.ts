@@ -34,6 +34,8 @@ interface Project {
   closed: string | null;
   /** Of the team in Linear: only these people read what is in it; null — everyone. */
   readers: readonly string[] | null;
+  /** Its labels are not told to the space: the team is private, may be, or its project here is — a CSV does not say which teams are private. */
+  keepsLabels: boolean;
 }
 const UNSEEN = 'the key does not see this team, so it may be a private one: if everyone may read it, name it in --public-teams';
 /** The end of an address as a name; one that is not encoded as it should be stays as it is. */
@@ -81,8 +83,13 @@ export class LinearImport {
       } else for (const k of [i.key, ...i.was]) this.#issues.set(k, i);
     }
     for (const l of await this.#s.rows<{ name: string }>(`select data->>'name' as name from core.entity where type = 'tasks.label' and deleted_at is null`)) this.#common.add(l.name.toLowerCase());
-    // public teams first: a label they share with a private one is then known
-    for (const t of this.#d.teams.toSorted((a, b) => Number(a.isPrivate) - Number(b.isPrivate))) {
+    const keeps = new Set<string>();
+    for (const t of this.#d.teams) {
+      const at = this.#s.map.get(`team:${t.key}`);
+      if (t.isPrivate || t.unseen || (at && (await this.#s.entity(at))?.data.isPrivate)) keeps.add(t.key);
+    }
+    // teams that tell their labels first: a label they share with one that does not is then known
+    for (const t of this.#d.teams.toSorted((a, b) => Number(keeps.has(a.key)) - Number(keeps.has(b.key)))) {
       const mine = this.#d.issues.filter((i) => i.team === t.key && !i.trashed);
       const p = await this.#project(t, mine);
       if (!p) {
@@ -130,7 +137,7 @@ export class LinearImport {
       const joined = t.isPrivate && !closed ? people.filter((p) => !d.memberIds.includes(p)).length : 0;
       if (closed) report.change('teams', t.key, t.unseen ? closed : `${closed}. To leave only the people of the team in the project, run the import again with --private-teams ${t.key}`);
       else if (joined) report.change('teams', t.key, `${joined} of its people are not in the project here: an import adds nobody to it by itself. Add them by hand, or run it again with --private-teams ${t.key}`);
-      return { id: known, key: d.key, statuses: d.statuses, development: d.development, members: d.isPrivate ? new Set(d.memberIds) : null, closed, readers: t.isPrivate ? people : null };
+      return { id: known, key: d.key, statuses: d.statuses, development: d.development, members: d.isPrivate ? new Set(d.memberIds) : null, closed, readers: t.isPrivate ? people : null, keepsLabels: t.isPrivate || !!t.unseen || d.isPrivate };
     }
     if (t.unseen) {
       report.lost('teams', t.key, UNSEEN);
@@ -160,7 +167,7 @@ export class LinearImport {
     if (t.isPrivate && people.length > members.length) report.change('teams', t.key, `a private team of more than ${PROJECT_PEOPLE_MAX} people: ${people.length - members.length} of them are not in the project`);
     await s.remember(what, id);
     report.done('teams', 'imported');
-    return { id, key, statuses, development, members: t.isPrivate ? new Set(members) : null, closed: null, readers: t.isPrivate ? people : null };
+    return { id, key, statuses, development, members: t.isPrivate ? new Set(members) : null, closed: null, readers: t.isPrivate ? people : null, keepsLabels: t.isPrivate };
   }
 
   /** What a person asked for by name: only the people of the team read its project from now on. Answers how it is then. */
@@ -381,8 +388,8 @@ export class LinearImport {
   #labels(p: Project, i: LinearIssue): { on: string[]; kept: string[]; cut: boolean } {
     const names = [...i.labels, ...(i.project ? [i.project] : [])].map((l) => l.trim()).filter(Boolean);
     const all = [...new Map(names.map((l) => l.slice(0, 40).trim()).map((l) => [l.toLowerCase(), l])).values()];
-    if (!p.readers) for (const l of all.slice(0, 50)) this.#common.add(l.toLowerCase());
-    const mine = (l: string) => !!p.readers && !this.#common.has(l.slice(0, 40).trim().toLowerCase());
+    if (!p.keepsLabels) for (const l of all.slice(0, 50)) this.#common.add(l.toLowerCase());
+    const mine = (l: string) => p.keepsLabels && !this.#common.has(l.slice(0, 40).trim().toLowerCase());
     return { on: all.filter((l) => !mine(l)).slice(0, 50), kept: [...new Set(names.filter(mine))], cut: all.length > 50 || names.some((l) => l.length > 40 && !mine(l)) };
   }
 

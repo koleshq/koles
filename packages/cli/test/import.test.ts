@@ -659,6 +659,19 @@ describe('linear', () => {
     expect(again.counts).toEqual(turned(r.counts));
   });
 
+  it('a CSV does not say that a team is private: into its private project here come no labels of the space', async () => {
+    const o = { from: 'linear', workspace: 'quiet' } as const;
+    await go({ ...o, tokenEnv: 'LINEAR_KEY' }, linearWeb()); // SEC is private
+    const row = (r: Record<string, string>) => linearCsv([{ Team: 'Security', Status: 'Todo', Created: '2024-03-08T10:00:00.000Z', ...r }]);
+    const alone = (await go({ ...o, file: put('sec.csv', row({ ID: 'SEC-20', Title: 'From the CSV', Labels: 'Layoffs', Project: 'Sale of Y' })) })).r;
+    whole(alone);
+    expect((await sql(`select data->>'name' as name from core.entity where type = 'tasks.label'`)).map((x) => x.name as string).filter((x) => /Layoffs|Sale of Y/.test(x))).toEqual([]);
+    const [t] = await sql(`select audience, data from core.entity where type = 'tasks.task' and data->>'title' = 'From the CSV'`);
+    expect([t!.audience, t!.data.labelIds]).toEqual([[await accountOf('nina@acme.test')], []]);
+    expect(t!.data.description).toContain('**Labels in Linear:** Layoffs, Sale of Y');
+    expect(alone.changed).toContainEqual({ kind: 'issues', id: 'SEC-20', reason: expect.stringContaining('only a private team has') });
+  });
+
   it('the API and the CSV together: they meet by keys; a team only the CSV has comes when it is said to be public', async () => {
     const file = put('both.csv', linearCsv());
     const o = { from: 'linear', file, tokenEnv: 'LINEAR_KEY', workspace: 'both' } as const;

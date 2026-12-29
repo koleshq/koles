@@ -4,8 +4,8 @@ Templates for eight platforms. Each starts the same two containers — Koles and
 same settings, and none of them touches the Docker socket.
 
 > **State.** The files follow each platform's format, and CI checks what it can (below). None has been deployed on its platform yet, and
-> none is in a marketplace. They name `v0.5.0`: until that release is out, the image does not exist. It is also the
-> oldest one they work with: earlier releases need SMTP and a password inside `DATABASE_URL`.
+> none is in a marketplace. They name `v0.5.0`: until that release is out, the image does not exist. The
+> oldest release they work with is v0.4.0: earlier ones need SMTP and a password inside `DATABASE_URL`.
 
 | Platform | Files | Secrets | What to know first |
 |---|---|---|---|
