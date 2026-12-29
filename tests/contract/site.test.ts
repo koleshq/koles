@@ -1,0 +1,53 @@
+/**
+ * The site is written by hand, page by page: every link, anchor and image of it leads somewhere, every page is reachable from
+ * the front page and in the sitemap, and a comparison says who wrote it and where its facts come from. No network.
+ */
+import fs from 'node:fs';
+import path from 'node:path';
+import { describe, expect, it } from 'vitest';
+
+const site = path.resolve(import.meta.dirname, '../../site');
+const pages = (fs.readdirSync(site, { recursive: true }) as string[]).filter((f) => f.endsWith('.html')).toSorted();
+const html = (page: string) => fs.readFileSync(path.join(site, page), 'utf8');
+const hrefs = (page: string) => [...html(page).matchAll(/\s(?:href|src)="([^"]+)"/g)].map((m) => m[1]!);
+
+/** The file behind an address of the site, as Cloudflare Pages finds it; null — there is none. */
+function fileOf(from: string, raw: string): string | null {
+  const url = new URL(raw, `https://koles.app/${from.replace(/index\.html$/, '')}`);
+  const at = decodeURIComponent(url.pathname).slice(1);
+  const found = [at, `${at}.html`, path.join(at, 'index.html')].find((f) => f && fs.existsSync(path.join(site, f)) && fs.statSync(path.join(site, f)).isFile());
+  return found ?? null;
+}
+const inside = (raw: string) => !/^(?:mailto:|data:)/.test(raw) && new URL(raw, 'https://koles.app/').host === 'koles.app';
+
+describe('the site', () => {
+  it.each(pages)('%s: links, anchors and images lead somewhere', (page) => {
+    const broken = hrefs(page)
+      .filter(inside)
+      .filter((raw) => {
+        const [to, anchor] = raw.split('#') as [string, string?];
+        const file = to ? fileOf(page, to) : page;
+        return !file || (!!anchor && !html(file).includes(`id="${anchor}"`));
+      });
+    expect(broken).toEqual([]);
+  });
+
+  it('every page is reachable from the front page and in the sitemap', () => {
+    const seen = new Set(['index.html']);
+    for (const page of seen) for (const raw of hrefs(page).filter(inside)) {
+      const file = fileOf(page, raw.split('#')[0] || `/${page}`);
+      if (file?.endsWith('.html')) seen.add(file);
+    }
+    const wanted = pages.filter((p) => p !== '404.html');
+    expect([...seen].filter((p) => p !== '404.html').toSorted()).toEqual(wanted);
+    const map = fs.readFileSync(path.join(site, 'sitemap.xml'), 'utf8');
+    expect([...map.matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => fileOf('index.html', m[1]!)).toSorted()).toEqual(wanted);
+  });
+
+  it.each(pages.filter((p) => /^vs\/.+\//.test(p)))('%s: says whose text it is, and names its sources', (page) => {
+    const text = html(page);
+    expect(text).toMatch(/We are not affiliated with [^<]+ is a trademark of /);
+    const sources = /<h2 id="sources">[\s\S]*?<\/section>/.exec(text)?.[0] ?? '';
+    expect((sources.match(/<a href="https:\/\//g) ?? []).length).toBeGreaterThanOrEqual(3);
+  });
+});
