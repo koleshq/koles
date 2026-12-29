@@ -35,6 +35,7 @@ describe('the section', () => {
 
   it('a feature by its title, an unknown one by its id', () => {
     expect(featureTitle('sso.oidc')).toBe('SSO (OIDC)');
+    expect(featureTitle('sso.saml')).toBe('SSO (SAML, beta)');
     expect(featureTitle('some.feature')).toBe('some.feature');
   });
 
