@@ -61,10 +61,17 @@ How it is planned to work:
 
 - **Offline license key.** A key signed with Ed25519 that your server checks locally, without a call to us. A server without internet
   access can use it.
+- **An expired key does not lock your data.** After 14 days of grace, data made with paid features stays readable and can be exported; it can
+  no longer be changed.
+- **An expired key does not lock people out.** SSO that is set up keeps signing people in; only its settings are frozen.
+- **The number of people in a package is not a lock.** Going over it is shown to the administrator and blocks nobody.
+- **Asking about a renewal is opt-in.** With `KOLES_LICENSE_REFRESH=1` a server sends its key, and nothing else, to `license.koles.app` once
+  a day. It is off by default, and no answer from there can shorten a license.
 - **Payment through Polar**, the merchant of record. Pricing is to be announced.
 - **Community does not depend on the key.** Chat, tasks, files, search, the MCP server and sign-in by email code work without one.
 
-This repository has no license check today. If the code that verifies a key is added to this repository, Community will still not require a key.
+The code that verifies a key is in this repository, so anyone can read what it does: [ADR 0025](decisions/0025-license-and-pro-builds.md) (in
+Russian). No Community feature asks it anything, and Community does not require a key. The paid features themselves are not here.
 
 ## Managed hosting
 

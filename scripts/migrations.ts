@@ -3,7 +3,7 @@
  * the up-migration is generated from it, the down is written by hand (principle 11).
  *
  *   pnpm migrations gen <core|module> <name>   next NNNN_<name>.up.sql + a failing .down.sql stub + meta snapshot
- *   pnpm migrations check                      exit 1 on schema ↔ migrations drift or an unwritten down
+ *   pnpm migrations check                      exit 1 on schema ↔ migrations drift, a broken chain of snapshots or an unwritten down
  *
  * Targets: `core` (packages/core/kernel, schema `core`) and every packages/modules/<m> with src/schema.ts (schema
  * `mod_<m>`). drizzle-kit 1.0 writes one folder per migration (`<timestamp>_<name>/{migration.sql,snapshot.json}`)
@@ -122,6 +122,14 @@ function check() {
     for (const s of snapshots(t)) {
       const id = s.replace(/\.snapshot\.json$/, '');
       if (!upIds.has(id)) problems.push(`${t.name}: snapshot meta/${s} has no ${id}.up.sql`);
+    }
+    // Every snapshot is made from the one before it. Two branches that each add a migration merge without a conflict, and
+    // the later snapshot then does not know the tables of the other branch.
+    let prev: { id: string; file: string } | undefined;
+    for (const file of snapshots(t)) {
+      const s = JSON.parse(fs.readFileSync(path.join(metaDir(t), file), 'utf8')) as { id: string; prevIds: string[] };
+      if (prev && !s.prevIds.includes(prev.id)) problems.push(`${t.name}: snapshot meta/${file} was not made from meta/${prev.file} (branches merged?) — carry over what the earlier one has and set its prevIds to ["${prev.id}"]; do not run \`gen\`, it would create those tables twice`);
+      prev = { id: s.id, file };
     }
     const r = kitGenerate(t, 'drift_check');
     if (r.status === 'ok') {

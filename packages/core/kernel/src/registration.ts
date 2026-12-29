@@ -20,6 +20,8 @@ export interface Registration {
   mode: RegistrationMode;
   /** The first administrator: may always register. */
   adminEmail: string | null;
+  /** One more reason to let an address in, of a Pro build (ADR 0025): its company's sign-in vouches for it. It never refuses. */
+  also?: (email: string) => Promise<boolean>;
 }
 
 const NOBODY = '00000000-0000-0000-0000-000000000000';
@@ -29,6 +31,7 @@ export async function mayRegister(k: Kernel, reg: Registration, address: string)
   if (isSystemEmail(email)) return false;
   if (reg.mode === 'open' || email === reg.adminEmail) return true;
   if ((await pendingInvitesFor(k, email)).length || (await domainSpacesFor(k, NOBODY, email)).length) return true;
+  if (await reg.also?.(email)) return true;
   return !reg.adminEmail && !(await hasPeople(k));
 }
 

@@ -19,6 +19,7 @@ import { DevMailer, type Mailer } from './mailer.ts';
 import { CORE_COMMANDS, type CoreCommandContext, type CoreCommandDef } from './spaces.ts';
 import { CORE_ENTITIES, FILE_COMMANDS, FILE_TYPE, fileLimits, purgeFiles, refreshAttachments, spacesWithExpiredFiles, sweepUploads, type FileLimits } from './files.ts';
 import { TOKEN_COMMANDS } from './tokens.ts';
+import { License, LICENSE_COMMANDS, type LicenseOptions } from './license-store.ts';
 import { UNUSED_DAYS } from './oauth/clients.ts';
 import { OAUTH_COMMANDS, purgeOAuth } from './oauth/grants.ts';
 import { purgeCalls } from './mcp/audit.ts';
@@ -60,6 +61,7 @@ export type KolesErrorCode =
   | 'not_a_member'
   | 'not_found'
   | 'module_disabled'
+  | 'license_required'
   | 'unknown_command'
   | 'conflict'
   | 'last_owner'
@@ -226,6 +228,9 @@ interface Allowed {
   can: (action: string) => boolean;
 }
 
+/** Who runs a paid module's commands without asking for the license. A person's request is `ui`, `api` or `ai`. */
+const FREE_SOURCES: ReadonlySet<Source> = new Set(['system', 'event', 'undo']);
+
 /** Every id in an input, however deep. */
 function idsIn(v: unknown, out = new Set<string>()): Set<string> {
   if (typeof v === 'string') {
@@ -286,7 +291,17 @@ export interface KernelOptions {
   inviteRate?: InviteRate;
   /** Transcription of uploaded recordings (ADR 0018 §4, M4); default `pickTranscriber()` — none unless the environment asks for one; null — none. */
   transcriber?: Transcriber | null;
+  /** The license key of Self-Hosted Pro (ADR 0025). Without one, and in Community, nothing asks for it. */
+  license?: LicenseOptions;
+  /** KOLES_ADMIN_EMAIL: the administrator of the server, who enters the license key. */
+  adminEmail?: string | null;
+  /** `pro` — a build with paid modules: the app then shows the license. Default `community`. */
+  edition?: Edition;
+  /** Paid features of this build that are not modules (sign-in through a company's provider). */
+  features?: readonly string[];
 }
+
+export type Edition = 'community' | 'pro';
 
 /** What a core command handler gets from the kernel: the core context plus graph registration (core.file). */
 export interface KernelCommandContext extends CoreCommandContext {
@@ -298,7 +313,7 @@ export interface KernelCommandContext extends CoreCommandContext {
 
 // Built on first use: spaces.ts and files.ts import this module, so their tables may not exist yet while it evaluates.
 let coreCommands: Record<string, CoreCommandDef> | undefined;
-const allCoreCommands = () => (coreCommands ??= { ...CORE_COMMANDS, ...FILE_COMMANDS, ...GRAPH_COMMANDS, ...DISCUSSION_COMMANDS, ...INBOX_COMMANDS, ...FIELD_COMMANDS, ...TOKEN_COMMANDS, ...OAUTH_COMMANDS });
+const allCoreCommands = () => (coreCommands ??= { ...CORE_COMMANDS, ...FILE_COMMANDS, ...GRAPH_COMMANDS, ...DISCUSSION_COMMANDS, ...INBOX_COMMANDS, ...FIELD_COMMANDS, ...TOKEN_COMMANDS, ...OAUTH_COMMANDS, ...LICENSE_COMMANDS });
 
 /**
  * Internal jobs of the core (ADR 0017 §1 mechanism, ADR 0018 §2–3): run in every space that needs them as the system actor,
@@ -340,6 +355,12 @@ export class Kernel {
    * the upload commits. Without it (a process with no queue) the sweep takes the file.
    */
   onTranscribe?: (job: TranscribeJob) => void;
+  /** The license of this server (ADR 0025); asked only for paid modules. */
+  readonly license: License;
+  readonly adminEmail: string | null;
+  readonly edition: Edition;
+  /** Paid features this build has: those of its modules and `KernelOptions.features`. */
+  readonly builtFeatures: ReadonlySet<string>;
   /** Inbox notifications of this process (ADR 0018 §3): items created, repeats folded into one, recipients skipped (not seeing the subject). */
   readonly inboxMetrics = { created: 0, repeated: 0, skipped: 0, resolved: 0 };
 
@@ -366,6 +387,10 @@ export class Kernel {
       checkFields(r.manifest);
       this.add({ name: r.manifest.name, remote: r, json: r.manifest });
     }
+    this.license = new License(opts.db, opts.license);
+    this.adminEmail = opts.adminEmail?.trim().toLowerCase() || null;
+    this.edition = opts.edition ?? 'community';
+    this.builtFeatures = new Set([...(opts.features ?? []), ...this.manifests().flatMap((m) => (m.license ? [m.license.feature] : []))]);
   }
 
   /* ---------------------------------------------------------------- graph (ADR 0018 §1) */
@@ -446,12 +471,38 @@ export class Kernel {
     return !spaces || spaces.includes(kind);
   }
 
+  /* ---------------------------------------------------------------- license (ADR 0025) */
+
+  /** Before a transaction that decides about paid modules: the license as it is now. Costs nothing when none is among them. */
+  async licenseFor(modules: Iterable<string>): Promise<void> {
+    for (const m of modules) if (this.modules.get(m)?.json.license) return this.license.fresh();
+  }
+
+  /** Whether the license lets this module write and be switched on for the first time; a module that is not paid for — always. */
+  licensed(module: string): boolean {
+    const feature = this.modules.get(module)?.json.license?.feature;
+    return feature === undefined || this.license.canWrite(feature);
+  }
+
+  /** Whether the license lets a person run this command. Reading, erasing and exporting never depend on it. */
+  writable(module: string, command: string): boolean {
+    return this.licensed(module) || this.modules.get(module)?.json.commands[command]?.unlicensed === true;
+  }
+
   /** Tenant-level enable: a flag + the module's onEnable seed through its own commands. No DDL (ADR 0004). */
   async setEnabled(tenantId: string, actorId: string, module: string, enabled: boolean) {
     if (!this.modules.has(module)) throw new KolesError('not_found', `module ${module} is not installed`);
+    if (enabled) await this.licenseFor([module]);
     const firstTime = await this.db.tx(tenantId, actorId, async (tx) => {
       await as(tx, CORE_ROLE);
       const prev = (await tx.query(`select enabled from core.tenant_module where module = $1`, [module])).rows[0];
+      // Off is free in any state, and so is back on: the space may have data there, and reading, exporting and erasing it
+      // never depend on the license (ADR 0025 §3); the bus keeps the module read-only. Only the first time asks for one, and
+      // switching off what was never on leaves no trace that would pass for it.
+      if (!prev && !this.licensed(module)) {
+        if (!enabled) return false;
+        throw new KolesError('license_required', `${this.modules.get(module)!.json.title} needs a license: ask your server admin.`);
+      }
       await tx.query(
         `insert into core.tenant_module (tenant_id, module, enabled) values ($1, $2, $3)
          on conflict (tenant_id, module) do update set enabled = excluded.enabled, changed_at = now()`,
@@ -524,11 +575,16 @@ export class Kernel {
   /** Core commands (spaces, invites, membership, files) — same bus, same checks, audit and idempotency as module commands. */
   coreCommand(name: string): CoreCommandDef | undefined {
     const all = allCoreCommands();
-    return Object.hasOwn(all, name) ? all[name] : undefined;
+    return Object.hasOwn(all, name) && this.offers(name) ? all[name] : undefined;
   }
 
   coreCommands(): Array<[string, CoreCommandDef]> {
-    return Object.entries(allCoreCommands());
+    return Object.entries(allCoreCommands()).filter(([name]) => this.offers(name));
+  }
+
+  /** A Community build has no license to enter: its API says nothing about one (ADR 0025). */
+  private offers(coreCommand: string): boolean {
+    return this.edition === 'pro' || !Object.hasOwn(LICENSE_COMMANDS, coreCommand);
   }
 
   async execute(req: ExecuteRequest): Promise<ExecuteResult> {
@@ -539,6 +595,7 @@ export class Kernel {
   private async run(req: ExecuteRequest, how: { system?: boolean; meta?: unknown }): Promise<ExecuteResult> {
     const t0 = performance.now();
     const target = this.resolve(req.command);
+    if (target.kind !== 'core') await this.licenseFor([target.module]);
     if (target.kind === 'remote') {
       // the host checks everything again; a host older than grants would not check this one
       if (req.grant) await this.db.tx(req.tenantId, req.actorId, (tx) => this.allow(tx, target, req, false), req.grant.modules);
@@ -599,6 +656,7 @@ export class Kernel {
     if (req.steps.length > MAX_BATCH_STEPS) throw new KolesError('bad_input', `a batch has at most ${MAX_BATCH_STEPS} steps`);
     const who = { tenantId: req.tenantId, actorId: req.actorId, source: req.source, grant: req.grant };
     const prepared: Array<{ target: Exclude<Target, { kind: 'remote' }>; input: unknown; command: string }> = [];
+    await this.licenseFor(req.steps.flatMap((st) => this.commandOwner.get(st.command) ?? []));
     for (const [i, st] of req.steps.entries()) {
       try {
         const target = this.resolve(st.command);
@@ -892,6 +950,9 @@ export class Kernel {
     if (def.system && !system) throw new KolesError('forbidden', `${req.command} is run only by the system`);
     if (!system && !role) throw new KolesError('forbidden', 'not a member of this space');
     if (!(await this.enabledModules(tx)).has(module)) throw new KolesError('module_disabled', `module ${module} is not enabled`);
+    // A paid module without a license is read-only (ADR 0025). What the system does on its own goes on: no event is lost, a
+    // job that destroys asks `license.canWrite` itself, and what was done under a license can be undone.
+    if (!FREE_SOURCES.has(req.source) && !this.writable(module, req.command)) throw new KolesError('license_required', 'Read-only: ask your server admin.');
     // The space's field classes and the actor's groups, read once before the module runs (ADR 0018 §5–6): `ctx.getEntity`
     // cuts with them and never switches roles under the module's code (a module may read the graph concurrently).
     const lens = await fieldLens(this, tx, system ? [] : [req.actorId]);
@@ -1059,6 +1120,7 @@ export class Kernel {
           },
         },
         ...directoryOf(this, tx, moduleName),
+        licensed: () => this.licensed(moduleName),
       };
       result = (await def.handler(ctx, input)) ?? null;
       await as(tx, CORE_ROLE);
