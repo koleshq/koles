@@ -1,7 +1,7 @@
 # Koles and Postgres 17, written by kolesctl. The settings are in .env beside this file.
 #   docker compose up -d          start, or apply a change in .env
 #   docker compose logs koles     the log, with the setup link of a new server
-name: koles
+# The project has no name here on purpose: COMPOSE_PROJECT_NAME in .env gives each installation its own containers and volumes.
 
 services:
   koles:

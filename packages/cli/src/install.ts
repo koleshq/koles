@@ -1,6 +1,8 @@
 /**
  *   install   a folder with `docker-compose.yml` and a `.env` whose secrets are made here; pulls the pinned release, starts it
  *             and shows the setup link. Never touches an existing `.env`: its database password is the one in the volume.
+ *             Each installation is a Compose project of its own (COMPOSE_PROJECT_NAME in its `.env`): containers and
+ *             volumes belong to the project, and a second Koles under one name would take over the first one's.
  *   upgrade   to one named release: a backup, the new version in `.env`, pull, start, health check. A release that does not
  *             answer is named with the way back; the database may have been migrated, so it does not go back by itself.
  */
@@ -53,10 +55,24 @@ export function checkPort(raw: string): number {
   return n;
 }
 
-export function envFile(o: Pick<InstallOptions, 'url' | 'adminEmail' | 'version' | 'port'>, secret = () => randomBytes(32).toString('hex')): string {
+/** A Compose project nobody has: `docker compose down -v` in one installation must never reach the data of another. */
+export const newProject = () => `koles-${randomBytes(4).toString('hex')}`;
+
+/** What Docker already has under a project's name: containers, running or not, and volumes. */
+async function taken(project: string, io: Io): Promise<boolean> {
+  const label = `label=com.docker.compose.project=${project}`;
+  for (const args of [['ps', '--all', '--quiet', '--filter', label], ['volume', 'ls', '--quiet', '--filter', label]]) if ((await io.run({ cmd: 'docker', args })).trim()) return true;
+  return false;
+}
+
+export function envFile(o: Pick<InstallOptions, 'url' | 'adminEmail' | 'version' | 'port'> & { project?: string }, secret = () => randomBytes(32).toString('hex')): string {
   const proxied = o.url.startsWith('https://');
   return `# Koles, written by kolesctl. It holds secrets: keep it private, and keep a copy apart from the backups.
 # Every setting: https://github.com/koleshq/koles/blob/main/.env.example
+
+# The name of this installation in Docker: its containers and its volumes, with all data, carry it. Never change it: under
+# another name Koles starts empty, and under the name of another installation it takes that one's place.
+COMPOSE_PROJECT_NAME=${o.project ?? newProject()}
 
 # The release that runs. Change it with: kolesctl upgrade --version vX.Y.Z
 KOLES_VERSION=${o.version}
@@ -102,7 +118,7 @@ export async function install(o: InstallOptions, io: Io, net: Net = NET): Promis
   if (o.dryRun) {
     io.say(`Would write to ${dir}:`);
     io.say('  docker-compose.yml   Koles and Postgres 17');
-    io.say(`  .env                 KOLES_VERSION=${o.version}, KOLES_PUBLIC_URL=${o.url}, new secrets, mode 0600`);
+    io.say(`  .env                 a Docker project of its own (koles-…), KOLES_VERSION=${o.version}, KOLES_PUBLIC_URL=${o.url}, new secrets, mode 0600`);
     if (o.start) {
       io.say('and run:');
       for (const c of start) io.say(`  ${typed(c)}`);
@@ -110,10 +126,15 @@ export async function install(o: InstallOptions, io: Io, net: Net = NET): Promis
     io.say('Nothing was written.');
     return;
   }
-  if (o.start) await io.run({ cmd: 'docker', args: ['compose', 'version'] }); // before anything is written
+  const project = newProject();
+  if (o.start) {
+    // before anything is written
+    await io.run({ cmd: 'docker', args: ['compose', 'version'] });
+    if (await taken(project, io)) throw new Fail(`Docker has containers or volumes of a project ${project} already. Nothing was written; run the command again`);
+  }
   fs.mkdirSync(dir, { recursive: true });
   fs.copyFileSync(TEMPLATE, yml, fs.constants.COPYFILE_EXCL);
-  writeSecret(env, envFile(o));
+  writeSecret(env, envFile({ ...o, project }));
   io.say(`Wrote ${yml} and ${env}`);
   if (!o.start) return io.say(`Look through .env, then: docker compose --project-directory ${dir} up -d`);
 
@@ -121,7 +142,7 @@ export async function install(o: InstallOptions, io: Io, net: Net = NET): Promis
   const url = healthOf(readEnv(env));
   if (!(await net.healthy(url, 120_000))) throw new Fail(`Koles does not answer at ${url}. Its log: docker compose --project-directory ${dir} logs koles`);
   io.say(`Koles ${o.version} is running at ${url.replace('/v1/health', '')}`);
-  const link = /https?:\/\/\S+\/setup\?token=[\w-]+/.exec(await io.run(compose(dir, 'logs', '--no-log-prefix', 'koles')))?.[0];
+  const link = /https?:\/\/\S+\/setup#token=[\w-]+/.exec(await io.run(compose(dir, 'logs', '--no-log-prefix', 'koles')))?.[0];
   if (link) io.say(`Create the first administrator within an hour:\n\n  ${link}\n`);
   if (o.url.startsWith('https://')) io.say(`Point your HTTPS proxy for ${o.url} at 127.0.0.1:${o.port}, WebSocket included.`);
   io.say('To invite people, set KOLES_SMTP_* in .env and run docker compose up -d again.');
@@ -165,11 +186,16 @@ export async function upgrade(o: UpgradeOptions, io: Io, net: Net = NET): Promis
     writeSecret(file, before);
     throw new Fail(`${(e as Error).message}\n${o.version} could not be downloaded. Koles ${now} goes on running, nothing was changed.`);
   }
-  await io.run({ ...up, show: true });
-  if (await net.healthy(healthOf(env), 180_000)) return io.say(`Koles is at ${o.version}.`);
+  let failed = `Koles ${o.version} does not answer`;
+  try {
+    await io.run({ ...up, show: true });
+    if (await net.healthy(healthOf(env), 180_000)) return io.say(`Koles is at ${o.version}.`);
+  } catch (e) {
+    failed = `${(e as Error).message}\nKoles ${o.version} did not start`;
+  }
   throw new Fail(
     [
-      `Koles ${o.version} does not answer. Its log: docker compose --project-directory ${dir} logs koles`,
+      `${failed}. Its log: docker compose --project-directory ${dir} logs koles`,
       saved
         ? `To go back: set KOLES_VERSION=${now} in ${file}, then: kolesctl restore ${saved} --dir ${dir} --yes`
         : `There is no backup of this upgrade (--no-backup): setting KOLES_VERSION=${now} back works only if the new release did not change the database.`,
