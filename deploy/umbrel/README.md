@@ -2,8 +2,8 @@
 
 Before this folder goes into a store:
 
-1. **Digest.** Umbrel pins every image as `tag@sha256:…` of the multi-platform index. Add the one of Koles to `server.image` once the
-   release is published: [After a release](../README.md#after-a-release). Postgres has its digest.
+1. **Digest.** Umbrel pins every image as `tag@sha256:…` of the multi-platform index. Both images have theirs; the one of Koles changes with
+   every release: [After a release](../README.md#after-a-release).
 2. **Port.** 8247 was free in the official store on 2026-12-29. Check again.
 3. **`id`.** In a community store it starts with the store's id: `<store>-koles`. The folder and `APP_HOST` follow it.
 4. **Icon, gallery, `submitter`, `submission`** are empty on purpose.
