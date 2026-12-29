@@ -207,7 +207,7 @@ function Create({ policy, onCreated }: { policy: Listing['policy']; onCreated: (
   if (confirmAs) {
     return (
       <div className="[&>div]:min-h-0 [&>div]:pt-8" data-testid="token-reauth">
-        <CodeStep email={confirmAs} autoSend title="Confirm it’s you" note={<>A token opens your data to a program, so we check it is you. </>} onBack={() => setConfirmAs(null)} backLabel="← Cancel" onSignedIn={create} />
+        <CodeStep email={confirmAs} autoSend title="Confirm it’s you" note={<>A token opens your data to a program, so we check it is you. </>} onBack={() => setConfirmAs(null)} backLabel="Cancel" onSignedIn={create} />
       </div>
     );
   }

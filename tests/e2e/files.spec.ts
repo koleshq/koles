@@ -44,7 +44,7 @@ test('Alex attaches a file; Maria sees it live and downloads the same bytes', as
   await panel(alex).getByTestId('attachment-input').setInputFiles({ name: 'contract-v3.txt', mimeType: 'text/plain', buffer: Buffer.from(CONTENT) });
   await expect(file(alex, 'contract-v3.txt')).toBeVisible({ timeout: 5000 });
   await expect(file(maria, 'contract-v3.txt')).toBeVisible({ timeout: 5000 });
-  await expect(row(maria, TASK).getByTestId('task-attachments-toggle')).toHaveText('📎 1');
+  await expect(row(maria, TASK).getByTestId('task-attachments-toggle')).toHaveText('1');
   await noReload(maria);
 
   fileId = /\/v1\/files\/([0-9a-f-]{36})/.exec((await file(alex, 'contract-v3.txt').locator('a').first().getAttribute('href')) ?? '')![1]!;

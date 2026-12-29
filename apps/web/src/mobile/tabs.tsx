@@ -10,6 +10,7 @@
 import { useCallback, useRef, type ReactNode } from 'react';
 import {
   Avatar,
+  Icon,
   LATER_OPTIONS,
   SlotBoundary,
   SwipeRow,
@@ -28,7 +29,8 @@ import {
   type InboxEntity,
   type MobileTabDef,
 } from '@koles/client';
-import { RailIcon } from '../ui.tsx';
+import { NavBadge } from '../nav-badge.tsx';
+import { countedName } from '../nav-count.ts';
 import { ownerModuleOf } from '../owner.ts';
 import { Eyebrow, MobileHeader, ModuleAt, useMobileNav } from './stack.tsx';
 import { MobileSearch } from './search.tsx';
@@ -38,9 +40,9 @@ import { YouScreen } from './you.tsx';
 const LONG_PRESS_MS = 450;
 
 const SHELL_TABS: Record<string, { title: string; icon: ReactNode }> = {
-  inbox: { title: 'Inbox', icon: RailIcon.inbox(22) },
-  search: { title: 'Search', icon: RailIcon.search(22) },
-  you: { title: 'You', icon: RailIcon.user(22) },
+  inbox: { title: 'Inbox', icon: <Icon name="inbox" size={22} /> },
+  search: { title: 'Search', icon: <Icon name="search" size={22} /> },
+  you: { title: 'You', icon: <Icon name="user" size={22} /> },
 };
 
 /** A tab's title and icon: the shell's, or the module's `mobile.tab`. */
@@ -52,7 +54,8 @@ export function useTabLook(): (t: MobileTabDef) => { title: string; icon: ReactN
       if (!t.module) return SHELL_TABS[t.key] ?? { title: t.key, icon: null };
       const tab = slots.mobile.find((x) => x.module === t.module)?.slot.tab;
       const m = modules.find((x) => x.name === t.module);
-      return { title: tab?.title ?? m?.title ?? t.key, icon: tab?.icon ?? m?.icon, useBadge: tab?.useBadge ?? m?.useBadge };
+      const name = tab?.icon ?? m?.icon;
+      return { title: tab?.title ?? m?.title ?? t.key, icon: name && <Icon name={name} size={22} />, useBadge: tab?.useBadge ?? m?.useBadge };
     },
     [slots.mobile, modules],
   );
@@ -61,72 +64,64 @@ export function useTabLook(): (t: MobileTabDef) => { title: string; icon: ReactN
 export function BottomTabs() {
   const nav = useMobileNav()!;
   const look = useTabLook();
-  const press = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-  const long = useRef(false);
-  const stop = () => clearTimeout(press.current);
   return (
     <nav className="flex shrink-0 border-t border-line bg-bg pb-[env(safe-area-inset-bottom)]" aria-label="Tabs" data-testid="mobile-tabs">
-      {nav.tabs.map((t) => {
-        const { title, icon, useBadge } = look(t);
-        const on = nav.tab === t.key;
-        return (
-          <button
-            key={t.key}
-            type="button"
-            data-testid="mobile-tab"
-            data-tab={t.key}
-            aria-current={on ? 'page' : undefined}
-            title={t.key === 'you' ? 'You — long press: switch space' : undefined}
-            onPointerDown={() => {
-              long.current = false;
-              stop();
-              // long press on You: the space switcher (ADR 0012, prototype M10)
-              if (t.key === 'you')
-                press.current = setTimeout(() => {
-                  long.current = true;
-                  nav.setSheet(true);
-                }, LONG_PRESS_MS);
-            }}
-            onPointerUp={stop}
-            onPointerLeave={stop}
-            onPointerCancel={stop}
-            onContextMenu={(e) => t.key === 'you' && e.preventDefault()}
-            onClick={() => {
-              if (long.current) {
-                long.current = false;
-                return;
-              }
-              nav.selectTab(t.key);
-            }}
-            className={`relative flex h-[54px] min-w-0 flex-1 flex-col items-center justify-center gap-[3px] text-[10.5px] font-medium select-none [-webkit-touch-callout:none] ${on ? 'text-fg' : 'text-muted'}`}
-          >
-            <span className={`absolute top-[-1px] left-1/2 h-[2px] w-7 -translate-x-1/2 ${on ? 'bg-accent' : 'bg-transparent'}`} aria-hidden="true" />
-            <span className="flex h-[22px] items-center text-[19px] leading-none" aria-hidden="true">
-              {icon}
-            </span>
-            <span className="max-w-full truncate px-0.5">{title}</span>
-            {useBadge && <TabBadge tab={t.key} useBadge={useBadge} strong={t.key === 'inbox'} />}
-          </button>
-        );
-      })}
+      {nav.tabs.map((t) => (
+        <TabButton key={t.key} t={t} {...look(t)} />
+      ))}
     </nav>
   );
 }
 
-function TabBadge({ tab, useBadge, strong }: { tab: string; useBadge: () => number; strong: boolean }) {
-  // a tab's hook is fixed for this component's life (its button is keyed by the tab)
+const noBadge = () => 0;
+
+function TabButton({ t, title, icon, useBadge = noBadge }: { t: MobileTabDef; title: string; icon: ReactNode; useBadge?: () => number }) {
+  const nav = useMobileNav()!;
+  // a tab's hook is fixed for this component's life (keyed by the tab)
   // eslint-disable-next-line react/hooks
   const n = useBadge();
-  if (!n) return null;
+  const press = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const long = useRef(false);
+  const stop = () => clearTimeout(press.current);
+  const on = nav.tab === t.key;
   return (
-    <span
-      className={`absolute top-1.5 left-1/2 ml-2 min-w-[18px] rounded-full px-1 text-center text-[10px] leading-4 font-semibold tabular-nums ${strong ? 'bg-accent text-on-accent' : 'bg-active text-fg'}`}
-      data-testid="mobile-tab-badge"
-      data-tab={tab}
-      aria-label={`${n} new`}
+    <button
+      type="button"
+      data-testid="mobile-tab"
+      data-tab={t.key}
+      aria-current={on ? 'page' : undefined}
+      aria-label={n > 0 ? countedName(title, n, `${n} new`) : undefined}
+      title={t.key === 'you' ? 'You — long press: switch space' : undefined}
+      onPointerDown={() => {
+        long.current = false;
+        stop();
+        // long press on You: the space switcher (ADR 0012, prototype M10)
+        if (t.key === 'you')
+          press.current = setTimeout(() => {
+            long.current = true;
+            nav.setSheet(true);
+          }, LONG_PRESS_MS);
+      }}
+      onPointerUp={stop}
+      onPointerLeave={stop}
+      onPointerCancel={stop}
+      onContextMenu={(e) => t.key === 'you' && e.preventDefault()}
+      onClick={() => {
+        if (long.current) {
+          long.current = false;
+          return;
+        }
+        nav.selectTab(t.key);
+      }}
+      className={`relative flex h-[54px] min-w-0 flex-1 flex-col items-center justify-center gap-[3px] text-[10.5px] font-medium select-none [-webkit-touch-callout:none] ${on ? 'text-fg' : 'text-muted'}`}
     >
-      {n > 99 ? '99+' : n}
-    </span>
+      <span className={`absolute top-[-1px] left-1/2 h-[2px] w-7 -translate-x-1/2 ${on ? 'bg-accent' : 'bg-transparent'}`} aria-hidden="true" />
+      <span className={`relative flex h-[22px] items-center ${on ? 'text-accent' : ''}`} data-nav-tile>
+        {icon}
+        <NavBadge n={n} look={t.key === 'inbox' ? 'tab' : 'tabQuiet'} testId="mobile-tab-badge" tab={t.key} />
+      </span>
+      <span className="max-w-full truncate px-0.5" data-nav-label>{title}</span>
+    </button>
   );
 }
 
@@ -186,7 +181,7 @@ function MobileInbox() {
       <div className="min-h-0 flex-1 overflow-y-auto pb-6">
         {empty ? (
           <div className="flex h-full flex-col items-center justify-center px-8 text-center" data-testid="mobile-inbox-empty">
-            <span className="flex h-12 w-12 items-center justify-center rounded-full bg-accent-soft text-xl text-accent-ink">✓</span>
+            <span className="flex h-12 w-12 items-center justify-center rounded-full bg-accent-soft text-accent-ink"><Icon name="check" size={22} /></span>
             <div className="mt-4 text-[17px] font-semibold">You’re all caught up</div>
             <p className="mt-1 text-[13.5px] text-muted">New mentions and anything that needs you land here.</p>
           </div>
@@ -245,22 +240,30 @@ function InboxRow({ item, onOpen, onDone, onLater }: { item: InboxEntity; onOpen
   const who = asker ?? (d.actorId ? people.name(d.actorId) : 'Koles');
   return (
     <SwipeRow
-      left={{ label: 'Done', icon: <span aria-hidden="true">✓</span>, tone: 'done', run: onDone }}
-      right={onLater ? { label: TOMORROW.label, icon: <span aria-hidden="true">⏰</span>, tone: 'later', run: onLater } : undefined}
+      left={{ label: 'Done', icon: <Icon name="check" size={18} />, tone: 'done', run: onDone }}
+      right={onLater ? { label: TOMORROW.label, icon: <Icon name="alarm" size={18} />, tone: 'later', run: onLater } : undefined}
       attrs={{ 'data-testid': 'mobile-inbox-row', 'data-inbox-id': item.id, 'data-state': d.state }}
     >
       <div className="flex gap-3 px-4 pt-3">
         {d.actorId ? (
           <Avatar id={d.actorId} name={who} size={34} />
         ) : (
-          <span className="flex h-[34px] w-[34px] shrink-0 items-center justify-center rounded-full bg-accent-soft text-accent-ink">⏰</span>
+          <span className="flex h-[34px] w-[34px] shrink-0 items-center justify-center rounded-full bg-accent-soft text-accent-ink"><Icon name="alarm" size={18} /></span>
         )}
         <div className="min-w-0 flex-1 border-b border-line pb-3">
           <button type="button" onClick={onOpen} className="block w-full text-left" data-testid="mobile-inbox-open">
             <span className="flex items-baseline gap-2">
               <span className="shrink-0 text-[14.5px] font-semibold">{who}</span>
               <span className="min-w-0 flex-1 truncate text-[12px] text-muted">{d.context}</span>
-              <span className="shrink-0 text-[11.5px] text-muted tabular-nums">{d.state === 'later' && d.laterUntil ? `⏰ ${untilLabel(d.laterUntil)}` : ageLabel(d.updatedAt)}</span>
+              <span className="inline-flex shrink-0 items-center gap-1 text-[11.5px] text-muted tabular-nums">
+                {d.state === 'later' && d.laterUntil ? (
+                  <>
+                    <Icon name="alarm" size={12} /> {untilLabel(d.laterUntil)}
+                  </>
+                ) : (
+                  ageLabel(d.updatedAt)
+                )}
+              </span>
             </span>
             <span className="mt-0.5 block text-[12.5px] text-muted">
               {d.title}
@@ -271,11 +274,11 @@ function InboxRow({ item, onOpen, onDone, onLater }: { item: InboxEntity; onOpen
           <InboxCard item={item} />
           <div className="mt-2.5 flex gap-2">
             <button type="button" onClick={onDone} className="inline-flex h-8 items-center gap-1.5 rounded-md border border-line-strong px-3 text-[13px] font-medium active:bg-hover" data-testid="mobile-inbox-done">
-              ✓ Done
+              <Icon name="check" size={15} /> Done
             </button>
             {onLater && (
               <button type="button" onClick={onLater} className="inline-flex h-8 items-center gap-1.5 rounded-md border border-line px-3 text-[13px] font-medium text-muted active:bg-hover" data-testid="mobile-inbox-later">
-                ⏰ Later
+                <Icon name="alarm" size={15} /> Later
               </button>
             )}
           </div>

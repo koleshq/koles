@@ -15,15 +15,21 @@ export default defineConfig({
   timeout: 60_000,
   workers: 1, // scenarios share one space on purpose: they are about people seeing each other
   reporter: [['list']],
-  use: {
-    baseURL: web,
-    channel: 'chrome',
-    headless: true,
-    trace: 'retain-on-failure',
-    // voice messages (M4, D40): a fake microphone (a steady tone) that needs no permission prompt
-    launchOptions: { args: ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream'] },
-    permissions: ['microphone'],
-  },
+  snapshotPathTemplate: '{testDir}/{testFilePath}-snapshots/{arg}-{projectName}-{platform}{ext}',
+  use: { baseURL: web, headless: true, trace: 'retain-on-failure' },
+  projects: [
+    {
+      name: 'chrome',
+      use: {
+        channel: 'chrome',
+        // voice messages (M4, D40): a fake microphone (a steady tone) that needs no permission prompt
+        launchOptions: { args: ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream'] },
+        permissions: ['microphone'],
+      },
+    },
+    // what each engine draws its own way. The browsers come with `playwright install --with-deps firefox webkit`
+    ...(['firefox', 'webkit'] as const).map((name) => ({ name, testMatch: 'nav-badge-center.spec.ts', use: { browserName: name } })),
+  ],
   webServer: [
     { command: `KOLES_E2E_STACK=${stack} bash scripts/e2e-server.sh`, url: `${api}/v1/health`, reuseExistingServer: false, timeout: 60_000 },
     { command: `KOLES_API=${api} PORT=${5220 + stack} KOLES_VITE_CACHE=node_modules/.vite-e2e-${stack} pnpm --filter @koles/web dev${bypassLock}`, url: web, reuseExistingServer: false, timeout: 60_000 },

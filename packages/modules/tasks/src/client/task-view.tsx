@@ -13,7 +13,7 @@
  * Old keys and ids resolve and the address is rewritten to the current key.
  */
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { aiPlan, Attachments, hiddenKeys, useAiEnabled, useAiFocus, useModulePath, usePaneFocused, useStore } from '@koles/client';
+import { Icon as Glyph, aiPlan, Attachments, hiddenKeys, useAiEnabled, useAiFocus, useModulePath, usePaneFocused, useStore } from '@koles/client';
 import { localBreakdown } from '../domain/ai-local.ts';
 import { descriptionBlocks, inlineMarkdown, toggleCheckLine } from '../domain/checklist.ts';
 import { describeRecurrence, nextOccurrence, parseRRule } from '../domain/recurrence.ts';
@@ -106,10 +106,10 @@ export function TaskView({ keyRef, tab = 'overview', onResolved, onBack }: { key
         <div className="min-h-0 flex-1 overflow-y-auto" data-testid="task-page" data-key={sub?.key ?? it.key} data-trashed>
           <div className="flex h-12 items-center gap-1.5 border-b border-zinc-200 px-4 text-[12.5px] text-zinc-500">
             <BackButton onBack={onBack} />
-            <ProjectDot p={p} size={9} /> {p?.name ?? 'No project'} <span>›</span>
+            <ProjectDot p={p} size={9} /> {p?.name ?? 'No project'} <Icon.chevron size={11} />
             {sub && (
               <>
-                <span className="font-mono text-[11.5px]">{it.key}</span> <span className="max-w-56 truncate">{it.title}</span> <span>›</span>
+                <span className="font-mono text-[11.5px]">{it.key}</span> <span className="max-w-56 truncate">{it.title}</span> <Icon.chevron size={11} />
               </>
             )}
             <span className="font-mono text-[11.5px]">{sub?.key ?? it.key}</span>
@@ -150,7 +150,7 @@ export function TaskView({ keyRef, tab = 'overview', onResolved, onBack }: { key
 
 const BackButton = ({ onBack }: { onBack: () => void }) => (
   <button type="button" onClick={onBack} className="rounded px-1 hover:bg-zinc-100" aria-label="Back to the list" title="Back (Esc)" data-testid="task-back">
-    ←
+    <Glyph name="arrowLeft" size={15} />
   </button>
 );
 
@@ -191,13 +191,13 @@ function FullView({ task, tab, onBack }: { task: Task; tab: TaskTab; onBack: () 
           )}
           {crumbs.map((c) => (
             <span key={c.id} className="inline-flex min-w-0 items-center gap-1.5">
-              <span className="text-zinc-300">›</span>
+              <Icon.chevron size={11} className="text-zinc-300" />
               <button type="button" onClick={() => open(c)} className="max-w-56 truncate hover:text-zinc-900 hover:underline" title={c.title} data-crumb={c.key}>
                 <span className="font-mono text-[11.5px]">{c.key}</span> {c.title}
               </button>
             </span>
           ))}
-          <span className="text-zinc-300">›</span>
+          <Icon.chevron size={11} className="text-zinc-300" />
           <span className="font-mono text-[11.5px]" data-testid="task-page-key">
             {task.key || '…'}
           </span>

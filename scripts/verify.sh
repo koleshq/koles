@@ -24,7 +24,7 @@ echo "== profile core+messenger"; KOLES_MODULES=messenger npx vitest run package
 echo "== core + all modules + contract, expired license"; KOLES_TEST_LICENSE=readonly npx vitest run packages tests/contract 2>&1 | grep -E "Test Files|Tests |FAIL|×"
 perf() {
   KOLES_PERF=1 npx vitest run --no-file-parallelism --silent=false packages/core/kernel/test/search.test.ts packages/core/kernel/test/discussion.test.ts packages/core/kernel/test/ai-v1.test.ts packages/core/kernel/test/fields.test.ts packages/core/client/test/store-incremental.test.ts 2>&1 | grep -E "Test Files|Tests |FAIL|×|\[search|\[ai-v1|\[fields|\[store-optimistic" &&
-    KOLES_PERF=1 npx playwright test tests/e2e/perf-optimistic.spec.ts 2>&1 | grep -E "passed|failed|✘|\[optimistic"
+    KOLES_PERF=1 npx playwright test --project=chrome tests/e2e/perf-optimistic.spec.ts 2>&1 | grep -E "passed|failed|✘|\[optimistic"
 }
 echo "== perf (serial)"; perf || { echo "perf retry 1/1"; perf; }
-echo "== e2e (Chrome)"; npx playwright test 2>&1 | grep -E "passed|failed|flaky|✘"
+echo "== e2e (Chrome)"; npx playwright test --project=chrome 2>&1 | grep -E "passed|failed|flaky|✘"

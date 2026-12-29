@@ -64,10 +64,10 @@ async function hits(p: Page, q: string) {
   return ((await (await p.request.get(`/v1/search?q=${encodeURIComponent(q)}`, { headers: SPACE })).json()) as { results: Array<{ id: string }> }).results.map((r) => r.id);
 }
 
-/** The rail's Messages count (its label carries the exact number, the text caps at 99+); 0 without a badge. */
+/** The rail's Messages count (`data-count` carries the exact number, the text caps at 9+); 0 without a badge. */
 async function railUnread(p: Page): Promise<number> {
   const b = p.getByTestId('nav-messenger-badge');
-  return (await b.count()) ? Number((await b.getAttribute('aria-label'))!.split(' ')[0]) : 0;
+  return (await b.count()) ? Number(await b.getAttribute('data-count')) : 0;
 }
 
 test.beforeAll(async ({ browser }) => {

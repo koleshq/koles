@@ -4,7 +4,7 @@
  * restore). Every creation is undoable from its toast; the new conversation opens in the pane at once (predicted).
  */
 import { useMemo, useState, type FormEvent, type ReactNode } from 'react';
-import { useMe, useModulePath } from '@koles/client';
+import { Icon, useMe, useModulePath } from '@koles/client';
 import { normalizeName } from '../shared.ts';
 import { MODE_TEXT, channelPath, useChannels } from './model.ts';
 import { useCommand } from './command.ts';
@@ -16,7 +16,7 @@ export function Dialog({ title, onClose, children, testId }: { title: string; on
         <div className="mb-3 flex items-center">
           <h2 className="flex-1 text-[15px] font-semibold">{title}</h2>
           <button type="button" onClick={onClose} aria-label="Close" className="rounded px-1.5 text-zinc-400 hover:bg-zinc-100 hover:text-zinc-800">
-            ✕
+            <Icon name="x" size={16} />
           </button>
         </div>
         {children}
@@ -175,7 +175,7 @@ export function BrowseScreen() {
   const mayRestore = (createdBy: string) => createdBy === me.account.id || me.role === 'owner' || me.role === 'admin';
   const row = (c: (typeof channels)[number], action: ReactNode) => (
     <li key={c.id} className="flex items-center gap-3 border-b border-zinc-100 px-4 py-2.5" data-testid="messenger-browse-row" data-name={c.name}>
-      <span className="text-zinc-400">{c.isPrivate ? '🔒' : '#'}</span>
+      <Icon name={c.isPrivate ? 'lock' : 'hash'} size={14} label={c.isPrivate ? 'Private' : undefined} className="text-zinc-400" />
       <a
         href={path.href(channelPath(c.id))}
         onClick={(e) => {

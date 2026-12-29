@@ -4,11 +4,11 @@
  * body by mode: a `chat` feed (`feed.tsx`) or the list of topics of a `threads` channel (`threads.tsx`). A public channel
  * the person has not joined is readable with “Join” in place of the composer; an archived one is read-only. The header
  * counts the decisions that hold in the channel and opens its log (M2). M3: the catch-up bar over the unread (both modes,
- * `catchup.tsx`) and “✦ Ask AI” — the pane's ⌘J panel (`ai-panel.tsx`). M4: a 1:1 DM's header shows the other person's
+ * `catchup.tsx`) and “Ask AI” — the pane's ⌘J panel (`ai-panel.tsx`). M4: a 1:1 DM's header shows the other person's
  * status (“Out until Oct 3”) and their local time.
  */
 import { useState, type ReactNode } from 'react';
-import { useMe, useModulePath } from '@koles/client';
+import { Icon, useMe, useModulePath } from '@koles/client';
 import { useCommand } from './command.ts';
 import { MODE_PREVIEW, MODE_TEXT, channelName, decisionsPath, useArrangement, type Channel } from './model.ts';
 import { DmPresence } from './status.tsx';
@@ -95,9 +95,7 @@ function ChannelHeader({ channel, membersOpen, onMembers }: { channel: Channel; 
   return (
     // on a phone (< 768 px, MB2) the stack's header already names the conversation: the row keeps only its controls
     <div className="flex h-11 shrink-0 items-center gap-2 border-b border-zinc-200 px-4 max-md:gap-1 max-md:px-2" data-testid="messenger-header">
-      <span className="text-zinc-400 max-md:hidden" aria-hidden="true">
-        {channel.kind === 'dm' ? '@' : channel.isPrivate ? '🔒' : '#'}
-      </span>
+      <Icon name={channel.kind === 'dm' ? 'at' : channel.isPrivate ? 'lock' : 'hash'} size={16} label={channel.kind === 'channel' && channel.isPrivate ? 'Private' : undefined} className="text-zinc-400 max-md:hidden" />
       <span className="truncate text-[14px] font-semibold max-md:hidden" data-testid="messenger-channel-name">
         {channel.kind === 'dm' ? channelName(channel, me) : channel.name}
       </span>
@@ -116,12 +114,12 @@ function ChannelHeader({ channel, membersOpen, onMembers }: { channel: Channel; 
         data-testid="messenger-members-open"
         title="Members"
       >
-        👥 <span className="tabular-nums">{channel.memberIds.length}</span>
+        <Icon name="users" size={15} /> <span className="tabular-nums">{channel.memberIds.length}</span>
       </button>
       {channel.kind === 'channel' && (
         <span className="relative">
-          <button type="button" onClick={() => setMenu((o) => !o)} aria-expanded={menu} aria-label="Channel actions" className="h-7 rounded-md px-2 text-zinc-500 hover:bg-zinc-100 hover:text-zinc-900" data-testid="messenger-channel-menu">
-            ⋯
+          <button type="button" onClick={() => setMenu((o) => !o)} aria-expanded={menu} aria-label="Channel actions" className="flex h-7 items-center rounded-md px-2 text-zinc-500 hover:bg-zinc-100 hover:text-zinc-900" data-testid="messenger-channel-menu">
+            <Icon name="more" size={16} />
           </button>
           {menu && (
             <div role="menu" className="absolute top-8 right-0 z-20 w-52 rounded-md border border-zinc-200 bg-white p-1 text-[13px] shadow-lg" onKeyDown={(e) => e.key === 'Escape' && setMenu(false)}>
@@ -168,7 +166,7 @@ function ChannelHeader({ channel, membersOpen, onMembers }: { channel: Channel; 
   );
 }
 
-/** “✦ Ask AI” — opens (or closes) this pane's AI panel, as ⌘J does. */
+/** “Ask AI” — opens (or closes) this pane's AI panel, as ⌘J does. */
 function AskAiButton() {
   const panel = useAiPanel();
   if (!panel) return null;
@@ -181,9 +179,7 @@ function AskAiButton() {
       className={`inline-flex h-7 items-center gap-1 rounded-md px-2 text-[12.5px] ${panel.open ? 'bg-copper-50 text-copper-700' : 'text-zinc-500 hover:bg-zinc-100 hover:text-zinc-900'}`}
       data-testid="messenger-ai-open"
     >
-      <span aria-hidden="true" className="text-copper-500">
-        ✦
-      </span>
+      <Icon name="ai" size={14} className="text-copper-500" />
       Ask AI
     </button>
   );
@@ -203,7 +199,7 @@ function DecisionsButton({ channel }: { channel: Channel }) {
       className="inline-flex h-7 items-center gap-1 rounded-md px-2 text-[12.5px] text-zinc-500 hover:bg-zinc-100 hover:text-zinc-900"
       data-testid="messenger-decisions-open"
     >
-      <span aria-hidden="true">⚖</span>
+      <Icon name="decision" size={15} />
       <span className="tabular-nums" data-testid="messenger-decisions-count">
         {active}
       </span>
@@ -223,10 +219,10 @@ function StarButton({ channel }: { channel: Channel }) {
       aria-pressed={on}
       aria-label={on ? 'Unstar' : 'Star'}
       title={on ? 'Remove from Starred' : 'Add to Starred'}
-      className={`h-7 rounded-md px-2 text-[14px] hover:bg-zinc-100 ${on ? 'text-amber-500' : 'text-zinc-400 hover:text-zinc-700'}`}
+      className={`flex h-7 items-center rounded-md px-2 hover:bg-zinc-100 ${on ? 'text-amber-500' : 'text-zinc-400 hover:text-zinc-700'}`}
       data-testid="messenger-star"
     >
-      {on ? '★' : '☆'}
+      <Icon name="star" size={16} filled={on} />
     </button>
   );
 }
@@ -257,7 +253,7 @@ function ModeSwitcher({ channel }: { channel: Channel }) {
         title="Channel mode"
         data-testid="messenger-mode"
       >
-        {MODE_TEXT[channel.mode].title} ▾
+        {MODE_TEXT[channel.mode].title} <Icon name="chevronDown" size={12} />
       </button>
       {open && (
         <div className="absolute top-8 right-0 z-20 w-[340px] rounded-lg border border-zinc-200 bg-white p-2 shadow-lg" role="dialog" aria-label="Channel mode" onKeyDown={(e) => e.key === 'Escape' && setOpen(false)} data-testid="messenger-mode-popover">

@@ -3,7 +3,7 @@
  * add) and "New task: <query>", and actions on the selection of the open list — the same actions as the keys. Items
  * that write name their command, so a role that may not run it does not see them.
  */
-import type { ClientEntity, PaletteItem, PaletteSource } from '@koles/client';
+import type { ClientEntity, IconName, PaletteItem, PaletteSource } from '@koles/client';
 import { browserTimeZone } from '@koles/client';
 import { cycleByToken, cyclesOf } from '../domain/cycles.ts';
 import { dayIn } from '../domain/dates.ts';
@@ -11,12 +11,12 @@ import { BASELINE, CYCLE, PROJECT, TASK, TEMPLATE, VIEW, type BaselineData, type
 import { dataOf } from './snapshot.ts';
 import { activeScreen, lastEntities, pickerRequest, projectDialogRequest, quickAddRequest, saveViewRequest, screenActions, templateRequest, type PickerKind } from './model.ts';
 
-const GO: Array<[string, string, string, string[]]> = [
-  ['today', 'Go to Today', '☀', ['today', 'сегодня']],
-  ['upcoming', 'Go to Upcoming', '🗓', ['upcoming', 'next days', 'week', 'предстоящие']],
-  ['mine', 'Go to My tasks', '☑', ['my tasks', 'mine', 'assigned', 'мои задачи']],
-  ['trash', 'Go to Trash', '🗑', ['trash', 'deleted', 'bin', 'корзина']],
-  ['templates', 'Go to Templates', '▤', ['templates', 'шаблоны']],
+const GO: Array<[string, string, IconName, string[]]> = [
+  ['today', 'Go to Today', 'sun', ['today', 'сегодня']],
+  ['upcoming', 'Go to Upcoming', 'calendarDays', ['upcoming', 'next days', 'week', 'предстоящие']],
+  ['mine', 'Go to My tasks', 'tasks', ['my tasks', 'mine', 'assigned', 'мои задачи']],
+  ['trash', 'Go to Trash', 'trash', ['trash', 'deleted', 'bin', 'корзина']],
+  ['templates', 'Go to Templates', 'template', ['templates', 'шаблоны']],
 ];
 
 const PICK: Array<[PickerKind, string, string, string]> = [
@@ -50,7 +50,7 @@ export const palette: PaletteSource = (ctx) => {
   for (const e of ctx.entities(PROJECT)) {
     const p = dataOf<ProjectData>(e);
     if (p.archived) continue;
-    items.push({ id: `tasks.go.project.${e.id}`, title: `Go to ${p.name}`, group: 'navigation', icon: '▪', hint: `Project · ${p.key}`, keywords: ['project', p.key.toLowerCase()], run: (c) => c.navigate(`/m/tasks/p/${p.key}/list`) });
+    items.push({ id: `tasks.go.project.${e.id}`, title: `Go to ${p.name}`, group: 'navigation', icon: 'folder', hint: `Project · ${p.key}`, keywords: ['project', p.key.toLowerCase()], run: (c) => c.navigate(`/m/tasks/p/${p.key}/list`) });
   }
   // development projects (L5d-2): the page of the running cycle of each, and every cycle by its name (“cycle 14”)
   const cycles = ctx.entities(CYCLE).map((e) => ({ ...dataOf<CycleData>(e), id: e.id }));
@@ -60,17 +60,17 @@ export const palette: PaletteSource = (ctx) => {
     if (p.archived || !p.development || !p.cadenceId) continue;
     const cur = cycleByToken(cyclesOf(cycles, p.cadenceId), 'current', today);
     if (cur)
-      items.push({ id: `tasks.go.cycle.${e.id}`, title: `Go to the current cycle — ${p.name} (Cycle ${cur.number})`, group: 'navigation', icon: '◔', hint: `Cycle ${cur.number} · ${p.key}`, keywords: ['cycle', 'current cycle', 'sprint', 'go to current cycle', p.key.toLowerCase(), 'цикл'], run: (c) => c.navigate(`/m/tasks/cycle/${cur.id}`) });
+      items.push({ id: `tasks.go.cycle.${e.id}`, title: `Go to the current cycle — ${p.name} (Cycle ${cur.number})`, group: 'navigation', icon: 'cycle', hint: `Cycle ${cur.number} · ${p.key}`, keywords: ['cycle', 'current cycle', 'sprint', 'go to current cycle', p.key.toLowerCase(), 'цикл'], run: (c) => c.navigate(`/m/tasks/cycle/${cur.id}`) });
   }
   for (const e of ctx.entities(VIEW)) {
     const v = dataOf<ViewData>(e);
-    items.push({ id: `tasks.go.view.${e.id}`, title: `Go to ${v.name}`, group: 'navigation', icon: '⌑', hint: 'Saved view', keywords: ['view'], run: (c) => c.navigate(`/m/tasks/v/${e.id}`) });
+    items.push({ id: `tasks.go.view.${e.id}`, title: `Go to ${v.name}`, group: 'navigation', icon: 'bookmark', hint: 'Saved view', keywords: ['view'], run: (c) => c.navigate(`/m/tasks/v/${e.id}`) });
   }
   items.push({
     id: 'tasks.quick',
     title: 'New task',
     group: 'commands',
-    icon: '＋',
+    icon: 'plus',
     hint: 'Tasks · Q',
     keywords: ['add', 'create', 'task', 'todo', 'новая задача'],
     command: 'tasks.task.create',
@@ -79,13 +79,13 @@ export const palette: PaletteSource = (ctx) => {
   });
   for (const e of ctx.entities(TEMPLATE)) {
     const tp = dataOf<TemplateData>(e);
-    items.push({ id: `tasks.template.${e.id}`, title: `New task from template: ${tp.name}`, group: 'commands', icon: '▤', hint: 'Tasks · template', keywords: ['template', 'new task', tp.name.toLowerCase()], command: 'tasks.template.apply', run: (c) => inTasks(c, () => templateRequest.set((r) => ({ templateId: e.id, n: (r?.n ?? 0) + 1 }))) });
+    items.push({ id: `tasks.template.${e.id}`, title: `New task from template: ${tp.name}`, group: 'commands', icon: 'template', hint: 'Tasks · template', keywords: ['template', 'new task', tp.name.toLowerCase()], command: 'tasks.template.apply', run: (c) => inTasks(c, () => templateRequest.set((r) => ({ templateId: e.id, n: (r?.n ?? 0) + 1 }))) });
   }
   items.push({
     id: 'tasks.project.new',
     title: 'New project',
     group: 'commands',
-    icon: '＋',
+    icon: 'plus',
     hint: 'Tasks',
     keywords: ['project', 'create project', 'add project', 'новый проект'],
     command: 'tasks.project.create',
@@ -96,7 +96,7 @@ export const palette: PaletteSource = (ctx) => {
       id: 'tasks.new',
       title: `New task: ${ctx.query}`,
       group: 'commands',
-      icon: '＋',
+      icon: 'plus',
       hint: 'Tasks',
       command: 'tasks.task.create',
       fromQuery: true,
@@ -114,28 +114,28 @@ export const palette: PaletteSource = (ctx) => {
   const n = sel.ids.size || (sel.cursor ? 1 : 0);
   const acts = screenActions.get();
   if (acts?.canSaveView && location.pathname.includes('/m/tasks'))
-    items.push({ id: 'tasks.view.save', title: 'Save view', group: 'commands', icon: '⌑', hint: 'Tasks · the filters of this list', keywords: ['view', 'save filters', 'bookmark'], command: 'tasks.view.create', run: () => void setTimeout(() => saveViewRequest.set((x) => x + 1), 30) });
+    items.push({ id: 'tasks.view.save', title: 'Save view', group: 'commands', icon: 'bookmark', hint: 'Tasks · the filters of this list', keywords: ['view', 'save filters', 'bookmark'], command: 'tasks.view.create', run: () => void setTimeout(() => saveViewRequest.set((x) => x + 1), 30) });
   if (n && acts && location.pathname.includes('/m/tasks')) {
     const onTask = /\/m\/tasks\/t\//.test(location.pathname) && !sel.ids.size;
     const what = sel.ids.size ? `${n} selected` : onTask ? 'this task' : 'the task under the cursor';
     items.push(
-      { id: 'tasks.sel.done', title: `Mark done / reopen — ${what}`, group: 'commands', icon: '✓', hint: 'Space', keywords: ['done', 'complete', 'close', 'reopen'], command: 'tasks.task.complete', run: () => acts.done(acts.targets()) },
-      { id: 'tasks.sel.trash', title: `Move to Trash — ${what}`, group: 'commands', icon: '🗑', hint: '⌫', keywords: ['delete', 'remove', 'trash'], command: 'tasks.task.delete', run: () => acts.trash(acts.targets()) },
+      { id: 'tasks.sel.done', title: `Mark done / reopen — ${what}`, group: 'commands', icon: 'check', hint: 'Space', keywords: ['done', 'complete', 'close', 'reopen'], command: 'tasks.task.complete', run: () => acts.done(acts.targets()) },
+      { id: 'tasks.sel.trash', title: `Move to Trash — ${what}`, group: 'commands', icon: 'trash', hint: '⌫', keywords: ['delete', 'remove', 'trash'], command: 'tasks.task.delete', run: () => acts.trash(acts.targets()) },
     );
     // development projects (L5d): cycle, type, points — offered while the space has a development project
     const dev = !!lastEntities.get()?.('tasks.project').some((e) => (e.data as { development?: boolean }).development);
     for (const [kind, title, key, command] of dev ? [...PICK, ...DEV_PICK] : PICK)
-      items.push({ id: `tasks.sel.${kind}`, title: `${title} — ${what}`, group: 'commands', icon: '›', hint: key, keywords: [kind], command, run: () => void setTimeout(() => pickerRequest.set((r) => ({ kind, n: (r?.n ?? 0) + 1 })), 30) });
+      items.push({ id: `tasks.sel.${kind}`, title: `${title} — ${what}`, group: 'commands', icon: 'chevronRight', hint: key, keywords: [kind], command, run: () => void setTimeout(() => pickerRequest.set((r) => ({ kind, n: (r?.n ?? 0) + 1 })), 30) });
     // one task: the actions of its ⋯ menu
     const one = acts.targets();
     if (one.length === 1) {
       const id = one[0]!;
       const { breakdown } = acts;
       items.push(
-        { id: 'tasks.one.duplicate', title: `Duplicate — ${what}`, group: 'commands', icon: '⧉', hint: 'Tasks', keywords: ['copy', 'duplicate'], command: 'tasks.task.duplicate', run: () => acts.duplicate(id) },
-        { id: 'tasks.one.template', title: `Save as template — ${what}`, group: 'commands', icon: '▤', hint: 'Tasks', keywords: ['template'], command: 'tasks.template.create', run: () => acts.saveTemplate(id) },
-        ...(breakdown ? [{ id: 'tasks.one.breakdown', title: `Break down — ${what}`, group: 'commands', icon: '✦', hint: 'Tasks · subtasks', keywords: ['break down', 'subtasks', 'decompose', 'ai', 'разбей'], command: 'tasks.task.create', run: () => breakdown(id) } satisfies PaletteItem] : []),
-        { id: 'tasks.one.link', title: `Copy link — ${what}`, group: 'commands', icon: '🔗', hint: 'Tasks', keywords: ['link', 'url', 'share'], run: () => acts.copyLink(id) },
+        { id: 'tasks.one.duplicate', title: `Duplicate — ${what}`, group: 'commands', icon: 'copy', hint: 'Tasks', keywords: ['copy', 'duplicate'], command: 'tasks.task.duplicate', run: () => acts.duplicate(id) },
+        { id: 'tasks.one.template', title: `Save as template — ${what}`, group: 'commands', icon: 'template', hint: 'Tasks', keywords: ['template'], command: 'tasks.template.create', run: () => acts.saveTemplate(id) },
+        ...(breakdown ? [{ id: 'tasks.one.breakdown', title: `Break down — ${what}`, group: 'commands', icon: 'ai', hint: 'Tasks · subtasks', keywords: ['break down', 'subtasks', 'decompose', 'ai', 'разбей'], command: 'tasks.task.create', run: () => breakdown(id) } satisfies PaletteItem] : []),
+        { id: 'tasks.one.link', title: `Copy link — ${what}`, group: 'commands', icon: 'link', hint: 'Tasks', keywords: ['link', 'url', 'share'], run: () => acts.copyLink(id) },
       );
     }
   }

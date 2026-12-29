@@ -63,7 +63,7 @@ test('the job `cycles` rolls the seeded Core: the open task moves to Cycle 2 wit
   const rolled = row(alex, 'Rate-limit signup by IP');
   await expect(rolled).toBeVisible();
   // the e2e server ticks the job every minute (KOLES_DEV=1); the seed's Cycle 1 is over from the start
-  await expect(rolled.getByTestId('task-rollovers')).toHaveText('↻1', { timeout: 100_000 });
+  await expect(rolled.getByTestId('task-rollovers')).toHaveText('1', { timeout: 100_000 });
   await expect(rolled.getByTestId('task-cycle-chip')).toContainText('Cycle 2');
   await openTask(alex, 'Rate-limit signup by IP');
   await expect(alex.getByTestId('task-cycle')).toHaveText('Cycle 2');
@@ -238,7 +238,7 @@ test('the Gantt of a development project draws its cycles on the axis; the Board
   await alex.getByTestId('layout-board').click();
   const card = alex.locator('[data-testid=board-card][data-title="Rate-limit signup by IP"]');
   await expect(card.locator('[data-type=task]')).toBeVisible();
-  await expect(card.getByTestId('task-rollovers')).toHaveText('↻1');
+  await expect(card.getByTestId('task-rollovers')).toHaveText('1');
   await expect(card.getByTestId('task-points')).toHaveText('3');
   await shot(alex, 'board-cards', L5D);
   await alex.getByTestId('layout-list').click();

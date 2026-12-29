@@ -32,6 +32,7 @@ COPY --from=server /app/node_modules ./node_modules
 COPY --from=server /app/packages ./packages
 COPY --from=server /app/apps/server ./apps/server
 COPY --from=web /app/apps/web/dist ./apps/web/dist
+COPY THIRD_PARTY_NOTICES.md ./
 RUN mkdir -p /data/files && chown -R node:node /data
 VOLUME /data
 EXPOSE 8080

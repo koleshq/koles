@@ -5,6 +5,7 @@
  * The limits are checked before sending a byte, so a too-large file never starts uploading; the server re-checks all.
  */
 import { useCallback, useEffect, useMemo, useRef, useState, type DragEvent } from 'react';
+import { Icon, type IconName } from './icons.tsx';
 import { useEntities, useEntity, useMe, useRun, useStore } from './react.tsx';
 import { ACCOUNT_HEADER, ApiError, SPACE_HEADER, type SyncStore } from './store.ts';
 
@@ -138,15 +139,15 @@ function explain(e: unknown, name: string, usage: FileUsage | null): string {
   return `“${name}” did not upload: ${e instanceof Error ? e.message : 'unknown error'}.`;
 }
 
-const ICON: Array<[RegExp, string]> = [
-  [/^image\//, '🖼'],
-  [/pdf$/, '📕'],
-  [/^(video|audio)\//, '🎞'],
-  [/(zip|compressed|tar|gzip|7z|rar)/, '🗜'],
-  [/(sheet|excel|csv)/, '📊'],
-  [/(word|document|text)/, '📄'],
+const ICON: Array<[RegExp, IconName]> = [
+  [/^image\//, 'fileImage'],
+  [/pdf$/, 'fileText'],
+  [/^(video|audio)\//, 'fileMedia'],
+  [/(zip|compressed|tar|gzip|7z|rar)/, 'fileArchive'],
+  [/(sheet|excel|csv)/, 'fileSheet'],
+  [/(word|document|text)/, 'fileText'],
 ];
-const iconOf = (mime: string) => ICON.find(([re]) => re.test(mime))?.[1] ?? '📎';
+const iconOf = (mime: string): IconName => ICON.find(([re]) => re.test(mime))?.[1] ?? 'file';
 
 /**
  * Files of one entity. `readOnly` hides upload and delete; by default they show when the caller may run the parent's
@@ -256,7 +257,7 @@ export function Attachments({ entityId, readOnly, className = '' }: { entityId: 
         {canEdit && (
           <>
             <button type="button" data-testid="attachment-add" onClick={() => input.current?.click()} className="text-xs text-copper-600 hover:text-copper-800">
-              + Add files
+              <Icon name="plus" size={12} /> Add files
             </button>
             <input
               ref={input}
@@ -275,20 +276,18 @@ export function Attachments({ entityId, readOnly, className = '' }: { entityId: 
       <ul>
         {files.map((f) => (
           <li key={f.id} data-testid="attachment-row" data-name={f.data.name} className="group flex items-center gap-2 px-3 py-1.5 hover:bg-zinc-50">
-            <span aria-hidden className="w-4 text-center">
-              {iconOf(f.data.mime)}
-            </span>
+            <Icon name={iconOf(f.data.mime)} size={16} className="text-zinc-500" />
             <a href={fileUrl(store, f.id)} target="_blank" rel="noreferrer" className="min-w-0 flex-1 truncate text-zinc-800 hover:text-copper-700 hover:underline" title={f.data.name}>
               {f.data.name}
             </a>
             <span className="shrink-0 text-xs text-zinc-400 tabular-nums">{formatBytes(f.data.size)}</span>
             <span className="hidden w-16 shrink-0 truncate text-xs text-zinc-400 sm:inline">{me.members.find((m) => m.id === f.data.ownerId)?.name ?? ''}</span>
             <a href={fileUrl(store, f.id, true)} download={f.data.name} data-testid="attachment-download" aria-label={`Download ${f.data.name}`} className="shrink-0 text-zinc-400 hover:text-copper-700">
-              ⤓
+              <Icon name="download" size={14} />
             </a>
             {canEdit && (
               <button type="button" data-testid="attachment-delete" aria-label={`Delete ${f.data.name}`} onClick={() => remove(f.id, f.data.name)} className="invisible shrink-0 text-zinc-400 group-hover:visible hover:text-red-600 focus:visible">
-                ✕
+                <Icon name="x" size={14} />
               </button>
             )}
           </li>
@@ -299,7 +298,7 @@ export function Attachments({ entityId, readOnly, className = '' }: { entityId: 
               <>
                 <span className="min-w-0 flex-1 text-xs text-red-600">{u.error}</span>
                 <button type="button" aria-label="Dismiss" onClick={() => setUploads((x) => x.filter((y) => y.key !== u.key))} className="shrink-0 text-zinc-400 hover:text-zinc-700">
-                  ✕
+                  <Icon name="x" size={14} />
                 </button>
               </>
             ) : (
@@ -310,7 +309,7 @@ export function Attachments({ entityId, readOnly, className = '' }: { entityId: 
                 </span>
                 {u.abort && (
                   <button type="button" aria-label="Cancel upload" onClick={u.abort} className="shrink-0 text-xs text-zinc-400 hover:text-zinc-700">
-                    ✕
+                    <Icon name="x" size={14} />
                   </button>
                 )}
               </>

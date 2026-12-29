@@ -18,7 +18,7 @@
  * No drag-to-link, no highlight of broken links (D17).
  */
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react';
-import { useEntities } from '@koles/client';
+import { Icon as Glyph, useEntities } from '@koles/client';
 import { buildRows, chartWindow, criticalPath, depGraph, dependentsMove, dragResult, isWeekend, makeAxis, spanOf, UNDATED, type Axis, type DragWhat } from '../../domain/gantt.ts';
 import { daysBetween, plusDays } from '../../domain/dates.ts';
 import { BASELINE, type BaselineData } from '../../shared.ts';
@@ -561,13 +561,13 @@ export function GanttView({ tasks: all, scopeKey, cycles }: GanttProps) {
           <span className="g-sep" />
           <div className="g-seg" role="group" aria-label="Zoom">
             <button type="button" onClick={() => zoomTo(ganttPrefs.get().zoom / 1.3)} title={`Squeeze the time axis (${mod()} + scroll)`} aria-label="Zoom out" data-gantt-zoom="out">
-              −
+              <Glyph name="minus" size={13} />
             </button>
             <button type="button" onClick={() => setGanttPrefs({ zoom: 1 })} title="Fit the plan to the pane (double-click the axis)" className={cx(Math.abs(prefs.zoom - 1) < 0.01 && 'on')} data-gantt-zoom="fit">
               Fit
             </button>
             <button type="button" onClick={() => zoomTo(ganttPrefs.get().zoom * 1.3)} title={`Stretch the time axis (${mod()} + scroll)`} aria-label="Zoom in" data-gantt-zoom="in">
-              +
+              <Glyph name="plus" size={13} />
             </button>
           </div>
           <button type="button" className="g-toggle" onClick={toToday} data-gantt-today>
@@ -637,7 +637,7 @@ export function GanttView({ tasks: all, scopeKey, cycles }: GanttProps) {
                     <div key={r.task.id}>
                       <div className={cx('g-mark milestone', closed && 'done')} style={{ left: x }} />
                       <div className={cx('g-pill milestone', closed && 'done')} style={{ left: x }} title={r.task.title} data-testid="gantt-milestone-pill" onClick={() => api.click({ shiftKey: false, metaKey: false, ctrlKey: false }, r.task.id)} onDoubleClick={() => api.open(r.task.id)} onPointerDown={(e) => e.stopPropagation()}>
-                        {closed ? '✓ ' : ''}
+                        {closed && <Icon.check size={11} label="Done" />}{closed && ' '}
                         {r.task.title} · {fmtDay(r.span.from)}
                       </div>
                     </div>

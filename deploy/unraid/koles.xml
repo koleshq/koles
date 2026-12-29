@@ -1,7 +1,7 @@
 <?xml version="1.0"?>
 <Container version="2">
   <Name>koles</Name>
-  <Repository>ghcr.io/koleshq/koles:v0.5.0</Repository>
+  <Repository>ghcr.io/koleshq/koles:v0.5.1</Repository>
   <Registry>https://github.com/koleshq/koles/pkgs/container/koles</Registry>
   <Network>koles</Network>
   <Shell>bash</Shell>

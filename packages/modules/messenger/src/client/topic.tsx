@@ -7,6 +7,7 @@
  */
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
+  Icon,
   Composer,
   DayDivider,
   MessageRow,
@@ -122,7 +123,7 @@ export function TopicScreen({ channel, rootId, focus }: { channel: Channel; root
     <div className="flex h-full min-h-0 flex-col" data-testid="messenger-topic" data-topic={rootId}>
       <div className="flex h-11 shrink-0 items-center gap-2 border-b border-zinc-200 px-2.5">
         <button type="button" onClick={back} aria-label="Back to the channel" title="Back" className="flex h-7 w-7 items-center justify-center rounded-md text-zinc-500 hover:bg-zinc-100 hover:text-zinc-900" data-testid="messenger-topic-back">
-          ←
+          <Icon name="arrowLeft" size={16} />
         </button>
         <button type="button" onClick={back} className="shrink-0 text-[12.5px] text-zinc-500 hover:text-zinc-900 hover:underline">
           #{channel.name}

@@ -250,11 +250,11 @@ function MonthGrid({ value, today, onPick }: { value: string | null; today: stri
     <div className="px-1 pt-1" data-testid="month-grid">
       <div className="flex items-center justify-between px-1 pb-1 text-[12px] font-medium">
         <button type="button" className="rounded px-1.5 text-zinc-500 hover:bg-zinc-100" onClick={() => shift(-1)} aria-label="Previous month">
-          ‹
+          <Icon.chevron size={13} className="rotate-180" />
         </button>
         {MONTH_NAMES[Number(month.slice(5, 7)) - 1]} {month.slice(0, 4)}
         <button type="button" className="rounded px-1.5 text-zinc-500 hover:bg-zinc-100" onClick={() => shift(1)} aria-label="Next month">
-          ›
+          <Icon.chevron size={13} />
         </button>
       </div>
       <div className="grid grid-cols-7 text-center text-[10.5px] text-zinc-400">

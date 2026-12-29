@@ -59,7 +59,7 @@ export function ReminderListener() {
       notify(task?.title, task?.key ?? '', e.id);
       toasts?.show({
         id: `reminder:${e.id}`,
-        icon: '🔔',
+        icon: 'bell',
         text: `Reminder: ${task?.title ?? 'a task'}`,
         testId: 'reminder-toast',
         action: task ? { label: 'Open', run: () => path.navigate(`t/${task.key || e.data.taskId}`) } : undefined,

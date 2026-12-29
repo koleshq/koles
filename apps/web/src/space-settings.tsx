@@ -12,7 +12,7 @@
  */
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from '@tanstack/react-router';
-import { spacePath, useEntities, useMe, useStore, useToasts, useUndoToast } from '@koles/client';
+import { Icon, spacePath, useEntities, useMe, useStore, useToasts, useUndoToast } from '@koles/client';
 import { MembersPanel } from './members.tsx';
 import { SpaceIcon } from './spaces.tsx';
 import { useShell } from './shell.tsx';
@@ -280,7 +280,7 @@ function Domains({ manager }: { manager: boolean }) {
             </select>
             {manager && (
               <button type="button" onClick={() => void remove(d.domain).catch((err: unknown) => setError((err as Error).message))} className="rounded px-1.5 text-[12px] text-muted hover:bg-hover hover:text-red-700" aria-label={`Remove @${d.domain}`} data-testid="domain-remove">
-                ✕
+                <Icon name="x" size={14} />
               </button>
             )}
           </div>
@@ -317,7 +317,7 @@ function Domains({ manager }: { manager: boolean }) {
         </p>
       )}
       <p className="mt-3 text-[11.5px] text-muted">
-        ✓ Only a domain you have a verified address on; never a public one like gmail.com.
+        <Icon name="verified" size={12} /> Only a domain you have a verified address on; never a public one like gmail.com.
       </p>
     </Section>
   );

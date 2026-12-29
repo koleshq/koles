@@ -69,7 +69,7 @@ export const fromMessageRequest = signal<{ message: DiscussionMessage; n: number
 export const createTaskAction: MessageActionsSlot = (m, ctx) => {
   const disc = m.discussionId ? (ctx.store.visible().get(m.discussionId)?.data as { readOnly?: boolean; archived?: boolean } | undefined) : undefined;
   if (m.deleted || disc?.readOnly || disc?.archived) return [];
-  return [{ id: 'create-task', title: 'Create task from message', icon: '☑', command: 'tasks.task.create', run: () => fromMessageRequest.set((r) => ({ message: m, n: (r?.n ?? 0) + 1 })) }];
+  return [{ id: 'create-task', title: 'Create task from message', icon: 'tasks', command: 'tasks.task.create', run: () => fromMessageRequest.set((r) => ({ message: m, n: (r?.n ?? 0) + 1 })) }];
 };
 
 /** The module's background: the reminders, and the form a message's menu opens (it may be in any module's screen). */
@@ -155,7 +155,7 @@ function FromMessageForm({ message, onClose }: { message: DiscussionMessage; onC
         <div className="flex items-center">
           <h2 className="flex-1 text-[15px] font-semibold">Create task from message</h2>
           <button type="button" onClick={onClose} aria-label="Close" className="rounded px-1.5 text-zinc-400 hover:bg-zinc-100 hover:text-zinc-800">
-            ✕
+            <Icon.x size={16} />
           </button>
         </div>
         <label className="flex flex-col gap-1">

@@ -15,6 +15,7 @@
 import { createContext, createElement, useCallback, useContext, useEffect, useMemo, useRef, useState, type ComponentType, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react';
 import { useRouter } from '@tanstack/react-router';
 import {
+  Icon,
   ModuleLocationProvider,
   SWIPE_THRESHOLD_PX,
   SlotBoundary,
@@ -334,9 +335,7 @@ export function StackScreen({ address, modules, screens }: { address: string; mo
     >
       <header className="flex h-[52px] shrink-0 items-center gap-1 border-b border-line pr-3 pl-1">
         <button type="button" onClick={nav.back} aria-label="Back" data-testid="mobile-back" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-md text-fg active:bg-hover">
-          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-            <path d="m15 18-6-6 6-6" />
-          </svg>
+          <Icon name="chevronLeft" size={22} />
         </button>
         <div className="min-w-0 flex-1 leading-tight">
           <div className="truncate text-[15.5px] font-semibold" data-testid="mobile-screen-title">

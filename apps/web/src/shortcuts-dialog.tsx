@@ -8,8 +8,7 @@
  * focus goes back to where it was.
  */
 import { useEffect, useRef } from 'react';
-import { isMacPlatform, useShortcutList, type ClientModule, type ShortcutEntry } from '@koles/client';
-import { RailIcon } from './ui.tsx';
+import { Icon, isMacPlatform, useShortcutList, type ClientModule, type ShortcutEntry } from '@koles/client';
 import { useUi } from './theme.tsx';
 
 const NAMES: Record<string, string> = {
@@ -113,14 +112,14 @@ function Dialog({ modules, onClose }: { modules: Record<string, ClientModule>; o
         }}
       >
         <div className="flex items-center gap-2 border-b border-line px-4 py-3">
-          <span className="text-muted">{RailIcon.keyboard(16)}</span>
+          <span className="text-muted"><Icon name="keyboard" size={16} /></span>
           <h2 id="kbd-title" className="text-[15px] font-semibold">
             Keyboard shortcuts
           </h2>
           <span className="flex-1" />
           <span className="text-[11.5px] text-muted">{list.length} shortcuts</span>
           <button type="button" onClick={onClose} className="rounded p-1 text-muted hover:bg-hover hover:text-fg" aria-label="Close" data-testid="shortcuts-close">
-            {RailIcon.close(15)}
+            <Icon name="x" size={16} />
           </button>
         </div>
         <div className="overflow-y-auto px-4 pb-4">

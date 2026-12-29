@@ -9,18 +9,17 @@
  * (Switch) or a long press on the You tab.
  */
 import { useState, type ReactNode } from 'react';
-import { useMe, useSyncState } from '@koles/client';
+import { Icon, useMe, useSyncState } from '@koles/client';
 import { useShell } from '../shell.tsx';
 import { Avatar, personPath } from '../person.tsx';
 import { SpaceIcon } from '../spaces.tsx';
 import { SpaceMenu } from '../rail.tsx';
-import { PushSwitch, Segmented } from '../profile-menu.tsx';
+import { NOTICES_PATH, PushSwitch, Segmented } from '../profile-menu.tsx';
 import { ModuleToggles } from '../sidebar.tsx';
 import { SETTINGS_PATH } from '../space-settings.tsx';
 import { TOKENS_PATH } from '../api-settings.tsx';
 import { WEBHOOKS_PATH } from '../webhook-settings.tsx';
 import { useUi, type Density, type Theme } from '../theme.tsx';
-import { RailIcon } from '../ui.tsx';
 import { install, isInstalled, useCanInstall } from '../pwa.ts';
 import { Eyebrow, MobileHeader, useMobileNav, useOpenAddress } from './stack.tsx';
 
@@ -48,7 +47,7 @@ export function YouScreen() {
         </span>
         <Chevron />
       </button>
-      <Row icon={RailIcon.user(18)} onClick={() => go(personPath(me.account.id))} right={<Chevron />} testId="mobile-you-status">
+      <Row icon={<Icon name="user" size={20} />} onClick={() => go(personPath(me.account.id))} right={<Chevron />} testId="mobile-you-status">
         Profile and status
       </Row>
 
@@ -63,21 +62,21 @@ export function YouScreen() {
           <span className="text-[13px] font-medium text-accent-ink">Switch</span>
         </span>
       </button>
-      <Row icon={RailIcon.gear(18)} onClick={() => go(SETTINGS_PATH)} right={<Chevron />} testId="mobile-you-settings">
+      <Row icon={<Icon name="settings" size={20} />} onClick={() => go(SETTINGS_PATH)} right={<Chevron />} testId="mobile-you-settings">
         Space settings
       </Row>
       {me.tenant.kind === 'team' && (
-        <Row icon={RailIcon.users(18)} onClick={() => go('/settings/members')} right={<Chevron />} testId="mobile-you-members">
+        <Row icon={<Icon name="users" size={20} />} onClick={() => go('/settings/members')} right={<Chevron />} testId="mobile-you-members">
           Members and invites
         </Row>
       )}
       {me.role !== 'guest' && (
-        <Row icon={RailIcon.gear(18)} onClick={() => go(TOKENS_PATH)} right={<Chevron />} testId="mobile-you-tokens">
+        <Row icon={<Icon name="key" size={20} />} onClick={() => go(TOKENS_PATH)} right={<Chevron />} testId="mobile-you-tokens">
           API tokens and MCP
         </Row>
       )}
       {manager && (
-        <Row icon={RailIcon.gear(18)} onClick={() => go(WEBHOOKS_PATH)} right={<Chevron />} testId="mobile-you-webhooks">
+        <Row icon={<Icon name="webhook" size={20} />} onClick={() => go(WEBHOOKS_PATH)} right={<Chevron />} testId="mobile-you-webhooks">
           Webhooks
         </Row>
       )}
@@ -102,7 +101,10 @@ export function YouScreen() {
         Sync: {sync.conn}
         {sync.pending > 0 && ` · ${sync.pending} waiting to send`}
       </div>
-      <Row icon={RailIcon.logout(18)} onClick={() => void shell.signOutOf(me.account.id)} testId="mobile-you-sign-out">
+      <a href={NOTICES_PATH} target="_blank" rel="noopener" className="flex h-12 items-center border-b border-line px-4 text-[13px] text-muted active:bg-hover" data-testid="mobile-you-notices">
+        Open-source licenses
+      </a>
+      <Row icon={<Icon name="logout" size={20} />} onClick={() => void shell.signOutOf(me.account.id)} testId="mobile-you-sign-out">
         Sign out of {me.account.email}
       </Row>
       {!nav && ownSheet && <SpaceSheet onClose={() => setOwnSheet(false)} />}
@@ -115,19 +117,19 @@ function InstallRow() {
   const can = useCanInstall();
   if (isInstalled())
     return (
-      <Row icon={RailIcon.download(18)} testId="mobile-you-installed">
+      <Row icon={<Icon name="download" size={20} />} testId="mobile-you-installed">
         Installed as an app
       </Row>
     );
   if (can)
     return (
-      <Row icon={RailIcon.download(18)} onClick={() => void install()} testId="mobile-you-install">
+      <Row icon={<Icon name="download" size={20} />} onClick={() => void install()} testId="mobile-you-install">
         Install app
       </Row>
     );
   return (
     <div className="flex min-h-12 items-center gap-3 border-b border-line py-2 pr-4 pl-4 text-[13px] text-muted" data-testid="mobile-you-install-hint">
-      <span className="flex w-5 justify-center">{RailIcon.download(18)}</span>
+      <span className="flex w-5 justify-center"><Icon name="download" size={20} /></span>
       To install, use your browser’s menu → Add to Home Screen.
     </div>
   );
@@ -154,11 +156,7 @@ function Row({ icon, children, onClick, right, testId }: { icon: ReactNode; chil
   );
 }
 
-const Chevron = () => (
-  <span className="text-muted" aria-hidden="true">
-    ›
-  </span>
-);
+const Chevron = () => <Icon name="chevronRight" size={18} className="text-muted" />;
 
 /** The space switcher as a bottom sheet: the desktop's switcher (`SpaceMenu`) — spaces by account, settings, sign out. */
 export function SpaceSheet({ onClose }: { onClose: () => void }) {
@@ -178,7 +176,7 @@ export function SpaceSheet({ onClose }: { onClose: () => void }) {
         <div className="flex items-center justify-between pt-2 pb-1">
           <span className="px-1 text-[11.5px] font-semibold tracking-wide text-muted uppercase">Spaces</span>
           <button type="button" onClick={onClose} className="flex h-9 w-9 items-center justify-center rounded-md text-muted active:bg-hover" aria-label="Close" data-testid="mobile-space-sheet-close">
-            {RailIcon.close(18)}
+            <Icon name="x" size={20} />
           </button>
         </div>
         <SpaceMenu shell={shell} onDone={onClose} />

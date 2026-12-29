@@ -6,7 +6,7 @@
  * clears by itself — the job `status-expire` clears it then, live.
  */
 import { useMemo, useState, type FormEvent } from 'react';
-import { browserTimeZone, useMe, useStore, useUndoToast } from '@koles/client';
+import { Icon, browserTimeZone, useMe, useStore, useUndoToast } from '@koles/client';
 import { AWAY_EMOJI, AWAY_TEXT, STATUS_TEXT_MAX, statusLine, type StatusData } from '../shared.ts';
 import { timeIn, useMinute, useStatuses } from './model.ts';
 
@@ -70,7 +70,7 @@ export function DmPresence({ accountId }: { accountId: string }) {
       )}
       {time && (
         <span className="shrink-0 text-[12px] text-zinc-400" data-testid="messenger-dm-localtime" title={`Their time zone: ${zone}`}>
-          🕑 {time} local time
+          <Icon name="clock" size={12} /> {time} local time
         </span>
       )}
     </>

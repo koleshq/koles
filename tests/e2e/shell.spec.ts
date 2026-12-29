@@ -87,7 +87,7 @@ test('(a) the rail: the space, Inbox first with a counted badge, the enabled mod
   for (const id of ['nav-layouts', 'rail-shortcuts', 'rail-theme', 'profile-button', 'nav-members']) await expect(alex.getByTestId(id)).toBeVisible();
   await expect(alex.getByTestId('nav-tasks')).toHaveClass(/active/);
 
-  // the badge counts Alex's open items, the ping among them, and its label says so: “1 needs you”, “N need you”. The demo
+  // the badge counts Alex's open items, the ping among them, and the item's name says so: “Inbox, 1 needs you”, “Inbox, N need you”. The demo
   // space is shared, so earlier scenarios may have left Alex open items and the badge may already show before the ping:
   // the number is never read off the badge right after the post, it is the open items once the ping's is there.
   const ping = crypto.randomUUID();
@@ -110,8 +110,8 @@ test('(a) the rail: the space, Inbox first with a counted badge, the enabled mod
           { me: alexId, msg: ping },
         );
         if (!open.ping) return 'the ping is not an open item of Alex yet';
-        const shown = { text: await badge.textContent(), label: await badge.getAttribute('aria-label') };
-        const want = { text: String(open.n), label: `${open.n} ${open.n === 1 ? 'needs' : 'need'} you` };
+        const shown = { text: await badge.textContent(), label: await rail.getByTestId('nav-inbox').getAttribute('aria-label') };
+        const want = { text: open.n > 9 ? '9+' : String(open.n), label: `Inbox, ${open.n} ${open.n === 1 ? 'needs' : 'need'} you` };
         return shown.text === want.text && shown.label === want.label ? 'ok' : `badge ${JSON.stringify(shown)}, open items ${JSON.stringify(want)}`;
       },
       { timeout: 5000 },

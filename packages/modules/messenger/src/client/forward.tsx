@@ -13,6 +13,7 @@
  */
 import { useCallback, useEffect, useMemo, useState, useSyncExternalStore, type FormEvent } from 'react';
 import {
+  Icon, type IconName,
   MESSAGE_DRAG_TYPE,
   RichText,
   fileUrl,
@@ -83,9 +84,9 @@ export function useForward() {
     const h = store.runBatch(steps);
     if (undo) undo.show(h.txId, `Forwarded to ${where}`, h);
     h.then(
-      () => toasts?.show({ id: `forwarded:${messageId}`, text: `Forwarded to ${where} with a link to the original`, icon: '↪', action: { label: 'Open', run: () => host.open(messageId) }, testId: 'forward-done' }),
+      () => toasts?.show({ id: `forwarded:${messageId}`, text: `Forwarded to ${where} with a link to the original`, icon: 'forward', action: { label: 'Open', run: () => host.open(messageId) }, testId: 'forward-done' }),
       (e: unknown) => {
-        if (!undo) toasts?.show({ id: `forward:${messageId}`, text: `Not forwarded: ${(e as Error).message}`, icon: '⚠' });
+        if (!undo) toasts?.show({ id: `forward:${messageId}`, text: `Not forwarded: ${(e as Error).message}`, icon: 'warning' });
       },
     );
     return { channelId, messageId, done: h };
@@ -127,7 +128,7 @@ export const forwardRequest = {
 export const forwardActions: MessageActionsSlot = (m, ctx) => {
   const disc = m.discussionId ? (ctx.store.visible().get(m.discussionId)?.data as { readOnly?: boolean; archived?: boolean } | undefined) : undefined;
   if (m.deleted || disc?.readOnly || disc?.archived) return [];
-  return [{ id: 'forward', title: 'Forward…', icon: '↪', command: 'messenger.message.forward', run: () => forwardRequest.open(m.id) }];
+  return [{ id: 'forward', title: 'Forward…', icon: 'forward', command: 'messenger.message.forward', run: () => forwardRequest.open(m.id) }];
 };
 
 /** Drawn by the module's background over any screen (a message's menu may be open in a task's discussion too). */
@@ -141,7 +142,7 @@ interface Target {
   key: string;
   label: string;
   hint: string;
-  icon: string;
+  icon: IconName;
   to: ForwardTo;
 }
 
@@ -150,12 +151,12 @@ export function forwardTargets(list: readonly Channel[], me: Pick<Me, 'members' 
   const query = q.trim().toLowerCase().replace(/^[#@]/, '');
   const match = (s: string) => !query || s.toLowerCase().includes(query);
   const conv = forwardable(list)
-    .map((c) => ({ key: c.id, label: channelName(c, me), hint: c.kind === 'dm' ? 'Direct message' : c.isPrivate ? 'Private channel' : 'Channel', icon: c.kind === 'dm' ? '@' : c.isPrivate ? '🔒' : '#', to: { channelId: c.id } as ForwardTo }))
+    .map((c) => ({ key: c.id, label: channelName(c, me), hint: c.kind === 'dm' ? 'Direct message' : c.isPrivate ? 'Private channel' : 'Channel', icon: (c.kind === 'dm' ? 'at' : c.isPrivate ? 'lock' : 'hash') as IconName, to: { channelId: c.id } as ForwardTo }))
     .filter((t) => match(t.label))
-    .toSorted((a, b) => (a.icon === '@' ? 1 : 0) - (b.icon === '@' ? 1 : 0) || a.label.localeCompare(b.label));
+    .toSorted((a, b) => (a.icon === 'at' ? 1 : 0) - (b.icon === 'at' ? 1 : 0) || a.label.localeCompare(b.label));
   const people = me.members
     .filter((p) => p.id !== me.account.id && p.role !== 'guest' && !dmWith(list, me.account.id, p.id) && match(p.name || p.email))
-    .map((p) => ({ key: `p:${p.id}`, label: p.name || p.email, hint: 'New direct message', icon: '@', to: { personId: p.id } as ForwardTo }));
+    .map((p) => ({ key: `p:${p.id}`, label: p.name || p.email, hint: 'New direct message', icon: 'at' as const, to: { personId: p.id } as ForwardTo }));
   return [...conv, ...people].slice(0, 50);
 }
 
@@ -217,7 +218,7 @@ function ForwardDialog({ messageId, onClose }: { messageId: string; onClose: () 
                 data-testid="forward-target"
                 data-label={t.label}
               >
-                <span className="w-4 text-center text-zinc-400">{t.icon}</span>
+                <Icon name={t.icon} size={14} className="text-zinc-400" />
                 <span className="flex-1 truncate">{t.label}</span>
                 <span className="text-[11.5px] text-zinc-400">{t.hint}</span>
               </button>
@@ -339,7 +340,7 @@ function Forwarded({ sourceId, sourceChannelId }: { sourceId: string; sourceChan
   if (src.state !== 'ok')
     return (
       <div className="mt-0.5 mb-1 flex items-center gap-1.5 border-l-2 border-zinc-300 pl-2 text-[12px] text-zinc-500" data-testid={src.state === 'hidden' ? 'forward-private' : 'forward-loading'}>
-        ↪ Forwarded {src.state === 'hidden' ? '· a message in a private channel' : 'message…'}
+        <Icon name="forward" size={13} /> Forwarded {src.state === 'hidden' ? '· a message in a private channel' : 'message…'}
       </div>
     );
   const d = src.e.data;
@@ -350,10 +351,10 @@ function Forwarded({ sourceId, sourceChannelId }: { sourceId: string; sourceChan
     <div className="mt-0.5 mb-1 max-w-[560px] border-l-2 border-zinc-300 pl-2.5" data-testid="forward" data-source={src.e.id}>
       <div className="flex flex-wrap items-center gap-1.5 text-[12px] text-zinc-500">
         <span>
-          ↪ Forwarded from {where ? <span data-testid="forward-where">{where}</span> : 'a discussion'} · <span className="font-medium text-zinc-700" data-testid="forward-author">{people.author(d)}</span> · {timeLabel(d.createdAt)}
+          <Icon name="forward" size={13} /> Forwarded from {where ? <span data-testid="forward-where">{where}</span> : 'a discussion'} · <span className="font-medium text-zinc-700" data-testid="forward-author">{people.author(d)}</span> · {timeLabel(d.createdAt)}
         </span>
         <button type="button" onClick={() => host.open(src.e.id)} className="inline-flex items-center gap-0.5 text-copper-700 hover:underline" data-testid="forward-open">
-          View original ↗
+          View original <Icon name="arrowOut" size={12} />
         </button>
       </div>
       {d.body && <RichText text={d.body} selfId={me.account.id} className="text-[13.5px] text-zinc-800" />}
@@ -364,7 +365,7 @@ function Forwarded({ sourceId, sourceChannelId }: { sourceId: string; sourceChan
               <VoicePlayer key={f.id} file={f} readOnly />
             ) : (
               <a key={f.id} href={fileUrl(store, f.id, true)} className="inline-flex w-fit items-center gap-2 rounded-lg border border-zinc-200 px-2.5 py-1 text-[12.5px] hover:bg-zinc-50">
-                📎 {f.data.name} <span className="text-zinc-400">{formatBytes(f.data.size)}</span>
+                <Icon name="file" size={14} /> {f.data.name} <span className="text-zinc-400">{formatBytes(f.data.size)}</span>
               </a>
             ),
           )}

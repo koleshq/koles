@@ -4,6 +4,7 @@
  * the last three); a module calls `useToasts()?.show(...)` and never draws an overlay of its own over the shell.
  * Undo of a command transaction has its own toast (`useUndoToast`).
  */
+import { Icon, type IconName } from './icons.tsx';
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 
 /** How long a toast stays up unless it says otherwise. */
@@ -14,7 +15,7 @@ export interface ToastItem {
   /** Stable id: showing the same id again replaces that toast. */
   id: string;
   text: string;
-  icon?: string;
+  icon?: IconName;
   /** One action, e.g. “Open”; the toast closes after it runs. */
   action?: { label: string; run: () => void };
   /** `data-testid` of the toast (default `toast-item`). */
@@ -58,7 +59,7 @@ export function ToastsProvider({ children }: { children: ReactNode }) {
         <div className="fixed right-4 bottom-16 z-40 flex flex-col gap-2" data-testid="toasts">
           {shown.map((x) => (
             <div key={x.id} role="status" className="flex max-w-sm items-center gap-2 rounded-md bg-zinc-900 px-3 py-2 text-[13px] text-white shadow-lg" data-testid={x.testId ?? 'toast-item'}>
-              {x.icon && <span aria-hidden>{x.icon}</span>}
+              {x.icon && <Icon name={x.icon} size={16} />}
               <span className="min-w-0 flex-1 truncate" title={x.text}>
                 {x.text}
               </span>
@@ -75,7 +76,7 @@ export function ToastsProvider({ children }: { children: ReactNode }) {
                 </button>
               )}
               <button type="button" aria-label="dismiss" onClick={() => dismiss(x.id)} className="text-zinc-500 hover:text-zinc-300">
-                ✕
+                <Icon name="x" size={14} />
               </button>
             </div>
           ))}

@@ -10,7 +10,7 @@
  *                  `cards` slot (a task — by tasks), isolated by `SlotBoundary`; only what the reader sees arrives.
  */
 import { useMemo } from 'react';
-import { Avatar, SlotBoundary, usePeople, useEntity, useSlots, type ClientRelation } from '@koles/client';
+import { Icon, Avatar, SlotBoundary, usePeople, useEntity, useSlots, type ClientRelation } from '@koles/client';
 import type { DecisionData } from '../shared.ts';
 import { StatusPill } from './decisions.tsx';
 import { snap } from './snapshot.ts';
@@ -27,7 +27,7 @@ export function DecisionCard({ id }: { id: string }) {
   if (!e || e.type !== 'messenger.decision') {
     return (
       <div className="flex max-w-[520px] items-center gap-2 rounded-lg border border-dashed border-zinc-300 bg-zinc-50 px-2.5 py-2 text-[12.5px] text-zinc-500" data-testid="decision-card-hidden">
-        <span aria-hidden="true">🔒</span> A decision you can’t see
+        <Icon name="lock" size={14} /> A decision you can’t see
       </div>
     );
   }
@@ -36,9 +36,7 @@ export function DecisionCard({ id }: { id: string }) {
   return (
     <div className={`max-w-[520px] rounded-lg border p-2.5 ${active ? 'border-copper-200 bg-copper-50/40' : 'border-zinc-200 bg-white'}`} data-testid="decision-card" data-decision={id} data-status={d.status}>
       <div className="flex items-start gap-2">
-        <span aria-hidden="true" className={`mt-0.5 text-[14px] ${active ? 'text-copper-600' : 'text-zinc-400'}`}>
-          ⚖
-        </span>
+        <Icon name="decision" size={16} className={`mt-0.5 ${active ? 'text-copper-600' : 'text-zinc-400'}`} />
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-2 text-[11px] text-zinc-500">
             <span className="font-mono" data-testid="decision-card-key">
@@ -64,7 +62,7 @@ export function DecisionCard({ id }: { id: string }) {
             <span>· {shortDate(d.decidedAt)}</span>
             {d.sourceMessageId && (
               <button type="button" className="text-copper-700 hover:underline" onClick={() => host.open(d.sourceMessageId!)} data-testid="decision-card-source">
-                · Source ↗
+                · Source <Icon name="arrowOut" size={12} />
               </button>
             )}
             <button type="button" className="text-copper-700 hover:underline" onClick={() => host.open(id)} data-testid="decision-card-log">

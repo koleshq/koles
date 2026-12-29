@@ -4,7 +4,7 @@
  * Community there is nothing to draw. The key goes one way: it is entered here and never comes back.
  */
 import { useState } from 'react';
-import { useMe, useStore, type LicenseInfo } from '@koles/client';
+import { Icon, useMe, useStore, type LicenseInfo } from '@koles/client';
 import { bannerOf, featureTitle, manageText, peopleText, statusText, validity } from './license-text.ts';
 import { btn, field, outline, primary, Section } from './settings-kit.tsx';
 
@@ -154,7 +154,7 @@ export function LicenseBanner() {
       <span className="min-w-0 flex-1">{banner.text}</span>
       {!banner.urgent && (
         <button type="button" onClick={() => setHidden(true)} className="rounded px-1.5 text-muted hover:text-fg" aria-label="Hide the reminder">
-          ✕
+          <Icon name="x" size={14} />
         </button>
       )}
     </div>

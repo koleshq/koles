@@ -11,6 +11,7 @@ const VERSION = 'dev';
 const PRECACHE = ['/', '/manifest.webmanifest', '/icons/icon-192.png', '/icons/icon-512.png', '/icons/icon.svg'];
 const CACHE = `koles-shell-${VERSION}`;
 const SHELL = '/';
+const NOTICES = '/third-party-notices.txt'; // a page of its own, not the app: it must not become the kept shell
 
 self.addEventListener('install', (e) => {
   e.waitUntil(
@@ -44,7 +45,7 @@ self.addEventListener('fetch', (e) => {
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
   if (url.origin !== self.location.origin || isData(url)) return;
-  if (req.mode === 'navigate') {
+  if (req.mode === 'navigate' && url.pathname !== NOTICES) {
     e.respondWith(
       fetch(req)
         .then((res) => (keep(SHELL, res), res))

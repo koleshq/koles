@@ -11,6 +11,7 @@
  */
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type FormEvent, type ReactNode } from 'react';
 import {
+  Icon,
   Avatar,
   RichText,
   excerpt,
@@ -105,7 +106,7 @@ export const decisionActions: MessageActionsSlot = (m, ctx) => {
     {
       id: 'record-decision',
       title: 'Record decision',
-      icon: '⚖',
+      icon: 'decision',
       command: 'messenger.decision.record',
       run: () => decisionRequest.open({ mode: 'record', draft: { sourceMessageId: m.id, decidedBy: m.authorName ? [] : [m.authorId], text: draftText(m.body) } }),
     },
@@ -322,9 +323,7 @@ export function DecisionsScreen({ channelId, projectId, focus }: { channelId?: s
   return (
     <div className="flex h-full min-h-0 flex-col" data-testid="decisions" data-scope={scopeValue || 'all'}>
       <div className="flex h-11 shrink-0 items-center gap-2 border-b border-zinc-200 px-4">
-        <span aria-hidden="true" className="text-zinc-400">
-          ⚖
-        </span>
+        <Icon name="decision" size={16} className="text-zinc-400" />
         <span className="text-[14px] font-semibold">Decisions</span>
         <select
           value={scopeValue}
@@ -376,7 +375,7 @@ export function DecisionsScreen({ channelId, projectId, focus }: { channelId?: s
       <div ref={rows} className="min-h-0 flex-1 overflow-y-auto">
         {list.length === 0 ? (
           <div className="p-10 text-center text-[13px] text-zinc-500" data-testid="decisions-empty">
-            {scoped.length ? 'Nothing with this status.' : `No decisions yet. Record one from a message’s menu (⋯ → Record decision)${ai ? ' or accept the AI’s “Looks like a decision”' : ''}.`}
+            {scoped.length ? 'Nothing with this status.' : `No decisions yet. Record one from a message’s menu (More → Record decision)${ai ? ' or accept the AI’s “Looks like a decision”' : ''}.`}
           </div>
         ) : (
           <div className="mx-auto max-w-[920px] px-4 py-2">
@@ -434,7 +433,7 @@ function DecisionRow({ d, byId, showWhere, canChange, canRecord, scope }: { d: D
           {showWhere && where && <span className="text-zinc-400">{channelName(where, me)}</span>}
           {d.sourceMessageId && (
             <button type="button" className="text-copper-700 hover:underline" onClick={() => path.navigate(`go/${d.sourceMessageId}`)} data-testid="decision-source-link">
-              Source ↗
+              Source <Icon name="arrowOut" size={12} />
             </button>
           )}
         </div>
@@ -449,8 +448,8 @@ function DecisionRow({ d, byId, showWhere, canChange, canRecord, scope }: { d: D
       <span className="text-[12.5px] text-zinc-500">{shortDate(d.decidedAt)}</span>
       <span className="relative">
         {(canChange || canRecord) && (
-          <button type="button" aria-label="Decision actions" onClick={() => setMenu(menu ? null : 'menu')} className="h-6 w-6 rounded text-zinc-400 hover:bg-zinc-100 hover:text-zinc-800" data-testid="decision-menu">
-            ⋯
+          <button type="button" aria-label="Decision actions" onClick={() => setMenu(menu ? null : 'menu')} className="flex h-6 w-6 items-center justify-center rounded text-zinc-400 hover:bg-zinc-100 hover:text-zinc-800" data-testid="decision-menu">
+            <Icon name="more" size={16} />
           </button>
         )}
         {menu === 'menu' && (

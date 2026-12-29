@@ -50,7 +50,7 @@ test('(a) a project is a subtask tree; a text filter makes it flat, subtasks wit
   await expect(alex).toHaveURL(/\/p\/WEB\/list\?q=signup$/);
   await expect.poll(() => titles(alex)).toEqual(expect.arrayContaining(['Define the signup events', 'Fix the signup form on Safari']));
   expect(await titles(alex)).toHaveLength(2);
-  await expect(row(alex, 'Define the signup events').getByTestId('row-crumb')).toHaveText('Set up analytics ›');
+  await expect(row(alex, 'Define the signup events').getByTestId('row-crumb')).toHaveText('Set up analytics');
   await expect(alex.getByTestId('row-expand')).toHaveCount(0); // flat
   await alex.getByTestId('list-filter').fill('');
   await expect(alex).toHaveURL(/\/p\/WEB\/list$/);

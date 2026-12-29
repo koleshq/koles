@@ -6,6 +6,7 @@
  * optimistic `POST /v1/commands/{name}` as every screen, and the server re-checks the role. An item that names its
  * `command` is shown only when the caller's role may run it (the allowed list comes from the manifests, `GET /v1/me`).
  */
+import { type IconName } from './icons.tsx';
 import type { ClientEntity } from './store.ts';
 
 export type PaletteGroup = 'recent' | 'navigation' | 'people' | 'search' | 'workspace' | 'commands' | 'ai';
@@ -48,7 +49,7 @@ export interface PaletteItem {
   keywords?: string[];
   /** Right-aligned secondary text (module, shortcut, email). */
   hint?: string;
-  icon?: string;
+  icon?: IconName;
   /** The command this item runs — the palette hides the item when the caller may not run it. */
   command?: string;
   /** Built from the query itself: always shown while the query is not empty, never kept in Recent. */

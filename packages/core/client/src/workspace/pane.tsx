@@ -12,6 +12,7 @@
 import { Fragment, memo, useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react';
 import { DndContext, DragOverlay, PointerSensor, pointerWithin, useDndContext, useDraggable, useDroppable, useSensor, useSensors, type CollisionDetection, type DragEndEvent, type DragStartEvent } from '@dnd-kit/core';
 import { Panel, PanelGroup, PanelResizeHandle, type ImperativePanelGroupHandle } from 'react-resizable-panels';
+import { Icon } from '../icons.tsx';
 import { activeTab, countPanes, findPane, panes, type LayoutNode, type PaneNode, type SplitNode, type Tab, type Zone } from './layout.ts';
 import { PaneProvider, useShortcut, type PaneInfo } from './keys.ts';
 import { useWorkspaceState, type Workspace, type WorkspaceState } from './store.ts';
@@ -231,13 +232,13 @@ export function WorkspaceControls({ workspace: ws, newTabPath }: { workspace: Wo
   return (
     <div className="flex items-center gap-0.5" data-testid="workspace-controls">
       <ControlButton title="New tab" onClick={() => ws.openTab(newTabPath(), pane.id)} testId="workspace-new-tab">
-        ＋
+        <Icon name="plus" size={16} />
       </ControlButton>
       <ControlButton title={`Split right (${kbd.split()})`} onClick={() => ws.split(pane.id)} testId="workspace-split">
-        ◫
+        <Icon name="split" size={16} />
       </ControlButton>
       <ControlButton title={`Full view (${kbd.fullView()})`} onClick={() => ws.toggleFullView(pane.id)} testId="workspace-fullview">
-        ⤢
+        <Icon name="expand" size={15} />
       </ControlButton>
     </div>
   );

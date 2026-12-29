@@ -55,7 +55,7 @@ function graph(): GistInput {
       channel('empty', { createdAt: '2026-09-20T00:00:00.000Z' }),
       channel('older-empty', { createdAt: '2026-09-10T00:00:00.000Z' }),
     ],
-    objects: [{ discussionId: 'd-obj', subjectId: 'task-1', title: 'WEB-1 Plan the launch', icon: '☑', unread: 1, lastReadAt: null, createdAt: '2026-09-02T00:00:00.000Z' }],
+    objects: [{ discussionId: 'd-obj', subjectId: 'task-1', title: 'WEB-1 Plan the launch', icon: 'tasks', unread: 1, lastReadAt: null, createdAt: '2026-09-02T00:00:00.000Z' }],
     discussions: new Map([
       ['d-product', { lastMessageAt: at(30), messageCount: 10 }],
       ['d-design', { lastMessageAt: at(20), messageCount: 4 }],
@@ -128,7 +128,8 @@ describe('the gist is deterministic and asks no AI', () => {
     vi.unstubAllGlobals();
     const src = readFileSync(new URL('../src/client/mobile/gist.ts', import.meta.url), 'utf8');
     const imports = [...src.matchAll(/^import .* from '([^']+)';$/gm)].map((m) => m[1]);
-    expect(imports).toEqual(['../../domain/suggest.ts', '../../shared.ts']);
+    expect(imports).toEqual(['@koles/client', '../../domain/suggest.ts', '../../shared.ts']);
+    expect(src).toMatch(/^import type \{ IconName \} from '@koles\/client';$/m); // a type only: gone from the bundle
     expect(src).not.toMatch(/aiPlan|\/v1\/ai|fetch\(|Date\.now|new Date\(\)/);
   });
 });

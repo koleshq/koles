@@ -18,10 +18,9 @@
  * focused one, W1).
  */
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type DragEvent, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from 'react';
-import { panes, useAddressDrag, useRowDrop, useMe, useModulePath, usePane, useStore, useWorkspaceState, type ClientModule, type SidebarRow, type SidebarSection, type Workspace } from '@koles/client';
+import { Icon, panes, useAddressDrag, useRowDrop, useMe, useModulePath, usePane, useStore, useWorkspaceState, type ClientModule, type SidebarRow, type SidebarSection, type Workspace } from '@koles/client';
 import { meReadAt, readClock } from './me-read.ts';
 import { useUi } from './theme.tsx';
-import { RailIcon } from './ui.tsx';
 
 export function ModuleSidebar({ module: m, ws }: { module: ClientModule; ws: Workspace }) {
   const ui = useUi();
@@ -65,7 +64,7 @@ function SidebarBody({ m, useSections, ws }: { m: ClientModule; useSections: () 
       </div>
       <div className="px-2 pb-1">
         <label className="flex h-7 items-center gap-1.5 rounded-md border border-line bg-bg px-2 text-[12.5px] text-muted focus-within:border-copper-300">
-          {RailIcon.search(13)}
+          <Icon name="search" size={14} />
           <input
             value={query}
             onChange={(e) => setQuery(e.target.value)}
@@ -96,7 +95,7 @@ function SidebarBody({ m, useSections, ws }: { m: ClientModule; useSections: () 
                   aria-expanded={!folded}
                   data-testid={sec.toggleTestId}
                 >
-                  <span className={`inline-flex transition-transform ${folded ? '-rotate-90' : ''}`}>{RailIcon.chevron(11)}</span> {sec.title}
+                  <span className={`inline-flex transition-transform ${folded ? '-rotate-90' : ''}`}><Icon name="chevronDown" size={12} /></span> {sec.title}
                 </button>
               ) : (
                 sec.title && (
@@ -227,7 +226,7 @@ function HideButton() {
   const mac = typeof navigator !== 'undefined' && /mac/i.test(navigator.platform);
   return (
     <button type="button" onClick={ui.toggleSidebar} className="flex h-6 w-6 items-center justify-center rounded-md text-muted hover:bg-hover hover:text-fg" title={`Hide the sidebar (${mac ? '⌘.' : 'Ctrl+.'})`} aria-label="Hide the sidebar" data-testid="sidebar-hide">
-      {RailIcon.panel(14)}
+      <Icon name="panel" size={16} />
     </button>
   );
 }
@@ -277,13 +276,13 @@ function Footer({ ws }: { ws: Workspace }) {
       {manager && (
         <div className="mb-1">
           <button type="button" onClick={() => setFolded((f) => !f)} className="flex h-6 w-full items-center gap-1 px-1 text-left text-[11.5px] text-muted hover:text-fg" aria-expanded={!folded}>
-            <span className={`inline-flex ${folded ? '-rotate-90' : ''}`}>{RailIcon.chevron(11)}</span> Modules in this space
+            <span className={`inline-flex ${folded ? '-rotate-90' : ''}`}><Icon name="chevronDown" size={12} /></span> Modules in this space
           </button>
           {!folded && <ModuleToggles testPrefix="toggle" />}
         </div>
       )}
       <button type="button" onClick={ui.toggleDensity} className="flex h-6 items-center gap-1.5 rounded-md px-1.5 text-[11.5px] text-muted hover:bg-hover hover:text-fg" title="Row height" data-testid="sidebar-density">
-        {RailIcon.rows(13)} {ui.prefs.density === 'compact' ? 'Compact' : 'Comfortable'}
+        <Icon name="rows" size={14} /> {ui.prefs.density === 'compact' ? 'Compact' : 'Comfortable'}
       </button>
     </div>
   );
