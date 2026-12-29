@@ -65,8 +65,14 @@ export class EventBus {
       const send = (job: PushJob, startAfter = 0) => this.boss.send(PUSH_QUEUE, job, { startAfter, group: { id: job.recipient } }).catch((e: unknown) => console.error('[push] not queued:', e));
       this.k.onPush = (job) => void send(job);
       if (consume)
-        await this.boss.work<PushJob>(PUSH_QUEUE, { localConcurrency: PUSH_WORKERS, localGroupConcurrency: 1, burstWhenBatchFull: true, notifyPollingIntervalSeconds: 5 }, async (jobs) => {
-          for (const job of jobs) for (const again of await push.deliver(job.data)) await send(again, 30 * again.attempt! ** 2);
+        // Two at a time (never of one person): pg-boss goes on at once only after a full batch, and one job is never a batch to it,
+        // so with one a backlog left at one job per worker and poll.
+        await this.boss.work<PushJob>(PUSH_QUEUE, { batchSize: 2, localConcurrency: PUSH_WORKERS, localGroupConcurrency: 1, burstWhenBatchFull: true, notifyPollingIntervalSeconds: 2 }, async (jobs) => {
+          await Promise.all(
+            jobs.map(async (job) => {
+              for (const again of await push.deliver(job.data)) await send(again, 30 * again.attempt! ** 2);
+            }),
+          );
         });
     }
     const { webhooks } = this.k;
