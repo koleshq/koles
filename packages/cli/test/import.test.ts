@@ -129,6 +129,18 @@ const archFiles = (archived: boolean, more: object[] = []): ReturnType<typeof sl
   'plans/2023-11-14.json': [{ type: 'message', user: 'U2', text: 'a plan', ts: ts(2) }],
 });
 
+/** #payroll of a workspace of its own, in the file and with the flags given; a message for each number. */
+const payroll = (team: string, at: 'channels.json' | 'groups.json', members: string[], days: number[], more: object = {}) =>
+  put(
+    'payroll.zip',
+    zipOf({
+      'users.json': ['Nina Park', 'Omar Diaz'].map((name, i) => ({ id: `U${i + 2}`, team_id: team, name, profile: { real_name: name, email: `${name.split(' ')[0]!.toLowerCase()}@acme.test` } })),
+      'channels.json': [],
+      [at]: [{ id: 'C5', name: `payroll-${team.toLowerCase()}`, creator: 'U2', members, ...more }],
+      [`payroll-${team.toLowerCase()}/2023-11-14.json`]: days.map((d) => ({ type: 'message', user: 'U2', text: `salary ${d}`, ts: ts(d), ...(d > 1 && { files: [{ id: `F${d}`, name: 'pay.png', mimetype: 'image/png', mode: 'hosted', url_private_download: 'https://files.slack.com/pay.png' }] }) })),
+    }),
+  );
+
 describe('slack', () => {
   let zip: string;
   let dry: Report;
@@ -343,25 +355,14 @@ describe('slack', () => {
     expect((await channelOf('launch'))!.data.archived).toBe(false);
   });
 
-  /** #payroll of a workspace of its own, in the file and with the flags given; a message for each number. */
-  const payroll = (team: string, at: 'channels.json' | 'groups.json', members: string[], days: number[], more: object = {}) =>
-    put(
-      'payroll.zip',
-      zipOf({
-        'users.json': ['Nina Park', 'Omar Diaz'].map((name, i) => ({ id: `U${i + 2}`, team_id: team, name, profile: { real_name: name, email: `${name.split(' ')[0]!.toLowerCase()}@acme.test` } })),
-        'channels.json': [],
-        [at]: [{ id: 'C5', name: `payroll-${team.toLowerCase()}`, creator: 'U2', members, ...more }],
-        [`payroll-${team.toLowerCase()}/2023-11-14.json`]: days.map((n) => ({ type: 'message', user: 'U2', text: `salary ${n}`, ts: ts(n), ...(n > 1 && { files: [{ id: `F${n}`, name: 'pay.png', mimetype: 'image/png', mode: 'hosted', url_private_download: 'https://files.slack.com/pay.png' }] }) })),
-      }),
-    );
 
   it.each([
     ['groups.json', {}],
     ['channels.json', { is_private: true }],
   ] as const)('a channel made private in Slack since (%s %o): nothing new goes into the public one here', async (at, more) => {
     const team = `T0PAY${at.length}`;
-    const first = (await go({ file: payroll(team, 'channels.json', ['U2', 'U3'], [1]) })).r;
-    expect(first.counts.messages).toMatchObject({ imported: 1 });
+    const open = (await go({ file: payroll(team, 'channels.json', ['U2', 'U3'], [1]) })).r;
+    expect(open.counts.messages).toMatchObject({ imported: 1 });
     const c = (await channelOf(`payroll-${team.toLowerCase()}`))!;
     expect(c.data.isPrivate).toBe(false);
     const before = await world();
@@ -410,6 +411,20 @@ describe('slack', () => {
     expect(await count('core.account')).toBe(before);
   });
 });
+
+/** Linear's API with ENG public or private, and what came to it since. */
+const engOf = (visibility: string, more = false) => {
+  const api = linearApi(TOKEN);
+  (api.data.teams![0] as { visibility: string }).visibility = visibility;
+  if (more) {
+    api.data.issues!.push({ ...(api.data.issues![0] as object), id: 'i8', identifier: 'ENG-8', title: 'A secret plan', description: null });
+    api.data.comments!.push({ ...(api.data.comments![1] as object), id: 'c8', body: 'a secret word ![s](https://uploads.linear.app/w/f8/shot.png)', reactions: [] }, { ...(api.data.comments![1] as object), id: 'c10', issueId: 'i8', body: 'on the plan', reactions: [] });
+    api.data.issueRelations!.push({ id: 'r8', type: 'related', issue: { id: 'i2' }, relatedIssue: { id: 'i3' } });
+  }
+  return { ...web({ 'shot.png': () => ({ status: 200, body: PNG }) }), fetch: api.fetch };
+};
+
+const linearWeb = () => ({ ...web({ 'shot.png': () => ({ status: 200, body: PNG }) }), fetch: linearApi(TOKEN).fetch });
 
 describe('linear', () => {
   it('CSV: numbers, statuses, people, labels, dates, three levels; a dry run says the same; again adds nothing', async () => {
@@ -546,19 +561,9 @@ describe('linear', () => {
 
   it('a team made private in Linear since: nothing new goes into the public project here, nor to its tasks', async () => {
     const o = { from: 'linear', tokenEnv: 'LINEAR_KEY', workspace: 'turned' } as const;
-    const now = (visibility: string, more = false) => {
-      const api = linearApi(TOKEN);
-      (api.data.teams![0] as { visibility: string }).visibility = visibility;
-      if (more) {
-        api.data.issues!.push({ ...(api.data.issues![0] as object), id: 'i8', identifier: 'ENG-8', title: 'A secret plan', description: null });
-        api.data.comments!.push({ ...(api.data.comments![1] as object), id: 'c8', body: 'a secret word ![s](https://uploads.linear.app/w/f8/shot.png)', reactions: [] }, { ...(api.data.comments![1] as object), id: 'c10', issueId: 'i8', body: 'on the plan', reactions: [] });
-        api.data.issueRelations!.push({ id: 'r8', type: 'related', issue: { id: 'i2' }, relatedIssue: { id: 'i3' } });
-      }
-      return { ...web({ 'shot.png': () => ({ status: 200, body: PNG }) }), fetch: api.fetch };
-    };
-    await go(o, now('public'));
+    await go(o, engOf('public'));
     const before = await world();
-    const { r } = await go(o, now('private', true));
+    const { r } = await go(o, engOf('private', true));
     whole(r);
     expect(await world()).toEqual(before);
     expect(r.counts.issues).toMatchObject({ imported: 0, already: 4, lost: 2 }); // ENG-8, and the one in the trash
@@ -570,16 +575,15 @@ describe('linear', () => {
   it('the API and the CSV together: they meet by keys; a team only the CSV has comes when it is said to be public', async () => {
     const file = put('both.csv', linearCsv());
     const o = { from: 'linear', file, tokenEnv: 'LINEAR_KEY', workspace: 'both' } as const;
-    const w = () => ({ ...web({ 'shot.png': () => ({ status: 200, body: PNG }) }), fetch: linearApi(TOKEN).fetch });
-    const { r } = await go(o, w());
+    const { r } = await go(o, linearWeb());
     whole(r);
     expect(r.counts.teams).toEqual({ found: 3, imported: 2, already: 0, lost: 1 });
     expect(r.losses).toContainEqual({ kind: 'teams', id: 'DESIGN1', reason: expect.stringContaining('--public-teams') });
     expect(r.losses).toContainEqual({ kind: 'issues', id: 'DESIGN1-9', reason: 'its team is not imported' });
     expect(r.counts.issues).toMatchObject({ found: 8, imported: 5 }); // ENG-1…4 of both once; ENG-7 of the CSV alone
-    expect((await go({ ...o, publicTeams: 'design1' }, w())).r.counts.teams).toEqual({ found: 3, imported: 1, already: 2, lost: 0 });
+    expect((await go({ ...o, publicTeams: 'design1' }, linearWeb())).r.counts.teams).toEqual({ found: 3, imported: 1, already: 2, lost: 0 });
     // not said again: what is here stays, and nothing new goes there
-    const third = (await go(o, w())).r;
+    const third = (await go(o, linearWeb())).r;
     expect(third.changed).toContainEqual({ kind: 'teams', id: 'DESIGN1', reason: expect.stringContaining('--public-teams') });
     expect(third.counts.teams).toMatchObject({ already: 3 });
   });
