@@ -427,7 +427,7 @@ export function openapi(manifests: ManifestJson[], shown: (command: string) => b
           'x-koles-action': c.action,
           parameters: [{ name: 'Idempotency-Key', in: 'header', required: false, schema: { type: 'string' } }],
           requestBody: { required: true, content: { 'application/json': { schema: { type: 'object', properties: { input: c.input }, required: ['input'] } } } },
-          responses: { '200': ok, '400': { description: 'invalid input' }, '403': { description: 'forbidden' }, '409': { description: 'module disabled / conflict' } },
+          responses: { '200': ok, '400': { description: 'invalid input' }, ...(m.license && { '402': err('license_required: the module is read-only without a license') }), '403': { description: 'forbidden' }, '409': { description: 'module disabled / conflict' } },
         },
       };
     }

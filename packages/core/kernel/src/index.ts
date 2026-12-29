@@ -4,7 +4,7 @@ export { cronError, checkJobs, jobQueue, tickOf } from './jobs.ts';
 export { Db, dbConfigFromEnv, as, moduleRole, CORE_ROLE, type DbConfig, type Tx } from './db.ts';
 export { installCore, installModule, rollback, CORE_MIGRATIONS } from './migrate.ts';
 export * as coreSchema from './schema.ts';
-export { Kernel, KolesError, visible, visibleSql, audienceSql, memberSql, inModules, modulesSql, CORE_JOBS, MAX_BATCH_STEPS, UNDO_WINDOW_MS, type KernelCommandContext, type ExecuteRequest, type ExecuteResult, type RemoteModule, type BatchRequest, type BatchResult, type BatchStep, type TxChange, type UndoResult, type UndoEntry, type JobRun } from './kernel.ts';
+export { Kernel, KolesError, visible, visibleSql, audienceSql, memberSql, inModules, modulesSql, CORE_JOBS, MAX_BATCH_STEPS, UNDO_WINDOW_MS, type KernelCommandContext, type ExecuteRequest, type ExecuteResult, type RemoteModule, type BatchRequest, type BatchResult, type BatchStep, type TxChange, type UndoResult, type UndoEntry, type JobRun, type Edition, type KernelOptions } from './kernel.ts';
 export { exportManifest, type ManifestJson } from './export.ts';
 export { bootstrap, changes, syncHead, needsReset, type Change, type ClientEntity, type SyncHead } from './sync.ts';
 export { page, entityById, link, unlink, pageLimit, Sight, CORE_RELATIONS, GRAPH_COMMANDS, PAGE_DEFAULT, PAGE_MAX, type ClientRelation, type Page, type PageQuery, type GraphWriter } from './graph.ts';
@@ -75,7 +75,7 @@ export { RealtimeHub } from './realtime.ts';
 export { createHttp, SPACE_HEADER, ACCOUNT_HEADER, type Session, type Account, type HttpOptions } from './http.ts';
 export { createAuth, authEnv, signInLetter, CLIENT_IP_HEADER, CODE_LIMITS, CODE_WINDOW_S, MAX_DEVICE_SESSIONS, OTP_ATTEMPTS, OTP_TTL_S, SESSION_DAYS, REAUTH_DAYS, type Auth, type AuthOptions, type CodeLimits, type DeviceSession } from './auth.ts';
 export { DevMailer, SmtpMailer, smtpFromEnv, escapeHtml, type Mail, type Mailer, type SentMail, type SmtpConfig } from './mailer.ts';
-export { serverConfig, isDev, isLoopbackUrl, internalSecretOf, authSecretOf, mcpOf, oauthOf, demoOf, ConfigError, DEFAULT_MODULES, type DemoLogin, type ServerConfig } from './config.ts';
+export { serverConfig, isDev, isLoopbackUrl, internalSecretOf, authSecretOf, adminEmailOf, licenseOf, mcpOf, oauthOf, demoOf, ConfigError, DEFAULT_MODULES, type DemoLogin, type ServerConfig } from './config.ts';
 export { mayRegister, hasPeople, type Registration, type RegistrationMode } from './registration.ts';
 export { RateLimit, AI_RATE, INVITE_RATE, MCP_RATE, Gate, aiRateFromEnv, inviteRateFromEnv, mcpRateFromEnv, type AiRate, type InviteRate, type McpRate } from './rate-limit.ts';
 export {
@@ -108,6 +108,8 @@ export { isPublicIp, isOpenUrl, readJson, FetchRefused, FETCH_MAX_BYTES, type Ne
 export { isRedirectUri, redirectAllowed, OAuthError, type OAuthClient } from './oauth/clients.ts';
 export { newSecret, isSecret, verifies, listGrants, purgeOAuth, ACCESS_TTL_S, CODE_TTL_S, REFRESH_TTL_S, REUSE_LEEWAY_S, type GrantView } from './oauth/grants.ts';
 export { OAUTH_RATE, type OAuthOptions, type OAuthRate } from './oauth/http.ts';
+export { DAY_MS, graceEnd, licenseAllows, licenseState, verifyLicense, LICENSE_ISSUER, LICENSE_KEYS, LICENSE_MAX_BYTES, LICENSE_PROBLEMS, LICENSE_TYPE, LicenseError, type LicenseClaims, type LicenseKeys, type LicenseProblem, type LicenseState } from './license.ts';
+export { isServerAdmin, licensedPeople, licenseView, License, LICENSE_COMMANDS, LICENSE_REFRESH_URL, LICENSE_TTL_MS, type LicenseOptions, type LicenseView, type RefreshOutcome } from './license-store.ts';
 export { SCOPES, scopeOf, type Grant, type Scope } from './grant.ts';
 export { CORE_QUERIES } from './core-queries.ts';
 export { catalogFor, grantOf, type Capability, type Catalog } from './mcp/catalog.ts';

@@ -29,6 +29,30 @@ export interface Me extends AccountMe {
     types: Array<{ type: string; title: string; declared: Record<string, FieldClass> }>;
     overrides: Array<{ type: string; field: string; class: FieldClass; pending: boolean }>;
   };
+  /** A Pro build only: owners and admins of a team space and the server's administrator. */
+  license?: LicenseInfo;
+}
+
+/** The license of a Self-Hosted Pro server (ADR 0025) — never the key itself. */
+export interface LicenseInfo {
+  /** `community` — no valid key; `grace` — over, still working; `readonly` — Pro data is read, not written. */
+  state: 'community' | 'active' | 'grace' | 'readonly';
+  /** Why the key at hand is not accepted. */
+  problem: 'malformed' | 'signature' | 'expired' | null;
+  org: string | null;
+  tier: string | null;
+  expiresAt: string | null;
+  graceUntil: string | null;
+  /** People the package is meant for (null — no ceiling) and people there are; going over stops nobody. */
+  seats: number | null;
+  people: number | null;
+  features: Array<{ name: string; built: boolean }>;
+  /** Who changes the key: this person, the environment, nobody until KOLES_ADMIN_EMAIL is set, or the server's administrator. */
+  manage: 'here' | 'env' | 'unset' | 'admin';
+  /** The caller is the server's administrator. */
+  admin: boolean;
+  revoked?: boolean;
+  renewable?: boolean;
 }
 
 /** A field's sensitivity class (ADR 0014): `public` · `personal` (cut outside its audience) · `restricted` (never streamed). */

@@ -78,6 +78,7 @@ import { authenticateAccess, isSecret } from './oauth/grants.ts';
 import { mountOAuth, oauthPossible, type OAuthOptions } from './oauth/http.ts';
 import { plainName } from './spaces.ts';
 import { hasAccount } from './registration.ts';
+import { licenseView } from './license-store.ts';
 import { z } from 'zod';
 
 export interface Account {
@@ -103,10 +104,11 @@ export const SPACE_HEADER = 'x-koles-space';
 /** Optional: which of the device's signed-in accounts a tab works as (ADR 0012 §6 — a tab lives in one space). */
 export const ACCOUNT_HEADER = 'x-koles-account';
 
-const STATUS: Record<KolesError['code'], 400 | 401 | 403 | 404 | 409 | 410 | 413 | 429 | 502> = {
+const STATUS: Record<KolesError['code'], 400 | 401 | 402 | 403 | 404 | 409 | 410 | 413 | 429 | 502> = {
   bad_input: 400,
   unauthenticated: 401,
   reauth_required: 401,
+  license_required: 402,
   forbidden: 403,
   not_a_member: 403,
   invite_email_mismatch: 403,
@@ -459,6 +461,9 @@ export function createHttp(k: Kernel, hub: RealtimeHub | null, opts: HttpOptions
       return { tenant, members, domains, enabled, inGroups, acting, overrides };
     });
     const view = await accountView(acc.id, acc.email, acc.emailVerified);
+    // ADR 0025: what a paid module without a license would refuse is not offered. A Community build says nothing of licenses.
+    await k.licenseFor(data.enabled);
+    const license = await licenseView(k, { tenantId: s.tenantId, actorId: s.accountId, role: s.role });
     // Commands of the enabled modules this role (or one of the caller's groups, ADR 0018 §6) may run — what the palette
     // offers (ADR 0016 §3); the bus re-checks on every call.
     const { inGroups, acting, overrides, ...rest } = data;
@@ -467,7 +472,7 @@ export function createHttp(k: Kernel, hub: RealtimeHub | null, opts: HttpOptions
       .filter((m) => data.enabled.includes(m.name))
       .flatMap((m) =>
         Object.entries(m.commands)
-          .filter(([, cmd]) => !cmd.system && (actionsOf(m.permissions.roles, s.role).includes(cmd.action) || (acting.get(m.name) ?? []).includes(cmd.action)))
+          .filter(([name, cmd]) => !cmd.system && k.writable(m.name, name) && (actionsOf(m.permissions.roles, s.role).includes(cmd.action) || (acting.get(m.name) ?? []).includes(cmd.action)))
           .map(([name, cmd]) => ({ name, module: m.name, description: cmd.description, needsInput: ((cmd.input as { required?: unknown[] }).required?.length ?? 0) > 0 })),
       );
     const groups = [...declaredGroups(k)]
@@ -481,7 +486,7 @@ export function createHttp(k: Kernel, hub: RealtimeHub | null, opts: HttpOptions
         .flatMap((m) => Object.entries(m.entities).map(([t, d]) => ({ type: `${m.name}.${t}`, title: d.title, declared: d.fields ?? {} }))),
       overrides: overrides.filter((o) => typeDef(k, o.type)),
     };
-    return c.json({ ...view, ...rest, role: s.role, ai: { enabled: !!provider, transcripts: !!k.transcriber }, commands, groups, ...(fields ? { fields } : {}), ...(s.role === 'owner' || s.role === 'admin' ? { installed: k.manifests().map((m) => ({ name: m.name, title: m.title })) } : {}) });
+    return c.json({ ...view, ...rest, role: s.role, ai: { enabled: !!provider, transcripts: !!k.transcriber }, commands, groups, ...(fields ? { fields } : {}), ...(license ? { license } : {}), ...(s.role === 'owner' || s.role === 'admin' ? { installed: k.manifests().map((m) => ({ name: m.name, title: m.title })) } : {}) });
   });
 
   // The account's time zone (ADR 0017 §2): an account-level core command — there is no space, so it is journalled under

@@ -1,6 +1,8 @@
 /** Test harness (AI and transcription are the deterministic fakes unless a test passes its own or null): a fresh database per test file, core + the profile's modules installed, dev identity seeded. */
 import pg from 'pg';
-import { createHttp, Db, dbConfigFromEnv, DevMailer, EventBus, FakeProvider, FakeTranscriber, installCore, installModule, Kernel, seedDev, SPACE_HEADER, type AiLimits, type AiProvider, type BlobStore, type FileLimits, type HttpOptions, type ModuleManifest, type RemoteModule, type Transcriber } from '../src/index.ts';
+import { createHttp, Db, dbConfigFromEnv, DevMailer, EventBus, FakeProvider, FakeTranscriber, installCore, installModule, Kernel, seedDev, SPACE_HEADER, type AiLimits, type AiProvider, type BlobStore, type FileLimits, type HttpOptions, type KernelOptions, type ModuleManifest, type RemoteModule, type Transcriber } from '../src/index.ts';
+
+import { expiredLicense } from './license-kit.ts';
 
 // Loaded by path, not as package dependencies: the core package must not depend on any module (principle 3).
 const MODULES_DIR = new URL('../../../modules/', import.meta.url);
@@ -25,12 +27,12 @@ export async function freshDatabase(name: string) {
   return dbConfigFromEnv(name);
 }
 
-export async function boot(dbName: string, modules: ModuleManifest[], opts: { remotes?: RemoteModule[]; seed?: boolean; fresh?: boolean; events?: boolean; blobs?: BlobStore; files?: Partial<FileLimits>; transcriber?: Transcriber | null } = {}) {
+export async function boot(dbName: string, modules: ModuleManifest[], opts: { remotes?: RemoteModule[]; seed?: boolean; fresh?: boolean; events?: boolean; blobs?: BlobStore; files?: Partial<FileLimits>; transcriber?: Transcriber | null; kernel?: Pick<KernelOptions, 'license' | 'adminEmail' | 'edition' | 'features'> } = {}) {
   const cfg = opts.fresh === false ? dbConfigFromEnv(dbName) : await freshDatabase(dbName);
   await installCore(cfg.adminUrl, cfg);
   for (const m of modules) await installModule(cfg.adminUrl, m);
   const db = new Db(cfg.appUrl);
-  const k = new Kernel({ db, modules, remotes: opts.remotes, internalSecret: 'test-secret', blobs: opts.blobs, files: opts.files, transcriber: opts.transcriber === undefined ? new FakeTranscriber() : opts.transcriber });
+  const k = new Kernel({ db, modules, remotes: opts.remotes, internalSecret: 'test-secret', blobs: opts.blobs, files: opts.files, transcriber: opts.transcriber === undefined ? new FakeTranscriber() : opts.transcriber, ...(process.env.KOLES_TEST_LICENSE === 'readonly' && { license: expiredLicense() }), ...opts.kernel });
   let events: EventBus | undefined;
   if (opts.events !== false) {
     events = new EventBus(k, cfg.queueUrl);
