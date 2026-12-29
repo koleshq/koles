@@ -42,5 +42,5 @@ export const licenseKey = (over: Partial<LicenseClaims> = {}) => signed(claimsOf
 /** A server whose license ended long ago — every Community test must pass on it (KOLES_TEST_LICENSE=readonly). */
 export const expiredLicense = (): LicenseOptions => ({
   publicKeys: TEST_KEYS,
-  key: licenseKey({ features: ['audit', 'sso.oidc', 'sso.saml', 'hr'], issuedAt: '2020-01-01T00:00:00Z', expiresAt: '2021-01-01T00:00:00Z' }),
+  key: licenseKey({ features: ['audit', 'sso.oidc', 'sso.saml'], issuedAt: '2020-01-01T00:00:00Z', expiresAt: '2021-01-01T00:00:00Z' }),
 });

@@ -77,7 +77,7 @@ test.describe('a Pro build', () => {
     await expect(page.getByTestId('license-org')).toHaveText(`${keys.org} · Pro`);
     await expect(page.getByTestId('license-facts')).toContainText('days left');
     await expect(page.getByTestId('license-facts')).toContainText('3 of 50');
-    await expect(page.getByTestId('license-missing')).toHaveText('HR: Included in your license, but not in this build.');
+    await expect(page.getByTestId('license-missing')).toHaveText('other: Included in your license, but not in this build.');
     await expect(page.getByTestId('license-banner')).toHaveCount(0);
     expect(await page.content()).not.toContain(keys.active.slice(-40));
     if (shots) await section.screenshot({ path: path.join(shots, 'license-active.png') });

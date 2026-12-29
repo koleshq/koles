@@ -1,7 +1,7 @@
 /** What the app says about a license, and to whom (ADR 0025). */
 import { describe, expect, it } from 'vitest';
 import type { LicenseInfo } from '@koles/client';
-import { bannerOf, DAY_MS, manageText, peopleText, statusText, validity } from '../src/license-text.ts';
+import { bannerOf, DAY_MS, featureTitle, manageText, peopleText, statusText, validity } from '../src/license-text.ts';
 
 const EXPIRES = '2028-01-15T10:00:00.000Z';
 const at = (days: number) => Date.parse(EXPIRES) + days * DAY_MS;
@@ -23,6 +23,11 @@ describe('the section', () => {
     expect(peopleText(info())).toBe('37 of 50');
     expect(peopleText(info({ people: 52 }))).toBe('52 of 50 people. Nobody is blocked — contact us to extend.');
     expect(peopleText(info({ seats: null }))).toBe('37');
+  });
+
+  it('a feature by its title, an unknown one by its id', () => {
+    expect(featureTitle('sso.oidc')).toBe('SSO (OIDC)');
+    expect(featureTitle('some.feature')).toBe('some.feature');
   });
 
   it('who changes the key', () => {

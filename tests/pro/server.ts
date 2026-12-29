@@ -10,6 +10,6 @@ import { claimsOf, licenseKey, TEST_KEYS } from '../../packages/core/kernel/test
 const DAY = 86_400_000;
 const until = (days: number) => ({ issuedAt: new Date(Date.now() - 400 * DAY).toISOString(), expiresAt: new Date(Date.now() + days * DAY).toISOString() });
 const out = process.env.KOLES_TEST_KEYS_OUT;
-if (out) fs.writeFileSync(out, JSON.stringify({ org: claimsOf().org, active: licenseKey({ ...until(300), features: ['probe', 'hr'] }), ending: licenseKey(until(10)), grace: licenseKey(until(-3)), expired: licenseKey(until(-30)) }));
+if (out) fs.writeFileSync(out, JSON.stringify({ org: claimsOf().org, active: licenseKey({ ...until(300), features: ['probe', 'other'] }), ending: licenseKey(until(10)), grace: licenseKey(until(-3)), expired: licenseKey(until(-30)) }));
 
 run({ edition: 'pro', licenseKeys: TEST_KEYS, modules: { probe_pro: () => import('../../packages/core/kernel/test/probe/probe-pro.ts') } });

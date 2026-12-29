@@ -42,7 +42,7 @@ describe('a license key', () => {
 
   it('a payload swapped under a real signature: more people, more features, a later end', () => {
     const [h, , s] = licenseKey().split('.');
-    for (const over of [{ seats: 5000 }, { features: ['probe', 'hr'] }, { expiresAt: '2099-01-01T00:00:00Z' }]) expect(problem(`${h}.${b64(claimsOf(over))}.${s}`)).toBe('signature');
+    for (const over of [{ seats: 5000 }, { features: ['probe', 'other'] }, { expiresAt: '2099-01-01T00:00:00Z' }]) expect(problem(`${h}.${b64(claimsOf(over))}.${s}`)).toBe('signature');
   });
 
   it('another algorithm, type or key id; a key carried in the header means nothing', () => {
@@ -86,7 +86,7 @@ describe('the state', () => {
   it('a feature writes while it is named in a license that is active or in its grace', () => {
     const c = claimsOf({ tier: 'enterprise', features: ['audit'] });
     expect([EXPIRES - 1, GRACE_ENDS - 1, GRACE_ENDS].map((t) => licenseAllows(c, 'audit', t))).toEqual([true, true, false]);
-    expect(licenseAllows(c, 'hr', EXPIRES - 1)).toBe(false);
+    expect(licenseAllows(c, 'other', EXPIRES - 1)).toBe(false);
     expect(licenseAllows(null, 'audit', 0)).toBe(false);
   });
 });

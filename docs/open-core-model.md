@@ -50,11 +50,11 @@ and is built outside this repository.
 
 Planned features:
 
-- **Extended audit**, in the first release: a screen for the audit log, export and retention rules. The permission checks and the audit
-  records Community already has stay in it.
-- **SSO**: sign-in through your identity provider. OIDC is in the first release, SAML follows.
-- **HR module**: later, after SSO and audit
-- **Priority support**
+- **Audit Log**: a screen for the audit log, export and retention rules. The permission checks and the audit records Community
+  already has stay in it.
+- **SSO via OIDC**: sign-in through your identity provider
+
+SAML is planned after OIDC and is not part of the first Pro release. Support terms for Pro are not set yet, so nothing is promised here.
 
 How it is planned to work:
 
@@ -65,7 +65,7 @@ How it is planned to work:
 - **The number of people in a package is not a lock.** Going over it is shown to the administrator and blocks nobody.
 - **Asking about a renewal is opt-in.** With `KOLES_LICENSE_REFRESH=1` a server sends its key, and nothing else, to `license.koles.app` once
   a day. It is off by default, and no answer from there can shorten a license.
-- **Payment through Polar**, the merchant of record. The price is not announced yet.
+- **Payment through Polar**, the merchant of record. Pricing is to be announced.
 - **Community does not depend on the key.** Chat, tasks, files, search, the MCP server and sign-in by email code work without one.
 
 The code that verifies a key is in this repository, so anyone can read what it does: [ADR 0025](decisions/0025-license-and-pro-builds.md) (in
@@ -80,7 +80,7 @@ We do not offer a hosted version, and there is no waitlist. It may come later; t
 1. If one team needs it to chat and track work on its own server, it is free.
 2. Community is never limited by the number of users or by the age of messages.
 3. If it exists because of a company's size, regulation or procurement, it may be paid.
-4. If it is a service people have to provide, such as priority support, it is paid.
+4. If it is a service people have to provide, it may be paid.
 5. Security fixes for Community code are never paid.
 6. We do not plan to move Community features listed above behind a payment.
 

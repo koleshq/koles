@@ -201,7 +201,7 @@ describe('inside one process', () => {
   });
 
   it('a license without this feature opens nothing, whatever its tier', async () => {
-    await sys.admin.query('update core.license set key = $1', [licenseKey({ features: ['audit', 'hr'], tier: 'enterprise' })]);
+    await sys.admin.query('update core.license set key = $1', [licenseKey({ features: ['audit', 'other'], tier: 'enterprise' })]);
     await sys.k.license.reload();
     expect(sys.k.license.state()).toBe('active');
     expect(await code(create('x'))).toBe('license_required');

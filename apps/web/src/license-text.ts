@@ -5,7 +5,8 @@ export const DAY_MS = 86_400_000;
 /** The administrator is reminded this long before the end. */
 export const REMIND_DAYS = 30;
 
-const FEATURES: Record<string, string> = { audit: 'Audit log', 'sso.oidc': 'SSO (OIDC)', 'sso.saml': 'SSO (SAML)', hr: 'HR' };
+const FEATURES: Record<string, string> = { audit: 'Audit log', 'sso.oidc': 'SSO (OIDC)', 'sso.saml': 'SSO (SAML)' };
+/** A feature this build has no title for is shown by its id. */
 export const featureTitle = (name: string) => FEATURES[name] ?? name;
 
 export const day = (iso: string, year = true) => new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', ...(year && { year: 'numeric' }), timeZone: 'UTC' });

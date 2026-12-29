@@ -46,9 +46,9 @@ describe('entering a key', () => {
     expect(sys.k.license.state()).toBe('community');
     const r = await set(alex, `  ${key.slice(0, 100)}\n${key.slice(100)} `);
     expect([r.status, r.body.result]).toEqual([200, { licenseId: LICENSE_ID, tier: 'pro', expiresAt: claimsOf().expiresAt }]);
-    expect([sys.k.license.state(), sys.k.license.canWrite('probe'), sys.k.license.canWrite('hr')]).toEqual(['active', true, false]);
-    expect((await set(alex, licenseKey({ features: ['hr'] }))).status).toBe(200);
-    expect([sys.k.license.canWrite('probe'), sys.k.license.canWrite('hr')]).toEqual([false, true]);
+    expect([sys.k.license.state(), sys.k.license.canWrite('probe'), sys.k.license.canWrite('other')]).toEqual(['active', true, false]);
+    expect((await set(alex, licenseKey({ features: ['other'] }))).status).toBe(200);
+    expect([sys.k.license.canWrite('probe'), sys.k.license.canWrite('other')]).toEqual([false, true]);
     expect((await sys.admin.query('select count(*)::int as n from core.license')).rows[0].n).toBe(1);
     expect((await remove(alex)).status).toBe(200);
     expect(sys.k.license.state()).toBe('community');
@@ -178,10 +178,10 @@ describe('where the key comes from', () => {
 
 describe('who sees it', () => {
   it('owners and admins of a team space, and the administrator anywhere; others hear nothing', async () => {
-    await set(alex, licenseKey({ features: ['probe', 'sso.oidc', 'hr'], seats: 1 }));
+    await set(alex, licenseKey({ features: ['probe', 'sso.oidc', 'other'], seats: 1 }));
     const mine = (await me(alex)).license!;
     expect(mine).toMatchObject({ state: 'active', org: 'Acme Ltd', tier: 'pro', seats: 1, people: 3, manage: 'here', admin: true, revoked: false, problem: null, graceUntil: new Date(GRACE_ENDS).toISOString() });
-    expect(mine.features).toEqual([{ name: 'probe', built: true }, { name: 'sso.oidc', built: true }, { name: 'hr', built: false }]);
+    expect(mine.features).toEqual([{ name: 'probe', built: true }, { name: 'sso.oidc', built: true }, { name: 'other', built: false }]);
     const his = (await me(bob, 'globex')).license!;
     expect(his).toMatchObject({ state: 'active', manage: 'admin', admin: false });
     expect(his).not.toHaveProperty('revoked');
@@ -279,7 +279,7 @@ describe('the question about a renewal (KOLES_LICENSE_REFRESH=1)', () => {
 
   it('a new key is not taken on trust: a stranger’s, another license’s or an older one changes nothing', async () => {
     const later = { issuedAt: new Date(ISSUED + DAY_MS).toISOString() };
-    for (const bad of [signed(claimsOf(later), { key: stranger.privateKey }), licenseKey({ ...later, licenseId: '0194f0c2-7b1e-7c3a-9d55-000000000000' }), licenseKey({ issuedAt: new Date(ISSUED - 1).toISOString() }), licenseKey({ features: ['probe', 'hr'] }), 'rubbish']) {
+    for (const bad of [signed(claimsOf(later), { key: stranger.privateKey }), licenseKey({ ...later, licenseId: '0194f0c2-7b1e-7c3a-9d55-000000000000' }), licenseKey({ issuedAt: new Date(ISSUED - 1).toISOString() }), licenseKey({ features: ['probe', 'other'] }), 'rubbish']) {
       const k = await asking(answers(json({ status: 'active', key: bad })));
       expect(await k.license.refresh()).toBe('current');
       expect(k.license.claims).toEqual(claimsOf());
