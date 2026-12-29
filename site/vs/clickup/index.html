@@ -1,0 +1,281 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://static.cloudflareinsights.com; connect-src 'self' https://cloudflareinsights.com; style-src 'self'; img-src 'self'; font-src 'self'; base-uri 'none'; form-action 'none'">
+<title>Koles vs ClickUp: self-hosted chat and tasks compared</title>
+<meta name="description" content="Compare Koles and ClickUp on chat, tasks, docs, calls, price and MCP. ClickUp covers more today, Koles is free and runs on your own server.">
+<meta name="color-scheme" content="light">
+<meta name="theme-color" content="#FFFFFF">
+<link rel="canonical" href="https://koles.app/vs/clickup/">
+<meta property="og:type" content="article">
+<meta property="og:url" content="https://koles.app/vs/clickup/">
+<meta property="og:title" content="Koles vs ClickUp: self-hosted chat and tasks compared">
+<meta property="og:description" content="Compare Koles and ClickUp on chat, tasks, docs, calls, price and MCP. ClickUp covers more today, Koles is free and runs on your own server.">
+<meta property="og:image" content="https://koles.app/assets/og-board.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="A Koles project board with four status columns">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="/assets/icon.svg" type="image/svg+xml">
+<link rel="icon" href="/assets/koles-logo-32.png" type="image/png" sizes="32x32">
+<link rel="apple-touch-icon" href="/assets/koles-logo-180.png" sizes="180x180">
+<link rel="stylesheet" href="/assets/site.css">
+<link rel="stylesheet" href="/assets/compare.css">
+<script src="/assets/site.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<div class="progress" aria-hidden="true"></div>
+<header class="top">
+  <div class="wrap">
+    <a class="brand" href="/"><img src="/assets/icon.svg" alt="" width="24" height="24">Koles</a>
+    <a class="ver" href="https://github.com/koleshq/koles">Open source</a>
+    <nav class="nav" aria-label="Main">
+      <a href="/#product">Product</a>
+      <a href="/#self-host">Self-host</a>
+      <a href="/#mcp">AI agents</a>
+      <a href="/#spec">Specs</a>
+      <a href="/#pricing">Pricing</a>
+      <a href="/support">Support</a>
+    </nav>
+    <a class="gh" href="https://github.com/koleshq/koles"><svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 0a8 8 0 0 0-2.53 15.59c.4.07.55-.17.55-.38l-.01-1.49c-2.23.48-2.7-.95-2.7-.95-.36-.92-.89-1.17-.89-1.17-.73-.5.05-.49.05-.49.8.06 1.23.83 1.23.83.71 1.22 1.87.87 2.33.66.07-.52.28-.87.5-1.07-1.77-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.6 7.6 0 0 1 4 0c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48l-.01 2.2c0 .21.15.46.55.38A8 8 0 0 0 8 0Z"/></svg><span>GitHub</span></a>
+    <a class="btn pri" href="/#self-host" data-tab="t-docker">Get started</a>
+    <details class="menu">
+      <summary aria-label="Menu"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 5.5h12M2 10.5h12"/></svg></summary>
+      <nav aria-label="Mobile">
+      <a href="/#product">Product</a>
+      <a href="/#self-host">Self-host</a>
+      <a href="/#mcp">AI agents</a>
+      <a href="/#spec">Specs</a>
+      <a href="/#pricing">Pricing</a>
+      <a href="/support">Support</a>
+      <a href="https://github.com/koleshq/koles">GitHub</a>
+      </nav>
+    </details>
+  </div>
+</header>
+<main id="main">
+<article class="wrap cmp">
+<header class="cmp-h">
+<h1 id="koles-vs-clickup-chat-and-tasks-together-hosted-for-you-or-by-you">Koles vs ClickUp: chat and tasks together, hosted for you or by you</h1>
+<p>ClickUp is a hosted work platform with tasks, docs, chat and video calls. Koles is an early open-source workspace with team chat and a task tracker on a server you run. Both put conversations next to tasks, so that idea alone does not separate them. ClickUp covers more ground today. Koles gives you the server, the source code and no per-person bill.</p>
+<p class="cta"><a class="btn lg pri" href="#install">Run Koles on your server</a><a class="btn lg" href="https://github.com/koleshq/koles">View the source</a></p>
+</header>
+<figure class="cmp-fig"><img src="/assets/messenger.webp" width="1600" height="1000" alt="A Koles channel with a thread and a task card created from a message"></figure>
+<section>
+<h2 id="the-short-version">The short version</h2>
+<div class="cmp-t" role="region" aria-label="Table" tabindex="0"><table>
+<thead><tr><td></td><th scope="col" class="k">Koles</th><th scope="col">ClickUp</th></tr></thead>
+<tbody>
+<tr><th scope="row">Hosting</th><td class="k">Your own server, two containers</td><td>Hosted by ClickUp</td></tr>
+<tr><th scope="row">License</th><td class="k">AGPL-3.0, open source</td><td>Proprietary service</td></tr>
+<tr><th scope="row">Tasks</th><td class="k">Projects, cycles, list, board, calendar, timeline</td><td>Mature tracker with kanban boards, calendar and sprint management</td></tr>
+<tr><th scope="row">Chat</th><td class="k">Channels, DMs, threads, mentions, reactions, files, voice messages</td><td>ClickUp Chat. On Free it is a trial: up to 1,000 messages, 90 days of history</td></tr>
+<tr><th scope="row">Docs</th><td class="k">Not yet</td><td>Collaborative docs, on Free too</td></tr>
+<tr><th scope="row">Calls</th><td class="k">Not yet</td><td>SyncUps video calls, on Free too</td></tr>
+<tr><th scope="row">Mobile and desktop apps</th><td class="k">Not yet, installable web app (PWA)</td><td>Apps for Mac, Windows, Linux, iOS and Android</td></tr>
+<tr><th scope="row">AI and MCP</th><td class="k">Free built-in MCP server, optional AI with your own key</td><td>Official hosted MCP server on all plans</td></tr>
+<tr><th scope="row">Price model</th><td class="k">Free, unlimited users, you run the server</td><td>Free plan, then per user per month</td></tr>
+<tr><th scope="row">Maturity</th><td class="k">Early software, 0.x</td><td>Mature product</td></tr>
+</tbody></table></div>
+</section>
+<section>
+<h2 id="when-clickup-is-better">When ClickUp is better</h2>
+<ul>
+<li><strong>You want docs, chat, calls and tasks today.</strong> ClickUp has all four, and its free plan includes them, with chat limited to 1,000 messages. Koles has two of the four.</li>
+<li><strong>You need calls.</strong> SyncUps covers video calls. Koles has voice messages only.</li>
+<li><strong>You write specs next to tasks.</strong> ClickUp includes collaborative docs. Koles has none yet.</li>
+<li><strong>You need native apps.</strong> ClickUp has them for Mac, Windows, iOS and Android, and lists Linux as well. Koles runs in the browser or as a PWA.</li>
+<li><strong>You do not want to operate a server.</strong> ClickUp runs it for you. With Koles, updates, backups and email delivery are your job.</li>
+<li><strong>You want to start free in minutes.</strong> Free Forever costs $0 and needs no machine, no SMTP server and no reverse proxy.</li>
+<li><strong>You need a product with a track record.</strong> Koles tagged its first release in December 2026.</li>
+</ul>
+</section>
+<section>
+<h2 id="when-koles-is-better">When Koles is better</h2>
+<ul>
+<li><strong>The workspace has to run on your own server.</strong> ClickUp is hosted. Koles runs on your machine, and by default it talks only to its own database and your mail server. An app connected by OAuth and browser notifications add connections when people use them. There is no telemetry.</li>
+<li><strong>You do not want to pay per person.</strong> Koles Community is free for unlimited users, with no license key.</li>
+<li><strong>You want chat history without a plan limit.</strong> ClickUp Free keeps 90 days of message history and stops at 1,000 messages. Koles has no limit.</li>
+<li><strong>You want fewer moving parts.</strong> Koles does chat and tasks and stops there. That is a gap if you need more, and a benefit if you do not.</li>
+<li><strong>You want agents to talk to your own server.</strong> The Koles MCP endpoint is on your address, not on a vendor&#39;s.</li>
+<li><strong>You want to read and change the code.</strong> Koles is AGPL-3.0, and the repository is public.</li>
+</ul>
+<figure class="cmp-fig"><img src="/assets/timeline.webp" width="1600" height="1000" alt="A Koles timeline with task dependencies and a launch milestone" loading="lazy"></figure>
+</section>
+<section>
+<h2 id="feature-comparison">Feature comparison</h2>
+<div class="cmp-t" role="region" aria-label="Table" tabindex="0"><table>
+<thead><tr><th scope="col">Feature</th><th scope="col" class="k">Koles status</th><th scope="col" class="k">Koles detail</th><th scope="col">ClickUp</th></tr></thead>
+<tbody>
+<tr><th scope="row">Board</th><td class="k">Shipped</td><td class="k">Saved views included</td><td>Kanban boards, on Free too</td></tr>
+<tr><th scope="row">Calendar</th><td class="k">Shipped</td><td class="k">Tasks by date</td><td>Yes, on Free too</td></tr>
+<tr><th scope="row">Sprints</th><td class="k">Shipped</td><td class="k">Called cycles</td><td>Sprint management, on Free too</td></tr>
+<tr><th scope="row">Team chat</th><td class="k">Shipped</td><td class="k">Channels, DMs, threads, voice messages</td><td>ClickUp Chat</td></tr>
+<tr><th scope="row">Message history</th><td class="k">Shipped</td><td class="k">No limit</td><td>90 days and up to 1,000 messages on Free</td></tr>
+<tr><th scope="row">MCP</th><td class="k">Shipped</td><td class="k">Runs on your server</td><td>Hosted by ClickUp, on all plans</td></tr>
+<tr><th scope="row">Self-hosting</th><td class="k">Shipped</td><td class="k">The only way to run it</td><td>None that we could find</td></tr>
+<tr><th scope="row">Collaborative docs</th><td class="k"><b class="ny">Not yet</b></td><td class="k">Planned</td><td>Yes, on Free too</td></tr>
+<tr><th scope="row">Video calls</th><td class="k"><b class="ny">Not yet</b></td><td class="k">Planned</td><td>SyncUps, on Free too</td></tr>
+<tr><th scope="row">Native mobile and desktop apps</th><td class="k"><b class="ny">Not yet</b></td><td class="k">Installable PWA</td><td>Mac, Windows, Linux, iOS and Android</td></tr>
+</tbody></table></div>
+</section>
+<section>
+<h2 id="deployment-and-total-cost">Deployment and total cost</h2>
+<p>ClickUp charges per person on paid plans. These are list prices in USD with yearly billing, before tax.</p>
+<div class="cmp-t" role="region" aria-label="Table" tabindex="0"><table>
+<thead><tr><th scope="col">Team size</th><th scope="col">ClickUp Core ($9 per user/month)</th><th scope="col">ClickUp Business ($17 per user/month)</th><th scope="col" class="k">Koles Community</th></tr></thead>
+<tbody>
+<tr><th scope="row">10 people</th><td>$90/month, $1,080/year</td><td>$170/month, $2,040/year</td><td class="k">$0 license + your server + your time</td></tr>
+<tr><th scope="row">25 people</th><td>$225/month, $2,700/year</td><td>$425/month, $5,100/year</td><td class="k">$0 license + your server + your time</td></tr>
+<tr><th scope="row">50 people</th><td>$450/month, $5,400/year</td><td>$850/month, $10,200/year</td><td class="k">$0 license + your server + your time</td></tr>
+</tbody></table></div>
+<p>Billed monthly, the two plans are $12 and $25. Core was called Unlimited before. Enterprise is custom.</p>
+<p><strong>ClickUp Free Forever costs $0.</strong> It includes tasks, docs, chat and video calls, with 90 days of message history and up to 1,000 chat messages. A team that fits its limits pays nothing and runs no server, so compare Koles with that plan first.</p>
+<p>Prices checked on 2026-12-29 at <a href="https://clickup.com/pricing">clickup.com/pricing</a>.</p>
+<p>ClickUp&#39;s price also covers docs and calls. If you choose Koles, add whatever you pay for those separately to get a fair total.</p>
+<p><strong>What Koles costs.</strong> There is no license fee. The server cost depends on the machine you already run or rent, so we do not quote a number. You also spend time on setup, HTTPS, updates and backups, and for a team on a mail server that sends invites and sign-in codes. If that time costs more than the ClickUp bill, ClickUp is the cheaper choice.</p>
+<p><strong>What you run.</strong> Two containers: the app and Postgres 17. In our own measurement, taken before v0.3.0, the app used about 142 MB of memory idle and 173 MB under load. Postgres is separate.</p>
+</section>
+<section>
+<h2 id="ai-agents-and-mcp">AI agents and MCP</h2>
+<p>ClickUp&#39;s MCP server is available on all plans, including the free one, so MCP is not a reason to leave ClickUp by itself. The difference is where it runs.</p>
+<div class="cmp-t" role="region" aria-label="Table" tabindex="0"><table>
+<thead><tr><td></td><th scope="col" class="k">Koles</th><th scope="col">ClickUp</th></tr></thead>
+<tbody>
+<tr><th scope="row">Where the workspace lives</th><td class="k">Your server</td><td>ClickUp&#39;s cloud</td></tr>
+<tr><th scope="row">Self-hosted MCP endpoint</th><td class="k">Yes, at <code>/mcp</code> on your own address</td><td>No, hosted at <code>mcp.clickup.com/mcp</code></td></tr>
+<tr><th scope="row">Availability</th><td class="k">Free, in the Community edition</td><td>All plans, up to 100 calls in 24 hours on Free</td></tr>
+<tr><th scope="row">Sign-in for agents</th><td class="k">OAuth 2.1 with PKCE, or personal tokens that expire and can be revoked</td><td>OAuth 2.1 with PKCE</td></tr>
+</tbody></table></div>
+<p>The Koles server exposes up to 11 tools, about 1,500 context tokens, covering 109 operations across team chat and tasks. Commands can be previewed before they run, and an agent can undo its own changes for 30 minutes. Clients that support MCP Apps can show boards, tasks, threads and digests as cards. These are facts about Koles only: we have not checked how ClickUp handles the same points.</p>
+<p>An agent acts as one person in one space, with that person&#39;s rights at most. Deleting and administration are separate switches.</p>
+<p>When you connect an outside agent, the content it reads goes to the model provider you chose. That is true for both products, and self-hosting Koles does not change it.</p>
+<figure class="cmp-fig"><img src="/assets/widget-task.webp" width="1440" height="974" alt="The Koles task card as an AI client shows it" loading="lazy"></figure>
+</section>
+<section>
+<h2 id="moving-from-clickup">Moving from ClickUp</h2>
+<p><strong>Koles has no importer today.</strong> A manual move looks like this:</p>
+<ol>
+<li>List what you use in ClickUp. If docs or calls are on the list, decide where they will live, because Koles has neither.</li>
+<li>Set up Koles, then create a space and one project per active list of work.</li>
+<li>Recreate open tasks only. Set assignees, dates and dependencies by hand, or let an agent do it through MCP and check the preview first.</li>
+<li>Create channels, invite people by email, and agree on a cut-over day.</li>
+</ol>
+<p>Comments, chat history, docs and custom setups do not come across. Importers are planned for Slack, Linear, Notion, Plane and Mattermost. We give no dates, and ClickUp is not on that list.</p>
+</section>
+<section>
+<h2 id="what-koles-does-not-have-yet">What Koles does not have yet</h2>
+<div class="cmp-gaps">
+<ul>
+<li>Voice and video calls</li>
+<li>Collaborative docs or a wiki</li>
+<li>SSO (OIDC, or SAML as a beta): planned for a paid edition</li>
+<li>A hosted cloud version</li>
+<li>Native mobile and desktop apps</li>
+<li>Importers from other tools</li>
+<li>A public demo to click through</li>
+<li>A team without email: invites need an SMTP server, and so does signing in on another device unless you set up Google sign-in</li>
+</ul>
+<p>Koles is an early 0.x project. Read this list before you move a team.</p>
+</div>
+</section>
+<section itemscope itemtype="https://schema.org/FAQPage">
+<h2 id="questions">Questions</h2>
+<div class="cmp-q" itemscope itemprop="mainEntity" itemtype="https://schema.org/Question">
+<h3 itemprop="name">Is Koles an open-source alternative to ClickUp?</h3>
+<div itemscope itemprop="acceptedAnswer" itemtype="https://schema.org/Answer"><div itemprop="text">
+<p>For chat and tasks, yes. Koles Community is open source under AGPL-3.0 and runs on your own server. It does not cover everything ClickUp does: there are no docs, no calls and no native apps yet.</p>
+</div></div>
+</div>
+<div class="cmp-q" itemscope itemprop="mainEntity" itemtype="https://schema.org/Question">
+<h3 itemprop="name">Can I self-host ClickUp?</h3>
+<div itemscope itemprop="acceptedAnswer" itemtype="https://schema.org/Answer"><div itemprop="text">
+<p>ClickUp is a hosted service, and we found no self-hosted plan on its pricing page. If the workspace has to run on your own server, you need a different tool. Koles is one option.</p>
+</div></div>
+</div>
+<div class="cmp-q" itemscope itemprop="mainEntity" itemtype="https://schema.org/Question">
+<h3 itemprop="name">ClickUp already has chat and tasks. Why look at Koles?</h3>
+<div itemscope itemprop="acceptedAnswer" itemtype="https://schema.org/Answer"><div itemprop="text">
+<p>Mainly for hosting, price and openness. Koles runs on your own server, is free for unlimited users, keeps full message history and publishes its source code. If none of that matters to you, ClickUp does more today.</p>
+</div></div>
+</div>
+<div class="cmp-q" itemscope itemprop="mainEntity" itemtype="https://schema.org/Question">
+<h3 itemprop="name">Can I import ClickUp tasks into Koles?</h3>
+<div itemscope itemprop="acceptedAnswer" itemtype="https://schema.org/Answer"><div itemprop="text">
+<p>No. Koles has no importer yet, and ClickUp is not on the list of importers we have planned. For now you recreate open work by hand or have an agent create tasks through MCP.</p>
+</div></div>
+</div>
+<div class="cmp-q" itemscope itemprop="mainEntity" itemtype="https://schema.org/Question">
+<h3 itemprop="name">Does Koles have docs and video calls like ClickUp?</h3>
+<div itemscope itemprop="acceptedAnswer" itemtype="https://schema.org/Answer"><div itemprop="text">
+<p>No. Both are planned, without dates. Koles has voice messages today. ClickUp includes collaborative docs and SyncUps video calls on its free plan.</p>
+</div></div>
+</div>
+<div class="cmp-q" itemscope itemprop="mainEntity" itemtype="https://schema.org/Question">
+<h3 itemprop="name">Do both Koles and ClickUp support MCP?</h3>
+<div itemscope itemprop="acceptedAnswer" itemtype="https://schema.org/Answer"><div itemprop="text">
+<p>Yes. ClickUp hosts an MCP server that is available on all plans. Koles includes a free MCP server that runs on your own server. Both use OAuth 2.1 with PKCE, and Koles also accepts personal tokens.</p>
+</div></div>
+</div>
+</section>
+<section>
+<h2 id="sources">Sources</h2>
+<p>What this page says about the other product was read on its maker&#39;s own pages on 2026-12-29: <a href="https://clickup.com/pricing">Plans and prices</a> · <a href="https://clickup.com/learn/topic/project-management/tools/clickup/">Monthly prices</a> · <a href="https://clickup.com/blog/clickup-vs-trello/">Chat messages on Free</a> · <a href="https://developer.clickup.com/docs/connect-an-ai-assistant-to-clickups-mcp-server">MCP server</a> · <a href="https://clickup.com/download">Apps</a> · <a href="https://clickup.com/faqs">FAQ</a>. &quot;Not found&quot; means that we did not find it there, not that it does not exist.</p>
+</section>
+<section>
+<h2 id="install">Try Koles on one project first</h2>
+<p>You need a machine with Docker Compose. Koles starts without a mail server and prints a one-time setup link for its first administrator in the log (<code>docker compose logs app</code>). To invite people you need an SMTP server, because invites and sign-in codes go by email.</p>
+<div class="island cmp-code"><pre tabindex="0"><code>git clone https://github.com/koleshq/koles.git &amp;&amp; cd koles
+cp .env.example .env
+
+<span class="c"># Open .env and fill in the required values:</span>
+<span class="c">#   KOLES_PUBLIC_URL     the address people open</span>
+<span class="c">#   KOLES_AUTH_SECRET    openssl rand -hex 32</span>
+<span class="c">#   POSTGRES_PASSWORD    openssl rand -hex 24</span>
+<span class="c">#   KOLES_ADMIN_EMAIL    the first administrator</span>
+<span class="c"># Optional, needed to invite people and to sign in on another device:</span>
+<span class="c">#   KOLES_SMTP_HOST      your mail server, sign-in codes go through it</span>
+<span class="c">#   KOLES_SMTP_FROM      the sender address</span>
+
+docker compose up -d</code></pre></div>
+<p>The app listens on <code>127.0.0.1:8080</code> by default. For a team, put a reverse proxy with HTTPS in front, let WebSocket upgrades through, and set <code>KOLES_TRUST_PROXY=1</code>.</p>
+<p class="cta"><a class="btn lg pri" href="https://github.com/koleshq/koles">Get Koles on GitHub</a><a class="btn lg" href="https://koles.app">koles.app</a></p>
+<p>Koles is early software. Start with one project and keep backups.</p>
+<p>Comparison written by the Koles team, who make Koles. We are not affiliated with ClickUp. ClickUp is a trademark of its owner. Prices checked on 2026-12-29 at <a href="https://clickup.com/pricing">https://clickup.com/pricing</a>. Tell us about mistakes at <a href="mailto:hello@koles.app">hello@koles.app</a>.</p>
+<p>More comparisons: <a href="/vs/jira/">Koles vs Jira</a> · <a href="/vs/linear/">Koles vs Linear</a> · <a href="/vs/plane/">Koles vs Plane</a> · <a href="/vs/notion/">Koles vs Notion</a> · <a href="/vs/slack/">Koles vs Slack</a> · <a href="/vs/mattermost/">Koles vs Mattermost</a> · <a href="/vs/rocket-chat/">Koles vs Rocket.Chat</a> · <a href="/vs/zulip/">Koles vs Zulip</a> · <a href="/vs/element/">Koles vs Element</a> · <a href="/">Home</a></p>
+</section>
+</article>
+</main>
+
+<footer class="foot">
+  <div class="wrap">
+    <div class="foot-a">
+      <a class="brand" href="/"><img src="/assets/icon.svg" alt="" width="24" height="24">Koles</a>
+      <p>Team chat, tasks and AI agents in one workspace, on your own server. Open source under AGPL-3.0.</p>
+    </div>
+    <nav aria-label="Project">
+      <h2>Project</h2>
+      <a href="https://github.com/koleshq/koles">GitHub</a>
+      <a href="https://github.com/koleshq/koles/releases">Releases</a>
+      <a href="https://github.com/koleshq/koles/blob/main/docs/open-core-model.md">Open-core model</a>
+      <a href="/vs/">Comparisons</a>
+    </nav>
+    <nav aria-label="Site">
+      <h2>Site</h2>
+      <a href="/privacy">Privacy</a>
+      <a href="/terms">Terms</a>
+      <a href="/support">Support</a>
+    </nav>
+    <div>
+      <h2>Contact</h2>
+      <a href="mailto:hello@koles.app">hello@koles.app</a>
+      <a href="mailto:security@koles.app">security@koles.app</a>
+    </div>
+  </div>
+  <div class="wrap foot-b"><p>This site sets no cookies.</p></div>
+</footer>
+</body>
+</html>
