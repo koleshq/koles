@@ -109,8 +109,9 @@ For the maintainers, once the tag `vX.Y.Z` is pushed and the **Docker image** wo
 
 - [ ] Only now deploy the site: before the image exists it points at nothing.
 - [ ] Check that the **MCP registry** workflow is green. It starts by itself after **Docker image** and publishes `server.json` as
-      `io.github.koleshq/koles`, with no login: signing in by hand cannot publish under the organization's name. If it failed, run it by hand
-      with the tag. v0.3.1 was published there manually (PAT with `read:org`); from v0.4.0 on, this workflow publishes automatically.
+      `io.github.koleshq/koles`, with no login. If it failed, run the workflow by hand
+      with the tag. v0.3.1, from before this workflow, was published from a terminal: that takes a GitHub token with `read:org`, because
+      the ordinary login of `mcp-publisher` does not reach the organization's name.
 - [ ] Read the digest of the multi-platform index, the first `Digest:` line, not the one of a single platform:
       `docker buildx imagetools inspect ghcr.io/koleshq/koles:vX.Y.Z`
 - [ ] Pin it in `deploy/umbrel/docker-compose.yml`: `server.image` becomes `ghcr.io/koleshq/koles:vX.Y.Z@sha256:<digest>`, and the

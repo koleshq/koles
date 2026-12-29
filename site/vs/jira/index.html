@@ -83,7 +83,7 @@
 <h2 id="when-jira-is-better">When Jira is better</h2>
 <ul>
 <li><strong>Tracking work is your main job.</strong> Jira is a mature product focused on it. Koles is young, and its tracker is simpler.</li>
-<li><strong>You plan from a backlog in every project.</strong> Jira lists a backlog view and a summary view next to its board, timeline and calendar. Koles has a backlog panel only in the Cycle view of development projects.</li>
+<li><strong>You plan from a backlog in every project.</strong> Jira lists a backlog view and a summary view next to its board, timeline and calendar. Koles has a backlog only in development projects: a panel in the Cycle view, and a group when the list is grouped by cycle.</li>
 <li><strong>You already use Confluence or other Atlassian tools.</strong> One MCP server covers Jira, Confluence and more. Koles has no docs product yet.</li>
 <li><strong>You are 10 people or fewer and do not want a server.</strong> Jira Free costs $0 for up to 10 users, with 2 GB of storage.</li>
 <li><strong>You want AI from the vendor.</strong> Rovo is included on paid plans. In Koles, built-in AI is optional and needs your own Anthropic key.</li>
@@ -116,7 +116,7 @@
 <tr><th scope="row">User limit</th><td class="k">Shipped</td><td class="k">No limit</td><td>10 on Free</td></tr>
 <tr><th scope="row">Storage</th><td class="k">Shipped</td><td class="k">1 GiB per space and 100 MiB per file by default. The administrator can change both (<code>KOLES_FILE_QUOTA_BYTES</code>, <code>KOLES_FILE_MAX_BYTES</code>); files are on your disk or in S3</td><td>2 GB on Free</td></tr>
 <tr><th scope="row">MCP</th><td class="k">Shipped</td><td class="k">Runs on your server, chat and tasks</td><td>Hosted by Atlassian, covers Jira, Confluence and more</td></tr>
-<tr><th scope="row">Backlog view</th><td class="k">Shipped</td><td class="k">A panel in the Cycle view of development projects; elsewhere a list and saved views</td><td>Yes</td></tr>
+<tr><th scope="row">Backlog view</th><td class="k">Shipped</td><td class="k">In development projects: a panel in the Cycle view, and a group in the list by cycle. Elsewhere a list and saved views</td><td>Yes</td></tr>
 <tr><th scope="row">Summary view</th><td class="k">No</td><td class="k">No equivalent</td><td>Yes</td></tr>
 <tr><th scope="row">Native mobile apps</th><td class="k"><b class="ny">Not yet</b></td><td class="k">Installable PWA</td><td>Yes</td></tr>
 </tbody></table></div>
@@ -135,7 +135,7 @@
 <p>Atlassian also offers annual billing. We did not capture the annual prices, so check them on the pricing page before you compare yearly budgets. Enterprise is billed annually through sales.</p>
 <p>Prices checked on 2026-12-29 at <a href="https://www.atlassian.com/software/jira/pricing">atlassian.com/software/jira/pricing</a>.</p>
 <p>If you pay for a chat tool next to Jira, add it to get a fair total.</p>
-<p><strong>What Koles costs.</strong> There is no license fee. The server cost depends on the machine you already run or rent, so we do not quote a number. You also spend time on setup, HTTPS, a mail server for sign-in codes, updates and backups. If that time costs more than the Jira bill, Jira is the cheaper choice.</p>
+<p><strong>What Koles costs.</strong> There is no license fee. The server cost depends on the machine you already run or rent, so we do not quote a number. You also spend time on setup, HTTPS, updates and backups, and for a team on a mail server that sends invites and sign-in codes. If that time costs more than the Jira bill, Jira is the cheaper choice.</p>
 <p><strong>What you run.</strong> Two containers: the app and Postgres 17. Back up both volumes (<code>koles_db</code> and <code>koles_files</code>) and your <code>.env</code> file. Database migrations run when the app starts.</p>
 </section>
 <section>
@@ -172,11 +172,11 @@
 <ul>
 <li>Voice and video calls</li>
 <li>Collaborative docs or a wiki</li>
-<li>SSO (SAML or OIDC)</li>
+<li>SSO (OIDC, or SAML as a beta): planned for a paid edition</li>
 <li>Native mobile and desktop apps</li>
 <li>Importers from tools other than Slack and Linear</li>
 <li>A public demo to click through</li>
-<li>Sign-in without email: inviting people and signing in on another device need an SMTP server</li>
+<li>A team without email: invites need an SMTP server, and so does signing in on another device unless you set up Google sign-in</li>
 </ul>
 <p>Koles is an early 0.x project. Read this list before you move a team.</p>
 </div>
@@ -226,7 +226,7 @@
 </section>
 <section>
 <h2 id="install">Try Koles on one project first</h2>
-<p>You need a machine with Docker Compose. To invite people you also need an SMTP server, because sign-in codes go by email.</p>
+<p>You need a machine with Docker Compose. Koles starts without a mail server and prints a one-time setup link for its first administrator in the log (<code>docker compose logs app</code>). To invite people you need an SMTP server, because invites and sign-in codes go by email.</p>
 <div class="island cmp-code"><pre tabindex="0"><code>git clone https://github.com/koleshq/koles.git &amp;&amp; cd koles
 cp .env.example .env
 

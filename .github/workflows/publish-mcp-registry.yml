@@ -21,10 +21,6 @@ permissions:
   contents: read
   id-token: write # the token for mcp-publisher login github-oidc
 
-concurrency:
-  group: publish-mcp-registry
-  cancel-in-progress: false
-
 defaults:
   run:
     shell: bash # with pipefail
@@ -46,6 +42,10 @@ jobs:
       github.event.workflow_run.event == 'push' &&
       startsWith(github.event.workflow_run.head_branch, 'v') &&
       !contains(github.event.workflow_run.head_branch, '-'))
+    # of the job and not of the workflow: a run that publishes nothing must not push a waiting release out of the queue
+    concurrency:
+      group: publish-mcp-registry
+      cancel-in-progress: false
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
