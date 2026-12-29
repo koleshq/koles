@@ -107,7 +107,10 @@ reaches the database and the files (`DATABASE_URL`, `KOLES_FILES_DIR`). On a hos
 
 For the maintainers, once the tag `vX.Y.Z` is pushed and the **Docker image** workflow has published it:
 
-- [ ] Only now deploy the site and publish `server.json` to the MCP registry: before the image exists they point at nothing.
+- [ ] Only now deploy the site: before the image exists it points at nothing.
+- [ ] Check that the **MCP registry** workflow is green. It starts by itself after **Docker image** and publishes `server.json` as
+      `io.github.koleshq/koles`, with no login: signing in by hand cannot publish under the organization's name. If it failed, run it by hand
+      with the tag. v0.3.1 was not published there; the first version in the registry will be v0.4.0.
 - [ ] Read the digest of the multi-platform index, the first `Digest:` line, not the one of a single platform:
       `docker buildx imagetools inspect ghcr.io/koleshq/koles:vX.Y.Z`
 - [ ] Pin it in `deploy/umbrel/docker-compose.yml`: `server.image` becomes `ghcr.io/koleshq/koles:vX.Y.Z@sha256:<digest>`, and the

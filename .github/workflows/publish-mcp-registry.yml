@@ -1,0 +1,120 @@
+# Publishes server.json of a release to the official MCP registry as io.github.koleshq/koles.
+#   a tag vX.Y.Z      → runs by itself, once "Docker image" has published the image of that tag (a pre-release is skipped)
+#   run by hand       → the same for a tag whose image already exists, e.g. after a failure; a repeat is harmless
+#
+# No secret and no login by hand: GitHub signs a token that says "a workflow of koleshq", and the registry gives such a workflow
+# the names io.github.koleshq/*. GitHub starts a workflow_run only from the file on the default branch.
+name: MCP registry
+
+on:
+  workflow_run:
+    workflows: ["Docker image"]
+    types: [completed]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: An existing version tag with a published image, e.g. v0.4.0
+        required: true
+        type: string
+
+permissions:
+  contents: read
+  id-token: write # the token for mcp-publisher login github-oidc
+
+concurrency:
+  group: publish-mcp-registry
+  cancel-in-progress: false
+
+defaults:
+  run:
+    shell: bash # with pipefail
+
+env:
+  IMAGE: ghcr.io/koleshq/koles
+  SERVER_NAME: io.github.koleshq/koles
+  REGISTRY: https://registry.modelcontextprotocol.io
+  PUBLISHER_VERSION: 1.8.53
+  # of mcp-publisher_linux_amd64.tar.gz: change it together with the version
+  PUBLISHER_SHA256: b9517fc6841361743e14153002a62c0ffc1ec69e51579427cfcd7715bfa7edfa
+
+jobs:
+  publish:
+    # an image built by hand has a branch in head_branch, not its tag: publish that one by hand too
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.event == 'push' &&
+      startsWith(github.event.workflow_run.head_branch, 'v') &&
+      !contains(github.event.workflow_run.head_branch, '-'))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Pick the version
+        id: version
+        env:
+          TAG: ${{ inputs.tag || github.event.workflow_run.head_branch }}
+        run: |
+          if ! [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::'$TAG' is not a release tag like v1.2.3"; exit 1
+          fi
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          echo "version=${TAG#v}" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: refs/tags/${{ steps.version.outputs.tag }}
+          persist-credentials: false
+
+      - name: The tag, server.json and the code name one version
+        env:
+          TAG: ${{ steps.version.outputs.tag }}
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          same() { [[ "$2" == "$3" ]] || { echo "::error::$1 is '$2', the tag needs '$3'"; exit 1; }; }
+          same "name in server.json" "$(jq -r .name server.json)" "$SERVER_NAME"
+          same "version in server.json" "$(jq -r .version server.json)" "$VERSION"
+          same "the OCI packages of server.json" "$(jq -r '[.packages[] | select(.registryType == "oci") | .identifier] | join(" ")' server.json)" "$IMAGE:$TAG"
+          same "KOLES_VERSION" "$(sed -n "s/^export const KOLES_VERSION = '\(.*\)';\$/\1/p" packages/core/kernel/src/version.ts)" "$VERSION"
+
+      # the registry reads this label to see that the image belongs to the name
+      - name: The image is there and carries the server's name
+        env:
+          TAG: ${{ steps.version.outputs.tag }}
+        run: |
+          docker buildx imagetools inspect "$IMAGE:$TAG" --format '{{json .Image}}' > image.json
+          # one platform is an object, several are a map from platform to object
+          jq -e --arg name "$SERVER_NAME" '
+            (if has("config") then [.] else [.[]] end)
+            | length > 0 and all(.config.Labels["io.modelcontextprotocol.server.name"] == $name)
+          ' image.json || { echo "::error::$IMAGE:$TAG has no label io.modelcontextprotocol.server.name=$SERVER_NAME"; exit 1; }
+
+      - name: Get mcp-publisher
+        working-directory: ${{ runner.temp }}
+        run: |
+          file=mcp-publisher_linux_amd64.tar.gz
+          sums="registry_${PUBLISHER_VERSION}_checksums.txt"
+          for f in "$file" "$sums"; do
+            curl -fsSL --retry 3 -O "https://github.com/modelcontextprotocol/registry/releases/download/v$PUBLISHER_VERSION/$f"
+          done
+          # the release must list the sum written above, and the file must have it
+          grep -Fx "$PUBLISHER_SHA256  $file" "$sums" | sha256sum --check --strict
+          tar -xzf "$file" mcp-publisher
+
+      - name: Publish
+        run: |
+          "$RUNNER_TEMP/mcp-publisher" login github-oidc
+          "$RUNNER_TEMP/mcp-publisher" publish --skip-existing server.json
+
+      - name: The registry lists it
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          url="$REGISTRY/v0/servers/$(jq -rn --arg name "$SERVER_NAME" '$name | @uri')/versions/$VERSION"
+          for _ in {1..10}; do
+            if curl -fsS --max-time 20 "$url" | jq -e --arg name "$SERVER_NAME" --arg version "$VERSION" \
+              '.server.name == $name and .server.version == $version'; then
+              echo "Published: $url" >> "$GITHUB_STEP_SUMMARY"; exit 0
+            fi
+            sleep 10
+          done
+          echo "::error::$url does not answer with version $VERSION"; exit 1

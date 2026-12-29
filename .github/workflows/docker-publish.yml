@@ -3,8 +3,8 @@
 #   a tag vX.Y.Z      → vX.Y.Z and latest (a pre-release such as v1.0.0-rc.1 gets only its own tag)
 #   run by hand       → the same for a tag that already exists; "latest" is a choice
 #
-# The order of a release: merge, push the tag at once, wait for this image; only then deploy the site and publish server.json
-# to the MCP registry. They name the version, and before the tag there is nothing behind it.
+# The order of a release: merge, push the tag at once, wait for this image; only then deploy the site. It names the version, and
+# before the tag there is nothing behind it. publish-mcp-registry.yml sends server.json to the MCP registry after this workflow.
 name: Docker image
 
 on:
