@@ -99,6 +99,10 @@ export const INCOMING_COMMANDS: Record<string, CoreCommandDef> = {
     audit: ({ hash: _hash, ...rest }) => rest,
     handler: async (ctx, i) => {
       await as(ctx.tx, CORE_ROLE);
+      // a new address lets its holder write there: as to make one, they have to see the conversation; to revoke it they need not
+      const h = (await ctx.tx.query(`select ${visibleSql('$2', 'e.audience')} as sees from core.incoming_hook h join core.entity e on e.id = h.discussion_id where h.id = $1 and h.revoked_at is null`, [i.id, ctx.actorId])).rows[0] as { sees: boolean } | undefined;
+      if (!h) throw none();
+      if (!h.sees) throw new KolesError('forbidden', 'only somebody who sees its conversation gives it a new address; you can revoke it');
       if (!(await ctx.tx.query(`update core.incoming_hook set token_hash = $2, hint = $3 where id = $1 and revoked_at is null`, [i.id, i.hash, i.hint])).rowCount) throw none();
       return { id: i.id };
     },

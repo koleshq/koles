@@ -109,9 +109,10 @@ export function mountWebhooks(app: App, k: Kernel, webhooks: Webhooks, o: Webhoo
       c.header('retry-after', String(wait));
       return c.text('rate_limited', 429);
     };
-    if (strangers.full(ip)) return limited(60);
+    // the address first: wrong ones from the same machine, or through the same proxy, must not silence a right one
     const hook = await hookOf(k, c.req.param('token'));
     if (!hook) {
+      if (strangers.full(ip)) return limited(60);
       strangers.take(ip);
       return c.text('invalid_token', 403);
     }

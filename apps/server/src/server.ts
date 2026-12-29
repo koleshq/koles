@@ -170,7 +170,7 @@ export async function startServer(opts: StartOptions = {}): Promise<{ kernel: Ke
   console.log(`koles server ${host}:${port} hosts [${hosted.join(', ')}] remote [${Object.keys(remoteSpec).join(', ')}] files [${blobs.kind}] ai [${ai ? `${ai.name}/${ai.model}` : 'off'}] registration [${auth.registration.mode}]${k.edition === 'pro' ? ` license [${k.license.state()}]` : ''}`);
   if (mcp && (await tenantBySlug(k, 'mcp'))) console.warn('a space has the address /mcp, which now belongs to MCP: its pages open from inside the app but not by a direct link; KOLES_MCP=0 gives the address back');
   if (mcp && oauth && !publicUrl.startsWith('https://') && !isLoopbackUrl(publicUrl)) console.warn('OAuth for /mcp is off: KOLES_PUBLIC_URL is not https; personal tokens work');
-  if (webhooks?.allowPrivate) console.warn('KOLES_WEBHOOKS_ALLOW_PRIVATE=1: owners and admins of every space can make this server send requests into its private network, over http too; loopback, link-local and cloud metadata addresses stay closed');
+  if (webhooks?.allowPrivate) console.warn('KOLES_WEBHOOKS_ALLOW_PRIVATE=1: owners and admins of every space can make this server send requests into its private network, over http too; this machine and its containers have private addresses too; loopback, link-local and cloud metadata addresses stay closed');
   if (demo) console.warn(`demo sign-in by a password is ON for ${demo.email}: only for a stand without real data`);
   if (dev) console.warn('development mode: sign-in codes are printed here and served at /v1/dev/mail — never expose this server');
   if (auth.setupLink) {

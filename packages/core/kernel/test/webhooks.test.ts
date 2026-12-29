@@ -117,6 +117,8 @@ describe('outgoing', () => {
     await post(open, 'one');
     const [first] = await settled(w.id);
     expect(first).toMatchObject({ state: 'pending', status: 503, error: 'it answered 503' });
+    const busy = await api('POST', `/v1/webhooks/deliveries/${first!.id}/redeliver`);
+    expect([busy.status, (await log(w.id))[0]!.attempts]).toEqual([409, 1]);
     const wait = Number((await sys.admin.query(`select extract(epoch from next_attempt_at - now()) as s from core.webhook_delivery where id = $1`, [first!.id])).rows[0].s);
     expect(wait).toBeGreaterThan(100); // Retry-After wins over the first step of 10 s
     const hooks = sys.k.webhooks!;
@@ -312,5 +314,30 @@ describe('incoming', () => {
     expect(last).toBe(429);
     await expect(sys.k.execute({ tenantId: DEV.acme, actorId: DEV.alex, source: 'ui', command: 'core.hook.post', input: { hookId: discussionId, body: 'x' } })).rejects.toThrow('only an incoming webhook');
     await expect(sys.k.execute({ tenantId: DEV.acme, actorId: DEV.alex, source: 'ui', command: 'core.import.map', input: { source: 'slack:T1', items: [{ externalId: 'x', entityId: discussionId }] } })).rejects.toThrow('only an import');
+  });
+
+  it('a second admin does not see the conversation: no new address for them, but they can revoke it', async () => {
+    await sys.admin.query(`update core.incoming_hook set revoked_at = now() where revoked_at is null`);
+    await sys.admin.query(`update core.membership set role = 'admin' where tenant_id = $1 and account_id = $2`, [DEV.acme, DEV.maria]);
+    try {
+      const h = (await api('POST', '/v1/incoming-webhooks', { name: 'Deploy bot', discussionId: await discussion([]) })).body as { id: string; url: string };
+      expect((await api('GET', '/v1/incoming-webhooks', undefined, maria)).body.hooks).toMatchObject([{ id: h.id, conversation: null }]);
+      const no = await api('POST', `/v1/incoming-webhooks/${h.id}/token`, undefined, maria);
+      expect([no.status, no.body.url]).toEqual([403, undefined]);
+      expect((await say(h.url, '{"text":"x"}')).status).toBe(200); // and the old one goes on
+      expect((await api('POST', `/v1/incoming-webhooks/${h.id}/token`)).status).toBe(200);
+      expect((await api('DELETE', `/v1/incoming-webhooks/${h.id}`, undefined, maria)).status).toBe(200);
+    } finally {
+      await sys.admin.query(`update core.membership set role = 'member' where tenant_id = $1 and account_id = $2`, [DEV.acme, DEV.maria]);
+    }
+  });
+
+  it('wrong addresses from a machine are limited; a right one from the same machine is not', async () => {
+    const h = (await api('POST', '/v1/incoming-webhooks', { name: 'CI', discussionId: await discussion(null) })).body as { url: string };
+    const wrong = h.url.replace(/.{4}$/, (x) => (x === 'AAAA' ? 'BBBB' : 'AAAA'));
+    let last = 0;
+    for (let i = 0; i < 31; i++) last = (await say(wrong, '{"text":"x"}')).status;
+    expect(last).toBe(429);
+    expect((await say(h.url, '{"text":"x"}')).status).toBe(200);
   });
 });

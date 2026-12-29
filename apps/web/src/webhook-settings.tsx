@@ -323,21 +323,23 @@ function IncomingHooks({ hooks, onChanged }: { hooks: Incoming[]; onChanged: () 
                 onRevoke={() => store.http('DELETE', `/v1/incoming-webhooks/${h.id}`).then(onChanged)}
               />
             </ul>
-            <button
-              type="button"
-              disabled={busy}
-              className={outline}
-              onClick={() =>
-                void act(async () => {
-                  setUrl((await store.http<{ url: string }>('POST', `/v1/incoming-webhooks/${h.id}/token`)).url);
-                  onChanged();
-                })
-              }
-              aria-label={`New address for ${h.name}`}
-              data-testid="incoming-rotate"
-            >
-              New address
-            </button>
+            {h.conversation !== null && (
+              <button
+                type="button"
+                disabled={busy}
+                className={outline}
+                onClick={() =>
+                  void act(async () => {
+                    setUrl((await store.http<{ url: string }>('POST', `/v1/incoming-webhooks/${h.id}/token`)).url);
+                    onChanged();
+                  })
+                }
+                aria-label={`New address for ${h.name}`}
+                data-testid="incoming-rotate"
+              >
+                New address
+              </button>
+            )}
           </li>
         ))}
       </ul>

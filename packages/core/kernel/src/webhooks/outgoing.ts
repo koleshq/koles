@@ -6,7 +6,7 @@
  *            request is made. The body carries the event's ids and the object as it is at that moment, with its public fields.
  *   where    a public https address: the checks of `oauth/net.ts` run for every attempt, the connection goes to the address that
  *            was checked, a redirect is an answer like any other and is not followed. The answer's body is never read. With
- *            KOLES_WEBHOOKS_ALLOW_PRIVATE=1 also an address in a private network, never this machine or a cloud's metadata.
+ *            KOLES_WEBHOOKS_ALLOW_PRIVATE=1 also an address in a private network (this machine's own there too), never loopback or a cloud's metadata.
  *   when     the dispatcher puts a wanted event into the queue `core.webhook.event`; it becomes one `core.webhook_delivery` per
  *            webhook, and each is sent through `core.webhook.send`. Anything but 2xx is tried again by `RETRY_S`, then given
  *            up. The job `webhook.sweep` takes what a restart lost and erases the log after `KEEP_DAYS`.
@@ -407,10 +407,12 @@ export const WEBHOOK_COMMANDS: Record<string, CoreCommandDef> = {
     input: z.object({ id: z.uuid() }),
     handler: async (ctx, i) => {
       await as(ctx.tx, CORE_ROLE);
-      const d = (await ctx.tx.query(`select d.state, w.enabled from core.webhook_delivery d join core.webhook w on w.id = d.webhook_id where d.id = $1`, [i.id])).rows[0] as { state: string; enabled: boolean } | undefined;
+      const d = (await ctx.tx.query(`select w.enabled from core.webhook_delivery d join core.webhook w on w.id = d.webhook_id where d.id = $1`, [i.id])).rows[0] as { enabled: boolean } | undefined;
       if (!d) throw new KolesError('not_found', 'delivery not found');
       if (!d.enabled) throw new KolesError('conflict', 'the webhook is switched off');
-      await ctx.tx.query(`update core.webhook_delivery set state = 'pending', attempts = 0, error = null, status = null, next_attempt_at = now() where id = $1`, [i.id]);
+      // one that is on its way would go out twice at the same time
+      const r = await ctx.tx.query(`update core.webhook_delivery set state = 'pending', attempts = 0, error = null, status = null, next_attempt_at = now() where id = $1 and state <> 'pending'`, [i.id]);
+      if (!r.rowCount) throw new KolesError('conflict', 'this delivery is not finished: it is tried again by itself');
       ctx.after(() => Promise.resolve(ctx.kernel.onWebhook?.({ tenantId: ctx.tenantId, id: i.id })));
       return { id: i.id };
     },
