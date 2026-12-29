@@ -118,14 +118,14 @@ export function ThreadsList({ channel, footer }: { channel: Channel; footer?: Re
                       }}
                     />
                     <span className="mt-0.5 block truncate text-[12.5px] text-zinc-500">
-                      <span className="font-medium text-zinc-700">{people.name(root.data.authorId).split(' ')[0]}:</span> {preview(root)}
+                      <span className="font-medium text-zinc-700">{people.author(root.data).split(' ')[0]}:</span> {preview(root)}
                     </span>
                   </span>
                   <span className="flex shrink-0 flex-col items-end gap-1">
                     <span className={`text-[11.5px] tabular-nums ${unread ? 'font-semibold text-zinc-900' : 'text-zinc-400'}`}>{relative(lastActivity(root))}</span>
                     <span className="flex items-center gap-2">
                       <span className="relative inline-flex">
-                        <Avatar id={root.data.authorId} name={people.name(root.data.authorId)} size={16} />
+                        <Avatar id={root.data.authorName ?? root.data.authorId} name={people.author(root.data)} size={16} />
                         <StatusMark s={book.map.get(root.data.authorId)} at={book.at} zone={zone} size={10} />
                       </span>
                       <span className="text-[11.5px] text-zinc-500 tabular-nums" data-testid="messenger-topic-replies">

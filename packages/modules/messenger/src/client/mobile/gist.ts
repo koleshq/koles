@@ -49,6 +49,8 @@ export interface GistMessage {
   discussionId: string | null;
   parentId: string | null;
   authorId: string;
+  /** Of a message whose author has no account here. */
+  authorName?: string | null;
   body: string;
   createdAt: string;
   deleted?: boolean;
@@ -236,7 +238,7 @@ function previewOf(p: Place, input: GistInput, msgs: readonly GistMessage[], mar
   const text = body || (files.some((f) => f.mime.startsWith('audio/')) ? 'Voice message' : files.length ? `${files.length} attachment${files.length > 1 ? 's' : ''}` : '');
   if (!text) return undefined;
   const mine = last.authorId === input.me;
-  const name = firstName(input.names, last.authorId);
+  const name = last.authorName ?? firstName(input.names, last.authorId);
   // in a DM of two the row is the other person; “Sam waiting on you · Sam: …” says the name twice — the marker already did
   const who = mine ? 'You' : p.oneToOne || (marker?.who.length === 1 && marker.who[0] === name) ? undefined : name;
   return { kind: 'preview', who, text };

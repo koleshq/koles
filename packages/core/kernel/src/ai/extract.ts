@@ -14,6 +14,7 @@
  *            caller may record one; the same rules put the messenger's quiet chip under such a message.
  *            A decision step names its source message (`sourceMessageId`): the decision links to the message it came from.
  */
+import { SYSTEM_ACTOR_ID } from '../system.ts';
 import { KolesError, modulesSql, visibleSql, type Kernel } from '../kernel.ts';
 import { as, CORE_ROLE } from '../db.ts';
 import { messageText, transcriptsSql } from '../files.ts';
@@ -181,7 +182,7 @@ export function extractPlan(req: AiPlanRequest): AiPlanResult {
   const steps: AiProposedStep[] = decisions.map((d) => {
     const input: Record<string, unknown> = { text: d.text };
     if (d.src && decideProps.includes('sourceMessageId')) input.sourceMessageId = d.src.id;
-    if (d.src && decideProps.includes('decidedBy')) input.decidedBy = [d.src.authorId];
+    if (d.src && d.src.authorId !== SYSTEM_ACTOR_ID && decideProps.includes('decidedBy')) input.decidedBy = [d.src.authorId];
     return { command: DECISION_COMMAND, input, summary: `Record decision “${d.text}”` };
   });
   for (const i of items) {

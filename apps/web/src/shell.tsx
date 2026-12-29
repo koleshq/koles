@@ -51,6 +51,7 @@ import {
 } from '@koles/client';
 import { CodeStep, rememberNext } from './login.tsx';
 import { ApiTokensScreen } from './api-settings.tsx';
+import { WebhooksScreen } from './webhook-settings.tsx';
 import { NoAccess } from './spaces.tsx';
 import { CommandPalette } from './palette.tsx';
 import { AiBar, AiHostView } from './ai.tsx';
@@ -331,7 +332,7 @@ function SpaceSession({ slug }: { slug: string }) {
 /** The screens of the shell a tab can show (by their path in the space); modules come through `/m/<module>/…`. */
 function shellScreens(): ShellScreens {
   // `search` and `you` are the phone's tabs (MB1); on the desktop they open in a pane like any screen
-  return { inbox: InboxScreen, search: MobileSearch, you: YouScreen, settings: SpaceSettingsScreen, 'settings/members': MembersScreen, 'settings/tokens': ApiTokensScreen, 'people/:id': PersonScreen, dev: DevScreen, ...(import.meta.env.DEV ? { 'dev/discussion': DevDiscussion } : {}) };
+  return { inbox: InboxScreen, search: MobileSearch, you: YouScreen, settings: SpaceSettingsScreen, 'settings/members': MembersScreen, 'settings/tokens': ApiTokensScreen, 'settings/webhooks': WebhooksScreen, 'people/:id': PersonScreen, dev: DevScreen, ...(import.meta.env.DEV ? { 'dev/discussion': DevDiscussion } : {}) };
 }
 
 function ReadyShell({ state, shell, slug, accounts }: { state: Extract<State, { kind: 'ready' }>; shell: ShellApi; slug: string; accounts: DeviceAccount[] }) {

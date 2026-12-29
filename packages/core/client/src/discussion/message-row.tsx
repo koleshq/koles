@@ -120,7 +120,7 @@ export const MessageRow = memo(function MessageRow({ m, showHeader, inThread, ed
   }, [blocks, relations, m.id, ctx, host.slots.cards, version, actions.sourceCards]);
 
   const onDragStart = (e: DragEvent) => {
-    e.dataTransfer.setData(MESSAGE_DRAG_TYPE, JSON.stringify({ id: m.id, authorId: d.authorId, body: d.body }));
+    e.dataTransfer.setData(MESSAGE_DRAG_TYPE, JSON.stringify({ id: m.id, authorId: d.authorId, authorName: d.authorName, body: d.body }));
     e.dataTransfer.setData('text/plain', d.body);
     e.dataTransfer.effectAllowed = 'copy';
   };
@@ -141,7 +141,7 @@ export const MessageRow = memo(function MessageRow({ m, showHeader, inThread, ed
         <div className="w-[30px] shrink-0">
           {showHeader ? (
             <span className="relative inline-flex">
-              <Avatar id={d.authorId} name={people.name(d.authorId)} size={30} />
+              <Avatar id={d.authorName ?? d.authorId} name={people.author(d)} size={30} />
               {actions.decor?.avatar?.(d.authorId)}
             </span>
           ) : (
@@ -152,7 +152,7 @@ export const MessageRow = memo(function MessageRow({ m, showHeader, inThread, ed
           {showHeader && (
             <div className="flex items-baseline gap-2 leading-5">
               <span className="font-semibold" data-testid="message-author">
-                {people.name(d.authorId)}
+                {people.author(d)}
               </span>
               {actions.decor?.author?.(d.authorId)}
               <time dateTime={d.createdAt} className="text-[11px] text-zinc-400">

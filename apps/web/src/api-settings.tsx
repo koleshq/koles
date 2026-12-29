@@ -37,12 +37,12 @@ const SCOPES: Array<{ scope: Scope; label: string; hint: string }> = [
 ];
 const DAYS = [7, 30, 90];
 
-const btn = 'h-8 rounded-lg px-3 text-[13px] font-medium disabled:opacity-50';
-const primary = `${btn} bg-primary text-on-primary hover:bg-primary-hover`;
-const outline = `${btn} border border-line hover:bg-hover`;
-const field = 'h-8 min-w-0 rounded-lg border border-line bg-bg px-2.5 text-[13px] outline-none focus:border-accent';
+export const btn = 'h-8 rounded-lg px-3 text-[13px] font-medium disabled:opacity-50';
+export const primary = `${btn} bg-primary text-on-primary hover:bg-primary-hover`;
+export const outline = `${btn} border border-line hover:bg-hover`;
+export const field = 'h-8 min-w-0 rounded-lg border border-line bg-bg px-2.5 text-[13px] outline-none focus:border-accent';
 
-const day = (iso: string) => new Date(iso).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
+export const day = (iso: string) => new Date(iso).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
 
 export function ApiTokensScreen() {
   const me = useMe();
@@ -134,7 +134,7 @@ function Apps() {
 }
 
 /** A thing with access and the button that ends it, asked twice. */
-function Row({ name, about, verb, testId, onRevoke }: { name: ReactNode; about: string; verb: string; testId: string; onRevoke: () => Promise<unknown> }) {
+export function Row({ name, about, verb, testId, onRevoke }: { name: ReactNode; about: string; verb: string; testId: string; onRevoke: () => Promise<unknown> }) {
   const [asking, setAsking] = useState(false);
   const [error, setError] = useState<string | null>(null);
   return (
@@ -282,7 +282,7 @@ function Fresh({ token, name, onDone }: { token: string; name: string; onDone: (
   );
 }
 
-function Copyable({ label, text, testId }: { label: string; text: string; testId: string }) {
+export function Copyable({ label, text, testId }: { label: string; text: string; testId: string }) {
   const [state, setState] = useState<'idle' | 'copied' | 'failed'>('idle');
   const copy = async () => {
     try {

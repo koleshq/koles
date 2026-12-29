@@ -21,6 +21,8 @@ export interface MessageData {
   subjectId: string | null;
   parentId: string | null;
   authorId: string;
+  /** Set when the author has no account here (ADR 0027): an incoming webhook, a person or an application of an import. */
+  authorName?: string | null;
   createdAt: string;
   body: string;
   mentions?: string[];
@@ -113,7 +115,7 @@ export const sameDay = (a: string, b: string) => dayStart(Date.parse(a)) === day
 
 /** Does `m` continue `prev`'s group (no header of its own)? Same author, same day, within `GROUP_MS`. */
 export function continuesGroup(prev: MessageData | undefined, m: MessageData): boolean {
-  if (!prev || prev.authorId !== m.authorId || !sameDay(prev.createdAt, m.createdAt)) return false;
+  if (!prev || prev.authorId !== m.authorId || (prev.authorName ?? null) !== (m.authorName ?? null) || !sameDay(prev.createdAt, m.createdAt)) return false;
   const gap = Date.parse(m.createdAt) - Date.parse(prev.createdAt);
   return gap >= 0 && gap <= GROUP_MS;
 }
@@ -214,6 +216,7 @@ export function mentionsIn(text: string, people: readonly Person[]): string[] {
 export interface QuoteRef {
   id: string;
   authorId: string;
+  authorName?: string | null;
   body: string;
 }
 

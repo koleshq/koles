@@ -177,7 +177,7 @@ function ExtractForm({ m, guess, words, onClose }: { m: MessageEntity; guess: Lo
   const isTask = guess.kind === 'task';
   const command = isTask ? TASK : DECIDE;
   const [form, setForm] = useState<Form>({ state: 'loading' });
-  const [decision, setDecision] = useState<DecisionValue>({ text: guess.title, decidedBy: [m.data.authorId], projectId: null });
+  const [decision, setDecision] = useState<DecisionValue>({ text: guess.title, decidedBy: m.data.authorName ? [] : [m.data.authorId], projectId: null });
   // a private conversation's words stay there unless the person copies them (mod-messenger «Размещение ≠ доступ»)
   const audience = useEntity<{ audience?: string[] | null }>(m.data.discussionId)?.data.audience;
   const open = audience === null || !!audience?.includes(AUDIENCE_MEMBERS);

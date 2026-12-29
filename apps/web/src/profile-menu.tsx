@@ -12,6 +12,7 @@ import { personPath } from './person.tsx';
 import { useWorkspace } from './workspace.tsx';
 import { SETTINGS_PATH, useJoinRequests } from './space-settings.tsx';
 import { TOKENS_PATH } from './api-settings.tsx';
+import { WEBHOOKS_PATH } from './webhook-settings.tsx';
 import { useUi, type Density, type Theme } from './theme.tsx';
 import { install, useCanInstall } from './pwa.ts';
 import { usePush } from './push.ts';
@@ -84,6 +85,11 @@ export function ProfileMenu({ shell, onClose }: { shell: ShellApi; onClose: () =
       {me.role !== 'guest' && (
         <MenuItem icon={RailIcon.keyboard(14)} onClick={() => go(TOKENS_PATH)} testId="menu-tokens">
           API tokens and MCP
+        </MenuItem>
+      )}
+      {manager && (
+        <MenuItem icon={RailIcon.panel(14)} onClick={() => go(WEBHOOKS_PATH)} testId="menu-webhooks">
+          Webhooks
         </MenuItem>
       )}
       {manager && (

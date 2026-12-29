@@ -18,6 +18,7 @@ import { PushSwitch, Segmented } from '../profile-menu.tsx';
 import { ModuleToggles } from '../sidebar.tsx';
 import { SETTINGS_PATH } from '../space-settings.tsx';
 import { TOKENS_PATH } from '../api-settings.tsx';
+import { WEBHOOKS_PATH } from '../webhook-settings.tsx';
 import { useUi, type Density, type Theme } from '../theme.tsx';
 import { RailIcon } from '../ui.tsx';
 import { install, isInstalled, useCanInstall } from '../pwa.ts';
@@ -73,6 +74,11 @@ export function YouScreen() {
       {me.role !== 'guest' && (
         <Row icon={RailIcon.gear(18)} onClick={() => go(TOKENS_PATH)} right={<Chevron />} testId="mobile-you-tokens">
           API tokens and MCP
+        </Row>
+      )}
+      {manager && (
+        <Row icon={RailIcon.gear(18)} onClick={() => go(WEBHOOKS_PATH)} right={<Chevron />} testId="mobile-you-webhooks">
+          Webhooks
         </Row>
       )}
       {manager && (

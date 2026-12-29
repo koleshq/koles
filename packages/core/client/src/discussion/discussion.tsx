@@ -75,7 +75,7 @@ function DiscussionView({ target, root, discussion, header, placeholder, classNa
       },
       quote: (m) => {
         const into = m.data.parentId && m.data.parentId === live.current.threadId ? side.current : main.current;
-        into?.quote({ id: m.id, authorId: m.data.authorId, body: m.data.body });
+        into?.quote({ id: m.id, authorId: m.data.authorId, authorName: m.data.authorName, body: m.data.body });
       },
       startEdit: (id) => setEditingId(id),
       cancelEdit: () => {

@@ -46,7 +46,7 @@ function useGistInput(): GistInput {
     const marks = new Map<string, ObjectReadData>();
     for (const e of messageE) {
       const m = e.data as unknown as MessageData;
-      messages.push({ id: e.id, discussionId: m.discussionId, parentId: m.parentId, authorId: m.authorId, body: m.body, createdAt: m.createdAt, deleted: !!m.deleted });
+      messages.push({ id: e.id, discussionId: m.discussionId, parentId: m.parentId, authorId: m.authorId, authorName: m.authorName, body: m.body, createdAt: m.createdAt, deleted: !!m.deleted });
     }
     for (const e of fileE) {
       const f = e.data as unknown as FileData;
