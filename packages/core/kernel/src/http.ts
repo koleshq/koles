@@ -80,7 +80,7 @@ import { authenticateAccess, isSecret } from './oauth/grants.ts';
 import { mountOAuth, oauthPossible, type OAuthOptions } from './oauth/http.ts';
 import { hasControls, NAME_MAX, plainName } from './spaces.ts';
 import { hasAccount } from './registration.ts';
-import { claimSetup, releaseSetup, setupOpen } from './bootstrap.ts';
+import { claimSetup, releaseSetup, setupOpen, setupValid } from './bootstrap.ts';
 import { PushSubscriptionInput } from './push/push.ts';
 import { isSystemEmail } from './system.ts';
 import { licenseView } from './license-store.ts';
@@ -417,17 +417,20 @@ export function createHttp(k: Kernel, hub: RealtimeHub | null, opts: HttpOptions
   if (setup) {
     const wrong = new RateLimit(10, 15 * 60_000, now);
     app.post('/v1/auth/bootstrap', async (c) => {
-      const ip = clientIp(c) ?? 'unknown';
-      if (wrong.full(ip)) throw new KolesError('rate_limited', 'too many attempts: try again in 15 min', { retryAfter: 900 });
       const b = parseBody(SetupBody, await c.req.json().catch(() => ({})));
-      const email = setup.adminEmail ?? b.email;
-      if (!email) throw new KolesError('bad_input', 'enter your email address');
-      if (isSystemEmail(email) || (b.email && b.email !== email)) throw new KolesError('bad_input', 'the first administrator is the address in KOLES_ADMIN_EMAIL');
-      if (!(await claimSetup(k, b.token, now()))) {
+      const refuse = () => {
+        const ip = clientIp(c) ?? 'unknown';
+        if (wrong.full(ip)) throw new KolesError('rate_limited', 'too many attempts: try again in 15 min', { retryAfter: 900 });
         wrong.take(ip);
         // one answer for wrong, used, too late and "somebody is here already"
         throw new KolesError('forbidden', 'This setup link does not work: it is wrong, was used or is older than an hour. While the server has no accounts, restarting it prints a new one.');
-      }
+      };
+      // The link first: whoever does not have it learns nothing about KOLES_ADMIN_EMAIL and cannot shut out the one who has.
+      if (!(await setupValid(k, b.token, now()))) refuse();
+      const email = setup.adminEmail ?? b.email;
+      if (!email) throw new KolesError('bad_input', 'enter your email address');
+      if (isSystemEmail(email) || (b.email && b.email !== email)) throw new KolesError('bad_input', 'the first administrator is the address in KOLES_ADMIN_EMAIL');
+      if (!(await claimSetup(k, b.token, now()))) refuse();
       let entered: Response;
       let user: { id: string; email: string };
       try {

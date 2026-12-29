@@ -113,31 +113,36 @@ describe('the setup link', () => {
     const config = await web.call('GET', '/v1/auth-config');
     expect(config.body.setup).toEqual({ email: 'fixed' });
     expect(config.text).not.toContain('boss@');
+    // without the link a right guess and a wrong one get the same answer
+    const guesses = [await web.setup('guess', { email: 'boss@corp.test' }), await web.setup('guess', { email: 'other@corp.test' })];
+    expect(guesses.map((r) => r.status)).toEqual([403, 403]);
+    expect(guesses[0]!.text).toBe(guesses[1]!.text);
     expect((await web.setup(token)).status).toBe(400);
     expect((await web.setup(token, { email: undefined })).body.user.email).toBe('boss@corp.test');
   });
 
-  it('guessing is limited per client address', async () => {
+  it('guessing is limited per client address, and does not shut out the one who has the link', async () => {
     const web = server();
     const token = (await issueSetupToken(k))!;
     for (let i = 0; i < 10; i++) expect((await web.setup('guess', {}, undefined, from('203.0.113.7'))).status).toBe(403);
-    const limited = await web.setup(token, {}, undefined, from('203.0.113.7'));
+    const limited = await web.setup('guess', {}, undefined, from('203.0.113.7'));
     expect([limited.status, limited.headers.get('retry-after')]).toEqual([429, '900']);
-    expect((await web.setup(token, {}, undefined, from('203.0.113.8'))).status).toBe(201);
+    expect((await web.setup('guess', {}, undefined, from('203.0.113.8'))).status).toBe(403);
+    // a proxy that hides the clients makes them one address
+    expect((await web.setup(token, {}, undefined, from('203.0.113.7'))).status).toBe(201);
   });
 
   it('behind a platform that names the client in a header of its own, that header counts and X-Forwarded-For does not', async () => {
     const web = server({ clientIpHeader: 'fly-client-ip', trustProxy: false });
-    const token = (await issueSetupToken(k))!;
     for (let i = 0; i < 10; i++) await web.setup('guess', {}, undefined, viaFly('203.0.113.7', i));
-    expect((await web.setup(token, {}, undefined, viaFly('203.0.113.7', 99))).status).toBe(429);
-    expect((await web.setup(token, {}, undefined, viaFly('203.0.113.8', 99))).status).toBe(201);
+    expect((await web.setup('guess', {}, undefined, viaFly('203.0.113.7', 99))).status).toBe(429);
+    expect((await web.setup('guess', {}, undefined, viaFly('203.0.113.8', 99))).status).toBe(403);
   });
 
   it('the token is in the printed link only: not in an answer, not in the database', async () => {
     const web = server();
     const token = (await issueSetupToken(k))!;
-    expect(setupNotice(k.publicUrl, token)).toContain(`https://koles.example.com/setup?token=${token}`);
+    expect(setupNotice(k.publicUrl, token)).toContain(`https://koles.example.com/setup#token=${token}`);
     const row = JSON.stringify((await sys.admin.query(`select * from core.bootstrap_token`)).rows);
     expect(row).not.toContain(token);
     const answers = [await web.call('GET', '/v1/auth-config'), await web.setup('wrong'), await web.setup(token, { name: '' }), await web.setup(token), await web.setup(token)];
@@ -207,6 +212,14 @@ describe('a server with mail but without KOLES_ADMIN_EMAIL', () => {
     const web = server({ mail: true, adminEmail: 'boss@corp.test', mailer });
     await send(web, 'boss@corp.test');
     expect((await enter(web, 'boss@corp.test', mailer)).status).toBe(200);
+  });
+
+  it('one more reason to register (a Pro build’s SSO) counts only after the server has its first account, and only for whom it names', async () => {
+    const reg = { mode: 'invite_only' as const, adminEmail: null, also: (email: string) => Promise.resolve(email === 'sso@corp.test') };
+    expect(await mayRegister(k, reg, 'sso@corp.test')).toBe(false);
+    expect((await server().setup((await issueSetupToken(k))!)).status).toBe(201);
+    expect(await mayRegister(k, reg, 'sso@corp.test')).toBe(true);
+    expect(await mayRegister(k, reg, 'other@corp.test')).toBe(false);
   });
 
   it('development mode alone lets the first person in without the link', async () => {

@@ -74,7 +74,7 @@ export { EventBus } from './outbox.ts';
 export { RealtimeHub } from './realtime.ts';
 export { createHttp, SPACE_HEADER, ACCOUNT_HEADER, type Session, type Account, type HttpOptions } from './http.ts';
 export { createAuth, authEnv, signInLetter, CLIENT_IP_HEADER, CODE_LIMITS, CODE_WINDOW_S, MAX_DEVICE_SESSIONS, OTP_ATTEMPTS, OTP_TTL_S, SESSION_DAYS, REAUTH_DAYS, type Auth, type AuthOptions, type CodeLimits, type DeviceSession } from './auth.ts';
-export { claimSetup, issueSetupToken, releaseSetup, setupNotice, setupOpen, SETUP_TTL_MS } from './bootstrap.ts';
+export { claimSetup, issueSetupToken, releaseSetup, setupNotice, setupOpen, setupValid, SETUP_TTL_MS } from './bootstrap.ts';
 export { Push, PUSH_QUEUE, PUSH_PER_ACCOUNT, type PushJob, type PushMessage, type PushOptions } from './push/push.ts';
 export { areBrowserKeys, encryptPush, PUSH_MAX_BYTES, type BrowserKeys } from './push/encrypt.ts';
 export { checkVapidKeys, newVapidKeys, storedVapidKeys, vapidFromEnv, vapidHeader, type VapidKeys } from './push/vapid.ts';
