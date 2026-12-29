@@ -186,6 +186,7 @@ if (tour) {
     tour.classList.toggle('playing', !video.paused);
     button.setAttribute('aria-label', video.paused ? 'Play the tour' : 'Pause the tour');
   };
+  video.removeAttribute('controls'); // they are for a page without this script; here the round button does it
   const files = $$('source', video);
   let file = null;
   const start = () => {

@@ -185,6 +185,11 @@ h3{font-size:17px;line-height:1.4;letter-spacing:-.012em}
 .tour video{width:100%;height:auto;aspect-ratio:16/10;cursor:pointer}
 .tour-play{display:none;position:absolute;right:16px;bottom:16px;width:44px;height:44px;background:rgba(18,19,23,.86);border-color:rgba(255,255,255,.22);color:#fff}
 .js .tour-play{display:grid}
+/* without the script nothing sets the poster; a background is fetched only when its rule applies */
+:root:not(.js) .tour video{background:url(/assets/video/tour-dark-poster.webp) center/cover}
+@media (prefers-color-scheme:light){:root:not(.js) .tour video{background-image:url(/assets/video/tour-light-poster.webp)}}
+@media (max-width:700px){:root:not(.js) .tour video{background-image:url(/assets/video/tour-phone-dark-poster.webp)}}
+@media (max-width:700px) and (prefers-color-scheme:light){:root:not(.js) .tour video{background-image:url(/assets/video/tour-phone-light-poster.webp)}}
 .tour-play:hover{color:#fff;border-color:rgba(255,255,255,.5)}
 .chap{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:24px;margin-top:24px}
 .chap button{position:relative;display:flex;flex-direction:column;justify-content:flex-start;width:100%;height:100%;padding-top:16px;text-align:left;font-size:15px}
@@ -398,7 +403,7 @@ h3{font-size:17px;line-height:1.4;letter-spacing:-.012em}
 @media (max-width:960px){
   .nav,.gh{display:none}
   .theme{margin-left:auto}
-  .no-js .btn.pri{margin-left:auto}
+  :root:not(.js) .top .btn.pri{margin-left:auto}
   .menu{display:block}
   .spec,.faq,.doc,.agent,.cost{grid-template-columns:minmax(0,1fr)}
   .agent-r{max-width:520px}
