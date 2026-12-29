@@ -4,7 +4,8 @@
  * action) names it by `IconName`, so an emoji there does not compile. Emoji stay what they are for: people's reactions and
  * statuses. Marks that show data (a status, a priority, a cycle) are drawn by their module.
  *
- * An icon is decoration (`aria-hidden`); the name belongs to the button or link around it.
+ * An icon is decoration (`aria-hidden`); the name belongs to the button or link around it. An icon that says something the
+ * text beside it does not (a private channel, a finished milestone) takes a `label` and is read out.
  */
 import {
   Activity,
@@ -69,7 +70,6 @@ import {
   Mail,
   Maximize2,
   MessageSquare,
-  MessagesSquare,
   Mic,
   Minimize2,
   Minus,
@@ -127,7 +127,6 @@ const ICONS = {
   calendar: Calendar,
   calendarDays: CalendarDays,
   chat: MessageSquare,
-  chats: MessagesSquare,
   check: Check,
   chevronDown: ChevronDown,
   chevronLeft: ChevronLeft,
@@ -220,10 +219,12 @@ export interface IconProps {
   className?: string;
   /** Solid instead of outlined: a starred star, the play button. */
   filled?: boolean;
+  /** What the icon says when no text around it does: “Private”. */
+  label?: string;
 }
 
-export function Icon({ name, size = 16, className = '', filled }: IconProps) {
+export function Icon({ name, size = 16, className = '', filled, label }: IconProps) {
   const Glyph = ICONS[name];
   // Lucide's stroke is a share of the icon: below 16 px 1.75 of 24 is under a pixel wide and fades next to the text
-  return <Glyph size={size} strokeWidth={size < 16 ? 2.25 : 1.75} fill={filled ? 'currentColor' : 'none'} className={`inline-block shrink-0 align-[-0.15em] ${className}`} data-icon={name} aria-hidden="true" />;
+  return <Glyph size={size} strokeWidth={size < 16 ? 2.25 : 1.75} fill={filled ? 'currentColor' : 'none'} className={`inline-block shrink-0 align-[-0.15em] ${className}`} data-icon={name} {...(label ? { role: 'img', 'aria-label': label } : { 'aria-hidden': true })} />;
 }

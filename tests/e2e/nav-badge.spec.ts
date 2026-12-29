@@ -1,6 +1,6 @@
 /**
  * The counters on the navigation (rail and phone tabs): each sits on the top-right corner of its icon's tile, at 1, 9 and 12
- * unread ("9+", the exact count in the label), light and dark, and moves nothing around it; the phone's safe areas too.
+ * unread ("9+", the exact count in the name of the item), light and dark, and moves nothing around it; the phone's safe areas too.
  *
  * The positions are measured, and compared with pictures (`nav-badge.spec.ts-snapshots/`, made on Linux as CI is; after a
  * wanted change: `--update-snapshots`). In the pictures the names are hidden, since their fonts differ between machines; the
@@ -124,9 +124,9 @@ for (const n of [1, 9, 12]) {
       empty = await places();
     }
     await unread(n);
-    await expect(count).toHaveAttribute('aria-label', `${n} unread`);
+    await expect(messages).toHaveAccessibleName(`Messages, ${n} unread`);
     await expect.soft(count).toHaveText(text);
-    await expect(nora.getByTestId('inbox-badge')).toHaveAttribute('aria-label', '1 needs you');
+    await expect(nora.getByTestId('nav-inbox')).toHaveAccessibleName('Inbox, 1 needs you');
     for (const theme of ['light', 'dark'] as const) {
       await setTheme(theme);
       await picture(`rail-${n}-${theme}`, railItems);
@@ -138,9 +138,9 @@ for (const n of [1, 9, 12]) {
     await nora.setViewportSize(PHONE);
     const chats = nora.locator('[data-testid=mobile-tab][data-tab=messenger]');
     const tasks = nora.locator('[data-testid=mobile-tab][data-tab=tasks]');
-    await expect(chats.getByTestId('mobile-tab-badge')).toHaveAttribute('aria-label', `${n} new`);
+    await expect(chats).toHaveAccessibleName(`Chats, ${n} new`);
     await expect.soft(chats.getByTestId('mobile-tab-badge')).toHaveText(text);
-    await expect(tasks.getByTestId('mobile-tab-badge')).toHaveAttribute('aria-label', '3 new');
+    await expect(tasks).toHaveAccessibleName('Tasks, 3 new');
     for (const theme of ['light', 'dark'] as const) {
       await setTheme(theme);
       await picture(`mobile-${n}-${theme}`, tabBar);
@@ -160,6 +160,45 @@ test('on the tile of the open item the ring parts the counter from the tile', as
     await setTheme(theme);
     await picture(`rail-open-${theme}`, railItems);
   }
+});
+
+test('a larger default font of the browser: the counter keeps its shape and its place, inside the rail', async () => {
+  await unread(12);
+  const messages = nora.getByTestId('nav-messenger');
+  await expect(nora.getByTestId('nav-messenger-badge')).toHaveText('9+');
+  for (const px of [20, 24, 32]) {
+    // every rem of the page follows the root, as it does the browser's setting
+    const style = await nora.addStyleTag({ content: `html { font-size: ${px}px }` });
+    await nora.setViewportSize(DESKTOP);
+    expect.soft(await offset(messages, '[data-testid=nav-messenger-badge]'), `rail, ${px} px`).toEqual(at(0));
+    const [rail, badge] = [(await nora.getByTestId('rail').boundingBox())!, (await nora.getByTestId('nav-messenger-badge').boundingBox())!];
+    expect.soft({ width: badge.width, height: badge.height }, `${px} px`).toEqual({ width: 22, height: 16 });
+    // with its ring of 2 px
+    expect.soft(badge.x + badge.width + 2, `the rail's edge, ${px} px`).toBeLessThanOrEqual(rail.x + rail.width);
+    await nora.setViewportSize(PHONE);
+    const chats = nora.locator('[data-testid=mobile-tab][data-tab=messenger]');
+    await expect(chats).toBeVisible();
+    expect.soft(await offset(chats, '[data-testid=mobile-tab-badge]'), `phone, ${px} px`).toEqual(at(4));
+    await style.evaluate((el) => (el as Element).remove());
+  }
+});
+
+test('a private channel says so to a screen reader: in the sidebar, in Browse and in its header', async () => {
+  await nora.goto(`/${slug}/m/messenger/browse`);
+  await expect(nora.getByTestId('conn')).toHaveText('online');
+  await expect(nora.getByTestId(`messenger-nav-channel-badge-${RUN}`)).toHaveAccessibleName(new RegExp(`^Private badge-${RUN}`));
+  await expect(nora.getByTestId('messenger-browse-row').filter({ hasText: `badge-${RUN}` }).getByRole('img', { name: 'Private' })).toBeVisible();
+  await gil.goto(`/${slug}/m/messenger`); // not Nora: her messages stay unread
+  await gil.getByTestId(`messenger-nav-channel-badge-${RUN}`).click();
+  await expect(gil.getByTestId('messenger-channel').getByRole('img', { name: 'Private' })).toBeVisible();
+});
+
+test('the licences of what is built in are one click away', async () => {
+  await nora.getByTestId('profile-button').click();
+  const [page] = await Promise.all([nora.context().waitForEvent('page'), nora.getByTestId('menu-notices').click()]);
+  await expect(page.locator('body')).toContainText('Lucide Icons and Contributors');
+  await expect(page.locator('body')).toContainText('Cole Bemis');
+  await page.close();
 });
 
 test('the whole rail: every icon from one set, the open item in copper', async () => {

@@ -30,6 +30,7 @@ import {
   type MobileTabDef,
 } from '@koles/client';
 import { NavBadge } from '../nav-badge.tsx';
+import { countedName } from '../nav-count.ts';
 import { ownerModuleOf } from '../owner.ts';
 import { Eyebrow, MobileHeader, ModuleAt, useMobileNav } from './stack.tsx';
 import { MobileSearch } from './search.tsx';
@@ -63,63 +64,65 @@ export function useTabLook(): (t: MobileTabDef) => { title: string; icon: ReactN
 export function BottomTabs() {
   const nav = useMobileNav()!;
   const look = useTabLook();
-  const press = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-  const long = useRef(false);
-  const stop = () => clearTimeout(press.current);
   return (
     <nav className="flex shrink-0 border-t border-line bg-bg pb-[env(safe-area-inset-bottom)]" aria-label="Tabs" data-testid="mobile-tabs">
-      {nav.tabs.map((t) => {
-        const { title, icon, useBadge } = look(t);
-        const on = nav.tab === t.key;
-        return (
-          <button
-            key={t.key}
-            type="button"
-            data-testid="mobile-tab"
-            data-tab={t.key}
-            aria-current={on ? 'page' : undefined}
-            title={t.key === 'you' ? 'You — long press: switch space' : undefined}
-            onPointerDown={() => {
-              long.current = false;
-              stop();
-              // long press on You: the space switcher (ADR 0012, prototype M10)
-              if (t.key === 'you')
-                press.current = setTimeout(() => {
-                  long.current = true;
-                  nav.setSheet(true);
-                }, LONG_PRESS_MS);
-            }}
-            onPointerUp={stop}
-            onPointerLeave={stop}
-            onPointerCancel={stop}
-            onContextMenu={(e) => t.key === 'you' && e.preventDefault()}
-            onClick={() => {
-              if (long.current) {
-                long.current = false;
-                return;
-              }
-              nav.selectTab(t.key);
-            }}
-            className={`relative flex h-[54px] min-w-0 flex-1 flex-col items-center justify-center gap-[3px] text-[10.5px] font-medium select-none [-webkit-touch-callout:none] ${on ? 'text-fg' : 'text-muted'}`}
-          >
-            <span className={`absolute top-[-1px] left-1/2 h-[2px] w-7 -translate-x-1/2 ${on ? 'bg-accent' : 'bg-transparent'}`} aria-hidden="true" />
-            <span className={`relative flex h-[22px] items-center ${on ? 'text-accent' : ''}`} data-nav-tile>
-              {icon}
-              {useBadge && <TabBadge tab={t.key} useBadge={useBadge} strong={t.key === 'inbox'} />}
-            </span>
-            <span className="max-w-full truncate px-0.5" data-nav-label>{title}</span>
-          </button>
-        );
-      })}
+      {nav.tabs.map((t) => (
+        <TabButton key={t.key} t={t} {...look(t)} />
+      ))}
     </nav>
   );
 }
 
-function TabBadge({ tab, useBadge, strong }: { tab: string; useBadge: () => number; strong: boolean }) {
-  // a tab's hook is fixed for this component's life (its button is keyed by the tab)
+const noBadge = () => 0;
+
+function TabButton({ t, title, icon, useBadge = noBadge }: { t: MobileTabDef; title: string; icon: ReactNode; useBadge?: () => number }) {
+  const nav = useMobileNav()!;
+  // a tab's hook is fixed for this component's life (keyed by the tab)
   // eslint-disable-next-line react/hooks
   const n = useBadge();
-  return <NavBadge n={n} label={`${n} new`} look={strong ? 'tab' : 'tabQuiet'} testId="mobile-tab-badge" tab={tab} />;
+  const press = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const long = useRef(false);
+  const stop = () => clearTimeout(press.current);
+  const on = nav.tab === t.key;
+  return (
+    <button
+      type="button"
+      data-testid="mobile-tab"
+      data-tab={t.key}
+      aria-current={on ? 'page' : undefined}
+      aria-label={n > 0 ? countedName(title, n, `${n} new`) : undefined}
+      title={t.key === 'you' ? 'You — long press: switch space' : undefined}
+      onPointerDown={() => {
+        long.current = false;
+        stop();
+        // long press on You: the space switcher (ADR 0012, prototype M10)
+        if (t.key === 'you')
+          press.current = setTimeout(() => {
+            long.current = true;
+            nav.setSheet(true);
+          }, LONG_PRESS_MS);
+      }}
+      onPointerUp={stop}
+      onPointerLeave={stop}
+      onPointerCancel={stop}
+      onContextMenu={(e) => t.key === 'you' && e.preventDefault()}
+      onClick={() => {
+        if (long.current) {
+          long.current = false;
+          return;
+        }
+        nav.selectTab(t.key);
+      }}
+      className={`relative flex h-[54px] min-w-0 flex-1 flex-col items-center justify-center gap-[3px] text-[10.5px] font-medium select-none [-webkit-touch-callout:none] ${on ? 'text-fg' : 'text-muted'}`}
+    >
+      <span className={`absolute top-[-1px] left-1/2 h-[2px] w-7 -translate-x-1/2 ${on ? 'bg-accent' : 'bg-transparent'}`} aria-hidden="true" />
+      <span className={`relative flex h-[22px] items-center ${on ? 'text-accent' : ''}`} data-nav-tile>
+        {icon}
+        <NavBadge n={n} look={t.key === 'inbox' ? 'tab' : 'tabQuiet'} testId="mobile-tab-badge" tab={t.key} />
+      </span>
+      <span className="max-w-full truncate px-0.5" data-nav-label>{title}</span>
+    </button>
+  );
 }
 
 /** A tab's root screen. */

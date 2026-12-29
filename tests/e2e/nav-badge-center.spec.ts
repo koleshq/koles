@@ -148,7 +148,7 @@ for (const [n, text] of [[1, '1'], [5, '5'], [9, '9'], [12, '9+']] as const) {
     for (; sent < n; sent++) await command('core.message.post', { id: crypto.randomUUID(), discussionId: room, body: `Message ${sent + 1}` });
     for (const { zoom, page } of zoomed) {
       const badge = page.getByTestId('nav-messenger-badge');
-      await expect(badge).toHaveAttribute('aria-label', `${n} unread`);
+      await expect(badge).toHaveAttribute('data-count', String(n));
       await expect(badge).toHaveText(text);
       for (const [font, css] of Object.entries(FONTS)) {
         // WebKit on Linux does not load a `local()` font

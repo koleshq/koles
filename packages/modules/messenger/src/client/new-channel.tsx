@@ -175,7 +175,7 @@ export function BrowseScreen() {
   const mayRestore = (createdBy: string) => createdBy === me.account.id || me.role === 'owner' || me.role === 'admin';
   const row = (c: (typeof channels)[number], action: ReactNode) => (
     <li key={c.id} className="flex items-center gap-3 border-b border-zinc-100 px-4 py-2.5" data-testid="messenger-browse-row" data-name={c.name}>
-      <Icon name={c.isPrivate ? 'lock' : 'hash'} size={14} className="text-zinc-400" />
+      <Icon name={c.isPrivate ? 'lock' : 'hash'} size={14} label={c.isPrivate ? 'Private' : undefined} className="text-zinc-400" />
       <a
         href={path.href(channelPath(c.id))}
         onClick={(e) => {

@@ -13,7 +13,7 @@ export const cx = (...xs: Array<string | false | null | undefined>) => xs.filter
 
 /* ------------------------------------------------------------------ icons */
 
-type IconProps = { size?: number; className?: string };
+type IconProps = { size?: number; className?: string; label?: string };
 /** The marks that show data — a status, a priority — are the module's own drawing. */
 const svg = (size: number, className: string | undefined, children: ReactNode) => (
   <svg width={size} height={size} viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth={1.6} strokeLinecap="round" strokeLinejoin="round" className={cx('shrink-0', className)} aria-hidden>
@@ -22,7 +22,7 @@ const svg = (size: number, className: string | undefined, children: ReactNode) =
 );
 
 /** The module's names for the shared set (`Icon` of the core) with the sizes its rows were drawn for. */
-const glyph = (name: IconName, size0: number) => ({ size = size0, className }: IconProps) => <Glyph name={name} size={size} className={className} />;
+const glyph = (name: IconName, size0: number) => ({ size = size0, className, label }: IconProps) => <Glyph name={name} size={size} className={className} label={label} />;
 
 export const Icon = {
   calendar: glyph('calendar', 12),

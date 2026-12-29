@@ -215,6 +215,7 @@ test('the critical path follows a drag: a task drops out of it and another comes
   await expect(alex.locator('[data-testid=gantt-milestone][data-title="Launch"]')).toBeVisible();
   await expect(alex.getByTestId('gantt-milestone-line')).toHaveCount(1);
   await expect(alex.getByTestId('gantt-milestone-pill')).toContainText('Launch');
+  await expect(alex.getByTestId('gantt-milestone-pill').getByRole('img')).toHaveCount(0); // open: nothing to say
   await expect(alex.locator('[data-testid=gantt-arrows] path')).toHaveCount(3);
   await shot(alex, 'gantt', L5C);
   await alex.locator('[data-gantt-toggle=critical]').click();
@@ -258,6 +259,12 @@ test('Move dependents on: what waits on the task moves in the same batch; one âŒ
   await expect.poll(() => dates(alex, 'Launch')).toEqual({ startOn: null, dueOn: plus(M, 7) });
   await alex.locator('[data-gantt-toggle=shift]').click();
   await alex.locator('[data-gantt-toggle=critical]').click();
+});
+
+test('a finished milestone says so to a screen reader', async () => {
+  const { statuses } = (await entityData<{ statuses: Array<{ id: string; category: string }> }>(alex, pids[B]!))!;
+  await task(B, 'Shipped', { dueOn: plus(M, 2), milestone: true, statusId: statuses.find((s) => s.category === 'done')!.id });
+  await expect(alex.getByTestId('gantt-milestone-pill').filter({ hasText: 'Shipped' }).getByRole('img', { name: 'Done', exact: true })).toBeVisible();
 });
 
 test('300 tasks: the chart renders and a bar drags without long frames', async () => {

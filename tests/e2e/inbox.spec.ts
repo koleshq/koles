@@ -21,10 +21,10 @@ const rows = (p: Page) => p.getByTestId('inbox-row');
 const row = (p: Page, text: string) => rows(p).filter({ hasText: text });
 const mentions = (p: Page) => p.locator('[data-testid="inbox-section"][data-section="mentions"]');
 const list = (p: Page) => p.getByTestId('inbox-list');
-/** The badge on the Inbox item of the navigation: the exact number of its label (absent = 0). */
+/** The badge on the Inbox item of the navigation: the exact number (absent = 0). */
 async function badge(p: Page): Promise<number> {
   const b = p.getByTestId('inbox-badge');
-  return (await b.count()) ? Number((await b.getAttribute('aria-label'))!.split(' ')[0]) : 0;
+  return (await b.count()) ? Number(await b.getAttribute('data-count')) : 0;
 }
 
 async function openInbox(p: Page, space = 'acme') {

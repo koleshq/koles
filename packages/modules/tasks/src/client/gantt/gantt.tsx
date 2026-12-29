@@ -637,7 +637,7 @@ export function GanttView({ tasks: all, scopeKey, cycles }: GanttProps) {
                     <div key={r.task.id}>
                       <div className={cx('g-mark milestone', closed && 'done')} style={{ left: x }} />
                       <div className={cx('g-pill milestone', closed && 'done')} style={{ left: x }} title={r.task.title} data-testid="gantt-milestone-pill" onClick={() => api.click({ shiftKey: false, metaKey: false, ctrlKey: false }, r.task.id)} onDoubleClick={() => api.open(r.task.id)} onPointerDown={(e) => e.stopPropagation()}>
-                        {closed && <Icon.check size={11} />}{closed && ' '}
+                        {closed && <Icon.check size={11} label="Done" />}{closed && ' '}
                         {r.task.title} · {fmtDay(r.span.from)}
                       </div>
                     </div>

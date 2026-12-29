@@ -95,7 +95,7 @@ function ChannelHeader({ channel, membersOpen, onMembers }: { channel: Channel; 
   return (
     // on a phone (< 768 px, MB2) the stack's header already names the conversation: the row keeps only its controls
     <div className="flex h-11 shrink-0 items-center gap-2 border-b border-zinc-200 px-4 max-md:gap-1 max-md:px-2" data-testid="messenger-header">
-      <Icon name={channel.kind === 'dm' ? 'at' : channel.isPrivate ? 'lock' : 'hash'} size={16} className="text-zinc-400 max-md:hidden" />
+      <Icon name={channel.kind === 'dm' ? 'at' : channel.isPrivate ? 'lock' : 'hash'} size={16} label={channel.kind === 'channel' && channel.isPrivate ? 'Private' : undefined} className="text-zinc-400 max-md:hidden" />
       <span className="truncate text-[14px] font-semibold max-md:hidden" data-testid="messenger-channel-name">
         {channel.kind === 'dm' ? channelName(channel, me) : channel.name}
       </span>

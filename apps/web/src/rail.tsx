@@ -7,6 +7,8 @@
  * An item is a link into the space: a click opens it in the focused pane; ⌥-click (⌥↵) — in a split on the right; a drag
  * onto a pane (D39) — onto its edge (a split) or its centre (a new tab there). Full view hides the rail (the pane fills
  * the window; «Exit full view» brings it back).
+ *
+ * The rail is 60 px wide whatever the browser's default font, so the widths inside it are in px too, not in rem.
  */
 import { useRef, useState, type ReactNode, type Ref } from 'react';
 import { useLocation, useNavigate } from '@tanstack/react-router';
@@ -14,6 +16,7 @@ import { Icon, addressOf, useAddressDrag, useInboxCount, useMe, useSyncState, us
 import { AccountSpaces, SpaceIcon } from './spaces.tsx';
 import { LayoutsMenu, useWorkspace } from './workspace.tsx';
 import { NavBadge } from './nav-badge.tsx';
+import { countedName } from './nav-count.ts';
 import { ProfileMenu, RequestsBadge } from './profile-menu.tsx';
 import { SETTINGS_PATH, useJoinRequests } from './space-settings.tsx';
 import { Avatar } from './person.tsx';
@@ -23,8 +26,8 @@ import type { ShellApi } from './shell.tsx';
 
 /* ------------------------------------------------------------------ items */
 
-/** An item of the rail: a link into the space — click, ⌥-click / ⌥↵ (a split), a drag into the workspace (D39). */
-function RailLink({ base, to, label, icon, testId, badge, exact }: { base: string; to: string; label: string; icon: ReactNode; testId: string; badge?: ReactNode; exact?: boolean }) {
+/** An item of the rail: a link into the space — click, ⌥-click / ⌥↵ (a split), a drag into the workspace (D39). `name`: what is read out, when it is more than the label. */
+function RailLink({ base, to, label, name, icon, testId, badge, exact }: { base: string; to: string; label: string; name?: string; icon: ReactNode; testId: string; badge?: ReactNode; exact?: boolean }) {
   const nav = useNavigate();
   const loc = useLocation();
   const ws = useWorkspace();
@@ -38,6 +41,7 @@ function RailLink({ base, to, label, icon, testId, badge, exact }: { base: strin
       {...listeners}
       draggable={false}
       title={`${label} — ⌥-click opens it in a split`}
+      aria-label={name}
       aria-current={active ? 'page' : undefined}
       onClick={(e) => {
         if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
@@ -51,10 +55,10 @@ function RailLink({ base, to, label, icon, testId, badge, exact }: { base: strin
           ws.split(undefined, address);
         }
       }}
-      className={`group relative flex w-12 flex-col items-center gap-0.5 rounded-lg py-1 text-[10px] leading-3 font-medium outline-none focus-visible:ring-2 focus-visible:ring-accent/50 ${active ? 'active text-fg' : 'text-muted hover:text-fg'}`}
+      className={`group relative flex w-[48px] flex-col items-center gap-0.5 rounded-lg py-1 text-[10px] leading-3 font-medium outline-none focus-visible:ring-2 focus-visible:ring-accent/50 ${active ? 'active text-fg' : 'text-muted hover:text-fg'}`}
       data-testid={testId}
     >
-      <span className={`relative flex h-8 w-8 items-center justify-center rounded-lg ${active ? 'bg-active text-accent' : 'group-hover:bg-hover'}`} data-nav-tile>
+      <span className={`relative flex h-[32px] w-[32px] items-center justify-center rounded-lg ${active ? 'bg-active text-accent' : 'group-hover:bg-hover'}`} data-nav-tile>
         {icon}
         {badge}
       </span>
@@ -71,9 +75,10 @@ function InboxLink({ base }: { base: string }) {
       base={base}
       to={`${base}/inbox`}
       label="Inbox"
+      name={countedName('Inbox', n, inboxBadgeLabel(n))}
       testId="nav-inbox"
       icon={<Icon name="inbox" size={20} />}
-      badge={<NavBadge n={n} label={inboxBadgeLabel(n)} testId="inbox-badge" />}
+      badge={<NavBadge n={n} testId="inbox-badge" />}
     />
   );
 }
@@ -88,9 +93,10 @@ function BadgedModuleLink({ base, m, useBadge }: { base: string; m: ClientModule
       base={base}
       to={`${base}/m/${m.name}`}
       label={m.title}
+      name={countedName(m.title, n, `${n} unread`)}
       testId={`nav-${m.name}`}
       icon={<Icon name={m.icon} size={20} />}
-      badge={<NavBadge n={n} label={`${n} unread`} testId={`nav-${m.name}-badge`} />}
+      badge={<NavBadge n={n} testId={`nav-${m.name}-badge`} />}
     />
   );
 }
@@ -109,7 +115,7 @@ function RailButton({ title, onClick, children, testId, pressed, btnRef }: { tit
       aria-expanded={pressed}
       onClick={onClick}
       data-testid={testId}
-      className={`flex h-8 w-8 items-center justify-center rounded-lg outline-none hover:bg-hover hover:text-fg focus-visible:ring-2 focus-visible:ring-accent/50 ${pressed ? 'bg-active text-fg' : 'text-muted'}`}
+      className={`flex h-[32px] w-[32px] items-center justify-center rounded-lg outline-none hover:bg-hover hover:text-fg focus-visible:ring-2 focus-visible:ring-accent/50 ${pressed ? 'bg-active text-fg' : 'text-muted'}`}
     >
       {children}
     </button>
@@ -129,7 +135,7 @@ function SpaceSwitcher({ shell }: { shell: ShellApi }) {
       <button
         ref={btn}
         onClick={() => setOpen((o) => !o)}
-        className={`flex w-12 flex-col items-center gap-0.5 rounded-lg py-1 outline-none hover:bg-hover focus-visible:ring-2 focus-visible:ring-accent/50 ${open ? 'bg-active' : ''}`}
+        className={`flex w-[48px] flex-col items-center gap-0.5 rounded-lg py-1 outline-none hover:bg-hover focus-visible:ring-2 focus-visible:ring-accent/50 ${open ? 'bg-active' : ''}`}
         data-testid="space-switcher"
         aria-expanded={open}
         title={`${me.tenant.name} · ${me.account.email} — switch space (${navigator.platform.toLowerCase().includes('mac') ? '⌥⌘1…9' : 'Ctrl+Alt+1…9'})`}
@@ -279,7 +285,7 @@ function SyncDot() {
   const s = useSyncState();
   const dot = { online: 'bg-emerald-500', connecting: 'bg-amber-400', offline: 'bg-red-500' }[s.conn];
   return (
-    <div className="group relative flex h-6 w-8 items-center justify-center" data-testid="sync-status">
+    <div className="group relative flex h-6 w-[32px] items-center justify-center" data-testid="sync-status">
       <span tabIndex={0} className={`size-2 rounded-full outline-none focus-visible:ring-2 focus-visible:ring-accent/50 ${dot}`} aria-label={`Sync: ${s.conn}`} role="status" />
       <div className="invisible absolute bottom-0 left-full z-40 ml-2 w-64 rounded-md border border-line bg-elevated px-2.5 py-1.5 text-[11px] text-muted shadow-pop group-focus-within:visible group-hover:visible">
         <div>

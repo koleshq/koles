@@ -29,10 +29,10 @@ const tabKeys = (p: Page) => p.getByTestId('mobile-tabs').getByTestId('mobile-ta
 const tab = (p: Page, key: string) => p.locator(`[data-testid=mobile-tab][data-tab="${key}"]`);
 const rows = (p: Page, text: string) => p.getByTestId('mobile-inbox-row').filter({ hasText: text });
 
-/** The number on a tab's badge (its label; the text caps at 9+); 0 without one. */
+/** The number on a tab's badge (`data-count`; the text caps at 9+); 0 without one. */
 async function badge(p: Page, key: string): Promise<number> {
   const b = p.locator(`[data-testid=mobile-tab-badge][data-tab="${key}"]`);
-  return (await b.count()) ? Number((await b.getAttribute('aria-label'))!.split(' ')[0]) : 0;
+  return (await b.count()) ? Number(await b.getAttribute('data-count')) : 0;
 }
 
 /** The phone at `path` (the saved workspace forgotten first, so the URL decides). */

@@ -40,7 +40,7 @@ export function messengerSidebar(
     id: c.id,
     label: c.kind === 'channel' ? (c.name ?? '') : channelName(c, people),
     sub: channelPath(c.id),
-    icon: <Icon name={c.kind === 'dm' ? 'at' : c.isPrivate ? 'lock' : 'hash'} size={14} />,
+    icon: <Icon name={c.kind === 'dm' ? 'at' : c.isPrivate ? 'lock' : 'hash'} size={14} label={c.kind === 'channel' && c.isPrivate ? 'Private' : undefined} />,
     active: openId === c.id,
     count: c.unread,
     countHint: c.unread ? `${c.unread} unread` : undefined,

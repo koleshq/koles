@@ -14,7 +14,7 @@ import { useShell } from '../shell.tsx';
 import { Avatar, personPath } from '../person.tsx';
 import { SpaceIcon } from '../spaces.tsx';
 import { SpaceMenu } from '../rail.tsx';
-import { PushSwitch, Segmented } from '../profile-menu.tsx';
+import { NOTICES_PATH, PushSwitch, Segmented } from '../profile-menu.tsx';
 import { ModuleToggles } from '../sidebar.tsx';
 import { SETTINGS_PATH } from '../space-settings.tsx';
 import { TOKENS_PATH } from '../api-settings.tsx';
@@ -101,6 +101,9 @@ export function YouScreen() {
         Sync: {sync.conn}
         {sync.pending > 0 && ` · ${sync.pending} waiting to send`}
       </div>
+      <a href={NOTICES_PATH} target="_blank" rel="noopener" className="flex h-12 items-center border-b border-line px-4 text-[13px] text-muted active:bg-hover" data-testid="mobile-you-notices">
+        Open-source licenses
+      </a>
       <Row icon={<Icon name="logout" size={20} />} onClick={() => void shell.signOutOf(me.account.id)} testId="mobile-you-sign-out">
         Sign out of {me.account.email}
       </Row>

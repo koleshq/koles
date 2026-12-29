@@ -26,6 +26,9 @@ export function resetLayout(ws: Workspace) {
   for (const p of panes(ws.getState().root)) for (const t of p.tabs) if (t.id !== keep) ws.closeTab(t.id);
 }
 
+/** The licences of what is built into the app (`vite.config.ts` serves the repository's THIRD_PARTY_NOTICES.md there). */
+export const NOTICES_PATH = '/third-party-notices.txt';
+
 export function ProfileMenu({ shell, onClose }: { shell: ShellApi; onClose: () => void }) {
   const me = useMe();
   const ui = useUi();
@@ -107,6 +110,10 @@ export function ProfileMenu({ shell, onClose }: { shell: ShellApi; onClose: () =
           Discussions (dev)
         </MenuItem>
       )}
+      <a href={NOTICES_PATH} target="_blank" rel="noopener" onClick={onClose} className="flex h-(--nav-row-h) items-center gap-2 rounded-md px-2 hover:bg-hover focus-visible:bg-hover focus-visible:outline-none" data-testid="menu-notices">
+        <span className="flex w-4 justify-center text-muted"><Icon name="info" size={16} /></span>
+        Open-source licenses
+      </a>
       <Sep />
       <MenuItem icon={<Icon name="logout" size={16} />} onClick={() => void shell.signOutOf(me.account.id)} testId="menu-sign-out">
         Sign out of {me.account.email}
@@ -136,7 +143,7 @@ export function PushSwitch({ testId }: { testId: string }) {
 /** Join requests waiting (owners and admins): the badge on the ways into Space settings. */
 export function RequestsBadge({ n }: { n: number }) {
   return (
-    <span className="ml-1.5 inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-accent px-1 align-[-0.2em] text-[11px] font-semibold text-on-accent" data-testid="requests-badge" aria-label={`${n} join ${n === 1 ? 'request' : 'requests'}`}>
+    <span className="ml-1.5 inline-flex h-[16px] min-w-[16px] items-center justify-center rounded-full bg-accent px-[4px] align-[-0.2em] text-[11px] font-semibold text-on-accent" data-testid="requests-badge" aria-label={`${n} join ${n === 1 ? 'request' : 'requests'}`}>
       <CountText>{String(n)}</CountText>
     </span>
   );

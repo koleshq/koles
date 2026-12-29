@@ -1,6 +1,7 @@
 # Third-party notices
 
-Koles itself is under the [AGPL-3.0](LICENSE). Work of others that is built into the web app:
+Koles itself is under the [AGPL-3.0](LICENSE). The web app serves this file as
+`/third-party-notices.txt` (**Open-source licenses** in the profile menu). The icons built into it are the work of others:
 
 ## Lucide
 
