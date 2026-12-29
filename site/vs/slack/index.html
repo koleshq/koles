@@ -173,6 +173,7 @@
 <ul>
 <li>Voice and video calls</li>
 <li>Collaborative docs or a wiki</li>
+<li>SSO (SAML or OIDC)</li>
 <li>Native mobile and desktop apps</li>
 <li>Importers from other tools</li>
 <li>A public demo to click through</li>
@@ -235,6 +236,7 @@ cp .env.example .env
 <span class="c">#   KOLES_AUTH_SECRET    openssl rand -hex 32</span>
 <span class="c">#   POSTGRES_PASSWORD    openssl rand -hex 24</span>
 <span class="c">#   KOLES_ADMIN_EMAIL    the first administrator</span>
+<span class="c"># Optional, needed to invite people and to sign in on another device:</span>
 <span class="c">#   KOLES_SMTP_HOST      your mail server, sign-in codes go through it</span>
 <span class="c">#   KOLES_SMTP_FROM      the sender address</span>
 

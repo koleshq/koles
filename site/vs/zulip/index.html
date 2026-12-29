@@ -146,7 +146,7 @@
 </tbody></table></div>
 <p>Billed monthly, Standard is $8 and Plus is $12 per user/month. Zulip Cloud Free costs $0, with 10,000 messages of search history and 5 GB of file storage in total.</p>
 <p>Prices checked on 2026-12-29 at <a href="https://zulip.com/plans/">zulip.com/plans</a>.</p>
-<p><strong>License cost can be a tie.</strong> Zulip self-hosted Free and Koles Community both cost $0, so price alone is not a reason to pick Koles. Mobile notifications are the main thing Zulip charges for at small sizes, and Koles does not have them at all yet.</p>
+<p><strong>License cost can be a tie.</strong> Zulip self-hosted Free and Koles Community both cost $0, so price alone is not a reason to pick Koles. Mobile notifications are the main thing Zulip charges for at small sizes, and Koles has web push only, with no native apps.</p>
 <p><strong>What Koles needs from you.</strong> A mail server for sign-in codes, HTTPS through a reverse proxy, updates, and backups of two volumes (<code>koles_db</code>, <code>koles_files</code>) plus <code>.env</code>. It runs as two containers, the app and Postgres 17, with no Redis and no Elasticsearch. In our own measurement, taken before v0.3.0, the app used about 142 MB of memory idle and 173 MB under load, with Postgres separate. We have not measured Zulip.</p>
 </section>
 <section>
@@ -249,6 +249,7 @@ cp .env.example .env
 <span class="c">#   KOLES_AUTH_SECRET    openssl rand -hex 32</span>
 <span class="c">#   POSTGRES_PASSWORD    openssl rand -hex 24</span>
 <span class="c">#   KOLES_ADMIN_EMAIL    the first administrator</span>
+<span class="c"># Optional, needed to invite people and to sign in on another device:</span>
 <span class="c">#   KOLES_SMTP_HOST      your mail server, sign-in codes go through it</span>
 <span class="c">#   KOLES_SMTP_FROM      the sender address</span>
 
