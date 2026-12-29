@@ -61,7 +61,7 @@ async function keptManagers(ctx: Ctx, p: { isPrivate: boolean }, before: readonl
   return kept.map((m) => m.id).filter((id) => !p.isPrivate || before.includes(id));
 }
 
-async function setMembers(ctx: Ctx, projectId: string, people: readonly string[]) {
+export async function setMembers(ctx: Ctx, projectId: string, people: readonly string[]) {
   await ctx.db.delete(projectMember).where(eq(projectMember.projectId, projectId));
   const uniq = [...new Set(people)];
   if (uniq.length) await ctx.db.insert(projectMember).values(uniq.map((personId) => ({ tenantId: ctx.tenantId, projectId, personId })));

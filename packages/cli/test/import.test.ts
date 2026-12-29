@@ -9,6 +9,7 @@ import { Readable } from 'node:stream';
 import type { IncomingMessage } from 'node:http';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createAuth, createHttp, DEV, DevMailer, entityById, FsBlobStore, search, type GetNet } from '@koles/core';
+import { withLinks } from '../../modules/tasks/src/commands/import.ts';
 import { boot, profileModules } from '../../core/kernel/test/harness.ts';
 import { parseCsv } from '../src/import/csv.ts';
 import { importFrom, type ImportOptions, type ImportWorld } from '../src/import/index.ts';
@@ -458,6 +459,12 @@ const engOf = (visibility: string, more = false) => {
 
 const linearWeb = () => ({ ...web({ 'shot.png': () => ({ status: 200, body: PNG }) }), fetch: linearApi(TOKEN).fetch });
 
+const accountOf = async (email: string) => (await sql(`select id from core.account where email = $1`, [email]))[0]!.id as string;
+/** The project a workspace's team became. */
+const projectOf = async (workspace: string, team: string) => (await sql(`select e.id, e.audience, e.data from core.import_map m join core.entity e on e.id = m.entity_id where m.source = $1 and m.external_id = $2`, [`linear:${workspace}`, `team:${team}`]))[0]!;
+const taskOf = async (project: string, title: string) => (await sql(`select id, audience, data, deleted_at from core.entity where type = 'tasks.task' and data->>'projectId' = $1 and data->>'title' = $2`, [project, title]))[0]!;
+const update = (actorId: string, command: string, input: object) => sys.k.execute({ tenantId: DEV.acme, actorId, source: 'ui', command, input });
+
 describe('linear', () => {
   it('CSV: numbers, statuses, people, labels, dates, three levels; a dry run says the same; again adds nothing', async () => {
     const file = put('linear.csv', linearCsv());
@@ -686,6 +693,177 @@ describe('linear', () => {
     expect((await go(o, w)).r.losses).toContainEqual({ kind: 'estimates', id: 'SEC-9', reason: 'the project was made without estimates' });
   });
 
+  /** What docs/migrate/linear.md and the report tell a person to do when something did not come: each of them is tried here. */
+  describe('what a person is told to do', () => {
+    const PRIVATE = { from: 'linear', tokenEnv: 'LINEAR_KEY' } as const;
+
+    it.each(['CSV', 'API'] as const)('a team that is private now, first imported from the %s as a public one: by hand its importer stays in the project, --private-teams leaves it to the team', async (first) => {
+      const workspace = `shut-${first}`;
+      const o = { ...PRIVATE, workspace };
+      if (first === 'CSV') await go({ from: 'linear', file: put('first.csv', linearCsv()), workspace });
+      else await go(o, engOf('public'));
+      const nina = await accountOf('nina@acme.test');
+      const { id } = await projectOf(workspace, 'ENG');
+      // by hand, as an owner who is not in the team: whoever does it cannot leave it, so it does not help
+      await update(DEV.alex, 'tasks.project.update', { id, isPrivate: true, memberIds: [nina] });
+      expect((await projectOf(workspace, 'ENG')).audience.toSorted()).toEqual([DEV.alex, nina].toSorted());
+      const held = (await go(o, engOf('private', true))).r;
+      expect(held.losses).toContainEqual({ kind: 'issues', id: 'ENG-8', reason: expect.stringContaining('1 of the people') });
+      expect(held.changed).toContainEqual({ kind: 'teams', id: 'ENG', reason: expect.stringContaining('--private-teams ENG') });
+
+      const still = await world();
+      const dry = (await go({ ...o, privateTeams: 'eng', dryRun: true }, engOf('private', true))).r;
+      expect(await world()).toEqual(still);
+      const { r } = await go({ ...o, privateTeams: 'eng' }, engOf('private', true));
+      whole(r);
+      expect([r.counts, r.losses, r.changed]).toEqual([dry.counts, dry.losses, dry.changed]);
+      const p = await projectOf(workspace, 'ENG');
+      expect([p.audience, p.data.isPrivate, p.data.createdBy]).toEqual([[nina], true, nina]);
+      const plan = await taskOf(id, 'A secret plan');
+      expect(plan.audience).toEqual([nina]);
+      const old = await taskOf(id, first === 'CSV' ? 'Sign-in, "magic" links' : 'Sign-in');
+      expect(old.audience).toEqual([nina]);
+      expect(old.data.description).toContain('**Links**\n- [PR 12](https://git.example/pr/12)');
+      for (const t of [plan, old]) expect(await entityById(sys.k, DEV.acme, DEV.alex, t.id)).toBeNull();
+      const talk = (await sql(`select m.body from core.message m join core.discussion d on d.id = m.discussion_id where d.subject_id = $1`, [old.id])).map((m) => m.body as string);
+      expect(talk.some((b) => b.startsWith('a secret word'))).toBe(true);
+      expect(old.data.deps.length + (await taskOf(id, first === 'CSV' ? 'Letters' : 'Moved here')).data.deps.length).toBeGreaterThan(0);
+
+      // it holds without the flag, and after the team changes its project by hand: the one who ran the import does not come back
+      const after = await world();
+      const again = (await go(o, engOf('private', true))).r;
+      expect([await world(), again.counts.issues!.lost]).toEqual([after, 1]);
+      await update(nina, 'tasks.project.update', { id, memberIds: [nina, DEV.maria] });
+      expect((await go(o, engOf('private', true))).r.changed).toContainEqual({ kind: 'teams', id: 'ENG', reason: expect.stringContaining('1 of the people') });
+      expect((await go({ ...o, privateTeams: 'ENG' }, engOf('private', true))).r.changed).toContainEqual({ kind: 'teams', id: 'ENG', reason: expect.stringContaining('1 taken out, 0 added') });
+      expect((await projectOf(workspace, 'ENG')).audience).toEqual([nina]);
+    });
+
+    it('a public project, straight with --private-teams; who joined the team since is added, who left it is not in it, its creator too', async () => {
+      const workspace = 'shut-at-once';
+      const o = { ...PRIVATE, workspace, privateTeams: 'ENG,SEC' };
+      await go({ ...PRIVATE, workspace }, engOf('public'));
+      const { r } = await go(o, engOf('private', true));
+      whole(r);
+      expect(r.losses.filter((l) => l.reason.includes('private there now'))).toEqual([]);
+      const nina = await accountOf('nina@acme.test');
+      expect((await projectOf(workspace, 'ENG')).audience).toEqual([nina]);
+      const api = linearApi(TOKEN);
+      (api.data.teams![0] as { visibility: string }).visibility = 'private';
+      api.data.users!.push({ id: 'u5', name: 'Maria', displayName: 'maria', email: 'maria@acme.test', active: true, app: false, guest: false });
+      api.members.t1 = ['u5'];
+      await go(o, { ...web({ 'shot.png': () => ({ status: 200, body: PNG }) }), fetch: api.fetch });
+      const p = await projectOf(workspace, 'ENG');
+      expect([p.audience, p.data.createdBy]).toEqual([[DEV.maria], DEV.maria]);
+      // nobody of the team has an account that can hold a project: nothing is changed, and the report says why
+      api.members.t1 = ['u4'];
+      const none = (await go(o, { ...web({}), fetch: api.fetch })).r;
+      expect(none.changed).toContainEqual({ kind: 'teams', id: 'ENG', reason: expect.stringContaining('nobody in the team has a full account') });
+      expect((await projectOf(workspace, 'ENG')).audience).toEqual([DEV.maria]);
+      await expect(go({ ...o, privateTeams: 'NOPE' }, engOf('private'))).rejects.toThrow('NOPE is not a private team');
+      await expect(go({ ...o, privateTeams: 'ENG' }, engOf('public'))).rejects.toThrow('ENG is not a private team');
+    });
+
+    it('an issue that went to a private team: its task is moved to the project of that team by hand, and the next import goes on', async () => {
+      const workspace = 'shut-moved';
+      const o = { ...PRIVATE, workspace };
+      await go(o, engOf('public'));
+      expect((await go(o, since('moved'))).r.changed).toContainEqual({ kind: 'issues', id: 'SEC-9', reason: expect.stringContaining('move it to the one of its own') });
+      const nina = await accountOf('nina@acme.test');
+      const [from, to] = [await projectOf(workspace, 'ENG'), await projectOf(workspace, 'SEC')];
+      const { id } = await taskOf(from.id, 'Sign-in');
+      await update(nina, 'tasks.task.update', { id, projectId: to.id });
+      const { r } = await go(o, since('moved'));
+      whole(r);
+      expect(r.losses.filter((l) => l.reason.includes('private there now'))).toEqual([]);
+      expect(await sql(`select 1 from core.message m join core.discussion d on d.id = m.discussion_id where d.subject_id = $1 and m.body like 'a word for the team%'`, [id])).toHaveLength(1);
+      expect((await taskOf(to.id, 'Sign-in')).audience).toEqual([nina]);
+    });
+
+    it('the CSV first and the key later: links come to the tasks that are here, once; one taken out here stays out', async () => {
+      const workspace = 'links';
+      const o = { ...PRIVATE, workspace };
+      await go({ from: 'linear', file: put('links.csv', linearCsv()), workspace });
+      const { id: project } = await projectOf(workspace, 'ENG');
+      const dry = (await go({ ...o, dryRun: true }, linearWeb())).r;
+      const { r } = await go(o, linearWeb());
+      whole(r);
+      expect(r.counts).toEqual(dry.counts);
+      expect(r.counts).toMatchObject({ links: { found: 1, imported: 1 }, comments: { imported: 3 }, relations: { imported: 3 } });
+      const one = await taskOf(project, 'Sign-in, "magic" links');
+      expect(one.data.description).toBe('Steps:\n\n1. open\n2. click, wait\n\n**Links**\n- [PR 12](https://git.example/pr/12)');
+      // stopped before it could remember the link: it is not written twice
+      await sql(`delete from core.import_map where source = $1 and external_id like 'link:%'`, [`linear:${workspace}`]);
+      expect((await go(o, linearWeb())).r.counts.links).toEqual({ found: 1, imported: 0, already: 1, lost: 0 });
+      expect((await taskOf(project, 'Sign-in, "magic" links')).data.description).toBe(one.data.description);
+      // a link added in Linear since comes, one deleted here does not
+      await update(DEV.alex, 'tasks.task.update', { id: one.id, description: 'Rewritten here' });
+      await update(DEV.alex, 'tasks.task.delete', { id: (await taskOf(project, 'Letters')).id });
+      const api = linearApi(TOKEN);
+      api.data.attachments!.push({ id: 'a2', title: 'PR [13]', url: 'https://git.example/pr/13', issue: { id: 'i1' } }, { id: 'a3', title: 'PR 14', url: 'https://git.example/pr/14', issue: { id: 'i2' } });
+      const more = (await go(o, { ...linearWeb(), fetch: api.fetch })).r;
+      whole(more);
+      expect(more.counts.links).toEqual({ found: 3, imported: 1, already: 1, lost: 1 });
+      expect(more.losses).toContainEqual({ kind: 'links', id: 'a3', reason: 'its task was deleted here' });
+      expect((await taskOf(project, 'Sign-in, "magic" links')).data.description).toBe('Rewritten here\n\n**Links**\n- [PR 13](https://git.example/pr/13)');
+    });
+
+    it('files left out, or too large for the server: the next run brings them', async () => {
+      const o = { ...PRIVATE, workspace: 'later-files' };
+      expect((await go({ ...o, files: false }, linearWeb())).r.counts.files).toEqual({ found: 1, imported: 0, already: 0, lost: 1 });
+      env.KOLES_FILE_MAX_BYTES = '10';
+      try {
+        expect((await go(o, linearWeb())).r.losses).toContainEqual({ kind: 'files', id: expect.any(String), reason: expect.stringContaining('larger than this server takes') });
+      } finally {
+        delete env.KOLES_FILE_MAX_BYTES;
+      }
+      expect((await go(o, linearWeb())).r.counts.files).toEqual({ found: 1, imported: 1, already: 0, lost: 0 });
+    });
+
+    it('a private team of more than two hundred people comes whole, and its members can be changed after', async () => {
+      const api = linearApi(TOKEN);
+      const crowd = Array.from({ length: 230 }, (_, i) => ({ id: `m${i}`, name: `Person ${i}`, displayName: `p${i}`, email: `crowd${i}@acme.test`, active: true, app: false, guest: false }));
+      api.data.users!.push(...crowd);
+      api.members.t2 = ['u2', ...crowd.map((c) => c.id)];
+      const { r } = await go({ ...PRIVATE, workspace: 'crowd' }, { ...linearWeb(), fetch: api.fetch });
+      whole(r);
+      expect(r.changed.filter((c) => c.kind === 'teams' && c.id === 'SEC' && c.reason.includes('people'))).toEqual([]);
+      const p = await projectOf('crowd', 'SEC');
+      expect(p.audience).toHaveLength(231);
+      await update(p.data.createdBy, 'tasks.project.update', { id: p.id, memberIds: [...p.audience, DEV.maria] });
+      expect((await projectOf('crowd', 'SEC')).audience).toHaveLength(232);
+    });
+
+    it('stopped right after a project was made: the same command goes on in it, and does not take its key for a stranger’s', async () => {
+      const api = linearApi(TOKEN);
+      api.data.teams = [{ id: 't1', key: 'ZED', name: 'Zed', visibility: 'public' }];
+      const issues = api.data.issues as Array<Record<string, any>>;
+      api.data.issues = [];
+      const o = { ...PRIVATE, workspace: 'stopped' };
+      await go(o, { ...linearWeb(), fetch: api.fetch });
+      await sql(`delete from core.import_map where source = 'linear:stopped' and external_id = 'team:ZED'`);
+      api.data.issues = issues.filter((i) => i.identifier.startsWith('ENG-')).map((i) => ({ ...i, identifier: i.identifier.replace('ENG', 'ZED'), previousIdentifiers: [], parent: null }));
+      const { r } = await go(o, { ...linearWeb(), fetch: api.fetch });
+      whole(r);
+      expect(r.changed.filter((c) => c.kind === 'teams')).toEqual([]);
+      expect((await key('ZED-1'))!.title).toBe('Sign-in');
+    });
+
+    it('a number that is another task’s here: the report says that the old number finds that one', async () => {
+      const { r } = await go({ ...PRIVATE, workspace: 'strangers' }, linearWeb());
+      expect(r.changed).toContainEqual({ kind: 'teams', id: 'ENG', reason: expect.stringContaining('another project here has this key') });
+      expect(r.changed).toContainEqual({ kind: 'issues', id: 'ENG-1', reason: expect.stringContaining('another task here has the number ENG-1') });
+    });
+  });
+
+  it('links go to the end of the list there is, or to a new one above the line about the author', () => {
+    const l = ['- [b](https://b.test)'];
+    expect(withLinks('', l)).toBe('**Links**\n- [b](https://b.test)');
+    expect(withLinks('text\n\n**Links**\n- [a](https://a.test)\n\n_Created in Linear by Ann_', l)).toBe('text\n\n**Links**\n- [a](https://a.test)\n- [b](https://b.test)\n\n_Created in Linear by Ann_');
+    expect(withLinks('text\n\n_Created in Linear by Ann_', l)).toBe('text\n\n**Links**\n- [b](https://b.test)\n\n_Created in Linear by Ann_');
+    expect(withLinks('_Created in Linear by Ann_', l)).toBe('**Links**\n- [b](https://b.test)\n\n_Created in Linear by Ann_');
+  });
+
   it('a key that is not accepted', async () => {
     await expect(go({ from: 'linear', tokenEnv: 'LINEAR_KEY', dryRun: true }, { fetch: linearApi('another').fetch })).rejects.toThrow('does not accept the key');
   });
@@ -751,6 +929,8 @@ describe('the command line', () => {
       [['slack', file, '--token-env', 'X'], /^2: .*for linear/],
       [['linear'], /^2: give the CSV/],
       [['linear', file, '--public-teams', 'ENG'], /^2: --public-teams is for an import from both/],
+      [['linear', file, '--private-teams', 'ENG'], /^2: --private-teams needs --token-env/],
+      [['slack', file, '--private-teams', 'ENG'], /^2: .*for linear/],
       [['linear', '--token-env', 'NOT_SET_ANYWHERE'], /^2: the variable NOT_SET_ANYWHERE is empty/],
       [['linear', file, '--people', 'all'], /^2: --people is create/],
       [['linear', file, '--space', 'nope'], /^2: there is no team space "nope" \(there are: acme/],
@@ -772,12 +952,12 @@ describe('the command line', () => {
     };
     const file = put('y.csv', 'x');
     const report = path.join(root, 'out.json');
-    expect(await code(['import', 'linear', file, '--dir', dir, '--token-env', 'LINEAR_KEY', '--space', 'acme', '--dry-run', '--report', report], record)).toBe(0);
+    expect(await code(['import', 'linear', file, '--dir', dir, '--token-env', 'LINEAR_KEY', '--private-teams', 'SEC', '--space', 'acme', '--dry-run', '--report', report], record)).toBe(0);
     const lines = ran.slice(1).map((c) => typed(c).replace(`docker compose --project-directory ${dir} exec -T `, '').replace(/koles-import-[0-9a-f]{12}/g, 'BOX'));
     expect(lines).toEqual([
       `koles koles-entrypoint sh -c 'umask 077 && mkdir /tmp/BOX'`,
       `koles koles-entrypoint sh -c 'umask 077 && cat > /tmp/BOX/export' < ${file}`,
-      `-e LINEAR_KEY koles kolesctl import linear /tmp/BOX/export --space acme --token-env LINEAR_KEY --dry-run --people create --report /tmp/BOX/report.json`,
+      `-e LINEAR_KEY koles kolesctl import linear /tmp/BOX/export --space acme --token-env LINEAR_KEY --private-teams SEC --dry-run --people create --report /tmp/BOX/report.json`,
       `koles koles-entrypoint sh -c 'cat /tmp/BOX/report.json' > ${report}`,
       `koles koles-entrypoint sh -c 'rm -rf /tmp/BOX'`,
     ]);

@@ -3,7 +3,7 @@
  * a Linear project becomes a label (labels are everybody's, so a private team makes no new ones); comments go to the discussion of the task; links and files of an issue stay with it.
  */
 import { EMOJI_KINDS_MAX, emojiOf, FetchRefused, linkAddress, openGet, plainName, type GetNet } from '@koles/core';
-import { POINTS, type Priority, type StatusCategory } from '@koles/mod-tasks/shared';
+import { POINTS, PROJECT_PEOPLE_MAX, type Priority, type StatusCategory } from '@koles/mod-tasks/shared';
 import type { LinearData, LinearIssue, StateType } from './linear-data.ts';
 import { chunks, pieces, Space, type Message } from './space.ts';
 
@@ -36,8 +36,6 @@ interface Project {
   readers: readonly string[] | null;
 }
 const UNSEEN = 'the key does not see this team, so it may be a private one: if everyone may read it, name it in --public-teams';
-/** As many as a project takes at once. */
-const MEMBERS_MAX = 200;
 /** The end of an address as a name; one that is not encoded as it should be stays as it is. */
 const nameIn = (url: string) => {
   const last = url.split(/[?#]/)[0]!.split('/').at(-1)!;
@@ -48,10 +46,13 @@ const nameIn = (url: string) => {
   }
 };
 
+/** An attachment in the list of links. */
+const lineOf = (a: { title: string; url: string }) => `- [${a.title.replace(/[[\]]/g, '').replace(/\s+/g, ' ').trim() || a.url}](${linkAddress(a.url)})`;
+
 export class LinearImport {
   readonly #d: LinearData;
   readonly #s: Space;
-  readonly #o: { files: boolean; token: string | null; net?: GetNet; say: (line: string) => void };
+  readonly #o: { files: boolean; token: string | null; privateTeams?: ReadonlySet<string>; net?: GetNet; say: (line: string) => void };
   #people = new Map<string, string>();
   readonly #issues = new Map<string, LinearIssue>();
   /** Task by any key of the issue. */
@@ -60,10 +61,12 @@ export class LinearImport {
   /** Tasks of a project nothing new may go to: why. */
   readonly #closed = new Map<string, string>();
   #anyNew = false;
+  /** Projects this run left to the people of their teams: a dry run cannot read it from the database. */
+  readonly #shutNow = new Set<string>();
   /** Names of labels everyone in the space may know: they are here, or an issue of a public team has them. In lower case. */
   readonly #common = new Set<string>();
 
-  constructor(data: LinearData, space: Space, o: { files: boolean; token: string | null; net?: GetNet; say: (line: string) => void }) {
+  constructor(data: LinearData, space: Space, o: { files: boolean; token: string | null; privateTeams?: ReadonlySet<string>; net?: GetNet; say: (line: string) => void }) {
     this.#d = data;
     this.#s = space;
     this.#o = o;
@@ -120,12 +123,13 @@ export class LinearImport {
         report.lost('teams', t.key, 'its project was imported and is gone here since');
         return null;
       }
-      const d = e.data as { key: string; statuses: Status[]; development: boolean; isPrivate: boolean; memberIds: string[] };
+      let d = e.data as { key: string; statuses: Status[]; development: boolean; isPrivate: boolean; memberIds: string[]; createdBy: string };
       report.done('teams', 'already');
+      if (t.isPrivate && this.#o.privateTeams?.has(t.key)) d = { ...d, ...(await this.#shut(t.key, known, d, people)) };
       const closed = t.unseen ? UNSEEN : Space.closed({ isPrivate: t.isPrivate, people }, d);
       const joined = t.isPrivate && !closed ? people.filter((p) => !d.memberIds.includes(p)).length : 0;
-      if (closed) report.change('teams', t.key, closed);
-      else if (joined) report.change('teams', t.key, `${joined} of its people are not in the project here: a second import adds nobody to a private project, do it by hand`);
+      if (closed) report.change('teams', t.key, t.unseen ? closed : `${closed}. To leave only the people of the team in the project, run the import again with --private-teams ${t.key}`);
+      else if (joined) report.change('teams', t.key, `${joined} of its people are not in the project here: an import adds nobody to it by itself. Add them by hand, or run it again with --private-teams ${t.key}`);
       return { id: known, key: d.key, statuses: d.statuses, development: d.development, members: d.isPrivate ? new Set(d.memberIds) : null, closed, readers: t.isPrivate ? people : null };
     }
     if (t.unseen) {
@@ -133,7 +137,7 @@ export class LinearImport {
       return null;
     }
     const used = new Set(issues.map((i) => i.state.toLowerCase()));
-    const members = people.slice(0, MEMBERS_MAX);
+    const members = people.slice(0, PROJECT_PEOPLE_MAX);
     // whoever runs the import never becomes a member of a team they were not in: one of its people makes the project
     const owner = t.isPrivate ? members.find((m) => s.members.get(m)?.role !== 'guest') : s.actorId;
     if (!owner) {
@@ -144,7 +148,7 @@ export class LinearImport {
     const statuses = states.map((x) => ({ id: s.id(`${what}:state:${x.name.toLowerCase()}`), name: x.name, category: x.category }));
     const development = issues.some((i) => i.estimate !== null);
     const id = s.id(what);
-    const taken = (await s.rows(`select 1 from core.entity where type = 'tasks.project' and data->>'key' = $1`, [t.key])).length > 0;
+    const taken = (await s.rows(`select 1 from core.entity where type = 'tasks.project' and data->>'key' = $1 and id <> $2`, [t.key, id])).length > 0;
     const own = PROJECT_KEY.test(t.key) && t.key !== 'T' && !taken;
     if (!own) report.change('teams', t.key, taken ? 'another project here has this key: tasks get a new one, the old key still finds them' : 'its key cannot be used here: tasks get a new one, the old key still finds them');
     let key = own ? t.key : null;
@@ -153,10 +157,29 @@ export class LinearImport {
       key = r.key;
       await s.run('tasks.project.setWorkflow', { id, statuses }, { as: owner, key: `${what}:workflow` });
     }
-    if (t.isPrivate && people.length > members.length) report.change('teams', t.key, `a private team of more than ${MEMBERS_MAX} people: ${people.length - members.length} of them are not in the project, add them by hand`);
+    if (t.isPrivate && people.length > members.length) report.change('teams', t.key, `a private team of more than ${PROJECT_PEOPLE_MAX} people: ${people.length - members.length} of them are not in the project`);
     await s.remember(what, id);
     report.done('teams', 'imported');
     return { id, key, statuses, development, members: t.isPrivate ? new Set(members) : null, closed: null, readers: t.isPrivate ? people : null };
+  }
+
+  /** What a person asked for by name: only the people of the team read its project from now on. Answers how it is then. */
+  async #shut(key: string, id: string, d: { isPrivate: boolean; memberIds: string[]; createdBy: string }, people: readonly string[]) {
+    const s = this.#s;
+    const memberIds = people.slice(0, PROJECT_PEOPLE_MAX);
+    const full = (m: string) => memberIds.includes(m) && s.members.get(m)?.role !== 'guest';
+    const createdBy = full(d.createdBy) ? d.createdBy : memberIds.find(full);
+    if (!createdBy) {
+      s.report.change('teams', key, 'nobody in the team has a full account here: the project cannot be left to them alone');
+      return d;
+    }
+    const out = d.memberIds.filter((m) => !memberIds.includes(m)).length;
+    const joined = memberIds.filter((m) => !d.memberIds.includes(m)).length;
+    if (d.isPrivate && !out && !joined && createdBy === d.createdBy) return d;
+    if (!s.dry) await s.run('tasks.project.importAccess', { id, memberIds, ownerId: createdBy });
+    this.#shutNow.add(id);
+    s.report.change('teams', key, d.isPrivate ? `its project has the people of the team now: ${out} taken out, ${joined} added` : `its project is private now, with the ${memberIds.length} people of the team. Labels made of its issues before are still seen by everyone in the space`);
+    return { isPrivate: true, memberIds, createdBy };
   }
 
   /** The statuses of a project: one of each name, at most twenty, with something to do and something done among them. */
@@ -195,7 +218,7 @@ export class LinearImport {
       for (const k of [i.key, ...i.was]) this.#tasks.set(k, id);
     }
     // A task stays where it was first put, whatever team its issue is in now: who reads it is asked of the task and not of the project
-    if (!p.closed && p.readers) for (const [i, why] of await this.#open(issues, taskOf, p.readers)) {
+    if (!p.closed && p.readers) for (const [i, why] of await this.#open(issues, taskOf, p.id, p.readers)) {
       this.#closed.set(taskOf.get(i.key)!, why);
       report.change('issues', i.key, why);
     }
@@ -222,6 +245,8 @@ export class LinearImport {
       }
     const isFresh = new Set(fresh.map((i) => i.key));
     if (ready.length) this.#anyNew = true;
+    await this.#links(issues.filter((i) => !p.closed || !isFresh.has(i.key)), isFresh, taskOf);
+    for (const [i, key] of await this.#strangers(p, ready.length ? fresh : [], taskOf)) report.change('issues', i.key, `another task here has the number ${key}: it finds that one and not this`);
     for (const i of issues) {
       if (p.closed && isFresh.has(i.key)) continue;
       const as = isFresh.has(i.key) ? 'imported' : 'already';
@@ -237,20 +262,75 @@ export class LinearImport {
       report.done('labels', as, labels.on.length);
       if (labels.kept.length) report.change('issues', i.key, 'labels or a project that only a private team has: everyone would see a label, so the names are in its description');
       if (labels.cut) report.change('issues', i.key, 'a label is cut to 40 characters, or it had more than 50');
-      for (const a of this.#attachments(i)) if (!isUpload(a.url)) report.done('links', as);
+      if (isFresh.has(i.key)) for (const a of this.#attachments(i)) if (!isUpload(a.url)) report.done('links', as);
       await this.#files(id, i.description, i.key, id, this.#account(i.creator), i.createdAt, this.#attachments(i).filter((a) => isUpload(a.url)), i.was);
     }
   }
 
+  /** Old numbers that lead to another task: two tasks cannot have one. */
+  async #strangers(p: Project, fresh: readonly LinearIssue[], taskOf: ReadonlyMap<string, string>): Promise<Array<[LinearIssue, string]>> {
+    const olds = fresh.flatMap((i) => [i.key, ...i.was].filter((k) => k !== (p.key === i.team ? i.key : '')).map((k) => [i, k] as [LinearIssue, string]));
+    const owner = new Map<string, string>();
+    for (const part of chunks(olds.map(([, k]) => k), 5000))
+      for (const r of await this.#s.rows<{ id: string; key: string; aliases: string[] | null }>(`select id, data->>'key' as key, data->'aliases' as aliases from core.entity where type = 'tasks.task' and (data->>'key' = any($1) or data->'aliases' ?| $1::text[])`, [part])) for (const k of [r.key, ...(r.aliases ?? [])]) owner.set(k, r.id);
+    return olds.filter(([i, k]) => owner.has(k) && owner.get(k) !== taskOf.get(i.key));
+  }
+
+  /**
+   * Links that came to an issue after its task did: from a CSV, which has none, or added in Linear since. The table remembers
+   * which ones were written, so that one a person took out here does not come back.
+   */
+  async #links(issues: readonly LinearIssue[], fresh: ReadonlySet<string>, taskOf: ReadonlyMap<string, string>) {
+    const s = this.#s;
+    const { report } = s;
+    const missing = issues.flatMap((i) => {
+      const all = this.#attachments(i);
+      const links = all.filter((a) => !s.map.has(`link:${a.id}`));
+      for (const a of all) if (!isUpload(a.url) && !links.includes(a)) report.done('links', 'already');
+      return links.length ? [{ i, id: taskOf.get(i.key)!, links }] : [];
+    });
+    const there = new Map<string, { text: string; deleted: boolean }>();
+    for (const part of chunks(missing.filter((m) => !fresh.has(m.i.key)).map((m) => m.id), 1000)) for (const r of await s.rows<{ id: string; text: string; deleted: boolean }>(`select id, coalesce(data->>'description', '') as text, deleted_at is not null as deleted from core.entity where id = any($1::uuid[])`, [part])) there.set(r.id, r);
+    const done: Array<{ externalId: string; entityId: string }> = [];
+    const add: Array<{ id: string; links: LinearData['attachments'] }> = [];
+    for (const m of missing) {
+      const t = there.get(m.id);
+      const lost = t?.deleted ? 'its task was deleted here' : t && this.#closed.get(m.id);
+      if (lost) {
+        for (const a of m.links) if (!isUpload(a.url)) report.lost('links', a.id, lost);
+        continue;
+      }
+      // of a run that stopped before it could remember them
+      const written = m.links.filter((a) => !t || t.text.includes(lineOf(a)));
+      for (const a of written) done.push({ externalId: `link:${a.id}`, entityId: m.id });
+      if (t) for (const a of written) if (!isUpload(a.url)) report.done('links', 'already');
+      const links = m.links.filter((a) => !written.includes(a));
+      if (links.length) add.push({ id: m.id, links });
+    }
+    for (const part of chunks(add, 100)) {
+      const lines = part.map((x) => ({ id: x.id, lines: x.links.map(lineOf) }));
+      const refused = s.dry ? [] : (await s.run<{ refused: string[] }>('tasks.link.import', { tasks: lines })).refused;
+      for (const x of part)
+        for (const a of x.links) {
+          if (!refused.includes(x.id)) done.push({ externalId: `link:${a.id}`, entityId: x.id });
+          if (isUpload(a.url)) continue;
+          if (refused.includes(x.id)) report.lost('links', a.id, 'the description of its task has no room for it');
+          else report.done('links', 'imported');
+        }
+    }
+    if (!s.dry) for (const items of chunks(done, 500)) await s.run('core.import.map', { source: s.source, items });
+  }
+
   /** Issues of a private team whose task is read here by people who are not in it: why nothing new goes to each. */
-  async #open(issues: readonly LinearIssue[], taskOf: ReadonlyMap<string, string>, readers: readonly string[]): Promise<Array<[LinearIssue, string]>> {
-    const sees = new Map<string, string[] | null>();
-    for (const part of chunks([...taskOf.values()], 5000)) for (const r of await this.#s.rows<{ id: string; audience: string[] | null }>(`select id, audience from core.entity where id = any($1::uuid[])`, [part])) sees.set(r.id, r.audience);
+  async #open(issues: readonly LinearIssue[], taskOf: ReadonlyMap<string, string>, projectId: string, readers: readonly string[]): Promise<Array<[LinearIssue, string]>> {
+    const sees = new Map<string, { audience: string[] | null; elsewhere: boolean }>();
+    for (const part of chunks([...taskOf.values()], 5000)) for (const r of await this.#s.rows<{ id: string; audience: string[] | null; project: string | null }>(`select id, audience, data->>'projectId' as project from core.entity where id = any($1::uuid[])`, [part])) sees.set(r.id, { audience: r.project === projectId && this.#shutNow.has(projectId) ? [...readers] : r.audience, elsewhere: r.project !== projectId });
     return issues.flatMap((i): Array<[LinearIssue, string]> => {
-      const audience = sees.get(taskOf.get(i.key)!);
-      if (audience === undefined) return []; // not here yet
+      const at = sees.get(taskOf.get(i.key)!);
+      if (!at) return []; // not here yet
+      const { audience, elsewhere } = at;
       const why = Space.closed({ isPrivate: true, people: readers }, { isPrivate: audience !== null, memberIds: audience ?? [] });
-      return why ? [[i, why]] : [];
+      return why ? [[i, elsewhere ? `${why}. Its task is in the project of another team: move it to the one of its own, then run the import again` : why]] : [];
     });
   }
 
@@ -317,7 +397,7 @@ export class LinearImport {
     const creator = this.#account(i.creator);
     if (!creator) report.change('issues', i.key, 'its creator has no account here: the one who runs the import stands in for them');
     const points = POINTS.find((x) => x === i.estimate) ?? null;
-    const links = this.#attachments(i).map((a) => `- [${a.title.replace(/[[\]]/g, '').replace(/\s+/g, ' ').trim() || a.url}](${linkAddress(a.url)})`);
+    const links = this.#attachments(i).map(lineOf);
     const { on, kept } = this.#labels(p, i);
     let description = [i.description.trim(), kept.length ? `**Labels in Linear:** ${kept.join(', ')}` : '', links.length ? `**Links**\n${links.join('\n')}` : '', creator || !i.creatorName ? '' : `_Created in Linear by ${i.creatorName}_`].filter(Boolean).join('\n\n');
     if (description.length > 100_000) {

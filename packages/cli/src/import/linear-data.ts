@@ -125,7 +125,7 @@ export function fromCsv(text: string, report: Report): LinearData {
     const order: StateType[] = ['triage', 'backlog', 'unstarted', 'started', 'completed', 'canceled', 'duplicate'];
     t.states.sort((a, b) => order.indexOf(a.type) - order.indexOf(b.type));
   }
-  report.note('The CSV of Linear has no comments, relations, attachments or files, and does not say which teams are private. To bring them too, run the import again with --token-env.');
+  report.note('The CSV of Linear has no comments, relations, attachments or files, and does not say which teams are private. To bring them too, run the import again with --token-env; for a team that is private in Linear, with --private-teams as well.');
   return { people: [...people.values()], teams: [...teams.values()].map(({ rows: _rows, ...t }) => t), issues, comments: [], relations: [], attachments: [] };
 }
 

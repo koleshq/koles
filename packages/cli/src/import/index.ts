@@ -33,6 +33,8 @@ export interface ImportOptions {
   tokenEnv?: string;
   /** Keys of the teams only the CSV has that everyone may read, with commas. */
   publicTeams?: string;
+  /** Keys of the private teams whose projects here are to be read by the people of the team and by nobody else, with commas. */
+  privateTeams?: string;
 }
 export interface ImportWorld {
   env: Env;
@@ -43,6 +45,7 @@ export interface ImportWorld {
 }
 
 const typo = (m: string) => new Fail(m, 2);
+const keys = (list = '') => new Set(list.split(',').map((x) => x.trim().toUpperCase()).filter(Boolean));
 
 function check(o: ImportOptions, env: Env): { token: string | null } {
   if (o.from !== 'slack' && o.from !== 'linear') throw typo('import from what? kolesctl import slack <export.zip>, or kolesctl import linear [export.csv] [--token-env NAME]');
@@ -51,10 +54,11 @@ function check(o: ImportOptions, env: Env): { token: string | null } {
   if (o.from === 'slack') {
     if (!o.file) throw typo('which file? kolesctl import slack <export.zip>');
     if (o.tokenEnv || o.workspace) throw typo('--token-env and --workspace are for linear');
-    if (o.publicTeams) throw typo('--public-teams is for linear');
+    if (o.publicTeams || o.privateTeams) throw typo('--public-teams and --private-teams are for linear');
     return { token: null };
   }
   if (o.publicTeams && !(o.file && o.tokenEnv)) throw typo('--public-teams is for an import from both the CSV and the API: it names the teams the key does not see');
+  if (o.privateTeams && !o.tokenEnv) throw typo('--private-teams needs --token-env: only the API says who is in a team');
   if (!o.tokenEnv) {
     if (!o.file) throw typo('give the CSV of Linear, or --token-env with the name of the variable that holds an API key, or both');
     return { token: null };
@@ -102,8 +106,10 @@ export async function importFrom(o: ImportOptions, w: ImportWorld): Promise<Repo
             report.note(open);
             w.say(open);
           }
-          const isPublic = new Set((o.publicTeams ?? '').split(',').map((x) => x.trim().toUpperCase()));
-          await new LinearImport(api && csv ? together(api, csv, isPublic) : (api ?? csv)!, space, { files: o.files, token, net: w.web?.get, say: w.say }).run();
+          const isPublic = keys(o.publicTeams);
+          const privateTeams = keys(o.privateTeams);
+          for (const t of privateTeams) if (!api?.teams.some((x) => x.key === t && x.isPrivate)) throw typo(`--private-teams: ${t} is not a private team the key sees`);
+          await new LinearImport(api && csv ? together(api, csv, isPublic) : (api ?? csv)!, space, { files: o.files, token, privateTeams, net: w.web?.get, say: w.say }).run();
         }
       } catch (e) {
         stopped = e;
@@ -186,6 +192,7 @@ async function inContainer(dir: string, o: ImportOptions, w: ImportWorld) {
     ...(o.tokenEnv ? ['--token-env', o.tokenEnv] : []),
     ...(o.workspace ? ['--workspace', o.workspace] : []),
     ...(o.publicTeams ? ['--public-teams', o.publicTeams] : []),
+    ...(o.privateTeams ? ['--private-teams', o.privateTeams] : []),
     ...(o.files ? [] : ['--no-files']),
     ...(o.dryRun ? ['--dry-run'] : []),
   ];

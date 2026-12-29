@@ -91,7 +91,7 @@
 </tbody></table></div>
 <p><strong>CSV exports do not include comments, relations or attachment files.</strong> The import brings those with an API key.</p>
 <p>Source: <a href="https://linear.app/docs/exporting-data">Linear docs, exporting data</a>, checked on 2026-12-29.</p>
-<p>A CSV does not say whether a team is private. A team imported from a CSV alone becomes a project everyone in the space can read, so use a key if you have private teams.</p>
+<p>A CSV does not say whether a team is private. A team imported from a CSV alone becomes a project everyone in the space can read, so use a key if you have private teams. If you have started with a CSV, a later import with a key and <code>--private-teams ENG</code> leaves only the people of that team in its project.</p>
 </section>
 <section>
 <h2 id="steps">Moving step by step</h2>
@@ -140,7 +140,7 @@ pnpm kolesctl import linear --token-env LINEAR_API_KEY --dir .</code></pre></div
 <tbody>
 <tr><th scope="row">Teams</th><td>Projects with the same key. A private team becomes a private project of the same people</td></tr>
 <tr><th scope="row">Issues, open and closed</th><td>Tasks with title, description, status, priority, assignee, creator and dates</td></tr>
-<tr><th scope="row">Issue numbers</th><td>ENG-123 stays ENG-123 when the key is free. Otherwise the old number still finds the task</td></tr>
+<tr><th scope="row">Issue numbers</th><td>ENG-123 stays ENG-123 when the key is free. Otherwise the old number still finds the task, unless another task here has it</td></tr>
 <tr><th scope="row">Labels and Linear projects</th><td>Labels</td></tr>
 <tr><th scope="row">Estimates</th><td>Story points, for the values 1, 2, 3, 5, 8 and 13</td></tr>
 <tr><th scope="row">Sub-issues</th><td>Subtasks, up to three levels</td></tr>
@@ -164,8 +164,8 @@ pnpm kolesctl import linear --token-env LINEAR_API_KEY --dir .</code></pre></div
 </section>
 <section>
 <h2 id="running-it-again">Running it again later</h2>
-<p>New issues and comments are added. Changes made in Linear to issues that are here already are not carried over, and what you deleted in Koles stays deleted.</p>
-<p>A team that became private in Linear since the first import gets nothing new while everyone reads its project here. A private project gets nothing new while somebody reads it here who has left the team. The report says so, and you decide.</p>
+<p>New issues, comments, relations, links and files are added, also to tasks that came from a CSV. Changes made in Linear to issues that are here already are not carried over, and what you deleted in Koles stays deleted.</p>
+<p>A team that became private in Linear since the first import gets nothing new while everyone reads its project here. A private project gets nothing new while somebody reads it here who has left the team. The report says so. Run the import again with <code>--private-teams ENG</code>, and only the people of that team stay in its project; whoever ran the import is taken out too. Making the project private by hand is not always enough, because Koles keeps its creator in it.</p>
 </section>
 <section>
 <h2 id="what-koles-does-not-have-yet">What Koles does not have yet</h2>
@@ -218,7 +218,7 @@ pnpm kolesctl import linear --token-env LINEAR_API_KEY --dir .</code></pre></div
 <div class="cmp-q" itemscope itemprop="mainEntity" itemtype="https://schema.org/Question">
 <h3 itemprop="name">Will my Linear issue numbers and links keep working?</h3>
 <div itemscope itemprop="acceptedAnswer" itemtype="https://schema.org/Answer"><div itemprop="text">
-<p>Numbers do: ENG-123 stays ENG-123 when the key is free, and otherwise the old number still finds the task. Links to linear.app still point to Linear.</p>
+<p>Numbers do: ENG-123 stays ENG-123 when the key is free, and otherwise the old number still finds the task, unless another task in Koles already has it. The report names those. Links to linear.app still point to Linear.</p>
 </div></div>
 </div>
 <div class="cmp-q" itemscope itemprop="mainEntity" itemtype="https://schema.org/Question">

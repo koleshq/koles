@@ -7,16 +7,19 @@ import { randomUUID } from 'node:crypto';
 import { and, eq, inArray, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { defineCommand } from '@koles/core';
-import { activity, dependency, task, taskKeyAlias } from '../schema.ts';
-import { DEP_TYPES, POINTS, PRIORITIES } from '../shared.ts';
+import { activity, dependency, project, task, taskKeyAlias } from '../schema.ts';
+import { DEP_TYPES, POINTS, PRIORITIES, PROJECT_PEOPLE_MAX } from '../shared.ts';
 import { dependencyError, type Edge } from '../domain/deps.ts';
 import { formatKey } from '../domain/keys.ts';
 import { rankAfter } from '../domain/rank.ts';
 import { childrenMap, placementError, type TreeNode } from '../domain/tree.ts';
-import { addWatchers, allocateKey, badInput, projectRow, Publisher, rows, setLabels, treesOf, uuids, workflowOf } from '../repo.ts';
+import { addWatchers, allocateKey, badInput, baselineIdsOf, cadenceFamily, projectRow, Publisher, rows, setLabels, treesOf, uuids, workflowOf } from '../repo.ts';
 import { ensureLabels } from './labels.ts';
+import { setMembers } from './projects.ts';
+import { projectTaskIds } from './tasks.ts';
 
 export const IMPORT_BATCH = 100;
+const DESCRIPTION_MAX = 100_000;
 
 const importedTask = z.object({
   id: z.uuid(),
@@ -25,7 +28,7 @@ const importedTask = z.object({
   /** Its other keys: links to them keep working. */
   aliases: z.array(z.string().regex(/^[A-Z][A-Z0-9]*-\d+$/).max(20)).max(20).default([]),
   title: z.string().trim().min(1).max(500),
-  description: z.string().max(100_000).default(''),
+  description: z.string().max(DESCRIPTION_MAX).default(''),
   statusId: z.uuid(),
   priority: z.enum(PRIORITIES).nullable().default(null),
   estimate: z.literal(POINTS).nullable().default(null),
@@ -41,7 +44,71 @@ const importedTask = z.object({
 });
 export type ImportedTask = z.input<typeof importedTask>;
 
+/** Where the list of links ends: more of them go there, and a description without one gets it, above the line about its author. */
+export function withLinks(description: string, lines: readonly string[]): string {
+  const list = lines.join('\n');
+  const have = [...description.matchAll(/^\*\*Links\*\*(?:\n- \[.*)+/gm)].at(-1);
+  if (have) {
+    const end = have.index + have[0].length;
+    return `${description.slice(0, end)}\n${list}${description.slice(end)}`;
+  }
+  const by = /(?:^|\n\n)_Created in Linear by [^\n]*_$/.exec(description);
+  const text = by ? description.slice(0, by.index) : description;
+  return [text, `**Links**\n${list}`, by?.[0].trim() ?? ''].filter(Boolean).join('\n\n');
+}
+
 export const importCommands = {
+  'tasks.project.importAccess': defineCommand({
+    input: z.object({ id: z.uuid(), memberIds: z.array(z.uuid()).min(1).max(PROJECT_PEOPLE_MAX), ownerId: z.uuid().describe('One of them: the project becomes theirs when its creator is not among them') }),
+    description: 'A project of an earlier import becomes private, with exactly these people: whoever ran the import is not kept in it',
+    action: 'project.update',
+    effect: 'write',
+    sources: ['import'],
+    ai: false,
+    handler: async (ctx, i) => {
+      const p = await projectRow(ctx, i.id);
+      const ids = new Set(i.memberIds);
+      const members = await ctx.members();
+      if ([...ids].some((m) => !members.some((x) => x.id === m))) throw badInput('people of a project are members of this space');
+      if (!ids.has(i.ownerId) || members.find((m) => m.id === i.ownerId)!.role === 'guest') throw badInput('a project belongs to one of its people, and not to a guest');
+      // the dialog of a project always keeps its creator in it: one who is not of the team would come back with the next change
+      await ctx.db.update(project).set({ isPrivate: true, ...(!ids.has(p.createdBy) && { createdBy: i.ownerId }) }).where(eq(project.id, p.id));
+      await setMembers(ctx, p.id, i.memberIds);
+      await new Publisher(ctx)
+        .project(p.id)
+        .task(...(await projectTaskIds(ctx, p.id)))
+        .baseline(...(await baselineIdsOf(ctx.db, `project:${p.id}`)))
+        .family(await cadenceFamily(ctx.db, [p.cadenceId]))
+        .flush();
+      return { id: p.id };
+    },
+  }),
+
+  'tasks.link.import': defineCommand({
+    input: z.object({ tasks: z.array(z.object({ id: z.uuid(), lines: z.array(z.string().regex(/^- \[[^\n]*$/)).min(1) })).min(1).max(IMPORT_BATCH) }),
+    description: 'Links of issues whose tasks are here already, into the list in their descriptions',
+    action: 'task.update',
+    effect: 'write',
+    sources: ['import'],
+    ai: false,
+    handler: async (ctx, i) => {
+      const pub = new Publisher(ctx);
+      const refused: string[] = [];
+      for (const { id, lines } of i.tasks) {
+        const [t] = await ctx.db.select({ description: task.description, deletedAt: task.deletedAt }).from(task).where(eq(task.id, id)).for('update');
+        const description = t && !t.deletedAt ? withLinks(t.description, lines) : null;
+        if (description === null || description.length > DESCRIPTION_MAX) {
+          refused.push(id);
+          continue;
+        }
+        await ctx.db.update(task).set({ description }).where(eq(task.id, id));
+        pub.task(id);
+      }
+      await pub.flush();
+      return { refused };
+    },
+  }),
+
   'tasks.task.import': defineCommand({
     input: z.object({ projectId: z.uuid(), tasks: z.array(importedTask).min(1).max(IMPORT_BATCH).describe('A parent comes before its subtasks, and is in the same project') }),
     description: 'Tasks of another product into a project, with their numbers, authors and times',

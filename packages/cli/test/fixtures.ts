@@ -168,6 +168,8 @@ export function linearApi(token: string) {
     initiatives: [{ id: 'n1' }],
     documents: [],
   };
+  /** Who is in a private team, by its id. */
+  const members: Record<string, string[]> = {};
   const asked: string[] = [];
   const fetch = (url: string, init: RequestInit): Promise<Response> => {
     const { query, variables } = JSON.parse(init.body as string) as { query: string; variables: { after: string | null; id?: string } };
@@ -175,10 +177,10 @@ export function linearApi(token: string) {
     if (new Headers(init.headers).get('authorization') !== token) return Promise.resolve(Response.json({ errors: [{ message: 'no', extensions: { code: 'AUTHENTICATION_ERROR' } }] }, { status: 401 }));
     if (asked.length === 2) return Promise.resolve(Response.json({ errors: [{ message: 'slow down', extensions: { code: 'RATELIMITED' } }] }, { status: 400 }));
     const name = /\{ (\w+)\(/.exec(query)![1]!;
-    if (name === 'team') return Promise.resolve(Response.json({ data: { team: { members: { nodes: [u('u2')], pageInfo: { hasNextPage: false, endCursor: null } } } } }));
+    if (name === 'team') return Promise.resolve(Response.json({ data: { team: { members: { nodes: (members[variables.id!] ?? ['u2']).map(u), pageInfo: { hasNextPage: false, endCursor: null } } } } }));
     const from = Number(variables.after ?? 0);
     const all = data[name]!;
     return Promise.resolve(Response.json({ data: { [name]: { nodes: all.slice(from, from + 2), pageInfo: { hasNextPage: from + 2 < all.length, endCursor: String(from + 2) } } } }));
   };
-  return { data, asked, fetch };
+  return { data, members, asked, fetch };
 }

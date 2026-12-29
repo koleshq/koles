@@ -19,7 +19,8 @@
 in the workspace settings → **Import/Export**. Give both and they are joined by the issue's ID.
 
 **A CSV does not say whether a team is private.** From a CSV alone every team becomes a project everyone in the space reads; the import names them before
-it starts, in a dry run too. With a key and a CSV together, a team the key does not see is left out, because it may be private: name those that everyone may
+it starts, in a dry run too. **If you started with a CSV and a team is private,** import again with the key and
+`--private-teams KEY,KEY`: see [below](#running-it-again). With a key and a CSV together, a team the key does not see is left out, because it may be private: name those that everyone may
 read in `--public-teams KEY,KEY`.
 
 ## 2. Count, then import
@@ -51,7 +52,7 @@ workspaces into one space, and the same name each time you repeat it.
 | Linear | Koles |
 |---|---|
 | Active people | by email. Someone without an account gets one, without a letter |
-| Team | a project with the same key. If the key is taken it gets another, and issues are still found by their old ID |
+| Team | a project with the same key. If the key is taken it gets another, and an issue is still found by its old ID, unless another task here has that ID: the report names those |
 | Private team | a private project with the same people. Whoever runs the import is not added unless they are in the team |
 | State | a status of the same name; triage, backlog and unstarted count as to do |
 | Issue | a task: title, description, priority, due date, assignee, creator, times |
@@ -76,7 +77,7 @@ Each one is listed in the report with its id and the reason.
 
 - **Cycles and milestones**: the issue comes, which cycle or milestone it was in does not
 - Estimates that are not on the scale
-- An assignee who is not in the private project; people of a private team beyond the first 200
+- An assignee who is not in the private project; people of a private team beyond the first 1000
 - Estimates of issues that came after a project was made without estimates
 - A parent in another team, or too deep: the task stays, one level up or on its own
 - "Similar" relations, and those that would make tasks block each other in a circle
@@ -91,10 +92,26 @@ the key's owner is not in.
 
 ## Running it again
 
-Changes made in Linear after the first import are not carried over to tasks that are here already; new issues and comments are added. What you
-deleted in Koles stays deleted.
+Changes made in Linear after the first import are not carried over to tasks that are here already; new issues, comments, relations, links and files are
+added, also to tasks that came from a CSV. What you deleted in Koles stays deleted. An issue whose number was taken here by a task made since gets a new number,
+and the old one finds that other task; the report names it.
 
-**Who reads what was private stays the same.** A team that has become private in Linear gets nothing new while its project here is open to everyone: make the
-project private and run the import again. A private project gets nothing new while it has people here who are not in the team: take them out first. People who
-joined the team since are not added. An issue moved to a private team stays the task it was: while people outside that team read the task, no new comments or
-files go to it. The report says each of these. To take an import back, restore the backup.
+**Who reads what was private stays the same.** A private team gets nothing new while people who are not in it read its project here: the project is open to
+everyone, because it came from a CSV or the team has become private since, or somebody in it has left the team. The report names each. To go on, name the team:
+
+```sh
+pnpm kolesctl import linear --token-env LINEAR_API_KEY --private-teams ENG,SEC --dir koles --dry-run
+```
+
+`--private-teams` makes the project private and leaves in it the people of the team who have an account here, and nobody else: those who joined the team are
+added, everyone else is taken out, whoever ran the import and the project's creator too. Then the import goes on. It needs the key, because a CSV does not say
+who is in a team, and somebody in the team with a full account. Labels that came with the first import stay visible to the whole space.
+
+**Making the project private by hand, in its settings, is not always enough.** Koles keeps in it the project's creator (of a project that was open to everyone, whoever
+ran the import), the person who makes it private, and the owners of the space when that person is not an owner; admins too when they are a member. If one of these is
+not in the team, the next import still adds nothing. The flag has no such exception.
+
+Without `--private-teams`, people who joined the team since are not added. An issue moved to a private team stays the task it was: while people outside that team
+read the task, no new comments, links or files go to it. Somebody in the team can move the task to the team's project; the next import then goes on.
+
+The report says each of these. To take an import back, restore the backup.
