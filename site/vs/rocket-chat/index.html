@@ -1,0 +1,280 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://static.cloudflareinsights.com; connect-src 'self' https://cloudflareinsights.com; style-src 'self'; img-src 'self'; font-src 'self'; base-uri 'none'; form-action 'none'">
+<title>Koles vs Rocket.Chat: self-hosted chat with built-in tasks</title>
+<meta name="description" content="Compare two self-hosted team chats: Rocket.Chat is mature with calls and federation, Koles is early with a task tracker and free MCP.">
+<meta name="color-scheme" content="light">
+<meta name="theme-color" content="#FFFFFF">
+<link rel="canonical" href="https://koles.app/vs/rocket-chat/">
+<meta property="og:type" content="article">
+<meta property="og:url" content="https://koles.app/vs/rocket-chat/">
+<meta property="og:title" content="Koles vs Rocket.Chat: self-hosted chat with built-in tasks">
+<meta property="og:description" content="Compare two self-hosted team chats: Rocket.Chat is mature with calls and federation, Koles is early with a task tracker and free MCP.">
+<meta property="og:image" content="https://koles.app/assets/og-messenger.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="A Koles channel with a thread and a task card created from a message">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="/assets/icon.svg" type="image/svg+xml">
+<link rel="icon" href="/assets/koles-logo-32.png" type="image/png" sizes="32x32">
+<link rel="apple-touch-icon" href="/assets/koles-logo-180.png" sizes="180x180">
+<link rel="stylesheet" href="/assets/site.css">
+<link rel="stylesheet" href="/assets/compare.css">
+<script src="/assets/site.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<div class="progress" aria-hidden="true"></div>
+<header class="top">
+  <div class="wrap">
+    <a class="brand" href="/"><img src="/assets/icon.svg" alt="" width="24" height="24">Koles</a>
+    <a class="ver" href="https://github.com/koleshq/koles">Open source</a>
+    <nav class="nav" aria-label="Main">
+      <a href="/#product">Product</a>
+      <a href="/#self-host">Self-host</a>
+      <a href="/#mcp">AI agents</a>
+      <a href="/#spec">Specs</a>
+      <a href="/#pricing">Pricing</a>
+      <a href="/support">Support</a>
+    </nav>
+    <a class="gh" href="https://github.com/koleshq/koles"><svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 0a8 8 0 0 0-2.53 15.59c.4.07.55-.17.55-.38l-.01-1.49c-2.23.48-2.7-.95-2.7-.95-.36-.92-.89-1.17-.89-1.17-.73-.5.05-.49.05-.49.8.06 1.23.83 1.23.83.71 1.22 1.87.87 2.33.66.07-.52.28-.87.5-1.07-1.77-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.6 7.6 0 0 1 4 0c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48l-.01 2.2c0 .21.15.46.55.38A8 8 0 0 0 8 0Z"/></svg><span>GitHub</span></a>
+    <a class="btn pri" href="/#self-host" data-tab="t-docker">Get started</a>
+    <details class="menu">
+      <summary aria-label="Menu"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 5.5h12M2 10.5h12"/></svg></summary>
+      <nav aria-label="Mobile">
+      <a href="/#product">Product</a>
+      <a href="/#self-host">Self-host</a>
+      <a href="/#mcp">AI agents</a>
+      <a href="/#spec">Specs</a>
+      <a href="/#pricing">Pricing</a>
+      <a href="/support">Support</a>
+      <a href="https://github.com/koleshq/koles">GitHub</a>
+      </nav>
+    </details>
+  </div>
+</header>
+<main id="main">
+<article class="wrap cmp">
+<header class="cmp-h">
+<h1 id="koles-vs-rocket-chat-two-team-chats-for-your-own-server">Koles vs Rocket.Chat: two team chats for your own server</h1>
+<p>Rocket.Chat is a mature self-hosted chat platform with calls, federation, native apps and plans for government and defense. Koles is a much younger open-source workspace that puts team chat and a task tracker in one free server. Both can keep your messages on your own machine, so the choice comes down to communication features and track record against built-in task work.</p>
+<p class="cta"><a class="btn lg pri" href="#install">Run Koles on your server</a><a class="btn lg" href="https://github.com/koleshq/koles">View the source</a></p>
+</header>
+<figure class="cmp-fig"><img src="/assets/messenger.webp" width="1600" height="1000" alt="A Koles channel with a thread and a task card created from a message"></figure>
+<section>
+<h2 id="the-short-version">The short version</h2>
+<div class="cmp-t" role="region" aria-label="Table" tabindex="0"><table>
+<thead><tr><td></td><th scope="col" class="k">Koles</th><th scope="col">Rocket.Chat</th></tr></thead>
+<tbody>
+<tr><th scope="row">Hosting</th><td class="k">Your own server, two containers</td><td>Self-hosted, with on-premises, private cloud and air-gapped options on commercial plans</td></tr>
+<tr><th scope="row">License</th><td class="k">AGPL-3.0</td><td>MIT outside the enterprise (<code>ee/</code>) directories</td></tr>
+<tr><th scope="row">Chat</th><td class="k">Channels, DMs, threads, mentions, reactions, files, voice messages</td><td>Mature, chat-first product</td></tr>
+<tr><th scope="row">Tasks</th><td class="k">Full tracker built in</td><td>No built-in task tracker that we could verify</td></tr>
+<tr><th scope="row">Calls</th><td class="k">Not yet</td><td>Voice, video meetings and screen sharing on commercial plans</td></tr>
+<tr><th scope="row">Federation</th><td class="k">No</td><td>Matrix federation on commercial plans</td></tr>
+<tr><th scope="row">Mobile and desktop apps</th><td class="k">Not yet, installable web app (PWA)</td><td>Desktop apps for Mac, Windows and Linux, plus mobile apps</td></tr>
+<tr><th scope="row">AI and MCP</th><td class="k">Free built-in MCP server, optional AI with your own key</td><td>MCP server in Alpha, off by default, needs a license with the AI add-on</td></tr>
+<tr><th scope="row">Price model</th><td class="k">Free, unlimited users</td><td>Community edition, Starter for up to 50 users, other plans by quote</td></tr>
+<tr><th scope="row">Maturity</th><td class="k">Early software, 0.x</td><td>Mature</td></tr>
+</tbody></table></div>
+</section>
+<section>
+<h2 id="when-rocket-chat-is-better">When Rocket.Chat is better</h2>
+<ul>
+<li><strong>You need calls.</strong> Rocket.Chat lists voice, video meetings and screen sharing on its commercial plans. Koles has voice messages and nothing more.</li>
+<li><strong>You talk to other organizations through Matrix.</strong> Commercial plans include federation. A Koles server does not connect to other servers.</li>
+<li><strong>You work on an air-gapped network with vendor backing.</strong> Rocket.Chat sells that deployment. Koles has community support only, as is.</li>
+<li><strong>You are in government or defense.</strong> Rocket.Chat has a plan for each. Koles has no certifications to show you.</li>
+<li><strong>You need native apps.</strong> Rocket.Chat has desktop and mobile apps. Koles runs in the browser or as a PWA.</li>
+<li><strong>You need software with a track record.</strong> Koles tagged its first release in December 2026.</li>
+<li><strong>You prefer a permissive license.</strong> The MIT part of Rocket.Chat asks less of you than AGPL-3.0 if you modify the code and offer it to others over a network.</li>
+</ul>
+</section>
+<section>
+<h2 id="when-koles-is-better">When Koles is better</h2>
+<ul>
+<li><strong>You want tasks in the same app.</strong> Koles includes projects, cycles, a list, a board, a calendar and a timeline with dependencies.</li>
+<li><strong>Requests get lost in chat.</strong> A message becomes a task, keeps a link to the message, and shows its card in the conversation.</li>
+<li><strong>You want MCP without a paid add-on.</strong> The whole Koles MCP server is in the free edition and is on by default.</li>
+<li><strong>You are past 50 people and want no license talks.</strong> Rocket.Chat Starter stops at 50 users, and the plans above it are quote only. Koles Community has no user limit and no license key.</li>
+<li><strong>You want one open-source edition for everything shipped today.</strong> Every Koles feature on this page marked &quot;Shipped&quot; is in the AGPL-3.0 edition.</li>
+</ul>
+<p>A fair warning on the free options: Rocket.Chat says its Community edition &quot;is not suitable for production deployment by organizations that depend on Rocket.Chat for business-critical operations, compliance and reliability.&quot; We say something similar about Koles. It is early software, and you should not put critical operations on it yet.</p>
+<figure class="cmp-fig"><img src="/assets/task-detail.webp" width="1600" height="1000" alt="A Koles task with subtasks, relations and a link to its source message" loading="lazy"></figure>
+</section>
+<section>
+<h2 id="feature-comparison">Feature comparison</h2>
+<div class="cmp-t" role="region" aria-label="Table" tabindex="0"><table>
+<thead><tr><th scope="col">Feature</th><th scope="col" class="k">Koles status</th><th scope="col" class="k">Koles detail</th><th scope="col">Rocket.Chat</th></tr></thead>
+<tbody>
+<tr><th scope="row">Team chat</th><td class="k">Shipped</td><td class="k">Channels, DMs, threads, mentions, reactions and files</td><td>Yes</td></tr>
+<tr><th scope="row">Task tracker</th><td class="k">Shipped</td><td class="k">Projects, cycles, board, calendar, timeline, subtasks, recurring tasks</td><td>None that we could verify</td></tr>
+<tr><th scope="row">MCP</th><td class="k">Shipped</td><td class="k">Free, chat and tasks</td><td>Alpha, needs a license with the AI add-on</td></tr>
+<tr><th scope="row">User limit</th><td class="k">Shipped</td><td class="k">No limit</td><td>50 on Starter</td></tr>
+<tr><th scope="row">Voice and video calls</th><td class="k"><b class="ny">Not yet</b></td><td class="k">Planned</td><td>Commercial plans</td></tr>
+<tr><th scope="row">Screen sharing</th><td class="k"><b class="ny">Not yet</b></td><td class="k">No equivalent</td><td>Commercial plans</td></tr>
+<tr><th scope="row">Matrix federation</th><td class="k"><b class="ny">No</b></td><td class="k">No equivalent</td><td>Commercial plans</td></tr>
+<tr><th scope="row">Supported air-gapped deployment</th><td class="k"><b class="ny">Not yet</b></td><td class="k">No vendor support for it</td><td>Commercial plans</td></tr>
+<tr><th scope="row">Native mobile and desktop apps</th><td class="k"><b class="ny">Not yet</b></td><td class="k">Installable PWA</td><td>Mac, Windows, Linux and mobile</td></tr>
+</tbody></table></div>
+</section>
+<section>
+<h2 id="deployment-and-total-cost">Deployment and total cost</h2>
+<p>Rocket.Chat does not publish prices for its commercial plans, so there is no honest per-person table to draw. This is what is public.</p>
+<div class="cmp-t" role="region" aria-label="Table" tabindex="0"><table>
+<thead><tr><th scope="col">Team size</th><th scope="col">Rocket.Chat Community</th><th scope="col">Rocket.Chat Starter</th><th scope="col">Rocket.Chat commercial plans</th><th scope="col" class="k">Koles Community</th></tr></thead>
+<tbody>
+<tr><th scope="row">10 people</th><td>Self-hosted, see the warning above</td><td>Fits the 50-user limit</td><td>Quote only</td><td class="k">$0 license + your server + your time</td></tr>
+<tr><th scope="row">25 people</th><td>Self-hosted, see the warning above</td><td>Fits the 50-user limit</td><td>Quote only</td><td class="k">$0 license + your server + your time</td></tr>
+<tr><th scope="row">50 people</th><td>Self-hosted, see the warning above</td><td>At the 50-user limit</td><td>Quote only</td><td class="k">$0 license + your server + your time</td></tr>
+</tbody></table></div>
+<ul>
+<li><strong>Community</strong> is the self-hosted edition with source under MIT outside the enterprise directories.</li>
+<li><strong>Starter</strong> is described as &quot;a self-managed workspace with many of our paid capabilities, limited to 50 users.&quot; We did not find a price for it on the plans page, so ask before you plan around it.</li>
+<li><strong>Commercial, Government and Defense</strong> plans are sold through &quot;Get pricing&quot; or a sales contact.</li>
+</ul>
+<p>Prices checked on 2026-12-29 at <a href="https://www.rocket.chat/pricing">rocket.chat/pricing</a>.</p>
+<p><strong>What Koles costs.</strong> There is no license fee. The server cost depends on the machine you already run or rent, so we do not quote a number. You also spend time on setup, HTTPS, a mail server for sign-in codes, updates and backups. Self-hosting Rocket.Chat takes server and staff time too, so count it on both sides.</p>
+<p><strong>What you run.</strong> Two containers: the app and Postgres 17. There is no Redis and no Elasticsearch. In our own measurement, taken before v0.3.0, the app used about 142 MB of memory idle and 173 MB under load, with Postgres separate. We have not measured Rocket.Chat.</p>
+</section>
+<section>
+<h2 id="ai-agents-and-mcp">AI agents and MCP</h2>
+<p>Both products can serve MCP from your own server. The differences are maturity of the feature, the license you need, and whether tasks are part of what an agent reaches.</p>
+<div class="cmp-t" role="region" aria-label="Table" tabindex="0"><table>
+<thead><tr><td></td><th scope="col" class="k">Koles</th><th scope="col">Rocket.Chat</th></tr></thead>
+<tbody>
+<tr><th scope="row">Where the workspace lives</th><td class="k">Your server</td><td>Your server when self-hosted</td></tr>
+<tr><th scope="row">MCP availability</th><td class="k">Every server, free edition included, on by default</td><td>Alpha in Rocket.Chat 8.8.0, a preview, off by default</td></tr>
+<tr><th scope="row">License needed</th><td class="k">None beyond AGPL-3.0</td><td>A workspace license that includes the Rocket.Chat AI add-on</td></tr>
+<tr><th scope="row">Endpoint</th><td class="k"><code>/mcp</code> on your own address</td><td><code>/api/v1/mcp</code> on your workspace</td></tr>
+<tr><th scope="row">Sign-in for agents</th><td class="k">OAuth 2.1 or personal tokens that expire and can be revoked</td><td>Personal access token</td></tr>
+</tbody></table></div>
+<p>The Koles server exposes up to 11 tools, about 1,500 context tokens, covering 109 operations across team chat and tasks. Commands can be previewed before they run, and an agent can undo its own changes for 30 minutes. Clients that support MCP Apps can show boards, tasks, threads and digests as cards. These are facts about Koles only: we have not checked how Rocket.Chat handles the same points.</p>
+<p>A Koles token belongs to one person in one space and never exceeds that person&#39;s rights. Reading, writing, deleting and administration are separated. You can switch MCP off for the whole server with <code>KOLES_MCP=0</code>.</p>
+<p>When you connect an outside agent, the content it reads goes to the model provider you chose. On a closed network, plan for that before you connect anything.</p>
+<figure class="cmp-fig"><img src="/assets/widget-thread.webp" width="1440" height="878" alt="The Koles thread card as an AI client shows it" loading="lazy"></figure>
+</section>
+<section>
+<h2 id="moving-from-rocket-chat">Moving from Rocket.Chat</h2>
+<p><strong>Koles has no importer today.</strong> A manual move looks like this:</p>
+<ol>
+<li>Run Koles next to Rocket.Chat, on another port or machine.</li>
+<li>Create spaces and channels by hand, and invite people by email. Registration is invite-only by default.</li>
+<li>Repost the messages and files you still need, and turn open requests into tasks.</li>
+<li>Move one team first. Keep Rocket.Chat for looking up old messages.</li>
+</ol>
+<p>Old messages do not come across with their authors and dates. Importers are planned for Slack, Linear, Notion, Plane and Mattermost. We give no dates, and Rocket.Chat is not on that list. If history matters to you, stay where you are.</p>
+</section>
+<section>
+<h2 id="what-koles-does-not-have-yet">What Koles does not have yet</h2>
+<div class="cmp-gaps">
+<ul>
+<li>Voice and video calls, or screen sharing</li>
+<li>Federation with other servers: not in Koles, and not on a published plan</li>
+<li>SSO (SAML or OIDC)</li>
+<li>Collaborative docs or a wiki</li>
+<li>Native mobile and desktop apps</li>
+<li>Push notifications</li>
+<li>Importers from other tools</li>
+<li>A public demo to click through</li>
+<li>A prebuilt image for ARM: the ready image is amd64 only, and on ARM Compose builds from source</li>
+<li>Sign-in without email: the server needs an SMTP server to start</li>
+</ul>
+<p>Koles is an early 0.x project. Read this list before you move a team.</p>
+</div>
+</section>
+<section itemscope itemtype="https://schema.org/FAQPage">
+<h2 id="questions">Questions</h2>
+<div class="cmp-q" itemscope itemprop="mainEntity" itemtype="https://schema.org/Question">
+<h3 itemprop="name">Are Koles and Rocket.Chat both open source?</h3>
+<div itemscope itemprop="acceptedAnswer" itemtype="https://schema.org/Answer"><div itemprop="text">
+<p>Mostly. Rocket.Chat publishes its source under the MIT license, except for the enterprise directories in the repository, which are licensed separately. Koles Community is open source under AGPL-3.0. Both can run on your own server.</p>
+</div></div>
+</div>
+<div class="cmp-q" itemscope itemprop="mainEntity" itemtype="https://schema.org/Question">
+<h3 itemprop="name">How much does Rocket.Chat cost compared with Koles?</h3>
+<div itemscope itemprop="acceptedAnswer" itemtype="https://schema.org/Answer"><div itemprop="text">
+<p>Rocket.Chat does not publish prices for its Commercial, Government and Defense plans, so they are quote only. Koles Community is free for unlimited users. With either product on your own server, you also pay for the server and the time to run it.</p>
+</div></div>
+</div>
+<div class="cmp-q" itemscope itemprop="mainEntity" itemtype="https://schema.org/Question">
+<h3 itemprop="name">Does Koles have calls like Rocket.Chat?</h3>
+<div itemscope itemprop="acceptedAnswer" itemtype="https://schema.org/Answer"><div itemprop="text">
+<p>No. Koles has voice messages, but no voice or video calls and no screen sharing yet. Rocket.Chat lists voice, video meetings and screen sharing among its commercial plan highlights.</p>
+</div></div>
+</div>
+<div class="cmp-q" itemscope itemprop="mainEntity" itemtype="https://schema.org/Question">
+<h3 itemprop="name">Can I migrate from Rocket.Chat to Koles?</h3>
+<div itemscope itemprop="acceptedAnswer" itemtype="https://schema.org/Answer"><div itemprop="text">
+<p>Only by hand today. Koles has no importer yet, and Rocket.Chat is not on the list of importers we have planned.</p>
+</div></div>
+</div>
+<div class="cmp-q" itemscope itemprop="mainEntity" itemtype="https://schema.org/Question">
+<h3 itemprop="name">Do both Koles and Rocket.Chat support MCP?</h3>
+<div itemscope itemprop="acceptedAnswer" itemtype="https://schema.org/Answer"><div itemprop="text">
+<p>Yes, in different states. Rocket.Chat ships an MCP server as an Alpha in version 8.8.0, off by default, for workspaces whose license includes the Rocket.Chat AI add-on. Koles includes its MCP server in the free edition, and it covers tasks as well as chat.</p>
+</div></div>
+</div>
+<div class="cmp-q" itemscope itemprop="mainEntity" itemtype="https://schema.org/Question">
+<h3 itemprop="name">Is Koles suitable for air-gapped or regulated organizations?</h3>
+<div itemscope itemprop="acceptedAnswer" itemtype="https://schema.org/Answer"><div itemprop="text">
+<p>We would not recommend it today. Koles is an early 0.x project without SSO or compliance tooling. Rocket.Chat sells plans for commercial, government and defense use, including air-gapped deployment, and is the safer place to look.</p>
+</div></div>
+</div>
+</section>
+<section>
+<h2 id="install">Run Koles next to what you have</h2>
+<p>You need a machine with Docker Compose and an SMTP server.</p>
+<div class="island cmp-code"><pre tabindex="0"><code>git clone https://github.com/koleshq/koles.git &amp;&amp; cd koles
+cp .env.example .env
+
+<span class="c"># Open .env and fill in the required values:</span>
+<span class="c">#   KOLES_PUBLIC_URL     the address people open</span>
+<span class="c">#   KOLES_AUTH_SECRET    openssl rand -hex 32</span>
+<span class="c">#   POSTGRES_PASSWORD    openssl rand -hex 24</span>
+<span class="c">#   KOLES_ADMIN_EMAIL    the first administrator</span>
+<span class="c">#   KOLES_SMTP_HOST      your mail server, sign-in codes go through it</span>
+<span class="c">#   KOLES_SMTP_FROM      the sender address</span>
+
+docker compose up -d</code></pre></div>
+<p>The app listens on <code>127.0.0.1:8080</code> by default. For a team, put a reverse proxy with HTTPS in front, let WebSocket upgrades through, and set <code>KOLES_TRUST_PROXY=1</code>.</p>
+<p class="cta"><a class="btn lg pri" href="https://github.com/koleshq/koles">Get Koles on GitHub</a><a class="btn lg" href="https://koles.app">koles.app</a></p>
+<p>Koles is early software. Start with a small team and keep backups.</p>
+<p>Comparison written by the Koles team. Prices checked on 2026-12-29 at <a href="https://www.rocket.chat/pricing">https://www.rocket.chat/pricing</a>. Tell us about mistakes at <a href="mailto:hello@koles.app">hello@koles.app</a>.</p>
+<p>More comparisons: <a href="/vs/mattermost/">Koles vs Mattermost</a> · <a href="/vs/zulip/">Koles vs Zulip</a> · <a href="/vs/element/">Koles vs Element</a> · <a href="/vs/slack/">Koles vs Slack</a> · <a href="/vs/jira/">Koles vs Jira</a> · <a href="/vs/clickup/">Koles vs ClickUp</a> · <a href="/vs/linear/">Koles vs Linear</a> · <a href="/vs/plane/">Koles vs Plane</a> · <a href="/vs/notion/">Koles vs Notion</a> · <a href="/">Home</a></p>
+</section>
+</article>
+</main>
+
+<footer class="foot">
+  <div class="wrap">
+    <div class="foot-a">
+      <a class="brand" href="/"><img src="/assets/icon.svg" alt="" width="24" height="24">Koles</a>
+      <p>Team chat, tasks and AI agents in one workspace, on your own server. Open source under AGPL-3.0.</p>
+    </div>
+    <nav aria-label="Project">
+      <h2>Project</h2>
+      <a href="https://github.com/koleshq/koles">GitHub</a>
+      <a href="https://github.com/koleshq/koles/releases">Releases</a>
+      <a href="https://github.com/koleshq/koles/blob/main/docs/open-core-model.md">Open-core model</a>
+      <a href="/vs/">Comparisons</a>
+    </nav>
+    <nav aria-label="Site">
+      <h2>Site</h2>
+      <a href="/privacy">Privacy</a>
+      <a href="/terms">Terms</a>
+      <a href="/support">Support</a>
+    </nav>
+    <div>
+      <h2>Contact</h2>
+      <a href="mailto:hello@koles.app">hello@koles.app</a>
+      <a href="mailto:security@koles.app">security@koles.app</a>
+    </div>
+  </div>
+  <div class="wrap foot-b"><p>This site sets no cookies.</p></div>
+</footer>
+</body>
+</html>

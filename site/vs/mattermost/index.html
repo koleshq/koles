@@ -1,0 +1,280 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://static.cloudflareinsights.com; connect-src 'self' https://cloudflareinsights.com; style-src 'self'; img-src 'self'; font-src 'self'; base-uri 'none'; form-action 'none'">
+<title>Koles vs Mattermost: self-hosted chat with built-in tasks</title>
+<meta name="description" content="Two self-hosted team chats compared: Mattermost is mature with paid SSO and calls, Koles is early with a task tracker and free MCP built in.">
+<meta name="color-scheme" content="light">
+<meta name="theme-color" content="#FFFFFF">
+<link rel="canonical" href="https://koles.app/vs/mattermost/">
+<meta property="og:type" content="article">
+<meta property="og:url" content="https://koles.app/vs/mattermost/">
+<meta property="og:title" content="Koles vs Mattermost: self-hosted chat with built-in tasks">
+<meta property="og:description" content="Two self-hosted team chats compared: Mattermost is mature with paid SSO and calls, Koles is early with a task tracker and free MCP built in.">
+<meta property="og:image" content="https://koles.app/assets/og-messenger.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="A Koles channel with a thread and a task card created from a message">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="/assets/icon.svg" type="image/svg+xml">
+<link rel="icon" href="/assets/koles-logo-32.png" type="image/png" sizes="32x32">
+<link rel="apple-touch-icon" href="/assets/koles-logo-180.png" sizes="180x180">
+<link rel="stylesheet" href="/assets/site.css">
+<link rel="stylesheet" href="/assets/compare.css">
+<script src="/assets/site.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<div class="progress" aria-hidden="true"></div>
+<header class="top">
+  <div class="wrap">
+    <a class="brand" href="/"><img src="/assets/icon.svg" alt="" width="24" height="24">Koles</a>
+    <a class="ver" href="https://github.com/koleshq/koles">Open source</a>
+    <nav class="nav" aria-label="Main">
+      <a href="/#product">Product</a>
+      <a href="/#self-host">Self-host</a>
+      <a href="/#mcp">AI agents</a>
+      <a href="/#spec">Specs</a>
+      <a href="/#pricing">Pricing</a>
+      <a href="/support">Support</a>
+    </nav>
+    <a class="gh" href="https://github.com/koleshq/koles"><svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 0a8 8 0 0 0-2.53 15.59c.4.07.55-.17.55-.38l-.01-1.49c-2.23.48-2.7-.95-2.7-.95-.36-.92-.89-1.17-.89-1.17-.73-.5.05-.49.05-.49.8.06 1.23.83 1.23.83.71 1.22 1.87.87 2.33.66.07-.52.28-.87.5-1.07-1.77-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.6 7.6 0 0 1 4 0c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48l-.01 2.2c0 .21.15.46.55.38A8 8 0 0 0 8 0Z"/></svg><span>GitHub</span></a>
+    <a class="btn pri" href="/#self-host" data-tab="t-docker">Get started</a>
+    <details class="menu">
+      <summary aria-label="Menu"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 5.5h12M2 10.5h12"/></svg></summary>
+      <nav aria-label="Mobile">
+      <a href="/#product">Product</a>
+      <a href="/#self-host">Self-host</a>
+      <a href="/#mcp">AI agents</a>
+      <a href="/#spec">Specs</a>
+      <a href="/#pricing">Pricing</a>
+      <a href="/support">Support</a>
+      <a href="https://github.com/koleshq/koles">GitHub</a>
+      </nav>
+    </details>
+  </div>
+</header>
+<main id="main">
+<article class="wrap cmp">
+<header class="cmp-h">
+<h1 id="koles-vs-mattermost-two-team-chats-for-your-own-server">Koles vs Mattermost: two team chats for your own server</h1>
+<p>Mattermost is the established choice for self-hosted team chat, with paid editions for larger organizations. Koles is much younger and takes a different approach: chat and a task tracker in one free, open-source server. Both keep your messages on your own machine, so the choice comes down to maturity against built-in task work.</p>
+<p class="cta"><a class="btn lg pri" href="#install">Run Koles on your server</a><a class="btn lg" href="https://github.com/koleshq/koles">View the source</a></p>
+</header>
+<figure class="cmp-fig"><img src="/assets/messenger.webp" width="1600" height="1000" alt="A Koles channel with a thread and a task card created from a message"></figure>
+<section>
+<h2 id="the-short-version">The short version</h2>
+<div class="cmp-t" role="region" aria-label="Table" tabindex="0"><table>
+<thead><tr><td></td><th scope="col" class="k">Koles</th><th scope="col">Mattermost</th></tr></thead>
+<tbody>
+<tr><th scope="row">Hosting</th><td class="k">Your own server, two containers</td><td>Your own server, single Linux binary with PostgreSQL (Team Edition)</td></tr>
+<tr><th scope="row">License</th><td class="k">AGPL-3.0</td><td>MIT for Team Edition, commercial for the others</td></tr>
+<tr><th scope="row">Chat</th><td class="k">Channels, DMs, threads, mentions, reactions, files, voice messages</td><td>Mature, chat-first product</td></tr>
+<tr><th scope="row">Tasks</th><td class="k">Full tracker built in</td><td>Not its core</td></tr>
+<tr><th scope="row">Calls</th><td class="k">Not yet</td><td>Group audio calls and screen sharing in Professional</td></tr>
+<tr><th scope="row">Mobile and desktop apps</th><td class="k">Not yet, installable web app (PWA)</td><td>Desktop and mobile apps</td></tr>
+<tr><th scope="row">AI and MCP</th><td class="k">Free built-in MCP server, optional AI with your own key</td><td>Official MCP server through the Agents plugin, needs an Enterprise license</td></tr>
+<tr><th scope="row">Price model</th><td class="k">Free, unlimited users</td><td>Team Edition and Entry free, other editions by quote</td></tr>
+<tr><th scope="row">Maturity</th><td class="k">Early software, 0.x</td><td>Mature, used at scale</td></tr>
+</tbody></table></div>
+</section>
+<section>
+<h2 id="when-mattermost-is-better">When Mattermost is better</h2>
+<ul>
+<li><strong>You need software with a track record.</strong> Mattermost has years of production use behind it. Koles tagged its first release in December 2026.</li>
+<li><strong>You need SSO or LDAP.</strong> Professional lists SAML, OIDC, OAuth and LDAP. Koles Community has none of these.</li>
+<li><strong>You need calls on your own server.</strong> Professional lists self-hosted group audio calls and screen sharing. Koles has no calls.</li>
+<li><strong>You need native apps and mobile push.</strong> Mattermost has desktop and mobile apps and mobile push notifications. Koles has neither yet.</li>
+<li><strong>You have compliance or uptime requirements.</strong> Enterprise adds compliance export and high availability. Koles has neither.</li>
+<li><strong>You run incident playbooks.</strong> They are part of Mattermost Enterprise. Koles has no equivalent.</li>
+<li><strong>You prefer a permissive license.</strong> Team Edition is MIT. Koles is AGPL-3.0, which asks more of you if you modify it and offer it to others over a network.</li>
+<li><strong>You want a vendor contract.</strong> Mattermost sells commercial editions. Koles Community comes with community support, as is.</li>
+</ul>
+</section>
+<section>
+<h2 id="when-koles-is-better">When Koles is better</h2>
+<ul>
+<li><strong>You want tasks in the same app.</strong> Koles includes projects, cycles, a list, a board, a calendar and a timeline with dependencies.</li>
+<li><strong>You want requests to survive the scroll.</strong> A message becomes a task, keeps a link to the message, and shows its card in the conversation.</li>
+<li><strong>You want MCP without a paid edition.</strong> Koles includes the whole MCP server in the free edition. Enabling the official Mattermost MCP server needs an Enterprise license.</li>
+<li><strong>You want agent results you can see.</strong> Clients that support MCP Apps can show Koles boards, tasks, threads and digests as cards.</li>
+<li><strong>You want full history with no message cap.</strong> Mattermost Entry shows and searches 10,000 channel messages. Koles has no limit. (Entry is one of two free options: this cap is not listed for Team Edition.)</li>
+<li><strong>You want one open-source edition for everything shipped today.</strong> Every Koles feature on this page marked &quot;Shipped&quot; is in the AGPL-3.0 edition.</li>
+</ul>
+<figure class="cmp-fig"><img src="/assets/tasks-board.webp" width="1600" height="1000" alt="A Koles project board with four status columns" loading="lazy"></figure>
+</section>
+<section>
+<h2 id="feature-comparison">Feature comparison</h2>
+<div class="cmp-t" role="region" aria-label="Table" tabindex="0"><table>
+<thead><tr><th scope="col">Feature</th><th scope="col" class="k">Koles status</th><th scope="col" class="k">Koles detail</th><th scope="col">Mattermost</th></tr></thead>
+<tbody>
+<tr><th scope="row">Channels, DMs, threads</th><td class="k">Shipped</td><td class="k">Mentions, reactions and files included</td><td>Yes</td></tr>
+<tr><th scope="row">Message history</th><td class="k">Shipped</td><td class="k">No limit</td><td>10,000 channel messages in Entry</td></tr>
+<tr><th scope="row">Task tracker</th><td class="k">Shipped</td><td class="k">Projects, cycles, board, calendar, timeline, subtasks, recurring tasks</td><td>Not its core</td></tr>
+<tr><th scope="row">Group calls and screen sharing</th><td class="k"><b class="ny">Not yet</b></td><td class="k">Planned</td><td>Professional</td></tr>
+<tr><th scope="row">SSO (SAML, OIDC)</th><td class="k"><b class="ny">Not yet</b></td><td class="k">Planned for a paid edition</td><td>Professional</td></tr>
+<tr><th scope="row">LDAP</th><td class="k"><b class="ny">Not yet</b></td><td class="k">No equivalent</td><td>Professional</td></tr>
+<tr><th scope="row">Compliance export</th><td class="k"><b class="ny">Not yet</b></td><td class="k">No equivalent</td><td>Enterprise</td></tr>
+<tr><th scope="row">High availability</th><td class="k"><b class="ny">Not yet</b></td><td class="k">One app container</td><td>Enterprise</td></tr>
+<tr><th scope="row">Playbooks</th><td class="k"><b class="ny">Not yet</b></td><td class="k">No equivalent</td><td>Enterprise</td></tr>
+<tr><th scope="row">MCP</th><td class="k">Shipped</td><td class="k">Free, chat and tasks</td><td>Official server, needs an Enterprise license</td></tr>
+<tr><th scope="row">Push notifications</th><td class="k"><b class="ny">Not yet</b></td><td class="k">Inbox works while the app is open</td><td>Mobile push notifications</td></tr>
+</tbody></table></div>
+</section>
+<section>
+<h2 id="deployment-and-total-cost">Deployment and total cost</h2>
+<p>Mattermost does not publish prices for its paid editions, so there is no honest per-person table to draw. This is what is public.</p>
+<div class="cmp-t" role="region" aria-label="Table" tabindex="0"><table>
+<thead><tr><th scope="col">Team size</th><th scope="col">Mattermost free options</th><th scope="col">Mattermost paid editions</th><th scope="col" class="k">Koles Community</th></tr></thead>
+<tbody>
+<tr><th scope="row">10 people</th><td>Team Edition or Entry: $0 license</td><td>Quote only</td><td class="k">$0 license + your server + your time</td></tr>
+<tr><th scope="row">25 people</th><td>Team Edition or Entry: $0 license</td><td>Quote only</td><td class="k">$0 license + your server + your time</td></tr>
+<tr><th scope="row">50 people</th><td>Team Edition: $0 license. Entry is described as best for under 50 users</td><td>Quote only</td><td class="k">$0 license + your server + your time</td></tr>
+</tbody></table></div>
+<ul>
+<li><strong>Team Edition</strong> is intended for small teams under 250 activated users that do not need SSO.</li>
+<li><strong>Entry</strong> is a free mode of the commercial Enterprise Edition, with server-wide limits and community support.</li>
+<li><strong>Professional</strong> covers up to 250 users. <strong>Enterprise</strong> and <strong>Enterprise Advanced</strong> sit above it. All three are &quot;Contact Sales&quot;.</li>
+</ul>
+<p>Prices checked on 2026-12-29 at <a href="https://mattermost.com/pricing/">mattermost.com/pricing</a>. Editions checked in the <a href="https://docs.mattermost.com/product-overview/editions-and-offerings.html">Mattermost documentation</a>.</p>
+<p><strong>License cost is a tie for a small team.</strong> Mattermost Team Edition and Koles Community are both free, and both need a server and someone to run it. We do not quote a server price, because it depends on the machine you already run or rent.</p>
+<p><strong>What Koles needs from you.</strong> A mail server for sign-in codes, HTTPS through a reverse proxy, updates, and backups of two volumes (<code>koles_db</code>, <code>koles_files</code>) plus <code>.env</code>. There is no Redis and no Elasticsearch. In our own measurement, taken before v0.3.0, the app used about 142 MB of memory idle and 173 MB under load, with Postgres separate. We have not measured Mattermost.</p>
+</section>
+<section>
+<h2 id="ai-agents-and-mcp">AI agents and MCP</h2>
+<p>Both products can keep the workspace on your own server, and both MCP servers run inside the product itself. Data location is not the difference here. The license you need is.</p>
+<div class="cmp-t" role="region" aria-label="Table" tabindex="0"><table>
+<thead><tr><td></td><th scope="col" class="k">Koles</th><th scope="col">Mattermost</th></tr></thead>
+<tbody>
+<tr><th scope="row">Where the workspace lives</th><td class="k">Your server</td><td>Your server when self-hosted</td></tr>
+<tr><th scope="row">MCP availability</th><td class="k">Every server, free edition included</td><td>Mattermost Server v12.0 or later, enabled by an admin, with an Enterprise license</td></tr>
+<tr><th scope="row">Where the MCP server runs</th><td class="k">Built into the app, at <code>/mcp</code> on your own address</td><td>Inside Mattermost, through the Agents plugin</td></tr>
+<tr><th scope="row">Sign-in for agents</th><td class="k">OAuth 2.1 or personal tokens that expire and can be revoked</td><td>OAuth with dynamic client registration, or personal access tokens</td></tr>
+</tbody></table></div>
+<p>The Koles server exposes up to 11 tools, about 1,500 context tokens, covering 109 operations across team chat and tasks. Commands can be previewed before they run, and an agent can undo its own changes for 30 minutes. Clients that support MCP Apps can show boards, tasks, threads and digests as cards. These are facts about Koles only: we have not checked how Mattermost handles the same points.</p>
+<p>A Koles token belongs to one person in one space and never exceeds that person&#39;s rights. Reading, writing, deleting and administration are separated. You can switch MCP off for the whole server with <code>KOLES_MCP=0</code>.</p>
+<p>When you connect an outside agent, the content it reads goes to the model provider you chose. On a closed network, plan for that before you connect anything.</p>
+<figure class="cmp-fig tall"><img src="/assets/widget-digest.webp" width="1440" height="1340" alt="The Koles daily digest card as an AI client shows it" loading="lazy"></figure>
+</section>
+<section>
+<h2 id="moving-from-mattermost">Moving from Mattermost</h2>
+<p><strong>Koles has no importer today.</strong> A manual move looks like this:</p>
+<ol>
+<li>Run Koles next to Mattermost, on another port or machine.</li>
+<li>Create spaces and channels by hand, and invite people by email.</li>
+<li>Repost the messages and files you still need, and turn open requests into tasks.</li>
+<li>Move one team first. Keep Mattermost for looking up old messages.</li>
+</ol>
+<p>People who sign in through SSO or LDAP would switch to email codes or Google sign-in. Old messages do not come across with their authors and dates.</p>
+<p>Importers are planned, Slack and Linear first, then Notion, Plane and Mattermost. We give no dates, and Mattermost is the last on that list.</p>
+</section>
+<section>
+<h2 id="what-koles-does-not-have-yet">What Koles does not have yet</h2>
+<div class="cmp-gaps">
+<ul>
+<li>Voice and video calls</li>
+<li>Collaborative docs or a wiki</li>
+<li>Native mobile and desktop apps</li>
+<li>Push notifications</li>
+<li>Importers from other tools</li>
+<li>A public demo to click through</li>
+<li>A prebuilt image for ARM: the ready image is amd64 only, and on ARM Compose builds from source</li>
+<li>Sign-in without email: the server needs an SMTP server to start</li>
+</ul>
+<p>Koles is an early 0.x project. Read this list before you move a team.</p>
+</div>
+</section>
+<section itemscope itemtype="https://schema.org/FAQPage">
+<h2 id="questions">Questions</h2>
+<div class="cmp-q" itemscope itemprop="mainEntity" itemtype="https://schema.org/Question">
+<h3 itemprop="name">Are Koles and Mattermost both open source?</h3>
+<div itemscope itemprop="acceptedAnswer" itemtype="https://schema.org/Answer"><div itemprop="text">
+<p>Mattermost Team Edition is open source under the MIT license, and its other editions are commercial. Koles Community is open source under AGPL-3.0. Both can run on your own server.</p>
+</div></div>
+</div>
+<div class="cmp-q" itemscope itemprop="mainEntity" itemtype="https://schema.org/Question">
+<h3 itemprop="name">How much does Mattermost cost compared with Koles?</h3>
+<div itemscope itemprop="acceptedAnswer" itemtype="https://schema.org/Answer"><div itemprop="text">
+<p>Mattermost Team Edition and Entry are free. Professional, Enterprise and Enterprise Advanced have no public price and are sold by quote. Koles Community is free for unlimited users. With either product you also pay for your own server and time.</p>
+</div></div>
+</div>
+<div class="cmp-q" itemscope itemprop="mainEntity" itemtype="https://schema.org/Question">
+<h3 itemprop="name">Does Koles support SSO or LDAP?</h3>
+<div itemscope itemprop="acceptedAnswer" itemtype="https://schema.org/Answer"><div itemprop="text">
+<p>No. Koles signs people in with codes sent by email, and Google sign-in is optional. SSO is planned for a paid edition that is not on sale. If you need SSO or LDAP now, Mattermost Professional lists both.</p>
+</div></div>
+</div>
+<div class="cmp-q" itemscope itemprop="mainEntity" itemtype="https://schema.org/Question">
+<h3 itemprop="name">Can I migrate from Mattermost to Koles?</h3>
+<div itemscope itemprop="acceptedAnswer" itemtype="https://schema.org/Answer"><div itemprop="text">
+<p>Only by hand today. Koles has no importer yet. A Mattermost importer is planned, after the ones for Slack, Linear, Notion and Plane.</p>
+</div></div>
+</div>
+<div class="cmp-q" itemscope itemprop="mainEntity" itemtype="https://schema.org/Question">
+<h3 itemprop="name">Does Koles have calls like Mattermost?</h3>
+<div itemscope itemprop="acceptedAnswer" itemtype="https://schema.org/Answer"><div itemprop="text">
+<p>No. Koles has voice messages, but no calls or screen sharing yet. Mattermost Professional lists self-hosted group audio calls and screen sharing.</p>
+</div></div>
+</div>
+<div class="cmp-q" itemscope itemprop="mainEntity" itemtype="https://schema.org/Question">
+<h3 itemprop="name">Is Koles suitable for regulated organizations?</h3>
+<div itemscope itemprop="acceptedAnswer" itemtype="https://schema.org/Answer"><div itemprop="text">
+<p>Not today. Koles has no SSO, compliance export or high availability setup. Mattermost Enterprise lists compliance export and high availability and is the safer place to look.</p>
+</div></div>
+</div>
+</section>
+<section>
+<h2 id="install">Run Koles next to what you have</h2>
+<p>You need a machine with Docker Compose and an SMTP server.</p>
+<div class="island cmp-code"><pre tabindex="0"><code>git clone https://github.com/koleshq/koles.git &amp;&amp; cd koles
+cp .env.example .env
+
+<span class="c"># Open .env and fill in the required values:</span>
+<span class="c">#   KOLES_PUBLIC_URL     the address people open</span>
+<span class="c">#   KOLES_AUTH_SECRET    openssl rand -hex 32</span>
+<span class="c">#   POSTGRES_PASSWORD    openssl rand -hex 24</span>
+<span class="c">#   KOLES_ADMIN_EMAIL    the first administrator</span>
+<span class="c">#   KOLES_SMTP_HOST      your mail server, sign-in codes go through it</span>
+<span class="c">#   KOLES_SMTP_FROM      the sender address</span>
+
+docker compose up -d</code></pre></div>
+<p>The app listens on <code>127.0.0.1:8080</code> by default. For a team, put a reverse proxy with HTTPS in front, let WebSocket upgrades through, and set <code>KOLES_TRUST_PROXY=1</code>.</p>
+<p class="cta"><a class="btn lg pri" href="https://github.com/koleshq/koles">Get Koles on GitHub</a><a class="btn lg" href="https://koles.app">koles.app</a></p>
+<p>Koles is early software. Start with a small team and keep backups.</p>
+<p>Comparison written by the Koles team. Prices checked on 2026-12-29 at <a href="https://mattermost.com/pricing/">https://mattermost.com/pricing/</a>. Tell us about mistakes at <a href="mailto:hello@koles.app">hello@koles.app</a>.</p>
+<p>More comparisons: <a href="/vs/slack/">Koles vs Slack</a> · <a href="/vs/linear/">Koles vs Linear</a> · <a href="/vs/plane/">Koles vs Plane</a> · <a href="/vs/notion/">Koles vs Notion</a> · <a href="/vs/rocket-chat/">Koles vs Rocket.Chat</a> · <a href="/vs/zulip/">Koles vs Zulip</a> · <a href="/vs/jira/">Koles vs Jira</a> · <a href="/vs/clickup/">Koles vs ClickUp</a> · <a href="/vs/element/">Koles vs Element</a> · <a href="/">Home</a></p>
+</section>
+</article>
+</main>
+
+<footer class="foot">
+  <div class="wrap">
+    <div class="foot-a">
+      <a class="brand" href="/"><img src="/assets/icon.svg" alt="" width="24" height="24">Koles</a>
+      <p>Team chat, tasks and AI agents in one workspace, on your own server. Open source under AGPL-3.0.</p>
+    </div>
+    <nav aria-label="Project">
+      <h2>Project</h2>
+      <a href="https://github.com/koleshq/koles">GitHub</a>
+      <a href="https://github.com/koleshq/koles/releases">Releases</a>
+      <a href="https://github.com/koleshq/koles/blob/main/docs/open-core-model.md">Open-core model</a>
+      <a href="/vs/">Comparisons</a>
+    </nav>
+    <nav aria-label="Site">
+      <h2>Site</h2>
+      <a href="/privacy">Privacy</a>
+      <a href="/terms">Terms</a>
+      <a href="/support">Support</a>
+    </nav>
+    <div>
+      <h2>Contact</h2>
+      <a href="mailto:hello@koles.app">hello@koles.app</a>
+      <a href="mailto:security@koles.app">security@koles.app</a>
+    </div>
+  </div>
+  <div class="wrap foot-b"><p>This site sets no cookies.</p></div>
+</footer>
+</body>
+</html>

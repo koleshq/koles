@@ -1,0 +1,53 @@
+/* Comparison and migration pages (/vs/, /migrate/). Tokens and controls come from site.css. */
+.cmp{max-width:960px;padding-block:64px 96px;color:var(--muted)}
+.cmp-h h1{font-size:clamp(32px,4.2vw,52px);line-height:1.08;color:var(--ink);margin-bottom:24px}
+.cmp-h>p:not(.cta){font-size:18px;line-height:1.55;max-width:46em}
+.cmp-h .cta{margin-top:24px}
+.cmp p+p,.cmp p+ul,.cmp ul+p,.cmp p+ol,.cmp ol+p,.cmp-t+p,.cmp p+.cmp-t,.cmp ul+.cmp-t,.cmp-t+ul,.cmp-code+p,.cmp p+.cmp-code,.cmp-gaps+p,.cmp p+.cmp-gaps,.cmp-gaps+.cmp-t{margin-top:16px}
+.cmp section{margin-top:64px;padding-top:32px;border-top:1px solid var(--line)}
+.cmp section>p,.cmp section>ul,.cmp section>ol,.cmp-q{max-width:46em}
+.cmp h2{font-size:clamp(24px,2.6vw,32px);color:var(--ink);margin-bottom:16px}
+.cmp h3{font-size:17px;color:var(--ink);margin:32px 0 8px}
+.cmp strong,.cmp-t th,.cmp-t b{color:var(--ink)}
+.cmp a:not(.btn){color:var(--accent);text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:3px;text-decoration-color:var(--accent-border)}
+.cmp a:not(.btn):hover{color:var(--accent-hover);text-decoration-color:var(--accent)}
+.cmp a:not(.btn){overflow-wrap:anywhere}
+.cmp code{color:var(--ink);background:var(--surface);padding:0 4px;border-radius:var(--r);overflow-wrap:anywhere}
+.cmp ol{margin:0;padding-left:24px}
+.cmp ul:not(.cmp-list) li{position:relative;padding-left:24px}
+.cmp li+li{margin-top:8px}
+.cmp ul:not(.cmp-list) li::before{content:"";position:absolute;left:0;top:.8em;width:8px;height:1px;background:var(--faint)}
+.cmp-fig{margin:40px 0 0;border:1px solid var(--line-strong);border-radius:var(--r-win);overflow:hidden;background:var(--code)}
+.cmp-fig img{width:100%;height:auto}
+.cmp-fig.tall img{width:auto;max-width:100%;max-height:640px;margin-inline:auto}
+/* a wide table scrolls in its own box; the first column stays */
+.cmp-t{position:relative;overflow-x:auto;border-block:1px solid var(--line)}
+.cmp-t table{width:100%;min-width:640px;border-collapse:collapse;font-size:15px;line-height:1.5}
+.cmp-t th,.cmp-t td{padding:12px 16px;text-align:left;vertical-align:top}
+.cmp-t tr+tr>*,.cmp-t tbody tr:first-child>*{border-top:1px solid var(--line)}
+.cmp-t thead>tr>*{background:var(--surface);font-weight:600}
+.cmp-t tbody th{font-weight:600;min-width:128px;background:var(--bg)}
+.cmp-t tr>:first-child{position:sticky;left:0;z-index:1}
+.cmp-t .k{background:var(--accent-soft);border-inline:1px solid var(--accent-border)}
+.cmp-t .k+.k{border-left:0}
+.cmp-t .ny{color:var(--accent)}
+.cmp-gaps{padding:24px;background:var(--accent-soft);border:1px solid var(--accent-border);border-radius:var(--r-win);color:var(--ink)}
+.cmp-code pre{padding:24px 32px;overflow-x:auto;font:400 14px/1.7 var(--mono)}
+.cmp .cmp-code code{background:none;padding:0;color:inherit;font-size:inherit;overflow-wrap:normal}
+.cmp-code .c{color:var(--code-muted)}
+.cmp-q+.cmp-q{border-top:1px solid var(--line);margin-top:24px}
+.cmp-q h3{margin-top:24px}
+.cmp-list{display:grid;grid-template-columns:1fr 1fr;gap:16px;max-width:none!important}
+.cmp-list li+li{margin-top:0}
+.cmp .cmp-list a{display:grid;gap:8px;align-content:start;height:100%;padding:16px 24px;border:1px solid var(--line-strong);border-radius:var(--r-win);text-decoration:none;color:var(--muted);transition:border-color .16s,background-color .16s}
+.cmp .cmp-list a:hover{border-color:var(--accent);background:var(--accent-soft);color:var(--muted)}
+.cmp-list b{color:var(--ink)}
+.cmp-list span{font-size:15px}
+@media (max-width:700px){
+  .cmp{padding-block:40px 64px}
+  .cmp section{margin-top:48px;padding-top:24px}
+  .cmp-list{grid-template-columns:minmax(0,1fr)}
+  .cmp-t th,.cmp-t td{padding:8px 12px}
+  .cmp-code pre{padding:16px;font-size:13px}
+  .cmp-gaps{padding:16px}
+}
