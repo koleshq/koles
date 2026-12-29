@@ -1,10 +1,6 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="Koles">
-  <defs>
-    <linearGradient id="plate" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#20242D"/><stop offset="1" stop-color="#0D0F14"/></linearGradient>
-    <linearGradient id="fold" gradientUnits="userSpaceOnUse" x1="222" y1="258" x2="330" y2="366"><stop stop-color="#9A5A2C"/><stop offset=".55" stop-color="#E2A066"/><stop offset="1" stop-color="#EBB07A"/></linearGradient>
-  </defs>
-  <rect width="512" height="512" fill="url(#plate)"/>
-  <path d="M140 120h64v272h-64z" fill="#F5F7FA"/>
-  <path d="M220 272v54l66 66h86L236 256z" fill="url(#fold)"/>
-  <path d="M286 120h86L220 272v-86z" fill="#F5F7FA"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-96 -96 512 512" role="img" aria-label="Koles">
+  <rect x="-96" y="-96" width="512" height="512" fill="#121317"/>
+  <path d="M44 24h64v272H44z" fill="#F5F7FA"/>
+  <path d="M124 166v64l66 66h86L135 155z" fill="#E2A066"/>
+  <path d="M190 24h86L124 176V90z" fill="#F5F7FA"/>
 </svg>
