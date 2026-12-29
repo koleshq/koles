@@ -1,0 +1,155 @@
+/**
+ * tasks.*.import — tasks of another product (ADR 0027), written by `kolesctl import` and by nobody else (`sources: ['import']`).
+ * They keep their number, author and times; what is here already is left alone, and nobody is told. What does not fit the
+ * rules of the model is not guessed: it is answered back, and the importer puts it into its report.
+ */
+import { randomUUID } from 'node:crypto';
+import { inArray, sql } from 'drizzle-orm';
+import { z } from 'zod';
+import { defineCommand } from '@koles/core';
+import { activity, dependency, task, taskKeyAlias } from '../schema.ts';
+import { DEP_TYPES, POINTS, PRIORITIES } from '../shared.ts';
+import { dependencyError, type Edge } from '../domain/deps.ts';
+import { formatKey } from '../domain/keys.ts';
+import { rankAfter } from '../domain/rank.ts';
+import { childrenMap, placementError, type TreeNode } from '../domain/tree.ts';
+import { addWatchers, allocateKey, badInput, projectRow, Publisher, rows, setLabels, treesOf, uuids, workflowOf } from '../repo.ts';
+import { ensureLabels } from './labels.ts';
+
+export const IMPORT_BATCH = 100;
+
+const importedTask = z.object({
+  id: z.uuid(),
+  /** Its number there; taken when it is free here. */
+  number: z.number().int().positive().max(2_000_000_000).nullable(),
+  /** Its other keys: links to them keep working. */
+  aliases: z.array(z.string().regex(/^[A-Z][A-Z0-9]*-\d+$/).max(20)).max(20).default([]),
+  title: z.string().trim().min(1).max(500),
+  description: z.string().max(100_000).default(''),
+  statusId: z.uuid(),
+  priority: z.enum(PRIORITIES).nullable().default(null),
+  estimate: z.literal(POINTS).nullable().default(null),
+  assigneeId: z.uuid().nullable().default(null),
+  createdBy: z.uuid(),
+  labels: z.array(z.string().trim().min(1).max(40)).max(50).default([]),
+  dueOn: z.iso.date().nullable().default(null),
+  parentId: z.uuid().nullable().default(null),
+  createdAt: z.iso.datetime(),
+  completedAt: z.iso.datetime().nullable().default(null),
+});
+export type ImportedTask = z.input<typeof importedTask>;
+
+export const importCommands = {
+  'tasks.task.import': defineCommand({
+    input: z.object({ projectId: z.uuid(), tasks: z.array(importedTask).min(1).max(IMPORT_BATCH).describe('A parent comes before its subtasks') }),
+    description: 'Tasks of another product into a project, with their numbers, authors and times',
+    action: 'task.create',
+    effect: 'write',
+    sources: ['import'],
+    ai: false,
+    handler: async (ctx, i) => {
+      const p = await projectRow(ctx, i.projectId);
+      await ctx.db.execute(sql`select 1 from mod_tasks.project where id = ${p.id} for update`);
+      const have = new Set((await ctx.db.select({ id: task.id }).from(task).where(inArray(task.id, i.tasks.map((t) => t.id)))).map((r) => r.id));
+      const fresh = i.tasks.filter((t) => !have.has(t.id));
+      const wf = new Map((await workflowOf(ctx, p.id, { archived: true })).map((s) => [s.id, s]));
+      const members = new Set((await ctx.members()).map((m) => m.id));
+      const nodes = await treesOf(ctx.db, [...new Set(fresh.flatMap((t) => (t.parentId ? [t.parentId] : [])))]);
+      const byId = new Map<string, TreeNode>(nodes.map((n) => [n.id, n]));
+      const wanted = [...new Set(fresh.flatMap((t) => [...(t.number ? [formatKey(p.key, t.number)] : []), ...t.aliases]))];
+      const taken = new Set(
+        (await rows<{ key: string }>(ctx.db, sql`select key from mod_tasks.task where key = any(${sql.param(wanted)}::text[]) union select key from mod_tasks.task_key_alias where key = any(${sql.param(wanted)}::text[])`)).map((r) => r.key),
+      );
+      const last = new Map<string, string | null>();
+      const pub = new Publisher(ctx);
+      const imported: Array<{ id: string; key: string }> = [];
+      const detached: string[] = [];
+      for (const t of fresh) {
+        const st = wf.get(t.statusId);
+        if (!st) throw badInput('the status is not in this workflow');
+        if (!members.has(t.createdBy) || (t.assigneeId && !members.has(t.assigneeId))) throw badInput('people of a task are members of this space');
+        let parentId = t.parentId;
+        if (parentId && placementError(byId, childrenMap(byId.values()), { id: t.id, type: null }, parentId)) {
+          parentId = null;
+          detached.push(t.id);
+        }
+        byId.set(t.id, { id: t.id, parentId, type: null });
+        const own = t.number ? formatKey(p.key, t.number) : null;
+        let key: string;
+        if (own && !taken.has(own)) {
+          key = own;
+          await ctx.db.execute(sql`update mod_tasks.project set next_number = greatest(next_number, ${t.number! + 1}) where id = ${p.id}`);
+        } else key = await allocateKey(ctx, p);
+        taken.add(key);
+        const place = parentId ?? '';
+        if (!last.has(place)) {
+          const [r] = await rows<{ rank: string | null }>(ctx.db, sql`select max(rank collate "C") as rank from mod_tasks.task where project_id = ${p.id} and parent_id is not distinct from ${parentId}::uuid and deleted_at is null`);
+          last.set(place, r?.rank ?? null);
+        }
+        const rank = rankAfter(last.get(place) ?? null);
+        last.set(place, rank);
+        await ctx.db.insert(task).values({
+          id: t.id,
+          tenantId: ctx.tenantId,
+          key,
+          projectId: p.id,
+          parentId,
+          title: t.title,
+          description: t.description,
+          statusId: st.id,
+          priority: t.priority,
+          assigneeId: t.assigneeId,
+          createdBy: t.createdBy,
+          dueOn: t.dueOn,
+          rank,
+          completedAt: st.category === 'done' ? (t.completedAt ?? t.createdAt) : null,
+          source: 'import',
+          estimate: p.development ? t.estimate : null,
+          createdAt: t.createdAt,
+          updatedAt: t.createdAt,
+        });
+        const aliases = [...new Set(t.aliases)].filter((a) => a !== key && !taken.has(a));
+        for (const a of aliases) taken.add(a);
+        if (aliases.length) await ctx.db.insert(taskKeyAlias).values(aliases.map((a) => ({ tenantId: ctx.tenantId, key: a, taskId: t.id })));
+        await setLabels(ctx, t.id, await ensureLabels(ctx, pub, t.labels));
+        await addWatchers(ctx, t.id, [t.createdBy, t.assigneeId]);
+        await ctx.db.insert(activity).values({ id: randomUUID(), tenantId: ctx.tenantId, taskId: t.id, actorId: t.createdBy, via: 'system', kind: 'created', payload: { imported: true }, at: t.createdAt });
+        pub.task(t.id);
+        imported.push({ id: t.id, key });
+      }
+      await pub.flush();
+      return { imported, detached };
+    },
+  }),
+
+  'tasks.dependency.import': defineCommand({
+    input: z.object({ links: z.array(z.object({ from: z.uuid(), to: z.uuid(), type: z.enum(DEP_TYPES) })).min(1).max(IMPORT_BATCH) }),
+    description: 'Links between tasks of another product',
+    action: 'task.update',
+    effect: 'write',
+    sources: ['import'],
+    ai: false,
+    handler: async (ctx, { links }) => {
+      const ids = [...new Set(links.flatMap((l) => [l.from, l.to]))];
+      const live = new Set((await rows<{ id: string }>(ctx.db, sql`select id from mod_tasks.task where id = any(${uuids(ids)}) and deleted_at is null`)).map((r) => r.id));
+      const edges = await rows<Edge>(ctx.db, sql`select from_task as "from", to_task as "to", type from mod_tasks.dependency where type = 'blocks' or from_task = any(${uuids(ids)})`);
+      const pub = new Publisher(ctx);
+      const refused: Array<{ from: string; to: string; type: string; reason: string }> = [];
+      let imported = 0;
+      for (const l of links) {
+        if (edges.some((e) => e.from === l.from && e.to === l.to && e.type === l.type)) continue;
+        const reason = live.has(l.from) && live.has(l.to) ? dependencyError(edges, l.from, l.to, l.type) : 'one of the tasks is gone';
+        if (reason) {
+          refused.push({ ...l, reason });
+          continue;
+        }
+        await ctx.db.insert(dependency).values({ tenantId: ctx.tenantId, fromTask: l.from, toTask: l.to, type: l.type });
+        edges.push(l);
+        pub.task(l.from);
+        imported++;
+      }
+      await pub.flush();
+      return { imported, refused };
+    },
+  }),
+};

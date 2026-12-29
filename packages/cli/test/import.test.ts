@@ -1,0 +1,423 @@
+/**
+ * kolesctl import (ADR 0027), on a real database: what a synthetic Slack workspace and a Linear one become, that the numbers
+ * before and after meet, that every loss is listed, and that a second run adds nothing twice.
+ */
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { Readable } from 'node:stream';
+import type { IncomingMessage } from 'node:http';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { DEV, entityById, FsBlobStore, search, type GetNet } from '@koles/core';
+import { boot, profileModules } from '../../core/kernel/test/harness.ts';
+import { parseCsv } from '../src/import/csv.ts';
+import { importFrom, type ImportOptions, type ImportWorld } from '../src/import/index.ts';
+import type { Report } from '../src/import/report.ts';
+import { pieces } from '../src/import/space.ts';
+import { slackTime } from '../src/import/slack.ts';
+import { Zip } from '../src/import/zip.ts';
+import { main } from '../src/main.ts';
+import { Fail, typed, type Cmd } from '../src/run.ts';
+import { linearApi, linearCsv, LINEAR_ROWS, PNG, slackFiles, ts, zipOf } from './fixtures.ts';
+
+const root = fs.mkdtempSync(path.join(os.tmpdir(), 'koles-import-'));
+const TOKEN = 'lin_api_very_secret';
+let sys: Awaited<ReturnType<typeof boot>>;
+let env: Record<string, string>;
+let n = 0;
+const said: string[] = [];
+
+beforeAll(async () => {
+  sys = await boot('koles_test_import', await profileModules(), { blobs: new FsBlobStore(path.join(root, 'files')) });
+  env = { ...(process.env as Record<string, string>), KOLES_DB_ADMIN_URL: sys.cfg.adminUrl, KOLES_DB_APP_URL: sys.cfg.appUrl, KOLES_FILES_DIR: path.join(root, 'files'), LINEAR_KEY: TOKEN };
+});
+afterAll(async () => {
+  await sys.close();
+  fs.rmSync(root, { recursive: true, force: true });
+});
+
+/** Slack's and Linear's file servers: `answers` by the name of the file. */
+const web = (answers: Record<string, () => { status: number; body?: Buffer; type?: string }>) => {
+  const asked: Array<{ url: string; headers: Record<string, string> }> = [];
+  const get: GetNet = {
+    lookup: () => Promise.resolve([{ address: '93.184.215.14', family: 4 }]),
+    get: (url, _a, headers) => {
+      asked.push({ url: url.href, headers });
+      const a = answers[url.pathname.split('/').at(-1)!]?.() ?? { status: 404 };
+      return Promise.resolve(Object.assign(Readable.from([a.body ?? Buffer.alloc(0)]), { statusCode: a.status, headers: { 'content-type': a.type ?? 'image/png' } }) as unknown as IncomingMessage);
+    },
+  };
+  return { get, asked };
+};
+const put = (name: string, data: string | Buffer) => {
+  const f = path.join(root, `${n++}-${name}`);
+  fs.writeFileSync(f, data);
+  return f;
+};
+const go = async (o: Partial<ImportOptions>, w: ImportWorld['web'] = web({})) => {
+  const report = path.join(root, `report-${n++}.json`);
+  const r = await importFrom({ from: 'slack', file: undefined, space: 'acme', people: 'create', files: true, dryRun: false, report, ...o }, { env, run: () => Promise.reject(new Error('no programs')), say: (l) => said.push(l), web: { wait: () => Promise.resolve(), ...w } });
+  return { r: r!, text: fs.readFileSync(report, 'utf8') };
+};
+const sql = async <T = Record<string, any>>(q: string, params: unknown[] = []) => (await sys.admin.query(q, params)).rows as T[];
+const count = async (what: string) => Number((await sql(`select count(*) as n from ${what}`))[0]!.n);
+/** Everything there is, to compare before and after. */
+const TABLES = ['core.account', 'core.membership', 'core.message', 'core.message_reaction', 'core.file', 'core.entity', 'core.relation', 'core.import_map', 'core.inbox_item', 'mod_messenger.channel', 'mod_tasks.task', 'mod_tasks.project', 'mod_tasks.label', 'mod_tasks.task_label', 'mod_tasks.dependency', 'mod_tasks.activity'];
+const world = async () => Object.fromEntries((await sql<{ t: string; n: number }>(TABLES.map((t) => `select '${t}' as t, count(*)::int as n from ${t}`).join(' union all '))).map((r) => [r.t, r.n]));
+/** found = imported + already + lost, for each kind; and each lost one is on the list. */
+const whole = (r: Report) => {
+  for (const [kind, c] of Object.entries(r.counts)) {
+    expect(c.imported + c.already + c.lost, kind).toBe(c.found);
+    expect(r.losses.filter((l) => l.kind === kind).length, kind).toBe(c.lost);
+  }
+  for (const l of r.losses) expect(l.id && l.reason, JSON.stringify(l)).toBeTruthy();
+  const key = r.losses.map((l) => `${l.kind} ${l.id}`);
+  expect(new Set(key).size).toBe(key.length);
+};
+const turned = (c: Report['counts']) => Object.fromEntries(Object.entries(c).map(([k, v]) => [k, { ...v, imported: 0, already: v.imported + v.already }]));
+
+const all = async (body: AsyncIterable<Uint8Array>) => {
+  const parts: Uint8Array[] = [];
+  for await (const p of body) parts.push(p);
+  return Buffer.concat(parts);
+};
+/** A task by its key. */
+const key = async (k: string) => (await sql(`select data from core.entity where type = 'tasks.task' and data->>'key' = $1`, [k]))[0]?.data as Record<string, any> | undefined;
+const code = (argv: string[], run: ImportWorld['run'] = () => Promise.reject(new Error('no programs'))) =>
+  main(argv, { env, run, net: { healthy: () => Promise.resolve(true) }, say: (l: string) => void said.push(l) }).catch((e: unknown) => (e instanceof Fail ? `${e.code}: ${e.message}` : Promise.reject(e as Error)));
+
+describe('reading', () => {
+  it('a zip: stored and deflated entries; damage, a lie about the size and a password are refused', async () => {
+    const z = new Zip(put('a.zip', zipOf({ 'a.json': [1], 'd/b.bin': PNG }, { stored: ['d/b.bin'] })));
+    expect(z.json('a.json')).toEqual([1]);
+    expect(await all(z.stream('d/b.bin'))).toEqual(PNG);
+    z.close();
+    const bomb = new Zip(put('bomb.zip', zipOf({ 'a.json': 'x'.repeat(5_000_000) }, { lie: () => 100 })));
+    expect(() => bomb.text('a.json')).toThrow('damaged');
+    await expect(all(bomb.stream('a.json'))).rejects.toThrow('larger than the zip says');
+    bomb.close();
+    const good = zipOf({ 'a.json': '{"a":1}' }, { stored: ['a.json'] });
+    const bad = Buffer.from(good);
+    bad[good.indexOf('{"a"')] = 0x20;
+    const b = new Zip(put('bad.zip', bad));
+    expect(() => b.text('a.json')).toThrow('checksum');
+    b.close();
+    for (const f of [put('short.zip', good.subarray(0, 40)), put('not.zip', 'hello')]) expect(() => new Zip(f)).toThrow(Fail);
+  });
+
+  it('CSV with quotes, commas and line breaks; Slack’s time; a long text in pieces', () => {
+    expect(parseCsv('\uFEFFa,b\r\n"1, ""x""\n2",\r\n,3\n')).toEqual([{ a: '1, "x"\n2', b: '' }, { a: '', b: '3' }]);
+    expect(() => parseCsv('a\n"b')).toThrow('never closed');
+    expect([slackTime('1700000000.000200'), slackTime('now')]).toEqual(['2023-11-14T22:13:20.000200Z', null]);
+    const long = `${'a'.repeat(9000)}\n${'б😀'.repeat(5000)}`;
+    expect(pieces(long).every((p) => p.length <= 10_000)).toBe(true);
+    expect(pieces(long).join('')).toBe(long.replace('\n', ''));
+  });
+});
+
+describe('slack', () => {
+  let zip: string;
+  let dry: Report;
+  let first: Report;
+  beforeAll(() => void (zip = put('slack.zip', zipOf(slackFiles()))));
+
+  it('a dry run counts everything and writes nothing', async () => {
+    const before = await world();
+    dry = (await go({ file: zip, dryRun: true })).r;
+    expect(await world()).toEqual(before);
+    whole(dry);
+  });
+
+  it('people, channels, threads, reactions, mentions, files and links come over; the numbers meet; a file Slack refuses is a loss', async () => {
+    const before = await world();
+    const { r, text } = await go({ file: zip }, web({ 'later.png': () => ({ status: 302 }) }));
+    first = r;
+    whole(r);
+    const c = r.counts;
+    expect(c).toEqual({
+      people: { found: 8, imported: 4, already: 0, lost: 4 },
+      channels: { found: 4, imported: 4, already: 0, lost: 0 },
+      messages: { found: 23, imported: 19, already: 0, lost: 4 },
+      reactions: { found: 7, imported: 4, already: 0, lost: 3 },
+      mentions: { found: 4, imported: 2, already: 0, lost: 2 },
+      links: { found: 5, imported: 5, already: 0, lost: 0 },
+      files: { found: 3, imported: 1, already: 0, lost: 2 },
+      'link previews': { found: 1, imported: 0, already: 0, lost: 1 },
+      pins: { found: 1, imported: 0, already: 0, lost: 1 },
+      'direct messages': { found: 3, imported: 2, already: 0, lost: 1 },
+      other: { found: 1, imported: 0, already: 0, lost: 1 },
+    });
+    // the dry run said the same, but for the file it could not know about
+    const { files: _a, ...said1 } = dry.counts;
+    const { files: _b, ...did } = c;
+    expect(did).toEqual(said1);
+
+    // and the database has as many
+    const after = await world();
+    const grew = (t: string) => after[t]! - before[t]!;
+    const extra = r.changed.filter((x) => x.reason.includes('in 2 parts')).length;
+    expect(grew('core.message')).toBe(c.messages!.imported + extra);
+    expect(grew('core.message_reaction')).toBe(c.reactions!.imported);
+    expect(grew('core.file')).toBe(c.files!.imported);
+    expect(grew('core.account')).toBe(c.people!.imported - 1); // Alex has an account
+    expect(grew('core.inbox_item')).toBe(0); // and nobody is told
+    const bodies = await sql<{ body: string; mentions: string[] }>(`select body, mentions from core.message where source = 'import'`);
+    expect(bodies.reduce((s, m) => s + (m.body.match(/https?:\/\//g)?.length ?? 0), 0)).toBe(c.links!.imported);
+    expect(bodies.reduce((s, m) => s + m.mentions.length, 0)).toBe(c.mentions!.imported);
+    // no words of a message, no key of a file in the report
+    for (const secret of ['Welcome', 'xoxe', 'backend']) expect(text + said.join('\n')).not.toContain(secret);
+  });
+
+  it('what it looks like: names, threads, order, privacy, the archive', async () => {
+    const of = (channel: string) =>
+      sql(
+        `select e.data, m.created_at, m.parent_id, p.body as parent from core.message m join core.entity e on e.id = m.id left join core.message p on p.id = m.parent_id join mod_messenger.channel c on c.discussion_id = m.discussion_id where c.name = $1 and m.source = 'import' order by m.created_at`,
+        [channel],
+      );
+    const nina = (await sql(`select id, name from core.account where email = 'nina@acme.test'`))[0]!;
+    const general = await of('general');
+    expect(general.map((m) => m.data.body)).toEqual([
+      expect.stringMatching(/^Welcome @Nina Park and @Lena Gone! See \[the handbook\]\(https:\/\/acme\.example\/handbook\) & #dev$/),
+      'I leave a note here',
+      '> [Build 7](https://ci.example/7)\n> passed',
+      '**fixed** see https://git.example/pr/1',
+    ]);
+    expect(general[0]!.data).toMatchObject({ authorId: DEV.alex, mentions: [nina.id], source: 'import', reactions: { '👍': [nina.id, expect.any(String)] } });
+    expect(general[1]!.data.authorName).toBe('Lena Gone');
+    expect(general[2]!.data.authorName).toBe('Build Bot');
+    expect(general[3]!.data.editedAt).toBeTruthy();
+    expect(new Date(general[0]!.created_at).getTime()).toBe(1_700_000_060_000);
+
+    const dev = await of('dev');
+    const thread = dev.filter((m) => m.parent === 'Release plan').map((m) => m.data.body);
+    expect(thread).toEqual(['I take the **backend**', 'and I the tests', 'shipped']);
+    expect(dev.find((m) => m.data.body === 'still here')!.parent).toBe('_This message was deleted in Slack._');
+    expect(dev.find((m) => m.data.body === 'an answer to something gone')!.parent).toBeNull();
+    expect(dev.find((m) => m.data.body.startsWith('the design'))!.data.body).toBe('the design\n_File: gone.png (not imported)_\n[Plan](https://docs.example/plan)');
+    expect(dev.find((m) => m.data.body === 'Release plan')!.data.replyCount).toBe(3);
+
+    const ch = Object.fromEntries((await sql(`select data from core.entity where type = 'messenger.channel'`)).map((e) => [e.data.name ?? `dm${e.data.memberIds.length}`, e.data]));
+    expect(ch.dev).toMatchObject({ topic: 'Code & [builds](https://ci.example)', isPrivate: false, mode: 'chat', createdBy: nina.id });
+    expect(ch.old.archived).toBe(true);
+    expect(ch.board.memberIds).toHaveLength(2);
+    expect(ch.board.memberIds).not.toContain(DEV.alex);
+    expect((await sql(`select count(*)::int as n from core.entity where tenant_id = $1 and type = 'messenger.channel' and data->>'name' = 'general'`, [DEV.acme]))[0]!.n).toBe(1);
+    // a message of a private channel is seen through it: by its two people, not by the admin who ran the import
+    const [secret] = await sql(`select id from core.message where body like 'only for%'`);
+    expect(await entityById(sys.k, DEV.acme, nina.id, secret!.id)).not.toBeNull();
+    expect(await entityById(sys.k, DEV.acme, DEV.alex, secret!.id)).toBeNull();
+    expect((await search(sys.k, DEV.acme, DEV.alex, { q: 'only for' })).map((h) => h.id)).not.toContain(secret!.id);
+    expect((await sql(`select role from core.membership m join core.account a on a.id = m.account_id where a.email = 'gus@acme.test'`))[0]!.role).toBe('guest');
+    const f = (await sql(`select name, size, storage_key from core.file`))[0]!;
+    expect(f).toMatchObject({ name: 'design.png', size: String(PNG.length) });
+    expect(fs.readFileSync(path.join(root, 'files', f.storage_key))).toEqual(PNG);
+  });
+
+  it('again: no duplicates, the same losses; the file that failed comes now', async () => {
+    const before = await world();
+    const net = web({ 'later.png': () => ({ status: 200, body: PNG }) });
+    const { r } = await go({ file: zip }, net);
+    whole(r);
+    expect(net.asked.map((a) => new URL(a.url).hostname)).toEqual(['files.slack.com']);
+    const after = await world();
+    expect(after).toEqual({ ...before, 'core.file': before['core.file']! + 1, 'core.entity': before['core.entity']! + 1, 'core.import_map': before['core.import_map']! + 1 });
+    const { files, ...rest } = r.counts;
+    expect(files).toEqual({ found: 3, imported: 1, already: 1, lost: 1 });
+    const { files: _f, ...was } = turned(first.counts);
+    expect(rest).toEqual(was);
+    expect(r.losses).toEqual(first.losses.filter((l) => !l.id.startsWith('F2@')));
+  });
+
+  it('a later export adds only what is new; what was deleted here stays deleted', async () => {
+    const [gone] = await sql(`select id from core.message where body = 'I leave a note here'`);
+    await sys.k.execute({ tenantId: DEV.acme, actorId: DEV.alex, source: 'ui', command: 'core.message.delete', input: { id: gone!.id } });
+    const files = slackFiles();
+    files['general/2023-11-16.json'] = [{ type: 'message', user: 'U2', text: 'news', ts: ts(3000) }, { type: 'message', user: 'U3', text: 'to an old one', ts: ts(3001), thread_ts: ts(1) }];
+    const before = await world();
+    const { r } = await go({ file: put('later.zip', zipOf(files)) });
+    expect(r.counts.messages).toMatchObject({ imported: 2, already: 19 });
+    expect((await world())['core.message']).toBe(before['core.message']! + 2);
+    expect((await sql(`select p.body from core.message m join core.message p on p.id = m.parent_id where m.body = 'to an old one'`))[0]!.body).toContain('Welcome');
+    expect((await sql(`select deleted_at from core.message where id = $1`, [gone!.id]))[0]!.deleted_at).not.toBeNull();
+  });
+
+  it('cut in the middle, it goes on from there', async () => {
+    const files: ReturnType<typeof slackFiles> = { ...slackFiles(), 'dev/2023-11-15.json': 'not json' };
+    // another workspace, so nothing of it is here
+    files['users.json'] = JSON.parse(JSON.stringify(files['users.json']).replaceAll('T0ACME', 'T0NEXT')) as object;
+    const report = path.join(root, 'cut.json');
+    await expect(go({ file: put('cut.zip', zipOf(files)), report })).rejects.toThrow('not JSON');
+    expect(JSON.parse(fs.readFileSync(report, 'utf8')).notes.join()).toContain('stopped before its end');
+    files['dev/2023-11-15.json'] = slackFiles()['dev/2023-11-15.json']!;
+    const { r } = await go({ file: put('whole.zip', zipOf(files)) });
+    whole(r);
+    expect(r.counts.messages).toMatchObject({ found: 23, lost: 4 });
+    expect(r.counts.messages!.already).toBeGreaterThan(0);
+    expect(r.counts.messages!.imported).toBeGreaterThan(0);
+    const [twice] = await sql(`select count(*)::int as n from core.message where body = 'Release plan'`);
+    expect(twice!.n).toBe(2); // one from each workspace
+    // #dev is of the first one; a private #board never joins another
+    expect((await sql(`select data->>'name' as name from core.entity where type = 'messenger.channel' and data->>'name' like 'board%' order by 1`)).map((x) => x.name)).toEqual(['board', 'board-slack']);
+  });
+
+  it('--people match makes no accounts', async () => {
+    const files = slackFiles();
+    files['users.json'] = [{ id: 'U7', team_id: 'T0ACME', name: 'new', profile: { real_name: 'New One', email: 'new@acme.test' } }];
+    const before = await count('core.account');
+    const { r } = await go({ file: put('match.zip', zipOf(files)), people: 'match', dryRun: true });
+    expect(r.losses).toContainEqual({ kind: 'people', id: 'U7', reason: expect.stringContaining('--people match') });
+    expect(await count('core.account')).toBe(before);
+  });
+});
+
+describe('linear', () => {
+  it('CSV: numbers, statuses, people, labels, dates, three levels; a dry run says the same; again adds nothing', async () => {
+    const file = put('linear.csv', linearCsv());
+    const before = await world();
+    const dry = (await go({ from: 'linear', file, dryRun: true })).r;
+    expect(await world()).toEqual(before);
+    const { r } = await go({ from: 'linear', file });
+    whole(r);
+    expect(r.counts).toEqual(dry.counts);
+    expect([r.losses, r.changed]).toEqual([dry.losses, dry.changed]);
+    expect(r.counts).toEqual({
+      people: { found: 3, imported: 2, already: 0, lost: 1 },
+      teams: { found: 2, imported: 2, already: 0, lost: 0 },
+      issues: { found: LINEAR_ROWS.length, imported: 6, already: 0, lost: 1 },
+      'subtask links': { found: 4, imported: 3, already: 0, lost: 1 },
+      labels: { found: 3, imported: 3, already: 0, lost: 0 },
+      files: { found: 1, imported: 0, already: 0, lost: 1 },
+      estimates: { found: 1, imported: 0, already: 0, lost: 1 },
+      cycles: { found: 1, imported: 0, already: 0, lost: 1 },
+      milestones: { found: 1, imported: 0, already: 0, lost: 1 },
+      assignees: { found: 1, imported: 0, already: 0, lost: 1 },
+      projects: { found: 1, imported: 1, already: 0, lost: 0 },
+    });
+    const after = await world();
+    expect(after['mod_tasks.task']! - before['mod_tasks.task']!).toBe(6);
+    expect(after['mod_tasks.task_label']! - before['mod_tasks.task_label']!).toBe(3);
+    expect(after['core.inbox_item']).toBe(before['core.inbox_item']);
+
+    const one = (await key('ENG-1'))!;
+    expect(one).toMatchObject({ title: 'Sign-in, "magic" links', category: 'done', priority: 'high', estimate: 3, source: 'import', description: 'Steps:\n\n1. open\n2. click, wait' });
+    expect(new Date(one.createdAt).toISOString()).toBe('2024-03-01T10:00:00.000Z');
+    expect(new Date(one.completedAt).toISOString()).toBe('2024-03-04T10:00:00.000Z');
+    const [omar] = await sql(`select id from core.account where email = 'omar@acme.test'`);
+    expect(one.assigneeId).toBe(omar!.id);
+    const id = async (k: string) => (await sql(`select id from core.entity where data->>'key' = $1 and type = 'tasks.task'`, [k]))[0]!.id;
+    expect(await key('ENG-2')).toMatchObject({ category: 'doing', priority: 'urgent', dueOn: '2024-04-01', parentId: await id('ENG-1'), estimate: null });
+    expect((await key('ENG-4'))!.parentId).toBe(await id('ENG-2')); // the fourth level is lifted
+    expect((await key('ENG-7'))!.category).toBe('cancelled');
+    // a key too long for a project here: the old one still finds the task
+    const design = (await sql(`select data from core.entity where type = 'tasks.task' and data->>'title' = 'A page'`))[0]!.data;
+    expect(design.aliases).toEqual(['DESIGN1-9']);
+    // the next task made by hand does not take a number that is used
+    const p = one.projectId as string;
+    const made = await sys.k.execute({ tenantId: DEV.acme, actorId: DEV.alex, source: 'ui', command: 'tasks.task.create', input: { title: 'by hand', projectId: p } });
+    expect((made.result as { key: string }).key).toBe('ENG-8');
+
+    const still = await world();
+    const again = (await go({ from: 'linear', file })).r;
+    expect(await world()).toEqual(still);
+    whole(again);
+    expect(again.counts).toEqual(turned(r.counts));
+    expect(again.losses).toEqual(r.losses);
+  });
+
+  it('API: meets the CSV by keys, brings comments, relations, links and files; the key is never written', async () => {
+    const api = linearApi(TOKEN);
+    const net = web({ 'shot.png': () => ({ status: 200, body: PNG }) });
+    const before = await world();
+    said.length = 0;
+    const dry = (await go({ from: 'linear', tokenEnv: 'LINEAR_KEY', workspace: 'other', dryRun: true }, { ...net, fetch: linearApi(TOKEN).fetch })).r;
+    expect([await world(), net.asked]).toEqual([before, []]);
+    const { r, text } = await go({ from: 'linear', tokenEnv: 'LINEAR_KEY', workspace: 'other' }, { ...net, fetch: api.fetch });
+    whole(r);
+    expect(r.counts).toEqual(dry.counts);
+    expect(r.counts).toMatchObject({
+      people: { found: 4, imported: 2, lost: 2 },
+      teams: { imported: 2 },
+      issues: { found: 5, imported: 4, lost: 1 },
+      comments: { found: 5, imported: 3, lost: 2 },
+      reactions: { found: 2, imported: 1, lost: 1 },
+      relations: { found: 6, imported: 3, lost: 3 },
+      links: { found: 1, imported: 1 },
+      files: { found: 1, imported: 1 },
+      initiatives: { found: 1, lost: 1 },
+    });
+    const after = await world();
+    expect(after['core.message']! - before['core.message']!).toBe(3);
+    expect(after['mod_tasks.dependency']! - before['mod_tasks.dependency']!).toBe(3);
+    expect(after['core.file']! - before['core.file']!).toBe(1);
+    // the key went to Linear's two addresses and nowhere else
+    expect(net.asked).toEqual([{ url: 'https://uploads.linear.app/w/f1/shot.png', headers: { authorization: TOKEN } }]);
+    expect(new Set(api.asked)).toEqual(new Set(['https://api.linear.app/graphql']));
+    const logs = JSON.stringify([await sql(`select input from core.audit_log`), await sql(`select result from core.command_log`)]);
+    for (const where of [text, said.join('\n'), logs]) expect(where).not.toContain(TOKEN);
+
+    // ENG is taken by the CSV of another workspace: new keys, the old one of a moved issue still finds it
+    const moved = (await sql(`select id, data from core.entity where type = 'tasks.task' and data->>'title' = 'Moved here'`))[0]!;
+    expect(moved.data.aliases).toEqual(['OPS-5']);
+    const [signIn] = await sql(`select id, data from core.entity where type = 'tasks.task' and data->>'title' = 'Sign-in'`);
+    expect(signIn!.data.description).toContain('**Links**\n- [PR 12](https://git.example/pr/12)');
+    expect(signIn!.data.deps.map((d: { type: string }) => d.type)).toEqual(['blocks', 'relates']);
+    const talk = await sql(`select m.body, m.author_name, m.parent_id is not null as reply from core.message m join core.discussion d on d.id = m.discussion_id where d.subject_id = $1 order by m.parent_id nulls first`, [signIn!.id]);
+    expect(talk).toEqual([{ body: 'Looks **good**', author_name: null, reply: false }, { body: 'a reply', author_name: 'Lena Gone', reply: true }]);
+    // a private team is a private project
+    const [hole] = await sql(`select audience from core.entity where type = 'tasks.task' and data->>'title' = 'A hole'`);
+    expect(hole!.audience).toHaveLength(2);
+
+    const again = (await go({ from: 'linear', tokenEnv: 'LINEAR_KEY', workspace: 'other' }, { ...net, fetch: linearApi(TOKEN).fetch })).r;
+    expect(await world()).toEqual(after);
+    expect(again.counts).toEqual(turned(r.counts));
+    expect(net.asked).toHaveLength(1);
+  });
+
+  it('a key that is not accepted', async () => {
+    await expect(go({ from: 'linear', tokenEnv: 'LINEAR_KEY', dryRun: true }, { fetch: linearApi('another').fetch })).rejects.toThrow('does not accept the key');
+  });
+});
+
+describe('the command line', () => {
+  it('mistakes name themselves, and a key given in place of its name is not repeated', async () => {
+    const file = put('x.csv', linearCsv());
+    for (const [argv, why] of [
+      [[], /^2: import from what/],
+      [['jira'], /^2: import from what/],
+      [['slack'], /^2: which file/],
+      [['slack', 'nowhere.zip'], /^2: nowhere.zip does not exist/],
+      [['slack', file, '--token-env', 'X'], /^2: .*for linear/],
+      [['linear'], /^2: give the CSV/],
+      [['linear', '--token-env', 'NOT_SET_ANYWHERE'], /^2: the variable NOT_SET_ANYWHERE is empty/],
+      [['linear', file, '--people', 'all'], /^2: --people is create/],
+      [['linear', file, '--space', 'nope'], /^2: there is no team space "nope" \(there are: acme/],
+      [['linear', file, '--space', 'acme', '--as', 'maria@acme.test'], /^2: the person of --as is not an owner or admin/],
+      [['slack', file, '--space', 'acme'], /not a zip/],
+    ] as const) expect([argv, await code(['import', ...argv])]).toEqual([argv, expect.stringMatching(why)]);
+    const r = await code(['import', 'linear', '--token-env', TOKEN]);
+    expect(r).toMatch(/^2: --token-env takes the name/);
+    expect(r).not.toContain(TOKEN);
+  });
+
+  it('--dir runs the same command inside the container, on a copy, and takes the report out; the key is not on the command line', async () => {
+    const dir = path.join(root, 'compose');
+    fs.mkdirSync(dir);
+    const ran: Cmd[] = [];
+    const record = (c: Cmd) => {
+      ran.push(c);
+      return Promise.resolve(c.args.includes('--services') ? 'koles\ndb\n' : '');
+    };
+    const file = put('y.csv', 'x');
+    const report = path.join(root, 'out.json');
+    expect(await code(['import', 'linear', file, '--dir', dir, '--token-env', 'LINEAR_KEY', '--space', 'acme', '--dry-run', '--report', report], record)).toBe(0);
+    const lines = ran.slice(1).map((c) => typed(c).replace(`docker compose --project-directory ${dir} exec -T `, '').replace(/koles-import-[0-9a-f]{12}/g, 'BOX'));
+    expect(lines).toEqual([
+      `koles koles-entrypoint sh -c 'umask 077 && mkdir /tmp/BOX'`,
+      `koles koles-entrypoint sh -c 'umask 077 && cat > /tmp/BOX/export' < ${file}`,
+      `-e LINEAR_KEY koles kolesctl import linear /tmp/BOX/export --space acme --token-env LINEAR_KEY --dry-run --people create --report /tmp/BOX/report.json`,
+      `koles koles-entrypoint sh -c 'cat /tmp/BOX/report.json' > ${report}`,
+      `koles koles-entrypoint sh -c 'rm -rf /tmp/BOX'`,
+    ]);
+    expect(JSON.stringify(ran)).not.toContain(TOKEN);
+  });
+});

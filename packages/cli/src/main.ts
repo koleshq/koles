@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 /**
- * kolesctl — looks after a Koles of your own: doctor, backup, restore, install, upgrade. Node and `pg`, nothing else; the
- * rest is done by the programs that are there anyway (Docker Compose, the Postgres client, tar).
+ * kolesctl — looks after a Koles of your own: doctor, backup, restore, install, upgrade, import. Node and `pg`, nothing else; the
+ * rest is done by the programs that are there anyway (Docker Compose, the Postgres client, tar). `import` alone works through
+ * the server's own code, which it loads only then.
  *
  * Exit codes: 0 — done, or healthy; 1 — it did not work, or something needs fixing; 2 — the command was typed wrong.
  */
@@ -33,6 +34,12 @@ const USAGE = `kolesctl ${VERSION} — looks after a Koles server
 
   kolesctl upgrade  --version vX.Y.Z [--dir ./koles] [--to <folder>] [--no-backup] [--dry-run]
       Backs up, moves to that release and checks that it answers.
+
+  kolesctl import   slack <export.zip> | linear [export.csv] [--token-env <NAME>] [--dir <folder>] [--env-file <file>]
+                    [--space <address>] [--as <email>] [--dry-run] [--people create|match] [--no-files]
+                    [--workspace <name>] [--report <file>]
+      Moves people, conversations and issues into a space. Running it again adds only what is new. --dry-run counts
+      everything and writes nothing. --token-env names the variable that holds the Linear API key.
 
 --dir is an installation with Docker Compose. Without it doctor, backup and restore use the environment (DATABASE_URL,
 KOLES_FILES_DIR …) or --env-file; backup and restore then need the Postgres 17 client programs (PG_BIN: their folder).`;
@@ -109,6 +116,12 @@ export async function main(argv: string[], w: World): Promise<number> {
       const { values: o } = args(rest, { dir: text, version: text, to: text, backup: flag, 'dry-run': flag });
       if (!o.version) throw new Fail(`--version is needed: the release to move to, such as ${VERSION}`, 2);
       await upgrade({ dir: o.dir ?? 'koles', version: checkVersion(o.version), backup: o.backup ?? true, ...(o.to && { to: o.to }), dryRun: !!o['dry-run'] }, w, w.net);
+      return 0;
+    }
+    case 'import': {
+      const { values: o, positionals } = args(rest, { ...where, space: text, as: text, people: text, files: flag, 'dry-run': flag, report: text, workspace: text, 'token-env': text }, 2);
+      const { importFrom } = await import('./import/index.ts');
+      await importFrom({ from: positionals[0], file: positionals[1], dir: o.dir, envFile: o['env-file'], space: o.space, as: o.as, people: o.people ?? 'create', files: o.files ?? true, dryRun: !!o['dry-run'], report: o.report, workspace: o.workspace, tokenEnv: o['token-env'] }, w);
       return 0;
     }
     default:

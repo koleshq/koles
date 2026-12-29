@@ -14,6 +14,7 @@ export {
   MESSAGE_TYPE,
   BODY_MAX,
   EMOJI_KINDS_MAX,
+  MENTIONS_MAX,
   DELETED_TITLE,
   digest,
   excerptOf,
@@ -90,6 +91,7 @@ export {
   PUBLIC_DOMAINS,
   isPublicDomain,
   slugify,
+  plainName,
   baseSlug,
   spacesOf,
   tenantBySlug,
@@ -110,7 +112,9 @@ export {
   type JoinRequestData,
 } from './spaces.ts';
 export { newToken, isToken, tokenHash, authenticate, listTokens, apiPolicyOf, TOKEN_DAYS, TOKEN_DAYS_MAX, TOKENS_PER_PERSON, type ApiPolicy, type TokenCaller, type TokenRow } from './tokens.ts';
-export { isPublicIp, isOpenUrl, readJson, FetchRefused, FETCH_MAX_BYTES, type Net, type PostNet } from './oauth/net.ts';
+export { isPublicIp, isOpenUrl, openGet, readJson, FetchRefused, FETCH_MAX_BYTES, GET_NET, type GetNet, type Net, type PostNet } from './oauth/net.ts';
+export { attachmentText, blocksText, emojiOf, mrkdwn, type Refs } from './slack/markup.ts';
+export { MESSAGES_BATCH, PEOPLE_BATCH, type ImportedMessage } from './import/commands.ts';
 export { isRedirectUri, redirectAllowed, OAuthError, type OAuthClient } from './oauth/clients.ts';
 export { newSecret, isSecret, verifies, listGrants, purgeOAuth, ACCESS_TTL_S, CODE_TTL_S, REFRESH_TTL_S, REUSE_LEEWAY_S, type GrantView } from './oauth/grants.ts';
 export { OAUTH_RATE, type OAuthOptions, type OAuthRate } from './oauth/http.ts';

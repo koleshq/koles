@@ -12,6 +12,8 @@
   },
   "dependencies": {
     "@koles/core": "workspace:*",
+    "@koles/mod-messenger": "workspace:*",
+    "@koles/mod-tasks": "workspace:*",
     "pg": "^8.23.0"
   },
   "devDependencies": {

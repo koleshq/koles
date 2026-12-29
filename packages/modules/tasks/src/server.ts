@@ -22,6 +22,7 @@ import { viewCommands } from './commands/views.ts';
 import { baselineCommands } from './commands/baselines.ts';
 import { cycleCommands } from './commands/cycles.ts';
 import { inboxCommands } from './commands/inbox.ts';
+import { importCommands } from './commands/import.ts';
 
 const completed = z.object({ taskId: z.uuid(), title: z.string(), projectId: z.uuid().nullable(), private: z.boolean() });
 
@@ -93,7 +94,7 @@ export default defineModule({
       'tasks.task.planned': z.object({ taskId: z.uuid(), assigneeId: z.uuid().nullable(), dueOn: z.iso.date().nullable(), open: z.boolean(), deleted: z.boolean(), closedAt: z.string().nullable() }),
     },
   },
-  commands: { ...projectCommands, ...taskCommands, ...labelCommands, ...reminderCommands, ...templateCommands, ...viewCommands, ...baselineCommands, ...cycleCommands, ...inboxCommands },
+  commands: { ...projectCommands, ...taskCommands, ...labelCommands, ...reminderCommands, ...templateCommands, ...viewCommands, ...baselineCommands, ...cycleCommands, ...inboxCommands, ...importCommands },
   // ADR 0017 §1: cron in UTC, run as the system actor in every space with the module on; both commands are idempotent
   jobs: {
     remind: { schedule: '* * * * *', command: 'tasks.reminder.fire' },

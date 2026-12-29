@@ -102,6 +102,26 @@ export async function postTo(raw: string, headers: Record<string, string>, body:
   return Promise.race([publicAddress(raw, net).then((address) => net.post(new URL(raw), address, headers, body, signal)), late]);
 }
 
+/** A GET whose body is the caller's to read and to destroy: `openGet` checks the address, not what comes. */
+export interface GetNet {
+  lookup: Net['lookup'];
+  get(url: URL, address: LookupAddress, headers: Record<string, string>, signal: AbortSignal): Promise<IncomingMessage>;
+}
+export const GET_NET: GetNet = {
+  lookup: (host) => NET.lookup(host),
+  get: (url, address, headers, signal) =>
+    new Promise((ok, no) => {
+      const req = httpsRequest(url, { method: 'GET', agent: false, signal, lookup: pinned(address), headers: { 'accept-encoding': 'identity', 'user-agent': 'koles', ...headers } }, ok);
+      req.on('error', no);
+      req.end();
+    }),
+};
+
+/** Opens a public https address, at the address that was checked; a redirect is an answer like any other. The time covers the body too. */
+export async function openGet(raw: string, headers: Record<string, string>, timeoutMs: number, net: GetNet = GET_NET): Promise<IncomingMessage> {
+  return net.get(new URL(raw), await publicAddress(raw, net), headers, AbortSignal.timeout(timeoutMs));
+}
+
 /** The document and how long its owner lets it be kept (seconds; null — not said). Throws `FetchRefused` with a reason fit to be shown. */
 export async function readJson(raw: string, net: Net = NET, timeoutMs = FETCH_TIMEOUT_MS): Promise<{ json: unknown; maxAge: number | null }> {
   if (!isOpenUrl(raw)) throw new FetchRefused('the address must be a public https address');

@@ -1,0 +1,451 @@
+/**
+ * Linear → tasks (ADR 0027, docs/migrate/linear.md). A team becomes a project with the same key, so ENG-123 stays ENG-123;
+ * a Linear project becomes a label; comments go to the discussion of the task; links and files of an issue stay with it.
+ */
+import { EMOJI_KINDS_MAX, emojiOf, FetchRefused, openGet, plainName, type GetNet } from '@koles/core';
+import { POINTS, type Priority, type StatusCategory } from '@koles/mod-tasks/shared';
+import type { LinearData, LinearIssue, StateType } from './linear-data.ts';
+import { chunks, pieces, type Message, type Space } from './space.ts';
+
+const CATEGORY: Record<StateType, StatusCategory> = { triage: 'todo', backlog: 'todo', unstarted: 'todo', started: 'doing', completed: 'done', canceled: 'cancelled', duplicate: 'cancelled' };
+const PRIORITY: ReadonlyArray<Priority | null> = [null, 'urgent', 'high', 'medium', 'low'];
+const LINKS: Record<string, 'blocks' | 'relates' | 'duplicate'> = { blocks: 'blocks', related: 'relates', duplicate: 'duplicate' };
+/** A task, its subtask, and one more. */
+const DEEPEST = 2;
+const DOWNLOAD_MS = 5 * 60_000;
+/** Files people put into Linear; anyone needs a key to read them. */
+const UPLOAD = /https:\/\/uploads\.linear\.app\/[^\s)<>"'\]]+/g;
+const isUpload = (url: string) => url.startsWith('https://uploads.linear.app/');
+const PROJECT_KEY = /^[A-Z][A-Z0-9]{1,5}$/;
+
+interface Status {
+  id: string;
+  name: string;
+  category: StatusCategory;
+}
+interface Project {
+  id: string;
+  key: string | null;
+  statuses: Status[];
+  development: boolean;
+  /** Who may be given a task; null — anyone. */
+  members: Set<string> | null;
+}
+
+export class LinearImport {
+  readonly #d: LinearData;
+  readonly #s: Space;
+  readonly #o: { files: boolean; token: string | null; net?: GetNet; say: (line: string) => void };
+  #people = new Map<string, string>();
+  readonly #issues = new Map<string, LinearIssue>();
+  /** Task by any key of the issue. */
+  readonly #tasks = new Map<string, string>();
+  #anyNew = false;
+
+  constructor(data: LinearData, space: Space, o: { files: boolean; token: string | null; net?: GetNet; say: (line: string) => void }) {
+    this.#d = data;
+    this.#s = space;
+    this.#o = o;
+  }
+
+  async run() {
+    const { report } = this.#s;
+    this.#people = await this.#s.people(this.#named());
+    for (const i of this.#d.issues) {
+      if (i.trashed) {
+        report.lost('issues', i.key, 'it is in the trash of Linear');
+      } else for (const k of [i.key, ...i.was]) this.#issues.set(k, i);
+    }
+    for (const t of this.#d.teams) {
+      const mine = this.#d.issues.filter((i) => i.team === t.key && !i.trashed);
+      const p = await this.#project(t, mine);
+      if (!p) {
+        for (const i of mine) {
+            report.lost('issues', i.key, 'its team is not imported');
+        }
+        continue;
+      }
+      await this.#team(p, mine);
+      this.#o.say(`${t.name}: ${mine.length} issues`);
+    }
+    this.#fields();
+    await this.#comments();
+    await this.#relations();
+  }
+
+  /** The CSV may name people without an address: one member with exactly this name is them. */
+  #named() {
+    return this.#d.people.map((p) => {
+      if (p.email) return p;
+      const same = [...this.#s.members.values()].filter((m) => m.name.toLowerCase() === p.name.toLowerCase());
+      return same.length === 1 && !p.closed ? { ...p, email: same[0]!.email } : p;
+    });
+  }
+
+  /* ---------------------------------------------------------------- teams */
+
+  async #project(t: LinearData['teams'][number], issues: readonly LinearIssue[]): Promise<Project | null> {
+    const s = this.#s;
+    const { report } = s;
+    const what = `team:${t.key}`;
+    const known = s.map.get(what);
+    if (known) {
+      const e = await s.entity(known);
+      if (!e || e.deleted) {
+        report.lost('teams', t.key, 'its project was imported and is gone here since');
+        return null;
+      }
+      const d = e.data as { key: string; statuses: Status[]; development: boolean; isPrivate: boolean; memberIds: string[] };
+      report.done('teams', 'already');
+      return { id: known, key: d.key, statuses: d.statuses, development: d.development, members: d.isPrivate ? new Set(d.memberIds) : null };
+    }
+    const used = new Set(issues.map((i) => i.state.toLowerCase()));
+    const states = this.#states(t, used);
+    const statuses = states.map((x) => ({ id: s.id(`${what}:state:${x.name.toLowerCase()}`), name: x.name, category: x.category }));
+    const development = issues.some((i) => i.estimate !== null);
+    const id = s.id(what);
+    const taken = (await s.rows(`select 1 from core.entity where type = 'tasks.project' and data->>'key' = $1`, [t.key])).length > 0;
+    const own = PROJECT_KEY.test(t.key) && t.key !== 'T' && !taken;
+    if (!own) report.change('teams', t.key, taken ? 'another project here has this key: tasks get a new one, the old key still finds them' : 'its key cannot be used here: tasks get a new one, the old key still finds them');
+    const members = t.members.flatMap((m) => this.#people.get(m) ?? []);
+    if (t.isPrivate) report.change('teams', t.key, 'a private team: its members and the one who runs the import see the project');
+    let key = own ? t.key : null;
+    if (!s.dry) {
+      const r = await s.run<{ id: string; key: string }>('tasks.project.create', { id, name: t.name.trim().slice(0, 80) || t.key, ...(own && { key: t.key }), preset: development ? 'development' : 'simple', isPrivate: t.isPrivate, ...(t.isPrivate && { memberIds: members.slice(0, 200) }) }, { key: what });
+      key = r.key;
+      await s.run('tasks.project.setWorkflow', { id, statuses }, { key: `${what}:workflow` });
+    }
+    await s.remember(what, id);
+    report.done('teams', 'imported');
+    return { id, key, statuses, development, members: t.isPrivate ? new Set([...members.slice(0, 200), s.actorId]) : null };
+  }
+
+  /** The statuses of a project: one of each name, at most twenty, with something to do and something done among them. */
+  #states(t: LinearData['teams'][number], used: ReadonlySet<string>): Array<{ name: string; category: StatusCategory }> {
+    const out = new Map<string, { name: string; category: StatusCategory }>();
+    for (const x of t.states) {
+      const name = x.name.trim().slice(0, 40).trim();
+      if (name && !out.has(name.toLowerCase())) out.set(name.toLowerCase(), { name, category: CATEGORY[x.type] ?? 'todo' });
+    }
+    // Linear allows more: those no issue is in go first
+    for (const [k, v] of [...out].toReversed()) {
+      if (out.size <= 18) break;
+      if (!used.has(k)) out.delete(k);
+      else if (!['todo', 'done'].includes(v.category)) {
+        out.delete(k);
+        this.#s.report.change('teams', t.key, `more statuses than a project has here: issues in ${JSON.stringify(v.name)} go to another one of the same kind`);
+      }
+    }
+    const list = [...out.values()].slice(0, 18);
+    const free = (n: string) => (list.some((x) => x.name.toLowerCase() === n.toLowerCase()) ? `${n} (Koles)` : n);
+    if (!list.some((x) => x.category === 'todo')) list.unshift({ name: free('To do'), category: 'todo' });
+    if (!list.some((x) => x.category === 'done')) list.push({ name: free('Done'), category: 'done' });
+    return list;
+  }
+
+  /* ---------------------------------------------------------------- issues */
+
+  async #team(p: Project, issues: readonly LinearIssue[]) {
+    const s = this.#s;
+    const { report } = s;
+    const here = await s.present(issues.flatMap((i) => [i.key, ...i.was].map((k) => s.id(`issue:${k}`))));
+    const taskOf = new Map<string, string>();
+    for (const i of issues) {
+      const id = [i.key, ...i.was].map((k) => s.id(`issue:${k}`)).find((x) => here.has(x)) ?? s.id(`issue:${i.key}`);
+      taskOf.set(i.key, id);
+      for (const k of [i.key, ...i.was]) this.#tasks.set(k, id);
+    }
+    const parents = this.#parents(issues);
+    // a parent before its subtasks, and by number: a new number is then given in the same order
+    const depth = (i: LinearIssue): number => (parents.get(i.key) ? 1 + depth(this.#issues.get(parents.get(i.key)!)!) : 0);
+    const order = issues.map((i) => ({ i, d: depth(i), n: Number(i.key.split('-')[1]) })).toSorted((a, b) => a.d - b.d || a.n - b.n).map((x) => x.i);
+    const detached = new Set<string>();
+    const renamed = new Map<string, string>();
+    const fresh = order.filter((i) => !here.has(taskOf.get(i.key)!));
+    const ready = fresh.map((i) => this.#task(p, i, taskOf.get(i.key)!, parents.get(i.key) ?? null));
+    if (!s.dry)
+      for (const part of chunks(ready, 100)) {
+        const r = await s.run<{ imported: Array<{ id: string; key: string }>; detached: string[] }>('tasks.task.import', { projectId: p.id, tasks: part });
+        for (const d of r.detached) detached.add(d);
+        for (const x of r.imported) renamed.set(x.id, x.key);
+      }
+    const isFresh = new Set(fresh.map((i) => i.key));
+    if (fresh.length) this.#anyNew = true;
+    for (const i of issues) {
+      const as = isFresh.has(i.key) ? 'imported' : 'already';
+      const id = taskOf.get(i.key)!;
+      report.done('issues', as);
+      const key = renamed.get(id);
+      if (p.key === i.team && key && key !== i.key) report.change('issues', i.key, 'its number is taken by a task made here: it got a new one');
+      if (parents.get(i.key)) {
+        if (detached.has(id)) report.lost('subtask links', i.key, 'its parent is gone here, or deeper than three levels');
+        else report.done('subtask links', as);
+      }
+      report.done('labels', as, this.#labels(i).length);
+      for (const a of this.#attachments(i)) if (!isUpload(a.url)) report.done('links', as);
+      await this.#files(i.description, i.key, id, this.#account(i.creator), i.createdAt, this.#attachments(i).filter((a) => isUpload(a.url)));
+    }
+  }
+
+  readonly #byIssue = new Map<string, LinearData['attachments']>();
+  #attachments(i: LinearIssue) {
+    if (!this.#byIssue.size) for (const a of this.#d.attachments) this.#byIssue.set(a.issue, [...(this.#byIssue.get(a.issue) ?? []), a]);
+    return this.#byIssue.get(i.key) ?? [];
+  }
+
+  /** Whose subtask each one becomes: in the same team, three levels at most, no circles. */
+  #parents(issues: readonly LinearIssue[]): Map<string, string> {
+    const { report } = this.#s;
+    const out = new Map<string, string>();
+    for (const i of issues) {
+      if (!i.parent) continue;
+      const parent = this.#issues.get(i.parent);
+      if (!parent) report.lost('subtask links', i.key, 'its parent is not imported');
+      else if (parent.team !== i.team) report.lost('subtask links', i.key, 'its parent is in another team: a task and its subtasks are in one project');
+      else {
+        const seen = new Set([i.key]);
+        let at: string | undefined = parent.key;
+        while (at && !seen.has(at)) {
+          seen.add(at);
+          at = out.get(at);
+        }
+        if (at) report.lost('subtask links', i.key, 'it is above its own parent');
+        else out.set(i.key, parent.key);
+      }
+    }
+    const chain = (k: string): string[] => (out.has(k) ? [...chain(out.get(k)!), k] : [k]);
+    const lifted = new Map<string, string>();
+    for (const k of out.keys()) {
+      const c = chain(k);
+      if (c.length - 1 > DEEPEST) lifted.set(k, c[DEEPEST - 1]!);
+    }
+    for (const [k, to] of lifted) {
+      out.set(k, to);
+      report.change('issues', k, 'deeper than three levels: it is a subtask of a task higher up');
+    }
+    return out;
+  }
+
+  #account(person: string | null): string | null {
+    return (person && this.#people.get(person)) || null;
+  }
+
+  #labels(i: LinearIssue): string[] {
+    const all = [...i.labels, ...(i.project ? [i.project] : [])].map((l) => l.trim().slice(0, 40).trim()).filter(Boolean);
+    return [...new Map(all.map((l) => [l.toLowerCase(), l])).values()].slice(0, 50);
+  }
+
+  #task(p: Project, i: LinearIssue, id: string, parent: string | null) {
+    const s = this.#s;
+    const { report } = s;
+    const state = p.statuses.find((x) => x.name.toLowerCase() === i.state.trim().slice(0, 40).trim().toLowerCase());
+    const team = this.#d.teams.find((t) => t.key === i.team);
+    const type = team?.states.find((x) => x.name === i.state)?.type ?? 'unstarted';
+    const status = state ?? p.statuses.find((x) => x.category === CATEGORY[type]) ?? p.statuses.find((x) => x.category === 'todo')!;
+    if (!state) report.change('issues', i.key, `there is no status ${JSON.stringify(i.state)} in the project: it is in ${JSON.stringify(status.name)}`);
+    const creator = this.#account(i.creator);
+    const points = POINTS.find((x) => x === i.estimate) ?? null;
+    const links = this.#attachments(i).map((a) => `- [${a.title.replace(/[[\]]/g, '').replace(/\s+/g, ' ').trim() || a.url}](${a.url.replace(/[\s()<>]/g, encodeURIComponent)})`);
+    let description = [i.description.trim(), links.length ? `**Links**\n${links.join('\n')}` : '', creator || !i.creatorName ? '' : `_Created in Linear by ${i.creatorName}_`].filter(Boolean).join('\n\n');
+    if (description.length > 100_000) {
+      description = `${description.slice(0, 99_999)}…`;
+      report.change('issues', i.key, 'its description is cut to 100 000 characters');
+    }
+    const title = i.title.replace(/\s+/g, ' ').trim();
+    if (title.length > 500) report.change('issues', i.key, 'its title is cut to 500 characters');
+    return {
+      id,
+      number: Number(i.key.split('-')[1]),
+      aliases: [i.key, ...i.was].filter((k) => k.length <= 20 && k !== (p.key === i.team ? i.key : '')).slice(0, 20),
+      title: title.slice(0, 500).trim() || i.key,
+      description,
+      statusId: status.id,
+      priority: PRIORITY[i.priority] ?? null,
+      estimate: p.development ? points : null,
+      assigneeId: this.#assignee(p, i),
+      createdBy: creator ?? s.actorId,
+      labels: this.#labels(i),
+      dueOn: i.dueOn,
+      parentId: parent ? this.#tasks.get(parent)! : null,
+      createdAt: new Date(i.createdAt).toISOString(),
+      completedAt: i.completedAt && new Date(i.completedAt).toISOString(),
+    };
+  }
+
+  #assignee(p: Project, i: LinearIssue): string | null {
+    const a = this.#account(i.assignee);
+    return a && (!p.members || p.members.has(a)) ? a : null;
+  }
+
+  /** What an issue has and a task does not: the same answer in every run, so the report of a second run is as full. */
+  #fields() {
+    const { report } = this.#s;
+    const projects = new Map<string, string[]>();
+    for (const i of new Set(this.#issues.values())) {
+      if (i.estimate !== null && !(POINTS as readonly number[]).includes(i.estimate)) report.lost('estimates', i.key, `${i.estimate} is not on the scale ${POINTS.join(', ')}`);
+      if (i.cycle) report.lost('cycles', i.key, 'cycles are planned anew here: which one it was in is not kept');
+      if (i.milestone) report.lost('milestones', i.key, 'Koles has no milestones of a Linear project');
+      if (i.assignee && !this.#account(i.assignee)) report.lost('assignees', i.key, 'the person has no account here');
+      if (i.project) projects.set(i.project, [...(projects.get(i.project) ?? []), i.key]);
+    }
+    for (const name of projects.keys()) {
+      report.done('projects', this.#anyNew ? 'imported' : 'already');
+      report.change('projects', name, 'it is a label here; its description, dates, members and updates are not imported');
+    }
+  }
+
+  /* ---------------------------------------------------------------- comments and files */
+
+  async #comments() {
+    const s = this.#s;
+    const { report } = s;
+    const byIssue = new Map<string, LinearData['comments']>();
+    for (const c of this.#d.comments) {
+      if (this.#tasks.has(c.issue)) byIssue.set(c.issue, [...(byIssue.get(c.issue) ?? []), c]);
+      else report.lost('comments', c.id, 'its issue is not imported');
+    }
+    for (const [issue, comments] of byIssue) {
+      const byId = new Map(comments.map((c) => [c.id, c]));
+      const rootOf = (c: (typeof comments)[number]) => {
+        let at = c;
+        for (let n = 0; at.parent && byId.has(at.parent) && n < 50; n++) at = byId.get(at.parent)!;
+        return at;
+      };
+      const drafts: Array<{ c: (typeof comments)[number]; all: Message[]; n: number }> = [];
+      for (const c of comments.toSorted((a, b) => Number(rootOf(a) !== a) - Number(rootOf(b) !== b) || Date.parse(a.createdAt) - Date.parse(b.createdAt) || a.id.localeCompare(b.id))) {
+        const root = rootOf(c);
+        if (!c.body.trim()) {
+          report.lost('comments', c.id, 'it is empty');
+          continue;
+        }
+        const parentId = root === c || !root.body.trim() ? null : s.id(`comment:${root.id}`);
+        if (c.parent && !parentId) report.change('comments', c.id, 'a reply whose thread is not there: it stands by itself');
+        const authorId = this.#account(c.author);
+        const { reactions, n } = this.#reactions(c);
+        const parts = pieces(c.body.trim());
+        if (parts.length > 1) report.change('comments', c.id, `longer than a message here: it is in ${parts.length} parts`);
+        const at = Date.parse(c.createdAt);
+        drafts.push({
+          c,
+          n,
+          all: parts.map((body, i) => ({
+            ref: c.id,
+            id: s.id(`comment:${c.id}${i ? `#${i}` : ''}`),
+            parentId,
+            authorId,
+            authorName: authorId ? null : plainName(c.authorName) || 'Linear',
+            body,
+            createdAt: new Date(at + i).toISOString(),
+            editedAt: c.editedAt && new Date(c.editedAt).toISOString(),
+            reactions: i ? [] : reactions,
+          })),
+        });
+      }
+      const task = this.#tasks.get(issue)!;
+      const e = await s.entity(task);
+      if (e?.deleted) {
+        for (const { c } of drafts) report.lost('comments', c.id, 'its task was deleted here');
+        continue;
+      }
+      const fresh = await s.messages({ subjectId: task }, drafts.flatMap((d) => d.all));
+      for (const { c, all, n } of drafts) {
+        const as = fresh.has(all[0]!.id) ? 'imported' : 'already';
+        report.done('comments', as);
+        report.done('reactions', as, n);
+        await this.#files(c.body, c.id, all[0]!.id, this.#account(c.author), c.createdAt, []);
+      }
+    }
+  }
+
+  #reactions(c: LinearData['comments'][number]) {
+    const { report } = this.#s;
+    const out = new Map<string, string[]>();
+    let n = 0;
+    for (const [i, r] of c.reactions.entries()) {
+      // Linear gives the emoji itself or its name
+      const emoji = /^[\w+-]+$/.test(r.emoji) ? emojiOf(r.emoji) : r.emoji;
+      const a = this.#account(r.person);
+      const have = out.get(emoji);
+      const why = !a ? 'the person has no account here' : /\s/.test(emoji) || !emoji || emoji.length > 32 ? 'the emoji cannot be used' : have?.includes(a) ? 'the same emoji from the same person twice' : !have && out.size >= EMOJI_KINDS_MAX ? `more than ${EMOJI_KINDS_MAX} different reactions` : null;
+      if (why) report.lost('reactions', `${c.id}#${i + 1}`, why);
+      else {
+        out.set(emoji, [...(have ?? []), a!]);
+        n++;
+      }
+    }
+    return { reactions: [...out].map(([emoji, accountIds]) => ({ emoji, accountIds })), n };
+  }
+
+  async #files(text: string, ref: string, parentId: string, ownerId: string | null, createdAt: string, more: LinearData['attachments']) {
+    const { report } = this.#s;
+    const urls = new Map<string, string>(more.map((a) => [a.url, a.title]));
+    for (const m of text.matchAll(UPLOAD)) if (!urls.has(m[0])) urls.set(m[0], /\[([^\]\n]{1,200})\]\($/.exec(text.slice(Math.max(0, m.index - 210), m.index))?.[1] ?? '');
+    for (const [url, title] of urls) {
+      const id = `${new URL(url).pathname.slice(1)}@${ref}`;
+      if (!this.#o.files) report.lost('files', id, 'left out (--no-files)');
+      else if (!this.#o.token) report.lost('files', id, 'it is on Linear’s server and needs a key: run again with --token-env');
+      else {
+        const { token } = this.#o;
+        await this.#s.file({
+          ref: id,
+          parentId,
+          ownerId,
+          name: title || decodeURIComponent(url.split(/[?#]/)[0]!.split('/').at(-1)!),
+          createdAt: new Date(createdAt).toISOString(),
+          open: async () => {
+            const res = await openGet(url, { authorization: token }, DOWNLOAD_MS, this.#o.net);
+            if (res.statusCode === 200) return { body: res, mime: res.headers['content-type'] ?? '' };
+            res.destroy();
+            throw new FetchRefused(`Linear answered ${res.statusCode}`);
+          },
+        });
+      }
+    }
+  }
+
+  /* ---------------------------------------------------------------- relations */
+
+  async #relations() {
+    const s = this.#s;
+    const { report } = s;
+    const go: Array<{ id: string; from: string; to: string; type: 'blocks' | 'relates' | 'duplicate' }> = [];
+    for (const r of this.#d.relations) {
+      const type = LINKS[r.type];
+      const [from, to] = [this.#tasks.get(r.from), this.#tasks.get(r.to)];
+      if (!type) report.lost('relations', r.id, `Koles has no relation ${JSON.stringify(r.type)}`);
+      else if (!from || !to) report.lost('relations', r.id, 'one of its issues is not imported');
+      else if (go.some((x) => x.from === from && x.to === to && x.type === type)) report.lost('relations', r.id, 'the same relation twice');
+      else if (type === 'blocks' && this.#circle(go, from, to)) report.lost('relations', r.id, 'it closes a circle: tasks cannot block each other');
+      else go.push({ id: r.id, from, to, type });
+    }
+    const have = new Set<string>();
+    for (const part of chunks([...new Set(go.map((r) => r.from))], 1000)) {
+      for (const e of await s.rows<{ id: string; deps: Array<{ type: string; taskId: string }> }>(`select id, data->'deps' as deps from core.entity where id = any($1::uuid[])`, [part])) for (const d of e.deps ?? []) have.add(`${e.id}:${d.type}:${d.taskId}`);
+    }
+    const fresh = go.filter((r) => !have.has(`${r.from}:${r.type}:${r.to}`));
+    const refused = new Map<string, string>();
+    if (!s.dry)
+      for (const part of chunks(fresh, 100)) {
+        const r = await s.run<{ refused: Array<{ from: string; to: string; type: string; reason: string }> }>('tasks.dependency.import', { links: part.map(({ from, to, type }) => ({ from, to, type })) });
+        for (const x of r.refused) refused.set(`${x.from}:${x.type}:${x.to}`, x.reason);
+      }
+    for (const r of go) {
+      const k = `${r.from}:${r.type}:${r.to}`;
+      if (refused.has(k)) report.lost('relations', r.id, refused.get(k)!);
+      else report.done('relations', have.has(k) ? 'already' : 'imported');
+    }
+  }
+
+  /** Does `to` already block `from`, through others? */
+  #circle(links: ReadonlyArray<{ from: string; to: string; type: string }>, from: string, to: string): boolean {
+    const seen = new Set<string>();
+    const go = [to];
+    for (let at = go.pop(); at; at = go.pop()) {
+      if (at === from) return true;
+      if (seen.has(at)) continue;
+      seen.add(at);
+      for (const l of links) if (l.type === 'blocks' && l.from === at) go.push(l.to);
+    }
+    return false;
+  }
+}
