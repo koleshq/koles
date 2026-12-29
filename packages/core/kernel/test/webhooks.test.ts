@@ -49,7 +49,8 @@ const discussion = async (audience: string[] | null) => (await api('POST', '/v1/
 const hook = async (events: string[] = ['core.message.posted']) => (await api('POST', '/v1/webhooks', { name: 'CI', url: URL_, events })).body as { id: string; secret: string };
 const log = async (id: string) => (await api('GET', `/v1/webhooks/${id}/deliveries`)).body.deliveries as Array<{ id: string; event: string; state: string; attempts: number; status: number | null; error: string | null; preview: unknown }>;
 const remove = (id: string) => api('DELETE', `/v1/webhooks/${id}`);
-const settled = (id: string, n = 1) => until(async () => { const l = await log(id); return l.length >= n && l.every((d) => d.attempts > 0) && l; });
+/** Each has the outcome of an attempt: `attempts` alone grows when one begins. */
+const settled = (id: string, n = 1) => until(async () => { const l = await log(id); return l.length >= n && l.every((d) => d.status !== null || d.error !== null) && l; });
 
 describe('outgoing', () => {
   it('sends a signed event with its object; the log keeps no text; private conversations are never sent', async () => {
