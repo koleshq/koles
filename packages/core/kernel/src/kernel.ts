@@ -1272,8 +1272,8 @@ export class Kernel {
   }
 
   /** These inbox items ask for attention: once their transaction commits, their recipients' browsers are told. */
-  pushAfter(tx: Tx, tenantId: string, items: string[]) {
-    if (items.length && this.push) this.db.afterCommit(tx, () => this.onPush?.({ tenantId, items }));
+  pushAfter(tx: Tx, tenantId: string, items: Array<{ id: string; recipient: string }>) {
+    if (items.length && this.push) this.db.afterCommit(tx, () => items.forEach((i) => this.onPush?.({ tenantId, recipient: i.recipient, items: [i.id] })));
   }
 
   /**

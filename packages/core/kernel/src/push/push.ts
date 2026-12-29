@@ -5,7 +5,8 @@
  *   subscribe   a person turns it on in one browser; the row belongs to their session there and goes with it on sign-out.
  *               The address is named by the browser, so it is treated as a stranger's: https and public addresses only,
  *               checked when it is saved and again, with the connection pinned, whenever something is sent (oauth/net.ts)
- *   deliver     a job per written inbox items (`Kernel.pushAfter` → pg-boss, after the commit). The item is read again as
+ *   deliver     a job per inbox item (`Kernel.pushAfter` → pg-boss, after the commit). Several go at the same time, one at a
+ *               time per person: a push service that never answers holds up the person who named it, nobody else. The item is read again as
  *               its recipient: done, hidden or gone by now — nothing is sent
  *   failures    404 / 410: the browser took the subscription back, the row goes. 429, 5xx or no answer: again later, that
  *               browser alone, a few times. The rest is logged
@@ -33,8 +34,14 @@ const ATTEMPTS = 4;
 export const PushSubscriptionInput = z.object({ endpoint: z.string().min(1).max(2048), keys: z.object({ p256dh: z.string().max(200), auth: z.string().max(100) }) });
 export type PushSubscriptionInput = z.infer<typeof PushSubscriptionInput>;
 
+/** Deliveries at the same time in one process, and how long one of them waits for an answer. */
+export const PUSH_WORKERS = 8;
+const TIMEOUT_MS = 5000;
+
 export interface PushJob {
   tenantId: string;
+  /** Whose items these are: the deliveries to one person wait for each other. */
+  recipient: string;
   items: string[];
   /** A repeat: only these subscriptions, and which try it is. */
   to?: string[];
@@ -140,7 +147,7 @@ export class Push {
       const failed = await this.deliverItem(job, item);
       if (!failed.length) continue;
       const attempt = (job.attempt ?? 1) + 1;
-      if (attempt <= ATTEMPTS) again.push({ tenantId: job.tenantId, items: [item], to: failed, attempt });
+      if (attempt <= ATTEMPTS) again.push({ tenantId: job.tenantId, recipient: job.recipient, items: [item], to: failed, attempt });
       else console.error(`[push] given up on ${failed.length} browser(s) after ${ATTEMPTS} attempts`);
     }
     return again;
@@ -211,6 +218,7 @@ export class Push {
         },
         encryptPush(JSON.stringify(message), t),
         this.net,
+        TIMEOUT_MS,
       ));
     } catch (e) {
       this.metrics.failed++;
