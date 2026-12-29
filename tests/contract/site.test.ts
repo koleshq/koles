@@ -41,7 +41,7 @@ describe('the site', () => {
     const wanted = pages.filter((p) => p !== '404.html');
     expect([...seen].filter((p) => p !== '404.html').toSorted()).toEqual(wanted);
     const map = fs.readFileSync(path.join(site, 'sitemap.xml'), 'utf8');
-    expect([...map.matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => fileOf('index.html', m[1]!)).toSorted()).toEqual(wanted);
+    expect([...map.matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => fileOf('index.html', m[1]!) ?? m[1]!).toSorted()).toEqual(wanted);
   });
 
   it.each(pages.filter((p) => /^vs\/.+\//.test(p)))('%s: says whose text it is, and names its sources', (page) => {
