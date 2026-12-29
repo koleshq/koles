@@ -162,21 +162,7 @@ export async function startServer(opts: StartOptions = {}): Promise<{ kernel: Ke
 
   const webDist = process.env.KOLES_WEB_DIST ?? path.resolve(here, '../../web/dist');
   const http = createHttp(k, hub, { dev, auth, ai, aiLimits: aiLimitsFromEnv(), aiRate: dev ? null : aiRateFromEnv(), mcp, oauth, demo, setup: auth.setupLink ? { adminEmail: auth.registration.adminEmail } : null, clientIpHeader: process.env.KOLES_CLIENT_IP_HEADER?.trim() || undefined, ticketKey: ticketKeyFrom(authSecretOf()), trustProxy: process.env.KOLES_TRUST_PROXY === '1', webDist: process.env.KOLES_SERVE_WEB === '1' ? webDist : undefined });
-  http.listen(port, host);
-  console.log(`koles server ${host}:${port} hosts [${hosted.join(', ')}] remote [${Object.keys(remoteSpec).join(', ')}] files [${blobs.kind}] ai [${ai ? `${ai.name}/${ai.model}` : 'off'}] registration [${auth.registration.mode}]${k.edition === 'pro' ? ` license [${k.license.state()}]` : ''}`);
-  if (mcp && (await tenantBySlug(k, 'mcp'))) console.warn('a space has the address /mcp, which now belongs to MCP: its pages open from inside the app but not by a direct link; KOLES_MCP=0 gives the address back');
-  if (mcp && oauth && !publicUrl.startsWith('https://') && !isLoopbackUrl(publicUrl)) console.warn('OAuth for /mcp is off: KOLES_PUBLIC_URL is not https; personal tokens work');
-  if (demo) console.warn(`demo sign-in by a password is ON for ${demo.email}: only for a stand without real data`);
-  if (dev) console.warn('development mode: sign-in codes are printed here and served at /v1/dev/mail — never expose this server');
-  if (auth.setupLink) {
-    // the only time this token is shown: the database keeps its hash
-    const token = await issueSetupToken(k);
-    if (token) console.log(setupNotice(publicUrl, token, mail));
-    else if (!mail) console.warn('no mail server (KOLES_SMTP_HOST): people who are signed in stay so, but nobody can sign in with a code or be invited');
-  }
-  // A wrong mail setting is worth a loud line, but a mail server that is down for a minute must not keep the app down.
-  if (mailer instanceof SmtpMailer) mailer.verify().catch((e: Error) => console.error(`SMTP check failed, sign-in codes will not arrive: ${e.message}`));
-
+  // Before the first answer: whoever sees the server up may stop it, or look for the link in the log.
   const stop = async () => {
     k.license.stop();
     await events.stop();
@@ -187,6 +173,20 @@ export async function startServer(opts: StartOptions = {}): Promise<{ kernel: Ke
   const exit = () => void stop().then(() => process.exit(0));
   process.on('SIGINT', exit);
   process.on('SIGTERM', exit);
+  const setupToken = auth.setupLink ? await issueSetupToken(k) : null;
+  http.listen(port, host);
+  console.log(`koles server ${host}:${port} hosts [${hosted.join(', ')}] remote [${Object.keys(remoteSpec).join(', ')}] files [${blobs.kind}] ai [${ai ? `${ai.name}/${ai.model}` : 'off'}] registration [${auth.registration.mode}]${k.edition === 'pro' ? ` license [${k.license.state()}]` : ''}`);
+  if (mcp && (await tenantBySlug(k, 'mcp'))) console.warn('a space has the address /mcp, which now belongs to MCP: its pages open from inside the app but not by a direct link; KOLES_MCP=0 gives the address back');
+  if (mcp && oauth && !publicUrl.startsWith('https://') && !isLoopbackUrl(publicUrl)) console.warn('OAuth for /mcp is off: KOLES_PUBLIC_URL is not https; personal tokens work');
+  if (demo) console.warn(`demo sign-in by a password is ON for ${demo.email}: only for a stand without real data`);
+  if (dev) console.warn('development mode: sign-in codes are printed here and served at /v1/dev/mail — never expose this server');
+  if (auth.setupLink) {
+    // the only time this token is shown: the database keeps its hash
+    if (setupToken) console.log(setupNotice(publicUrl, setupToken, mail));
+    else if (!mail) console.warn('no mail server (KOLES_SMTP_HOST): people who are signed in stay so, but nobody can sign in with a code or be invited');
+  }
+  // A wrong mail setting is worth a loud line, but a mail server that is down for a minute must not keep the app down.
+  if (mailer instanceof SmtpMailer) mailer.verify().catch((e: Error) => console.error(`SMTP check failed, sign-in codes will not arrive: ${e.message}`));
   return { kernel: k, stop };
 }
 
