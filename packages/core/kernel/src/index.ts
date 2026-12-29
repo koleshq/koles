@@ -113,7 +113,7 @@ export {
 } from './spaces.ts';
 export { newToken, isToken, tokenHash, authenticate, listTokens, apiPolicyOf, TOKEN_DAYS, TOKEN_DAYS_MAX, TOKENS_PER_PERSON, type ApiPolicy, type TokenCaller, type TokenRow } from './tokens.ts';
 export { isPrivateIp, isPublicIp, isOpenUrl, openGet, readJson, FetchRefused, FETCH_MAX_BYTES, GET_NET, type GetNet, type Net, type PostNet } from './oauth/net.ts';
-export { attachmentText, blocksText, emojiOf, mrkdwn, type Refs } from './slack/markup.ts';
+export { attachmentText, blocksText, emojiOf, linkAddress, mrkdwn, type Refs } from './slack/markup.ts';
 export { MESSAGES_BATCH, PEOPLE_BATCH, type ImportedMessage } from './import/commands.ts';
 export { isRedirectUri, redirectAllowed, OAuthError, type OAuthClient } from './oauth/clients.ts';
 export { newSecret, isSecret, verifies, listGrants, purgeOAuth, ACCESS_TTL_S, CODE_TTL_S, REFRESH_TTL_S, REUSE_LEEWAY_S, type GrantView } from './oauth/grants.ts';

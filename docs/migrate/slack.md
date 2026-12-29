@@ -83,6 +83,8 @@ message over 10 000 characters is split.
 An edit made in Slack after the first import is not carried over. What you deleted in Koles stays deleted, and people you removed are not
 brought back. A channel that was joined with one of yours and has been archived in Slack since stays open here. 
 
+**A mention of a private channel** anywhere but in that channel becomes `#private-channel`: its name is not told to people who may not know it.
+
 **Who reads what was private stays the same.** A channel that has become private in Slack gets nothing new while the one here is public: a channel here cannot
 be made private, so go on in a new one. A private channel gets nothing new while people here read it who are not in it in Slack: take them out of it here and run
 the import again. People who joined it since are not added. The report says each of these.

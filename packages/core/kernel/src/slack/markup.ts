@@ -12,18 +12,27 @@
 export interface Refs {
   /** A mentioned person: what to write for them. Absent or null — the id's label, else the id. */
   user?: (id: string, label?: string) => string | null | undefined;
-  channel?: (id: string) => string | null | undefined;
+  channel?: (id: string, label?: string) => string | null | undefined;
   /** Every web address the text links to, as it was written. */
   onLink?: (url: string) => void;
 }
 
 const unescape = (s: string) => s.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
+/** Line breaks at the ends, taken off by hand: `/\n+$/` starts again at every one of them and is quadratic on a long run. */
+function trimLines(s: string): string {
+  let [from, to] = [0, s.length];
+  while (from < to && s[from] === '\n') from++;
+  while (to > from && s[to - 1] === '\n') to--;
+  return s.slice(from, to);
+}
+/** An address inside `(…)` of a Markdown link: what would end it is encoded. `encodeURIComponent` leaves brackets as they are. */
+export const linkAddress = (url: string) => url.replace(/[\s()<>]/g, (c) => encodeURIComponent(c).replace(/[()]/g, (b) => (b === '(' ? '%28' : '%29')));
 const oneLine = (s: string) => s.replace(/\s+/g, ' ').trim();
 
 /** A Markdown link the renderer reads: no spaces or closing brackets in the address, no brackets in the label. */
 function link(url: string, label: string | undefined, refs: Refs): string {
   if (!/^(?:https?:\/\/|mailto:)/i.test(url)) return label ? unescape(label) : unescape(url);
-  const href = unescape(url).replace(/[\s()<>]/g, (c) => `%${c.charCodeAt(0).toString(16).toUpperCase().padStart(2, '0')}`);
+  const href = linkAddress(unescape(url));
   if (/^https?:/i.test(href)) refs.onLink?.(unescape(url));
   const text = oneLine(unescape(label ?? '')).replace(/\[/g, '(').replace(/\]/g, ')');
   const bare = href.replace(/^mailto:/i, '');
@@ -37,7 +46,7 @@ function token(inner: string, refs: Refs): string {
   const head = bar < 0 ? inner : inner.slice(0, bar);
   const label = bar < 0 ? undefined : inner.slice(bar + 1);
   if (head.startsWith('@')) return `@${refs.user?.(head.slice(1), label) ?? (label ? unescape(label).replace(/^@/, '') : head.slice(1))}`;
-  if (head.startsWith('#')) return `#${refs.channel?.(head.slice(1)) ?? (label ? unescape(label) : head.slice(1))}`;
+  if (head.startsWith('#')) return `#${refs.channel?.(head.slice(1), label) ?? (label ? unescape(label) : head.slice(1))}`;
   if (head.startsWith('!')) {
     if (/^!(?:here|channel|everyone)$/.test(head)) return `@${head.slice(1)}`;
     return label ? unescape(label) : `@${head.slice(1).split('^')[0]}`;
@@ -59,16 +68,20 @@ function inline(s: string, refs: Refs): string {
 
 export function mrkdwn(text: string, refs: Refs = {}): string {
   const out: string[] = [];
+  let end = ''; // the last character so far
+  const push = (s: string) => {
+    out.push(s);
+    end = s.at(-1) ?? end;
+  };
   // code is taken as it is: only its entities and addresses are undone. A fence stands on lines of its own for our renderer.
   for (const part of text.replaceAll('\u0000', '').replace(/\r\n?/g, '\n').split(/(```[\s\S]*?```|`[^`\n]+`)/)) {
     if (part.startsWith('```') && part.length >= 6) {
       const code = plainTokens(part.slice(3, -3)).replace(/^\n|\n$/g, '');
-      const before = out.join('');
-      out.push(`${before && !before.endsWith('\n') ? '\n' : ''}\`\`\`\n${code}\n\`\`\`\n`);
-    } else if (/^`[^`\n]+`$/.test(part)) out.push(plainTokens(part));
-    else out.push(out.at(-1)?.endsWith('```\n') ? inline(part, refs).replace(/^\n/, '') : inline(part, refs));
+      push(`${end && end !== '\n' ? '\n' : ''}\`\`\`\n${code}\n\`\`\`\n`);
+    } else if (/^`[^`\n]+`$/.test(part)) push(plainTokens(part));
+    else push(out.at(-1)?.endsWith('```\n') ? inline(part, refs).replace(/^\n/, '') : inline(part, refs));
   }
-  return out.join('').replace(/\n+$/, '').replace(/^\n+/, '');
+  return trimLines(out.join(''));
 }
 
 const plainTokens = (s: string) => unescape(s.replace(/<([^<>|\n]+)(?:\|([^<>\n]*))?>/g, (_, url: string, label?: string) => label || url));
@@ -89,15 +102,17 @@ function textOf(v: unknown, refs: Refs): string {
 /** The marks around a styled run; the spaces at its ends stay outside, or the renderer does not see the marks. */
 function styled(text: string, style: Obj): string {
   if (!text.trim()) return text;
-  const [, lead, core, trail] = /^(\s*)([\s\S]*?)(\s*)$/.exec(text)!;
-  let s = core!;
+  // not one pattern for the three parts: it is quadratic on a long run of spaces, and the text comes from strangers
+  const from = text.length - text.trimStart().length;
+  const to = text.trimEnd().length;
+  let s = text.slice(from, to);
   if (style.code) s = `\`${s.replace(/`/g, "'")}\``;
   else {
     if (style.italic) s = `_${s}_`;
     if (style.strike) s = `~~${s}~~`;
     if (style.bold) s = `**${s}**`;
   }
-  return `${lead}${s}${trail}`;
+  return `${text.slice(0, from)}${s}${text.slice(to)}`;
 }
 
 function richInline(elements: unknown, refs: Refs): string {

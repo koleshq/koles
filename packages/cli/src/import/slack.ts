@@ -5,7 +5,7 @@
  *
  * Messages are read day by day in order, so a root is always here before its replies.
  */
-import { attachmentText, blocksText, EMOJI_KINDS_MAX, emojiOf, FetchRefused, MENTIONS_MAX, mrkdwn, openGet, plainName, type GetNet } from '@koles/core';
+import { attachmentText, blocksText, EMOJI_KINDS_MAX, emojiOf, FetchRefused, linkAddress, MENTIONS_MAX, mrkdwn, openGet, plainName, type GetNet } from '@koles/core';
 import { DM_MAX_PEOPLE, NAME_MAX, normalizeName } from '@koles/mod-messenger/shared';
 import { Fail } from '../run.ts';
 import { pieces, Space, type Message } from './space.ts';
@@ -19,6 +19,8 @@ const ids = (v: unknown): string[] => (Array.isArray(v) ? v.filter((x): x is str
 
 
 const DOWNLOAD_MS = 5 * 60_000;
+/** What stands in a text for the name of a conversation its readers may not know of: `#private-channel`. */
+const PRIVATE = 'private-channel';
 /** What people wrote. Any other `subtype` is a line of Slack's own: «joined the channel», «set the topic». */
 const WRITTEN = new Set(['', 'bot_message', 'me_message', 'thread_broadcast', 'file_share', 'file_comment', 'slackbot_response', 'tombstone']);
 /** Files at the root of an export that hold nothing to import. */
@@ -97,7 +99,10 @@ export class SlackImport {
       for (const c of this.#list(file)) {
         const id = str(c.id);
         const kind = kindOf(file, c);
-        if (id && !this.#conversations.some((x) => x.id === id)) this.#conversations.push({ id, kind, folder: kind === 'dm' ? id : str(c.name) || id, title: kind === 'dm' ? id : `#${str(c.name) || id}`, raw: c, members: ids(c.members) });
+        const twice = this.#conversations.find((x) => x.id === id);
+        // listed twice, once as private: it is private
+        if (twice && twice.kind === 'channel') twice.kind = kind;
+        if (id && !twice) this.#conversations.push({ id, kind, folder: kind === 'dm' ? id : str(c.name) || id, title: kind === 'dm' ? id : `#${str(c.name) || id}`, raw: c, members: ids(c.members) });
       }
     }
     if (!this.#conversations.length) throw new Fail('the export has no channels');
@@ -234,7 +239,7 @@ export class SlackImport {
     for (let n = 1; await this.#named(name); n++) name = `${base}-${archived ? 'archived' : 'slack'}${n > 1 ? n : ''}`;
     if (same && !isPrivate && !same.isPrivate) report.change(kind, c.id, archived ? `archived in Slack, and its name is taken here: it is a channel of its own, #${name}` : `the channel of its name here is archived: it is a channel of its own, #${name}`);
     else if (name !== str(c.raw.name)) report.change(kind, c.id, 'has another name here: the old one is taken or cannot be used');
-    const topic = mrkdwn(str(obj(c.raw.topic).value) || str(obj(c.raw.purpose).value), this.#refs()).replace(/\s+/g, ' ').trim();
+    const topic = mrkdwn(str(obj(c.raw.topic).value) || str(obj(c.raw.purpose).value), this.#refs(c)).replace(/\s+/g, ' ').trim();
     if (topic.length > 250) report.change(kind, c.id, 'its topic is cut to 250 characters');
     let at = { id, discussionId };
     if (people.length > 500 && !isPrivate) report.change(kind, c.id, 'more than 500 members: the rest join by themselves');
@@ -272,15 +277,18 @@ export class SlackImport {
 
   /* ---------------------------------------------------------------- messages */
 
-  #refs(seen?: { people: string[]; links: string[] }) {
+  /** `at` — the conversation the text is in: the name of a private one is not told anywhere else. */
+  #refs(at: Conversation, seen?: { people: string[]; links: string[] }) {
     return {
       user: (id: string, label?: string) => {
         seen?.people.push(id);
         return this.#users.get(id)?.name ?? label;
       },
-      channel: (id: string) => {
+      channel: (id: string, label?: string) => {
         const c = this.#conversations.find((x) => x.id === id);
-        return c && str(c.raw.name);
+        if (c) return c === at || c.kind === 'channel' ? str(c.raw.name) : PRIVATE;
+        // Slack lists every public channel in an export: of one that is not there nobody knows that it is public
+        return label ? PRIVATE : null;
       },
       onLink: (url: string) => void seen?.links.push(url),
     };
@@ -333,7 +341,7 @@ export class SlackImport {
     const deleted = subtype === 'tombstone';
     if (deleted && (reply || !Number(m.reply_count))) return no('deleted in Slack');
 
-    const text = deleted ? { body: '_This message was deleted in Slack._', people: [], links: [] } : this.#text(m, ref);
+    const text = deleted ? { body: '_This message was deleted in Slack._', people: [], links: [] } : this.#text(c, m, ref);
     const files: Obj[] = [];
     const extra: string[] = [];
     for (const f of list(m.files)) {
@@ -343,7 +351,7 @@ export class SlackImport {
       if (f.is_external || str(f.mode) === 'external') {
         const url = str(f.url_private);
         text.links.push(url);
-        extra.push(/^https?:/.test(url) ? `[${name.replace(/[[\]]/g, '')}](${url.replace(/[\s()<>]/g, encodeURIComponent)})` : name);
+        extra.push(/^https?:/.test(url) ? `[${name.replace(/[[\]]/g, '')}](${linkAddress(url)})` : name);
       } else if (/^(?:tombstone|hidden_by_limit)$/.test(str(f.mode)) || !str(f.id)) {
         report.lost('files', fileRef, str(f.mode) === 'hidden_by_limit' ? 'Slack does not give it: over the limit of the free plan' : 'deleted in Slack');
         extra.push(gone);
@@ -399,15 +407,15 @@ export class SlackImport {
     return { first: all[0]!, all, reactions: n, mentions: mentions.size, links: text.links.length, files };
   }
 
-  #text(m: Obj, ref: string): { body: string; people: string[]; links: string[] } {
+  #text(c: Conversation, m: Obj, ref: string): { body: string; people: string[]; links: string[] } {
     const { report } = this.#s;
     // the blocks are what Slack shows; `text` is for old messages and for blocks we cannot read
     let seen = { people: [] as string[], links: [] as string[] };
-    const blocks = blocksText(m.blocks, this.#refs(seen));
+    const blocks = blocksText(m.blocks, this.#refs(c, seen));
     let body = blocks.text;
     if (!body || (blocks.skipped.length && str(m.text))) {
       seen = { people: [], links: [] };
-      body = mrkdwn(str(m.text), this.#refs(seen));
+      body = mrkdwn(str(m.text), this.#refs(c, seen));
     }
     if (blocks.skipped.length) report.change('messages', ref, `parts of it have no counterpart: ${blocks.skipped.join(', ')}`);
     for (const [i, a] of list(m.attachments).entries()) {
@@ -416,7 +424,7 @@ export class SlackImport {
         report.lost('link previews', `${ref}#${i + 1}`, 'Koles does not keep the card of a page: the link stays');
         continue;
       }
-      const r = attachmentText(a, this.#refs(seen));
+      const r = attachmentText(a, this.#refs(c, seen));
       if (r.text) body = [body, r.text].filter(Boolean).join('\n');
     }
     return { body: body.trim(), ...seen };

@@ -1,6 +1,7 @@
 /** Slack's formats → our markup (ADR 0027). */
 import { describe, expect, it } from 'vitest';
 import { attachmentText, blocksText, emojiOf, mrkdwn } from '../src/slack/markup.ts';
+import { HOOK_BODY_MAX } from '../src/webhooks/incoming.ts';
 
 describe('mrkdwn', () => {
   const refs = { user: (id: string) => ({ U1: 'Ann Lee' })[id], channel: (id: string) => ({ C1: 'general' })[id] };
@@ -39,6 +40,32 @@ it('blocks: a subset, the rest is named', () => {
     { type: 'input' },
   ]);
   expect(r).toEqual({ text: '**Deploy *done***\n**api** is up\n**Env**\nprod\n———\nby _ci_ · now\n[Open](https://ci.example/1)\n**so** 🎉\n1. one', skipped: ['input'] });
+});
+
+// one request of an incoming webhook is up to 256 KB, and everybody waits for the one event loop. A quadratic pattern takes tens of
+// seconds on these; the limit is far above what a slow machine needs for a linear one
+describe('the worst a request can hold is converted at once', () => {
+  const N = HOOK_BODY_MAX;
+  const run = (c: string) => `a${c.repeat(N)}a`;
+  const styledText = (text: string) => () => blocksText([{ type: 'rich_text', elements: [{ type: 'rich_text_section', elements: [{ type: 'text', text, style: { bold: true } }] }] }]).text;
+  const fill = (s: string) => s.repeat(Math.ceil(N / s.length));
+  it.each<[string, () => string]>([
+    ['spaces inside a styled run', styledText(run(' '))],
+    ['line breaks inside a styled run', styledText(run('\n'))],
+    ['spaces inside a title', () => attachmentText({ title: run(' ') }).text],
+    ...[' ', '\n', '\t', '*', '~', '`', '<', '>', '|', '&', '\r', '\u0000', '*a', ' *a ', '~a ', '`a', '```', '```a```', '``` ', '<a', '<a|', '<@', '\n ', ' \n', '*a b', '> '].map((s): [string, () => string] => [`mrkdwn: ${JSON.stringify(s)} again and again`, () => mrkdwn(`a${fill(s)}a`)]),
+  ])('%s', (_name, convert) => {
+    const at = performance.now();
+    convert();
+    expect(performance.now() - at).toBeLessThan(1000);
+  });
+
+  it('and nothing of it is lost: the marks stand at the text, the spaces outside', () => {
+    expect(styledText(' \n a  b \n ')()).toBe(' \n **a  b** \n ');
+    expect(mrkdwn('\n\n a \n\nb\n\n')).toBe(' a \n\nb');
+    expect(mrkdwn('\n\n')).toBe('');
+    expect(mrkdwn('```a```\n```b```x')).toBe('```\na\n```\n```\nb\n```\nx');
+  });
 });
 
 it('attachments and emoji', () => {
