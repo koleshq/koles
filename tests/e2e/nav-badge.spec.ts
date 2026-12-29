@@ -1,0 +1,176 @@
+/**
+ * The counters on the navigation (rail and phone tabs): each sits on the top-right corner of its icon's tile, at 1, 9 and 12
+ * unread ("9+", the exact count in the label), light and dark, and moves nothing around it; the phone's safe areas too.
+ *
+ * The positions are measured, and compared with pictures (`nav-badge.spec.ts-snapshots/`, made on Linux as CI is; after a
+ * wanted change: `--update-snapshots`). In the pictures the icons and names are hidden, since their fonts differ between
+ * machines. KOLES_E2E_SHOTS=<folder> saves the real look at 3× instead of comparing.
+ */
+import { expect, test, type Locator, type Page } from '@playwright/test';
+import { login, waitForLetter } from './auth.ts';
+import { day } from './tasks-helpers.ts';
+
+const DESKTOP = { width: 1280, height: 800 };
+const PHONE = { width: 390, height: 844 };
+const SHOTS = process.env.KOLES_E2E_SHOTS;
+const RUN = Math.random().toString(36).slice(2, 7);
+const OWNER = `nora.${RUN}@badge-${RUN}.test`;
+const GUEST = `gil.${RUN}@badge-${RUN}-guest.test`;
+
+let nora: Page, gil: Page; // a space of their own: nobody else's messages in the counts
+let slug = '';
+let room = '';
+let sent = 0;
+
+async function command<T>(p: Page, name: string, input: Record<string, unknown>): Promise<T> {
+  const r = await p.request.post(`/v1/commands/${name}`, { headers: { 'x-koles-space': slug }, data: { input } });
+  expect(r.ok(), `${name}: ${await r.text()}`).toBe(true);
+  return ((await r.json()) as { result: T }).result;
+}
+
+test.beforeAll(async ({ browser }) => {
+  nora = await (await browser.newContext({ deviceScaleFactor: SHOTS ? 3 : 1 })).newPage();
+  await login(nora, OWNER);
+  await nora.getByTestId('space-name-input').fill(`Badge ${RUN}`);
+  await nora.getByTestId('space-create').click();
+  await expect(nora).toHaveURL(/\/m\/tasks$/);
+  slug = new URL(nora.url()).pathname.split('/')[1]!;
+  await nora.getByTestId('nav-members').click();
+  await nora.getByTestId('invite-email').fill(GUEST);
+  await nora.getByTestId('invite-send').click();
+  const [link] = await waitForLetter(nora.request, GUEST, /http:\/\/localhost:\d+\/invite\/[\w-]+/);
+
+  gil = await (await browser.newContext()).newPage();
+  await gil.goto(link);
+  await gil.getByTestId('invite-sign-in').click();
+  await login(gil, GUEST, { goto: false });
+  await gil.getByTestId('invite-accept').click();
+  await expect(gil).toHaveURL(/\/m\/tasks$/);
+
+  const me = (await (await nora.request.get('/v1/me', { headers: { 'x-koles-space': slug } })).json()) as { account: { id: string } };
+  room = (await command<{ discussionId: string }>(gil, 'messenger.channel.create', { name: `badge-${RUN}`, mode: 'chat', isPrivate: true, memberIds: [me.account.id] })).discussionId;
+  // the Tasks tab of the phone counts today's tasks
+  for (const n of [1, 2, 3]) await command(nora, 'tasks.task.create', { id: crypto.randomUUID(), title: `Today ${n}`, assigneeId: me.account.id, dueOn: day(0) });
+});
+test.beforeEach(async () => {
+  await nora.setViewportSize(DESKTOP);
+  await nora.goto(`/${slug}/m/tasks`);
+  await expect(nora.getByTestId('conn')).toHaveText('online');
+});
+test.afterAll(async () => {
+  await Promise.all([nora, gil].map((p) => p?.context().close()));
+});
+
+/** `n` messages unread for Nora; the first mentions her, so Inbox has a counter as well. */
+async function unread(n: number) {
+  const me = await nora.evaluate(() => window.__koles!.store.session.accountId);
+  for (; sent < n; sent++) await command(gil, 'core.message.post', { id: crypto.randomUUID(), discussionId: room, body: `Message ${sent + 1}`, ...(sent ? {} : { mentions: [me] }) });
+}
+
+async function setTheme(t: 'light' | 'dark') {
+  await nora.evaluate((x) => window.__kolesUi!.setTheme(x), t);
+  await expect.poll(() => nora.evaluate(() => document.documentElement.dataset.theme)).toBe(t);
+}
+
+/** How far the counter's centre is from the top-right corner of the icon's tile, and whether it is inside the window. */
+const offset = (item: Locator, badge: string) =>
+  item.evaluate((el, sel) => {
+    const tile = el.querySelector('[data-nav-tile]')?.getBoundingClientRect();
+    const b = el.querySelector(sel)?.getBoundingClientRect();
+    if (!tile || !b) return null;
+    return { x: Math.round((b.left + b.right) / 2 - tile.right), y: Math.round((b.top + b.bottom) / 2 - tile.top), height: b.height, pill: b.width >= b.height, inside: b.left >= 0 && b.right <= innerWidth };
+  }, badge);
+const at = (y: number) => ({ x: 0, y, height: 16, pill: true, inside: true });
+
+/** The picture of `area` against the saved one; with KOLES_E2E_SHOTS its real look is saved instead. */
+async function picture(name: string, area: () => Promise<{ x: number; y: number; width: number; height: number }>) {
+  await nora.mouse.move(600, 400);
+  const clip = await area();
+  if (SHOTS) {
+    await nora.screenshot({ path: `${SHOTS}/${name}.png`, clip });
+    return;
+  }
+  if (process.platform !== 'linux') return; // letters are drawn differently elsewhere: only the positions are checked
+  const style = await nora.addStyleTag({
+    content: `[data-testid=rail] a, [data-testid=mobile-tab] { color: transparent !important }
+      [data-testid$=-badge] { font-family: 'Liberation Sans', Arial, sans-serif !important }`,
+  });
+  // room for the edges of a few digits, far less than a counter that moved by two pixels
+  await expect.soft(nora).toHaveScreenshot(`${name}.png`, { clip, maxDiffPixels: 40 });
+  await style.evaluate((el) => (el as Element).remove());
+}
+
+const railItems = async () => {
+  const [top, bottom] = await Promise.all(['nav-inbox', 'nav-messenger'].map(async (id) => (await nora.getByTestId(id).boundingBox())!));
+  const rail = (await nora.getByTestId('rail').boundingBox())!;
+  return { x: rail.x, y: top!.y - 8, width: rail.width, height: bottom!.y + bottom!.height - top!.y + 16 };
+};
+const tabBar = async () => {
+  const b = (await nora.getByTestId('mobile-tabs').boundingBox())!;
+  return { x: b.x, y: b.y - 8, width: b.width, height: b.height + 8 };
+};
+
+let empty: unknown; // where the items of the rail are without counters
+const places = () => nora.getByTestId('rail').locator('[data-testid=nav-inbox], [data-testid^=nav-tasks], [data-testid=nav-messenger]').evaluateAll((els) => els.map((e) => [e, e.lastElementChild!].map((x) => JSON.stringify(x.getBoundingClientRect()))));
+
+for (const n of [1, 9, 12]) {
+  const text = n > 9 ? '9+' : String(n);
+
+  test(`${n} unread: the counters of the rail and of the phone's tabs`, async () => {
+    const messages = nora.getByTestId('nav-messenger');
+    const count = nora.getByTestId('nav-messenger-badge');
+    if (!sent) {
+      await expect(count).toHaveCount(0);
+      empty = await places();
+    }
+    await unread(n);
+    await expect(count).toHaveAttribute('aria-label', `${n} unread`);
+    await expect.soft(count).toHaveText(text);
+    await expect(nora.getByTestId('inbox-badge')).toHaveAttribute('aria-label', '1 needs you');
+    for (const theme of ['light', 'dark'] as const) {
+      await setTheme(theme);
+      await picture(`rail-${n}-${theme}`, railItems);
+    }
+    expect.soft(await offset(messages, '[data-testid=nav-messenger-badge]')).toEqual(at(0));
+    expect.soft(await offset(nora.getByTestId('nav-inbox'), '[data-testid=inbox-badge]')).toEqual(at(0));
+    expect.soft(await places(), 'nothing moved').toEqual(empty);
+
+    await nora.setViewportSize(PHONE);
+    const chats = nora.locator('[data-testid=mobile-tab][data-tab=messenger]');
+    const tasks = nora.locator('[data-testid=mobile-tab][data-tab=tasks]');
+    await expect(chats.getByTestId('mobile-tab-badge')).toHaveAttribute('aria-label', `${n} new`);
+    await expect.soft(chats.getByTestId('mobile-tab-badge')).toHaveText(text);
+    await expect(tasks.getByTestId('mobile-tab-badge')).toHaveAttribute('aria-label', '3 new');
+    for (const theme of ['light', 'dark'] as const) {
+      await setTheme(theme);
+      await picture(`mobile-${n}-${theme}`, tabBar);
+    }
+    // four pixels lower than the corner: the line over the open tab stays whole
+    for (const tab of [chats, tasks]) expect.soft(await offset(tab, '[data-testid=mobile-tab-badge]')).toEqual(at(4));
+  });
+}
+
+test('on the tile of the open item the ring parts the counter from the tile', async () => {
+  await unread(12);
+  await nora.goto(`/${slug}/m/messenger/browse`); // a screen that reads no channel
+  await expect(nora.getByTestId('conn')).toHaveText('online');
+  await expect(nora.getByTestId('nav-messenger')).toHaveAttribute('aria-current', 'page');
+  await expect(nora.getByTestId('nav-messenger-badge')).toHaveText('9+');
+  for (const theme of ['light', 'dark'] as const) {
+    await setTheme(theme);
+    await picture(`rail-open-${theme}`, railItems);
+  }
+});
+
+test('an installed app on a phone with a notch and a home bar: the tabs stay above the bar, the counters on their icons', async () => {
+  await unread(1);
+  await nora.setViewportSize(PHONE);
+  const chats = nora.locator('[data-testid=mobile-tab][data-tab=messenger]');
+  const before = (await chats.boundingBox())!;
+  const cdp = await nora.context().newCDPSession(nora);
+  await cdp.send('Emulation.setSafeAreaInsetsOverride', { insets: { top: 59, bottom: 34 } });
+  await expect.poll(async () => before.y - (await chats.boundingBox())!.y).toBe(34);
+  expect(await offset(chats, '[data-testid=mobile-tab-badge]')).toEqual(at(4));
+  await cdp.send('Emulation.setSafeAreaInsetsOverride', { insets: {} });
+  await cdp.detach();
+});

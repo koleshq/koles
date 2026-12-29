@@ -111,7 +111,7 @@ test('(a) the rail: the space, Inbox first with a counted badge, the enabled mod
         );
         if (!open.ping) return 'the ping is not an open item of Alex yet';
         const shown = { text: await badge.textContent(), label: await badge.getAttribute('aria-label') };
-        const want = { text: String(open.n), label: `${open.n} ${open.n === 1 ? 'needs' : 'need'} you` };
+        const want = { text: open.n > 9 ? '9+' : String(open.n), label: `${open.n} ${open.n === 1 ? 'needs' : 'need'} you` };
         return shown.text === want.text && shown.label === want.label ? 'ok' : `badge ${JSON.stringify(shown)}, open items ${JSON.stringify(want)}`;
       },
       { timeout: 5000 },

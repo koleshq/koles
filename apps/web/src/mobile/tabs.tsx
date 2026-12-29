@@ -28,6 +28,7 @@ import {
   type InboxEntity,
   type MobileTabDef,
 } from '@koles/client';
+import { NavBadge } from '../nav-badge.tsx';
 import { RailIcon } from '../ui.tsx';
 import { ownerModuleOf } from '../owner.ts';
 import { Eyebrow, MobileHeader, ModuleAt, useMobileNav } from './stack.tsx';
@@ -101,11 +102,13 @@ export function BottomTabs() {
             className={`relative flex h-[54px] min-w-0 flex-1 flex-col items-center justify-center gap-[3px] text-[10.5px] font-medium select-none [-webkit-touch-callout:none] ${on ? 'text-fg' : 'text-muted'}`}
           >
             <span className={`absolute top-[-1px] left-1/2 h-[2px] w-7 -translate-x-1/2 ${on ? 'bg-accent' : 'bg-transparent'}`} aria-hidden="true" />
-            <span className="flex h-[22px] items-center text-[19px] leading-none" aria-hidden="true">
-              {icon}
+            <span className="relative flex h-[22px] items-center text-[19px] leading-none" data-nav-tile>
+              <span className="contents" aria-hidden="true">
+                {icon}
+              </span>
+              {useBadge && <TabBadge tab={t.key} useBadge={useBadge} strong={t.key === 'inbox'} />}
             </span>
             <span className="max-w-full truncate px-0.5">{title}</span>
-            {useBadge && <TabBadge tab={t.key} useBadge={useBadge} strong={t.key === 'inbox'} />}
           </button>
         );
       })}
@@ -117,17 +120,7 @@ function TabBadge({ tab, useBadge, strong }: { tab: string; useBadge: () => numb
   // a tab's hook is fixed for this component's life (its button is keyed by the tab)
   // eslint-disable-next-line react/hooks
   const n = useBadge();
-  if (!n) return null;
-  return (
-    <span
-      className={`absolute top-1.5 left-1/2 ml-2 min-w-[18px] rounded-full px-1 text-center text-[10px] leading-4 font-semibold tabular-nums ${strong ? 'bg-accent text-on-accent' : 'bg-active text-fg'}`}
-      data-testid="mobile-tab-badge"
-      data-tab={tab}
-      aria-label={`${n} new`}
-    >
-      {n > 99 ? '99+' : n}
-    </span>
-  );
+  return <NavBadge n={n} label={`${n} new`} look={strong ? 'tab' : 'tabQuiet'} testId="mobile-tab-badge" tab={tab} />;
 }
 
 /** A tab's root screen. */

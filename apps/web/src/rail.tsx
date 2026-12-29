@@ -13,6 +13,7 @@ import { useLocation, useNavigate } from '@tanstack/react-router';
 import { addressOf, useAddressDrag, useInboxCount, useMe, useSyncState, useWorkspaceState, type ClientModule } from '@koles/client';
 import { AccountSpaces, SpaceIcon } from './spaces.tsx';
 import { LayoutsMenu, useWorkspace } from './workspace.tsx';
+import { NavBadge } from './nav-badge.tsx';
 import { ProfileMenu, RequestsBadge } from './profile-menu.tsx';
 import { SETTINGS_PATH, useJoinRequests } from './space-settings.tsx';
 import { Avatar } from './person.tsx';
@@ -53,9 +54,11 @@ function RailLink({ base, to, label, icon, testId, badge, exact }: { base: strin
       className={`group relative flex w-12 flex-col items-center gap-0.5 rounded-lg py-1 text-[10px] leading-3 font-medium outline-none focus-visible:ring-2 focus-visible:ring-accent/50 ${active ? 'active text-fg' : 'text-muted hover:text-fg'}`}
       data-testid={testId}
     >
-      <span className={`flex h-8 w-8 items-center justify-center rounded-lg text-[16px] ${active ? 'bg-active' : 'group-hover:bg-hover'}`}>{icon}</span>
+      <span className={`relative flex h-8 w-8 items-center justify-center rounded-lg text-[16px] ${active ? 'bg-active' : 'group-hover:bg-hover'}`} data-nav-tile>
+        {icon}
+        {badge}
+      </span>
       <span className="max-w-full truncate">{label}</span>
-      {badge}
     </a>
   );
 }
@@ -70,13 +73,7 @@ function InboxLink({ base }: { base: string }) {
       label="Inbox"
       testId="nav-inbox"
       icon={RailIcon.inbox()}
-      badge={
-        n > 0 ? (
-          <span className="absolute top-0 right-0 min-w-4 rounded-full bg-accent px-1 text-center text-[10px] leading-4 font-semibold text-on-accent tabular-nums" data-testid="inbox-badge" aria-label={inboxBadgeLabel(n)}>
-            {n}
-          </span>
-        ) : undefined
-      }
+      badge={<NavBadge n={n} label={inboxBadgeLabel(n)} testId="inbox-badge" />}
     />
   );
 }
@@ -93,13 +90,7 @@ function BadgedModuleLink({ base, m, useBadge }: { base: string; m: ClientModule
       label={m.title}
       testId={`nav-${m.name}`}
       icon={<span aria-hidden="true">{m.icon}</span>}
-      badge={
-        n > 0 ? (
-          <span className="absolute top-0 right-0 min-w-4 rounded-full bg-accent px-1 text-center text-[10px] leading-4 font-semibold text-on-accent tabular-nums" data-testid={`nav-${m.name}-badge`} aria-label={`${n} unread`}>
-            {n > 99 ? '99+' : n}
-          </span>
-        ) : undefined
-      }
+      badge={<NavBadge n={n} label={`${n} unread`} testId={`nav-${m.name}-badge`} />}
     />
   );
 }
