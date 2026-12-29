@@ -17,3 +17,8 @@ playwright-report
 docker-compose.yml
 Dockerfile
 *.md
+
+# kolesctl: an installation and its backups hold the database, the uploads and the secrets
+/backups/
+/koles/
+koles-*/

@@ -47,7 +47,7 @@ While nobody has an account, Koles prints a link if it has no mail server **or**
 ```
 Open this link to create the first administrator:
 
-  https://koles.example.com/setup?token=…
+  https://koles.example.com/setup#token=…
 ```
 
 Find it in the log of the Koles container, open it within an hour, and you are in. It works once; restart Koles for a new one. It needs no variable of its own.
@@ -55,7 +55,8 @@ The log is the only place it appears, and the first person to sign in never beco
 
 With a mail server and `KOLES_ADMIN_EMAIL` both set there is no link: that address signs in with a code.
 
-Without a mail server that is enough for one person on one device, for as long as you like. **To invite people, or to sign in anywhere else, you need SMTP**: Koles sends sign-in codes by
+Without a mail server that is enough for one person on one device, while that browser stays signed in: a session ends after 30 days without use, and
+then nobody can sign in until there is a mail server. **To invite people, or to sign in anywhere else, you need SMTP**: Koles sends sign-in codes by
 email. Until then stay signed in. If you did sign out, set `KOLES_SMTP_*`, restart, and sign in with a code. SMTP is set in the environment, not in the browser.
 
 ## Memory, disk, processor
@@ -76,6 +77,9 @@ settings as the container's own and none in a start command.
 **Does `/data` need an owner?** No. The container starts as root, gives `/data` to the user `node` (1000) and drops to it. If you start it as
 another user yourself, that user must be able to write there.
 
+**My container has `cap_drop: ALL` or `runAsNonRoot`.** Since v0.4.0 the image starts as root to hand `/data` over, and dropping to `node` needs
+capabilities. Start it as that user yourself: `user: "1000:1000"` in Compose, `runAsUser: 1000` in Kubernetes, with a `/data` that 1000 may write to.
+
 **Can the database login be less than a superuser?** Not now. Koles creates its roles, one of them with `BYPASSRLS`, and gives functions to them.
 `CREATEROLE` alone has not been tested and is not supported, and we do not promise it for later.
 
@@ -93,7 +97,7 @@ the variable is empty by default, because with `KOLES_BIND=0.0.0.0` a `1` would 
 root: give that path in **New → Blueprint**. Whether a deploy button accepts such a path has not been tested.
 
 **Who moves the versions?** The Koles maintainers, with each release. Postgres is pinned to one release, `postgres:17.12`, and changed by hand to a newer
-17.x after the tests pass. The Koles version is in `packages/cli/src/version.ts`, and a test fails while a template names another one. Copies
+17.x after the tests pass. The Koles version is in `packages/core/kernel/src/version.ts`, and a test fails while a template, `server.json` or the site's catalogue names another one. Copies
 in a marketplace do not follow by themselves: each needs its own update after a release.
 
 **How do I back these up?** `kolesctl backup` and `restore` are for Docker Compose on your own server (`--dir`), or for a machine that
@@ -103,6 +107,7 @@ reaches the database and the files (`DATABASE_URL`, `KOLES_FILES_DIR`). On a hos
 
 For the maintainers, once the tag `vX.Y.Z` is pushed and the **Docker image** workflow has published it:
 
+- [ ] Only now deploy the site and publish `server.json` to the MCP registry: before the image exists they point at nothing.
 - [ ] Read the digest of the multi-platform index, the first `Digest:` line, not the one of a single platform:
       `docker buildx imagetools inspect ghcr.io/koleshq/koles:vX.Y.Z`
 - [ ] Pin it in `deploy/umbrel/docker-compose.yml`: `server.image` becomes `ghcr.io/koleshq/koles:vX.Y.Z@sha256:<digest>`, and the

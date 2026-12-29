@@ -151,7 +151,7 @@ cat &gt;&gt; .env &lt;&lt;EOF
 <span class="k">KOLES_IMAGE</span>=ghcr.io/koleshq/koles:latest
 EOF
 docker compose pull &amp;&amp; docker compose up -d --no-build</code></pre>
-          <ul><li>Up in about 60 seconds once the images are pulled.</li><li>Open <code>localhost:8080</code>. The sign-in code arrives at <code>localhost:8025</code>, a trial mailbox that runs as a third container.</li><li>The image is amd64. On ARM, drop the <code>KOLES_IMAGE</code> line and run <code>docker compose up -d</code>.</li><li>For a real team, <a href="https://github.com/koleshq/koles#run-it">add your mail server and HTTPS</a>.</li></ul>
+          <ul><li>Up in about 60 seconds once the images are pulled.</li><li>Open <code>localhost:8080</code>. The sign-in code arrives at <code>localhost:8025</code>, a trial mailbox that runs as a third container.</li><li>The image is for amd64 and arm64.</li><li>For a real team, <a href="https://github.com/koleshq/koles#run-it">add your mail server and HTTPS</a>.</li></ul>
         </div>
         <div class="code-p" id="c-claude" role="tabpanel" aria-labelledby="t-claude">
           <pre tabindex="0"><code><span class="c"># Profile menu → API tokens and MCP → create a token</span>
@@ -263,12 +263,12 @@ claude mcp add --transport http koles \
 <section class="sec" aria-labelledby="h-status">
   <div class="wrap rv">
     <div class="split-h">
-      <h2 id="h-status">What’s in 0.3, and what’s next</h2>
+      <h2 id="h-status">What’s in 0.4, and what’s next</h2>
       <p>Koles is early software, so read this before you move a team. We give no dates because they would be guesses.</p>
     </div>
-    <div class="led"><h3>In 0.3</h3><dl><div><dt>Chat</dt><dd>Channels, direct messages, threads, mentions, reactions, files</dd></div><div><dt>Tasks</dt><dd>List, board, calendar, timeline, cycles, recurring tasks</dd></div><div><dt>AI agents</dt><dd>Built-in MCP server with preview, undo and batches of up to 25 commands</dd></div><div><dt>OAuth 2.1 for MCP</dt><dd>Connect a client by address and sign in, or use a personal token</dd></div><div><dt>Interactive widgets</dt><dd>Board, task, thread and digest cards in clients that support MCP Apps</dd></div><div><dt>Search and inbox</dt><dd>One of each across chat and tasks, in an installable web app</dd></div></dl></div>
+    <div class="led"><h3>In 0.4</h3><dl><div><dt>Chat</dt><dd>Channels, direct messages, threads, mentions, reactions, files</dd></div><div><dt>Tasks</dt><dd>List, board, calendar, timeline, cycles, recurring tasks</dd></div><div><dt>AI agents</dt><dd>Built-in MCP server with preview, undo and batches of up to 25 commands</dd></div><div><dt>OAuth 2.1 for MCP</dt><dd>Connect a client by address and sign in, or use a personal token</dd></div><div><dt>Interactive widgets</dt><dd>Board, task, thread and digest cards in clients that support MCP Apps</dd></div><div><dt>Search and inbox</dt><dd>One of each across chat and tasks, in an installable web app</dd></div><div><dt>Web push</dt><dd>Mentions and inbox items reach the browser while Koles is closed</dd></div><div><dt>Install without a mail server</dt><dd>The first administrator comes in by a link from the log; inviting people needs SMTP</dd></div></dl></div>
     <div class="led"><h3>Next</h3><dl><div><dt>Self-Hosted Pro</dt><dd>Audit Log and SSO through OIDC (SAML 2.0 planned for Pro 1.0), commercial license</dd></div></dl></div>
-    <div class="led"><h3>Not there yet</h3><dl><div><dt>Push notifications</dt><dd>The inbox works while the app is open</dd></div><div><dt>Voice and video calls</dt><dd>Keep the tool you use now</dd></div><div><dt>Native mobile apps</dt><dd>The web app installs on a phone</dd></div><div><dt>Ready ARM image</dt><dd>Compose builds it on your machine</dd></div></dl></div>
+    <div class="led"><h3>Not there yet</h3><dl><div><dt>Voice and video calls</dt><dd>Keep the tool you use now</dd></div><div><dt>Native mobile apps</dt><dd>The web app installs on a phone</dd></div></dl></div>
     <p class="cap"><span>Follow the <a href="https://github.com/koleshq/koles/releases">releases</a>, or tell us what is missing in <a href="https://github.com/koleshq/koles/discussions">Discussions</a>.</span></p>
   </div>
 </section>
