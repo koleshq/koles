@@ -1,0 +1,32 @@
+manifestVersion: 1
+id: koles
+storage:
+  dataRoot: data
+category: social
+name: Koles
+version: "0.4.0"
+tagline: Team chat and tasks on your own server
+description: >-
+  Koles is team chat and a task tracker in one app. Talk in channels, direct messages and threads. Plan work in projects, cycles, boards, a calendar and a timeline. A message can become a task, and the task keeps a link to the conversation.
+
+
+  A built-in MCP server lets AI clients work with your chat and tasks, with your rights at most. Everything is stored on your Umbrel, with no telemetry and no user limit.
+
+
+  First start: the log of the app shows a one-time link that creates your administrator account. It works for an hour; restart the app for a new one. You need no mail server for yourself. To invite other people, or to sign in on another device, set the SMTP values: Koles sends sign-in codes by email.
+
+
+  Koles is early software. It has no voice or video calls and no native mobile apps yet.
+releaseNotes: ""
+developer: Koles
+website: https://koles.app
+dependencies: []
+repo: https://github.com/koleshq/koles
+support: https://github.com/koleshq/koles/issues
+port: 8247
+gallery: []
+path: ""
+defaultUsername: ""
+defaultPassword: ""
+submitter: ""
+submission: ""

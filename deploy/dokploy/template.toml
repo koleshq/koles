@@ -1,0 +1,29 @@
+[variables]
+main_domain = "${domain}"
+auth_secret = "${password:64}"
+postgres_password = "${password:48}"
+
+[config]
+mounts = []
+
+[[config.domains]]
+serviceName = "koles"
+port = 8080
+host = "${main_domain}"
+
+[config.env]
+KOLES_VERSION = "v0.4.0"
+# The address people really use: give the domain a certificate and
+# change http to https before you open the setup link, or its token and your session travel unencrypted.
+KOLES_PUBLIC_URL = "http://${main_domain}"
+KOLES_AUTH_SECRET = "${auth_secret}"
+POSTGRES_PASSWORD = "${postgres_password}"
+# Empty: open the one-time setup link in the log of koles; it asks for your address.
+KOLES_ADMIN_EMAIL = ""
+KOLES_SMTP_HOST = ""
+KOLES_SMTP_FROM = ""
+# 465 means TLS from the first byte, any other port STARTTLS.
+KOLES_SMTP_PORT = "587"
+KOLES_SMTP_SECURE = ""
+KOLES_SMTP_USER = ""
+KOLES_SMTP_PASS = ""

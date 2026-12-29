@@ -12,6 +12,8 @@ export interface AuthConfig {
   dev: boolean;
   /** `invite_only`: a code is sent only to people with an account or an invite. */
   registration?: 'open' | 'invite_only';
+  /** Nobody has an account yet, and the server has no mail or no administrator's address: the link it printed makes the first administrator (`/setup`). */
+  setup?: { /** `fixed`: the address is the server's setting; `ask`: the form asks for it. */ email: 'fixed' | 'ask' };
   /** A public stand: its demo account signs in by a password (ADR 0024). */
   demo?: true;
 }
@@ -68,6 +70,10 @@ export const authConfig = () => api<AuthConfig>('GET', '/v1/auth-config');
 export const sendCode = (email: string) => api<{ success: boolean }>('POST', '/api/auth/email-otp/send-verification-otp', { email: email.trim(), type: 'sign-in' });
 
 export const verifyCode = (email: string, otp: string) => api<{ user: { id: string; email: string } }>('POST', '/api/auth/sign-in/email-otp', { email: email.trim(), otp });
+
+/** The first administrator, by the link a server without mail printed (ADR 0026): signed in, with the first team space. */
+export const claimSetup = (input: { token: string; name: string; space: string; email?: string }) =>
+  api<{ user: { id: string; email: string }; space: { slug: string; name: string } | null }>('POST', '/v1/auth/bootstrap', input);
 
 /** The demo account of a public stand; anywhere else there is no such endpoint. */
 export const demoSignIn = (email: string, password: string) => api<{ user: { id: string; email: string } }>('POST', '/v1/demo/sign-in', { email: email.trim(), password });
@@ -201,8 +207,11 @@ export function rememberSpace(accountId: string, slug: string) {
     /* storage unavailable */
   }
 }
+/** Per account: this browser shows its notifications (`apps/web/src/push.ts`). */
+export const PUSH_FLAG = 'koles.push:';
 function forgetLastSpace(accountId: string) {
   try {
+    localStorage.removeItem(`${PUSH_FLAG}${accountId}`); // the server's row went with the session
     localStorage.removeItem(`koles.lastSpace:${accountId}`);
   } catch {
     /* storage unavailable */

@@ -14,6 +14,7 @@ import { SETTINGS_PATH, useJoinRequests } from './space-settings.tsx';
 import { TOKENS_PATH } from './api-settings.tsx';
 import { useUi, type Density, type Theme } from './theme.tsx';
 import { install, useCanInstall } from './pwa.ts';
+import { usePush } from './push.ts';
 import type { ShellApi } from './shell.tsx';
 
 /** Reset layout: one pane with the screen in focus; every other tab closes (⌥⇧T brings them back one by one). */
@@ -49,6 +50,7 @@ export function ProfileMenu({ shell, onClose }: { shell: ShellApi; onClose: () =
       </MenuItem>
       <Segmented<Theme> label="Theme" value={ui.prefs.theme} options={[['light', 'Light'], ['dark', 'Dark']]} onChange={ui.setTheme} testId="menu-theme" />
       <Segmented<Density> label="Density" value={ui.prefs.density} options={[['compact', 'Compact'], ['comfortable', 'Comfortable']]} onChange={ui.setDensity} testId="menu-density" />
+      <PushSwitch testId="menu-push" />
       <Sep />
       <MenuItem
         icon={RailIcon.keyboard(14)}
@@ -102,6 +104,24 @@ export function ProfileMenu({ shell, onClose }: { shell: ShellApi; onClose: () =
       <MenuItem icon={RailIcon.logout(14)} onClick={() => void shell.signOutOf(me.account.id)} testId="menu-sign-out">
         Sign out of {me.account.email}
       </MenuItem>
+    </div>
+  );
+}
+
+/** Notifications of this browser (web push, ADR 0026) for the account; not shown where there is no push to switch. */
+export function PushSwitch({ testId }: { testId: string }) {
+  const { state, busy, error, set } = usePush(useMe().account.id);
+  if (!state || state === 'none') return null;
+  const note =
+    error ?? (state === 'blocked' ? 'Notifications of this site are blocked in the browser’s settings.' : state === 'install' ? 'For notifications, add Koles to the Home Screen first.' : null);
+  return (
+    <div data-state={state}>
+      {state !== 'install' && <Segmented<'off' | 'on'> label="Notifications" value={state === 'on' ? 'on' : 'off'} options={[['off', 'Off'], ['on', 'On']]} onChange={(v) => !busy && void set(v === 'on')} testId={testId} />}
+      {note && (
+        <p className={`px-2 pb-1 text-[11.5px] ${error ? 'text-red-600' : 'text-muted'}`} role={error ? 'alert' : undefined} data-testid={`${testId}-note`}>
+          {note}
+        </p>
+      )}
     </div>
   );
 }

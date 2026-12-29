@@ -31,6 +31,33 @@ function readMigrations(dir: string): MigrationFile[] {
   });
 }
 
+/** Not there yet rather than wrong: refused, no such name yet, reset while it starts, «the database system is starting up». */
+const NOT_YET = new Set(['ECONNREFUSED', 'ENOTFOUND', 'EAI_AGAIN', 'ECONNRESET', 'ETIMEDOUT', 'EHOSTUNREACH', '57P03']);
+
+/**
+ * Waits for a Postgres that starts later than the server: Render, Railway and Fly.io have no `depends_on`. Only silence is
+ * waited out — a wrong password or a missing database fails at once.
+ */
+export async function waitForDb(adminUrl: string, opts: { ms?: number; every?: number; onWait?: (why: string) => void } = {}): Promise<void> {
+  const until = Date.now() + (opts.ms ?? 90_000);
+  for (let first = true; ; first = false) {
+    const c = new pg.Client({ connectionString: adminUrl, connectionTimeoutMillis: 5000 });
+    c.on('error', () => {});
+    try {
+      await c.connect();
+      return;
+    } catch (e) {
+      const { code, message } = e as Error & { code?: string };
+      const waits = NOT_YET.has(code ?? '') || /timeout|terminated unexpectedly/i.test(message);
+      if (!waits || Date.now() > until) throw e;
+      if (first) opts.onWait?.(code ?? message);
+      await new Promise((r) => setTimeout(r, opts.every ?? 1000));
+    } finally {
+      await c.end().catch(() => {});
+    }
+  }
+}
+
 async function roleExists(c: pg.Client, role: string) {
   return (await c.query('select 1 from pg_roles where rolname = $1', [role])).rowCount === 1;
 }

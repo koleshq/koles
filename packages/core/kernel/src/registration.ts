@@ -3,8 +3,10 @@
  *
  *   open         anyone who can receive a code at their address
  *   invite_only  the default outside development. An address gets in when it is KOLES_ADMIN_EMAIL, has a pending invite, or
- *                belongs to a mail domain that a team space has opened (ADR 0012 §4). Without KOLES_ADMIN_EMAIL the very first
- *                account is free to register, so a fresh server is not locked — set the variable on a public server.
+ *                belongs to a mail domain that a team space has opened (ADR 0012 §4).
+ *
+ * In both, a server where nobody has an account and KOLES_ADMIN_EMAIL is not set lets nobody register: its first account comes
+ * from the setup link in its log (ADR 0026), never from whoever is first to sign in. Development mode is free of this.
  *
  * Existing accounts always sign in. The sign-in screen answers the same for a refused address: it only says that codes go
  * to invited addresses, never whether this one is known.
@@ -20,6 +22,10 @@ export interface Registration {
   mode: RegistrationMode;
   /** The first administrator: may always register. */
   adminEmail: string | null;
+  /** Development only: whoever is first may register without the setup link. */
+  freeFirst?: boolean;
+  /** One more reason to let an address in, of a Pro build (ADR 0025): its company's sign-in vouches for it. It never refuses. */
+  also?: (email: string) => Promise<boolean>;
 }
 
 const NOBODY = '00000000-0000-0000-0000-000000000000';
@@ -27,9 +33,12 @@ const NOBODY = '00000000-0000-0000-0000-000000000000';
 export async function mayRegister(k: Kernel, reg: Registration, address: string): Promise<boolean> {
   const email = address.trim().toLowerCase();
   if (isSystemEmail(email)) return false;
-  if (reg.mode === 'open' || email === reg.adminEmail) return true;
+  if (email === reg.adminEmail) return true;
+  // an empty server is nobody's yet: only its setup link makes the first account, and no other reason below comes before that
+  if (!reg.adminEmail && !(await hasPeople(k))) return !!reg.freeFirst;
+  if (reg.mode === 'open') return true;
   if ((await pendingInvitesFor(k, email)).length || (await domainSpacesFor(k, NOBODY, email)).length) return true;
-  return !reg.adminEmail && !(await hasPeople(k));
+  return !!(await reg.also?.(email));
 }
 
 export function hasAccount(k: Kernel, address: string): Promise<boolean> {

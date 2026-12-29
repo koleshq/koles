@@ -1,0 +1,35 @@
+{
+  "version": "3",
+  "templates": [
+    {
+      "id": 1,
+      "type": 3,
+      "title": "Koles",
+      "description": "Self-hosted team chat and task tracker with a built-in MCP server for AI agents",
+      "note": "Koles is team chat and a task tracker in one server. A message can become a task, and the task keeps a link to the message. AI clients connect through the built-in MCP server. This stack starts the app and Postgres 17.<br><br>Create two different secrets first: <code>openssl rand -hex 32</code> for the auth secret and <code>openssl rand -hex 24</code> for the database password. Put an HTTPS reverse proxy in front and set the public URL to that address. SMTP is optional at first: without it the log of the koles container shows a one-time setup link for the administrator. To invite people you need SMTP.",
+      "categories": ["messaging", "project-management"],
+      "platform": "linux",
+      "logo": "https://koles.app/assets/koles-logo-180.png",
+      "repository": {
+        "url": "https://github.com/koleshq/koles",
+        "stackfile": "deploy/portainer/docker-compose.yml"
+      },
+      "env": [
+        { "name": "KOLES_VERSION", "label": "Version", "default": "v0.4.0" },
+        { "name": "KOLES_PUBLIC_URL", "label": "Public URL", "description": "The address people open, without a path. Example: https://koles.example.com" },
+        { "name": "KOLES_AUTH_SECRET", "label": "Auth secret", "description": "At least 32 characters: openssl rand -hex 32" },
+        { "name": "POSTGRES_PASSWORD", "label": "Database password", "description": "openssl rand -hex 24" },
+        { "name": "KOLES_ADMIN_EMAIL", "label": "Administrator email" },
+        { "name": "KOLES_BIND", "label": "Listen on", "description": "127.0.0.1 for a reverse proxy on this machine; 0.0.0.0 for every network", "default": "127.0.0.1" },
+        { "name": "KOLES_PORT", "label": "Port", "default": "8080" },
+        { "name": "KOLES_TRUST_PROXY", "label": "Behind one reverse proxy: 1", "description": "1 only when people reach Koles through exactly one proxy that sets X-Forwarded-For; empty when they reach the port directly" },
+        { "name": "KOLES_SMTP_HOST", "label": "SMTP host (optional)" },
+        { "name": "KOLES_SMTP_FROM", "label": "SMTP sender (optional)", "description": "Example: Koles <koles@example.com>" },
+        { "name": "KOLES_SMTP_PORT", "label": "SMTP port", "description": "465 means TLS from the first byte, any other port STARTTLS", "default": "587" },
+        { "name": "KOLES_SMTP_SECURE", "label": "SMTP: TLS from the first byte", "description": "Empty: decided by the port. 1 asks for it on a port other than 465" },
+        { "name": "KOLES_SMTP_USER", "label": "SMTP user (optional)" },
+        { "name": "KOLES_SMTP_PASS", "label": "SMTP password (optional)" }
+      ]
+    }
+  ]
+}

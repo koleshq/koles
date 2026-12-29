@@ -68,7 +68,7 @@
 
   <h2>What to expect</h2>
   <p>Self-Hosted Community is free and comes as is. Support is community-driven: there is no SLA, no guaranteed answer or fix, and no free help with installation, servers or migrations.</p>
-  <p>Security fixes go into the latest release and <code>main</code>. There are no backports. Commercial support is planned as part of Self-Hosted Pro, which is not on sale yet.</p>
+  <p>Security fixes go into the latest release and <code>main</code>. There are no backports. Self-Hosted Pro is not on sale yet, and its support terms are not set. The <a href="https://github.com/koleshq/koles/blob/main/docs/open-core-model.md">open-core model</a> says what is planned.</p>
 
   <h2>Before you report a bug</h2>
   <ul>
@@ -78,14 +78,20 @@
   </ul>
 
   <h2>Connecting an AI client</h2>
-  <p>The <a href="https://github.com/koleshq/koles#mcp-connect-your-agent">setup guide</a> covers Claude Code and Cursor. If the connection fails, check these first:</p>
+  <p>There are two ways to connect a client, such as Claude Code or Cursor, to the MCP server of your Koles. The <a href="https://github.com/koleshq/koles#mcp-connect-your-agent">setup guide</a> has the commands.</p>
   <ul>
-    <li>The address ends in <code>/mcp</code> and the client sends <code>Authorization: Bearer koles_pat_…</code>.</li>
-    <li>The token has not expired or been revoked. Tokens last 30 days by default. Guests cannot create them.</li>
-    <li>The server does not have <code>KOLES_MCP=0</code> set. That turns MCP off, and <code>/mcp</code> answers 404.</li>
-    <li>A command that answers “not found” may be closed to your role or to the token.</li>
+    <li><strong>Sign in (OAuth 2.1).</strong> Give the client the address of your server ending in <code>/mcp</code>. It opens Koles, where you sign in, choose one workspace and approve what the client may do.</li>
+    <li><strong>Personal access token.</strong> Create a token in the profile menu under API tokens and MCP. The client sends it as <code>Authorization: Bearer koles_pat_…</code>.</li>
   </ul>
-  <p>Never post a token in an issue or discussion. If one leaks, revoke it in the profile menu under API tokens and MCP. It stops working at once.</p>
+  <p>If the connection fails, check these first:</p>
+  <ul>
+    <li>The address ends in <code>/mcp</code>, and the client can reach it.</li>
+    <li>For OAuth, <code>KOLES_PUBLIC_URL</code> is an <code>https</code> address (or <code>localhost</code> for a client on the same machine) and <code>KOLES_OAUTH=0</code> is not set. Without OAuth, personal tokens still work.</li>
+    <li>The connection or token has not expired or been revoked. By default a token lasts 30 days. A connection ends after 90 days, or after 30 days without use. An owner or admin of the space can change the 90-day limit. Guests can use neither.</li>
+    <li>The server does not have <code>KOLES_MCP=0</code> set. That turns MCP off, and <code>/mcp</code> answers 404.</li>
+    <li>A command that answers “not found” may be closed to your role, or to the connection or token.</li>
+  </ul>
+  <p>Never post a token in an issue or discussion. To stop a client, disconnect it or revoke its token under API tokens and MCP. It stops working at once.</p>
 
   <h2>Security reports</h2>
   <p>Use <a href="https://github.com/koleshq/koles/security/advisories/new">GitHub private vulnerability reporting</a> or write to <a href="mailto:security@koles.app">security@koles.app</a>. Include the version or commit, the steps to reproduce, and what an attacker gains. Reports are handled on a best-effort basis. Scope and details are in <a href="https://github.com/koleshq/koles/blob/main/SECURITY.md">SECURITY.md</a>.</p>
@@ -120,7 +126,7 @@
       <a href="mailto:security@koles.app">security@koles.app</a>
     </div>
   </div>
-  <div class="wrap foot-b"><p>This site sets no cookies and runs no trackers.</p></div>
+  <div class="wrap foot-b"><p>This site sets no cookies.</p></div>
 </footer>
 </body>
 </html>

@@ -10,7 +10,7 @@ import { AsyncLocalStorage } from 'node:async_hooks';
 import { randomUUID } from 'node:crypto';
 import pg from 'pg';
 import { drizzle } from 'drizzle-orm/node-postgres';
-import { betterAuth } from 'better-auth';
+import { betterAuth, type BetterAuthPlugin } from 'better-auth';
 import { drizzleAdapter } from 'better-auth/adapters/drizzle';
 import { emailOTP, multiSession } from 'better-auth/plugins';
 import { APIError, createAuthMiddleware } from 'better-auth/api';
@@ -19,7 +19,7 @@ import { CORE_ROLE } from './db.ts';
 import type { Kernel } from './kernel.ts';
 import type { Mailer } from './mailer.ts';
 import { limitFromEnv, RateLimit } from './rate-limit.ts';
-import { hasAccount, mayRegister, type Registration } from './registration.ts';
+import { hasAccount, hasPeople, mayRegister, type Registration } from './registration.ts';
 import * as schema from './schema.ts';
 import { hasControls, NAME_MAX, onAccountCreated, plainName } from './spaces.ts';
 import { isSystemEmail, SYSTEM_ACTOR_ID } from './system.ts';
@@ -55,8 +55,12 @@ export interface AuthOptions {
   google?: { clientId: string; clientSecret: string } | null;
   /** Who may create an account; default: anyone in development, otherwise invited people only. */
   registration?: Registration;
+  /** False: a server without a mail server (ADR 0026) — no codes, and nobody is asked for one again. Default: there is mail. */
+  mail?: boolean;
   /** Null: no limits (development, where every request comes from this machine). */
   codeLimits?: CodeLimits | null;
+  /** More ways to sign in, of a Pro build (ADR 0025). They come after the core's own and add; none of the guards here is theirs to lift. */
+  plugins?: readonly BetterAuthPlugin[];
 }
 
 type AuthEnv = Pick<AuthOptions, 'secret' | 'google' | 'dev' | 'registration' | 'codeLimits'>;
@@ -71,7 +75,7 @@ export function authEnv(dev: boolean, source: Record<string, string | undefined>
     dev,
     secret: authSecretOf(env),
     google: id && secret ? { clientId: id, clientSecret: secret } : null,
-    registration: { mode: registrationModeOf(env), adminEmail: adminEmailOf(env) },
+    registration: { mode: registrationModeOf(env), adminEmail: adminEmailOf(env), ...(dev && { freeFirst: true }) },
     codeLimits: dev ? null : { perEmail: limit('KOLES_LOGIN_CODES_PER_EMAIL', CODE_LIMITS.perEmail), perIp: limit('KOLES_LOGIN_CODES_PER_IP', CODE_LIMITS.perIp) },
   };
 }
@@ -107,7 +111,11 @@ export function createAuth(opts: AuthOptions) {
   // The role is a startup parameter, so every connection is the core role before its first query.
   const pool = new pg.Pool({ connectionString: url, max: 5, allowExitOnIdle: true, options: `-c role=${CORE_ROLE}` });
   const k = opts.kernel;
-  const registration: Registration = opts.registration ?? { mode: opts.dev ? 'open' : 'invite_only', adminEmail: null };
+  const mail = opts.mail ?? true;
+  const registration: Registration = opts.registration ?? { mode: opts.dev ? 'open' : 'invite_only', adminEmail: null, ...(opts.dev && { freeFirst: true }) };
+  let toldOfSetup = false;
+  /** Set while the holder of the setup link gets their account: the link is the right to register. */
+  const enrolling = new AsyncLocalStorage<true>();
   const limits = opts.codeLimits === undefined ? (opts.dev ? null : CODE_LIMITS) : opts.codeLimits;
   const perEmail = limits && new RateLimit(limits.perEmail, CODE_WINDOW_S * 1000);
   /** Better Auth logs a failed letter and answers "sent" — `handler` reads the failure here and tells the person. */
@@ -159,6 +167,8 @@ export function createAuth(opts: AuthOptions) {
         const email = (ctx.body as { email?: unknown } | undefined)?.email;
         if (typeof email !== 'string') return; // the endpoint's own validation answers
         if (isSystemEmail(email)) throw new APIError('FORBIDDEN', { message: 'this address cannot sign in' });
+        // to everyone alike: it does not tell who has an account
+        if (ctx.path === '/email-otp/send-verification-otp' && !mail) throw new APIError('SERVICE_UNAVAILABLE', { message: 'This server cannot send email yet. Its administrator has to set a mail server.' });
         if (ctx.path === '/email-otp/send-verification-otp' && perEmail) {
           const wait = perEmail.take(email.trim().toLowerCase());
           if (wait) throw new APIError('TOO_MANY_REQUESTS', { message: `Too many codes for this address. Try again in ${Math.ceil(wait / 60)} min.` });
@@ -175,7 +185,14 @@ export function createAuth(opts: AuthOptions) {
         sendVerificationOTP: async ({ email, otp, type }) => {
           if (type !== 'sign-in') return;
           // The answer is the same "sent" either way: it must not tell who has an account here.
-          if (!(await hasAccount(k, email)) && !(await mayRegister(k, registration, email))) return;
+          if (!(await hasAccount(k, email)) && !(await mayRegister(k, registration, email))) {
+            // the screen says "sent" to everybody: the log tells the operator why nothing arrives on a new server
+            if (!toldOfSetup && !registration.adminEmail && !(await hasPeople(k))) {
+              toldOfSetup = true;
+              console.warn('a sign-in code was asked for and not sent: nobody has an account yet. Open the setup link from this log; a restart prints a new one');
+            }
+            return;
+          }
           try {
             await opts.mailer.send(signInLetter(opts.publicUrl, email, otp));
           } catch (e) {
@@ -186,6 +203,8 @@ export function createAuth(opts: AuthOptions) {
         },
       }),
       multiSession({ maximumSessions: MAX_DEVICE_SESSIONS }),
+      // typed as nothing: the core calls only the endpoints of its own two
+      ...((opts.plugins ?? []) as []),
     ],
     databaseHooks: {
       session: { create: { before: async (s) => (s.userId === SYSTEM_ACTOR_ID ? false : undefined) } },
@@ -194,7 +213,7 @@ export function createAuth(opts: AuthOptions) {
           before: async (user) => {
             if (isSystemEmail(user.email)) return false;
             // The guard for every way in, Google included: a code or a provider proves the address, not the right to register.
-            if (!(await mayRegister(k, registration, user.email))) throw new APIError('FORBIDDEN', { message: 'This server is invite-only: ask an administrator for an invite.' });
+            if (!enrolling.getStore() && !(await mayRegister(k, registration, user.email))) throw new APIError('FORBIDDEN', { message: 'This server is invite-only: ask an administrator for an invite.' });
             return { data: { ...user, email: user.email.toLowerCase(), name: plainName(user.name) || user.email.split('@')[0]!.slice(0, NAME_MAX) } };
           },
           // First sign-in of this address: the personal space rule (ADR 0012 §3).
@@ -228,6 +247,10 @@ export function createAuth(opts: AuthOptions) {
   return {
     auth,
     google: !!opts.google,
+    /** Whether codes can be sent. */
+    mail,
+    /** The first administrator comes in by the printed link: codes cannot be sent, or nothing says whose the server is (ADR 0026). */
+    setupLink: !opts.dev && (!mail || !registration.adminEmail),
     registration,
     /** Better Auth's endpoints (`/api/auth/*`) for one request; `clientIp` — as the server established it, null if it could not. */
     async handler(req: Request, clientIp: string | null): Promise<Response> {
@@ -242,6 +265,13 @@ export function createAuth(opts: AuthOptions) {
     async enter(headers: Headers, email: string): Promise<Response> {
       const otp = await auth.api.createVerificationOTP({ body: { email, type: 'sign-in' } });
       return auth.api.signInEmailOTP({ headers, body: { email, otp }, asResponse: true });
+    },
+    /** The first administrator's account with a session, for whoever claimed the setup link (bootstrap.ts). */
+    async enroll(headers: Headers, person: { email: string; name: string }): Promise<Response> {
+      return enrolling.run(true, async () => {
+        const otp = await auth.api.createVerificationOTP({ body: { email: person.email, type: 'sign-in' } });
+        return auth.api.signInEmailOTP({ headers, body: { email: person.email, otp, name: person.name }, asResponse: true });
+      });
     },
     /** The active session of the device (the one Better Auth's cookie names), or null. */
     async active(headers: Headers): Promise<DeviceSession | null> {

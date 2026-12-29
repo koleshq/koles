@@ -7,7 +7,9 @@
  */
 import type { RegistrationMode } from './registration.ts';
 import { smtpFromEnv, type SmtpConfig } from './mailer.ts';
+import { vapidFromEnv, type VapidKeys } from './push/vapid.ts';
 import { limitFromEnv, mcpRateFromEnv, type McpRate } from './rate-limit.ts';
+import { secretFrom } from './secret-file.ts';
 
 export type Env = Record<string, string | undefined>;
 
@@ -30,14 +32,19 @@ export interface ServerConfig {
   remotes: Record<string, string>;
   /** Null: this process has no `/internal/*` endpoints. */
   internalSecret: string | null;
-  /** Null: development mode, letters go to the dev mailbox. */
+  /** Null: in development letters go to the dev mailbox; elsewhere there is no mail, and the first administrator comes in by a link (ADR 0026). */
   smtp: SmtpConfig | null;
   /** MCP for agents at `/mcp` (ADR 0023); null: KOLES_MCP=0, the path does not exist. */
   mcp: { rate: McpRate; maxChars?: number } | null;
   /** OAuth 2.1 for `/mcp` (ADR 0024); null: KOLES_OAUTH=0, only personal tokens. It needs https, or an address of this machine. */
   oauth: Record<string, never> | null;
+  /** Web push (ADR 0026); null: KOLES_PUSH=0. `keys` null — the pair kept in the database. */
+  push: { keys: VapidKeys | null; subject?: string } | null;
   /** A password for one demo account, for a public stand (KOLES_DEMO_LOGIN=1); null — there is no such way in. */
   demo: DemoLogin | null;
+  adminEmail: string | null;
+  /** Self-Hosted Pro (ADR 0025): the key as given — a bad one does not stop the server — and whether to ask about a renewal. */
+  license: { key: string | null; refresh: boolean };
 }
 
 export interface DemoLogin {
@@ -58,8 +65,11 @@ export function isLoopbackUrl(url: string): boolean {
   return h === 'localhost' || h.endsWith('.localhost') || h === '[::1]' || /^127\.\d{1,3}\.\d{1,3}\.\d{1,3}$/.test(h);
 }
 
+/** The address as it was given: KOLES_PUBLIC_URL, else the one Render gives every web service (its onrender.com address). */
+export const givenPublicUrl = (env: Env = process.env) => env.KOLES_PUBLIC_URL?.trim() || env.RENDER_EXTERNAL_URL?.trim() || undefined;
+
 function publicUrlOf(env: Env): string {
-  const raw = env.KOLES_PUBLIC_URL?.trim() || 'http://localhost:5210';
+  const raw = givenPublicUrl(env) ?? 'http://localhost:5210';
   const url = URL.canParse(raw) ? new URL(raw) : null;
   if (!url || !/^https?:$/.test(url.protocol)) throw new ConfigError(`KOLES_PUBLIC_URL must be an http(s) address, got ${JSON.stringify(raw)}`);
   if (url.pathname !== '/' || url.search || url.hash) throw new ConfigError('KOLES_PUBLIC_URL is an origin such as https://koles.example.com, without a path');
@@ -82,9 +92,9 @@ export function internalSecretOf(env: Env = process.env): string | null {
   return s;
 }
 
-/** The secret that signs sessions. Only development mode has a default. */
+/** The secret that signs sessions: KOLES_AUTH_SECRET, or the file KOLES_AUTH_SECRET_FILE. Only development mode has a default. */
 export function authSecretOf(env: Env = process.env): string | undefined {
-  const s = env.KOLES_AUTH_SECRET?.trim();
+  const s = checked(() => secretFrom(env, 'KOLES_AUTH_SECRET'))?.trim();
   if (isDev(env)) return s || undefined;
   if (!s) throw new ConfigError('KOLES_AUTH_SECRET is required (openssl rand -hex 32); a default exists only with KOLES_DEV=1');
   if (s === DEV_AUTH_SECRET) throw new ConfigError('KOLES_AUTH_SECRET has the well-known development value: set your own (openssl rand -hex 32)');
@@ -123,6 +133,26 @@ export function oauthOf(env: Env = process.env): ServerConfig['oauth'] {
   return on === '0' ? null : {};
 }
 
+/** KOLES_PUSH=0 switches web push off; KOLES_VAPID_* give it a key pair of the operator's. */
+export function pushOf(env: Env = process.env): ServerConfig['push'] {
+  const on = env.KOLES_PUSH?.trim() || '1';
+  if (on !== '0' && on !== '1') throw new ConfigError(`KOLES_PUSH is 1 or 0, got ${JSON.stringify(on)}`);
+  const keys = checked(() => vapidFromEnv(env));
+  const subject = env.KOLES_VAPID_SUBJECT?.trim() || undefined;
+  if (subject && !/^(?:https:\/\/|mailto:)\S+$/.test(subject)) throw new ConfigError('KOLES_VAPID_SUBJECT is an https:// address or mailto:you@example.com');
+  return on === '0' ? null : { keys, ...(subject && { subject }) };
+}
+
+/**
+ * KOLES_LICENSE_KEY and KOLES_LICENSE_REFRESH (ADR 0025). The key is not checked here: with a wrong one the server starts,
+ * reports it and works without a license.
+ */
+export function licenseOf(env: Env = process.env): ServerConfig['license'] {
+  const on = env.KOLES_LICENSE_REFRESH?.trim() || '0';
+  if (on !== '0' && on !== '1') throw new ConfigError(`KOLES_LICENSE_REFRESH is 1 or 0, got ${JSON.stringify(on)}`);
+  return { key: env.KOLES_LICENSE_KEY?.trim() || null, refresh: on === '1' };
+}
+
 const MIN_DEMO_PASSWORD = 16;
 /** Sign-in by a password exists for one account of a stand made to be shown, and only when all three variables say so. */
 export function demoOf(env: Env = process.env): DemoLogin | null {
@@ -145,7 +175,8 @@ function checked<T>(read: () => T): T {
   }
 }
 
-export function serverConfig(env: Env = process.env): ServerConfig {
+/** `extra` — modules a Pro build adds: hosted by default like the others. */
+export function serverConfig(env: Env = process.env, extra: readonly string[] = []): ServerConfig {
   const dev = isDev(env);
   const publicUrl = publicUrlOf(env);
   if (dev && env.NODE_ENV === 'production') throw new ConfigError('KOLES_DEV=1 cannot run with NODE_ENV=production: development mode shows sign-in codes to anyone who can reach the server');
@@ -155,10 +186,8 @@ export function serverConfig(env: Env = process.env): ServerConfig {
   if (env.KOLES_AI_FAKE === '1' && !dev) throw new ConfigError('KOLES_AI_FAKE=1 is a test stand-in and needs KOLES_DEV=1; set KOLES_ANTHROPIC_API_KEY to use AI');
 
   const smtp = dev ? null : checked(() => smtpFromEnv(env));
-  if (!dev && !smtp) throw new ConfigError('email is not configured: sign-in codes are sent by email, so set KOLES_SMTP_HOST and KOLES_SMTP_FROM (for local development only, KOLES_DEV=1 prints the codes instead)');
   authSecretOf(env);
   registrationModeOf(env);
-  adminEmailOf(env);
 
   const remotes: Record<string, string> = {};
   for (const x of list(env.KOLES_REMOTE)) {
@@ -169,8 +198,8 @@ export function serverConfig(env: Env = process.env): ServerConfig {
   const internalSecret = internalSecretOf(env);
   if (Object.keys(remotes).length && !internalSecret) throw new ConfigError('KOLES_REMOTE needs KOLES_INTERNAL_SECRET, the same value in both processes');
   const named = list(env.KOLES_MODULES);
-  const modules = named.length ? named : DEFAULT_MODULES.filter((m) => !remotes[m]);
+  const modules = named.length ? named : [...DEFAULT_MODULES, ...extra].filter((m) => !remotes[m]);
 
   // Development mode listens on this machine only unless told otherwise: the dev mailbox must not be on the local network.
-  return { dev, seed, publicUrl, host: env.KOLES_HOST?.trim() || (dev ? '127.0.0.1' : '0.0.0.0'), port: portOf(env.PORT), modules, remotes, internalSecret, smtp, mcp: mcpOf(env), oauth: oauthOf(env), demo: demoOf(env) };
+  return { dev, seed, publicUrl, host: env.KOLES_HOST?.trim() || (dev ? '127.0.0.1' : '0.0.0.0'), port: portOf(env.PORT), modules, remotes, internalSecret, smtp, mcp: mcpOf(env), oauth: oauthOf(env), push: pushOf(env), demo: demoOf(env), adminEmail: adminEmailOf(env), license: licenseOf(env) };
 }

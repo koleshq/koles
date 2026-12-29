@@ -3,6 +3,9 @@
   "version": "0.0.1",
   "private": true,
   "type": "module",
+  "exports": {
+    ".": "./src/server.ts"
+  },
   "scripts": {
     "dev": "tsx watch --clear-screen=false src/main.ts",
     "start": "node src/main.ts",

@@ -16,11 +16,16 @@
  * The transcription of an uploaded recording (M4, D40) is a queue of its own, `core.file.transcribe`: the upload's commit
  * sends `{ tenantId, fileId }` (`Kernel.onTranscribe`, one job per file), any consuming process runs it, a failure is
  * retried with backoff; the core job `file.transcribe` sweeps what the queue lost.
+ *
+ * Web push (ADR 0026) is a queue too, `core.push.send`: one job per inbox item, sent after its commit; what a push service did
+ * not take is queued again for those browsers alone. Jobs of different people run side by side, those of one person in turn;
+ * a job cut short by a crash runs again (the browser shows one notification per item).
  */
 import { PgBoss } from 'pg-boss';
 import { CORE_JOBS, type Kernel } from './kernel.ts';
 import type { DomainEvent } from './manifest.ts';
 import { JOB_PREFIX, jobQueue, tickOf } from './jobs.ts';
+import { PUSH_QUEUE, PUSH_WORKERS, type PushJob } from './push/push.ts';
 import { TRANSCRIBE_QUEUE, transcribePending, type TranscribeJob } from './ai/transcribe.ts';
 
 const queueOf = (module: string) => `evt.${module}`;
@@ -50,6 +55,16 @@ export class EventBus {
     if (!(await this.boss.getQueue(TRANSCRIBE_QUEUE))) await this.boss.createQueue(TRANSCRIBE_QUEUE, { retryLimit: 5, retryDelay: 2, retryBackoff: true });
     this.k.onTranscribe = (job) =>
       void this.boss.send(TRANSCRIBE_QUEUE, job, { singletonKey: job.fileId }).catch((e: unknown) => console.error(`[transcribe] not queued ${job.fileId} (the sweep takes it):`, e));
+    const { push } = this.k;
+    if (push) {
+      if (!(await this.boss.getQueue(PUSH_QUEUE))) await this.boss.createQueue(PUSH_QUEUE, { notify: true, retryLimit: 2, expireInSeconds: 60 });
+      const send = (job: PushJob, startAfter = 0) => this.boss.send(PUSH_QUEUE, job, { startAfter, group: { id: job.recipient } }).catch((e: unknown) => console.error('[push] not queued:', e));
+      this.k.onPush = (job) => void send(job);
+      if (consume)
+        await this.boss.work<PushJob>(PUSH_QUEUE, { localConcurrency: PUSH_WORKERS, localGroupConcurrency: 1, burstWhenBatchFull: true, notifyPollingIntervalSeconds: 5 }, async (jobs) => {
+          for (const job of jobs) for (const again of await push.deliver(job.data)) await send(again, 30 * again.attempt! ** 2);
+        });
+    }
     if (consume) {
       // a failure throws: pg-boss retries it (5 times, backing off); what never succeeds stays pending for the sweep
       await this.boss.work<TranscribeJob>(TRANSCRIBE_QUEUE, async (jobs) => {
@@ -154,6 +169,7 @@ export class EventBus {
   async stop() {
     clearInterval(this.timer);
     this.k.onTranscribe = undefined;
+    this.k.onPush = undefined;
     await this.boss.stop({ graceful: true, timeout: 3000 });
   }
 }

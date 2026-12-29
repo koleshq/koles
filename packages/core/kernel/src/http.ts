@@ -28,6 +28,8 @@
  *   GET|PUT /v1/files/ticket/:ticket   (a file's bytes by a link an agent got, 5 minutes)
  *   /.well-known/oauth-*  /oauth/*  /v1/oauth/*  GET /v1/space/oauth-grants   (OAuth 2.1 for MCP — ADR 0024, oauth/http.ts)
  *   POST /v1/demo/sign-in     (KOLES_DEMO_LOGIN=1 only: the one demo account of a public stand, by a password — ADR 0024)
+ *   POST /v1/auth/bootstrap   (a server without accounts, and without SMTP or KOLES_ADMIN_EMAIL: the first administrator, by the link it printed — ADR 0026)
+ *   GET  /v1/push/vapid-public-key  POST|DELETE /v1/push/subscribe   (web push of the caller's account in this browser — ADR 0026)
  *   GET  /v1/dev/mail?to=     POST /v1/dev/age-session      (KOLES_DEV=1 only: the dev mailbox, the 7-day re-check hook)
  *   POST /v1/dev/reset-space  (KOLES_DEV=1 only: recreate the space's data with a new epoch — clients drop their caches)
  *   POST /internal/commands/:name  POST /internal/queries/:name  GET /internal/manifest   (process-to-process)
@@ -76,8 +78,12 @@ import { createMcp, MCP_BODY_MAX } from './mcp/server.ts';
 import { ticketKeyFrom, Tickets } from './mcp/tickets.ts';
 import { authenticateAccess, isSecret } from './oauth/grants.ts';
 import { mountOAuth, oauthPossible, type OAuthOptions } from './oauth/http.ts';
-import { plainName } from './spaces.ts';
+import { hasControls, NAME_MAX, plainName } from './spaces.ts';
 import { hasAccount } from './registration.ts';
+import { claimSetup, releaseSetup, setupOpen, setupValid } from './bootstrap.ts';
+import { PushSubscriptionInput } from './push/push.ts';
+import { isSystemEmail } from './system.ts';
+import { licenseView } from './license-store.ts';
 import { z } from 'zod';
 
 export interface Account {
@@ -103,10 +109,11 @@ export const SPACE_HEADER = 'x-koles-space';
 /** Optional: which of the device's signed-in accounts a tab works as (ADR 0012 §6 — a tab lives in one space). */
 export const ACCOUNT_HEADER = 'x-koles-account';
 
-const STATUS: Record<KolesError['code'], 400 | 401 | 403 | 404 | 409 | 410 | 413 | 429 | 502> = {
+const STATUS: Record<KolesError['code'], 400 | 401 | 402 | 403 | 404 | 409 | 410 | 413 | 429 | 502> = {
   bad_input: 400,
   unauthenticated: 401,
   reauth_required: 401,
+  license_required: 402,
   forbidden: 403,
   not_a_member: 403,
   invite_email_mismatch: 403,
@@ -145,6 +152,10 @@ export interface HttpOptions {
   oauth?: OAuthOptions | null;
   /** The demo account of a public stand (KOLES_DEMO_LOGIN=1); absent — there is no such way in. */
   demo?: DemoLogin | null;
+  /** The setup link of a server without a mail server or without KOLES_ADMIN_EMAIL (bootstrap.ts); absent — there is no such way in. */
+  setup?: { adminEmail: string | null } | null;
+  /** The header in which the operator's platform names the client (KOLES_CLIENT_IP_HEADER); wins over `trustProxy`. */
+  clientIpHeader?: string;
   /** Signs the links to files agents get; absent — a key of this process. */
   ticketKey?: Buffer;
   /** The clock (ms) for the 7-day re-check of team spaces; tests move it. */
@@ -184,6 +195,20 @@ const ApplyBody = z.object({ runId: z.uuid(), steps: z.array(Step).min(1) });
 const SuggestBody = z.object({ text: z.string().min(1).max(20_000), action: z.enum(['rephrase']), focus: Focus, today: Today });
 /** `txId` — the client's own (ADR 0017 §4): a retry of the same txId by the same person returns the first result. */
 const BatchBody = z.object({ txId: z.uuid().optional(), steps: z.array(Step).min(1) });
+
+/** The first administrator of a server without a mail server: the token of the printed link, who they are, their first space. */
+const SetupBody = z.object({
+  token: z.string().min(1).max(200),
+  email: z
+    .string()
+    .trim()
+    .toLowerCase()
+    .max(320)
+    .regex(/^\S+@\S+\.\S+$/)
+    .optional(),
+  name: z.string().trim().min(1).max(NAME_MAX).refine((s) => !hasControls(s)),
+  space: z.string().trim().min(1).max(80).refine((s) => !hasControls(s)),
+});
 
 /** `?durationMs=` of an upload: a whole number of ms under a day, else none. */
 const durationOf = (v: string | undefined) => {
@@ -305,7 +330,7 @@ export function createHttp(k: Kernel, hub: RealtimeHub | null, opts: HttpOptions
     return d;
   }
 
-  const stale = (d: DeviceSession, kind: string) => kind === 'team' && now() - d.verifiedAt > REAUTH_DAYS * 86_400_000;
+  const stale = (d: DeviceSession, kind: string) => auth().mail && kind === 'team' && now() - d.verifiedAt > REAUTH_DAYS * 86_400_000;
 
   /**
    * Account × space → role. The space opens through any account signed in on this device that is a member of it
@@ -366,7 +391,9 @@ export function createHttp(k: Kernel, hub: RealtimeHub | null, opts: HttpOptions
   /** The socket's peer; the header is read only when the operator says a proxy of theirs sets it. */
   let warned = false;
   const clientIp = (c: Context): string | null => {
-    if (!opts.trustProxy && !opts.dev && !warned && c.req.header('x-forwarded-for')) {
+    const named = opts.clientIpHeader && c.req.header(opts.clientIpHeader)?.trim();
+    if (named) return named;
+    if (!opts.trustProxy && !opts.clientIpHeader && !opts.dev && !warned && c.req.header('x-forwarded-for')) {
       warned = true;
       console.warn('requests come through a proxy (X-Forwarded-For), but KOLES_TRUST_PROXY is not 1: the sign-in limit per client address counts everyone behind it as one');
     }
@@ -374,9 +401,58 @@ export function createHttp(k: Kernel, hub: RealtimeHub | null, opts: HttpOptions
     return forwarded || ((c.env as Partial<HttpBindings> | undefined)?.incoming?.socket.remoteAddress ?? null);
   };
   app.on(['GET', 'POST'], '/api/auth/*', (c) => auth().handler(c.req.raw, clientIp(c)));
-  app.get('/v1/auth-config', (c) => c.json({ google: auth().google, emailCode: true, dev: !!opts.dev, registration: auth().registration.mode, ...(opts.demo && { demo: true }) }));
+  const { demo, setup } = opts;
+  app.get('/v1/auth-config', async (c) =>
+    c.json({
+      google: auth().google,
+      emailCode: auth().mail,
+      dev: !!opts.dev,
+      registration: auth().registration.mode,
+      ...(demo && { demo: true }),
+      // says that a link waits and whether the address is set already — not which one
+      ...(setup && (await setupOpen(k, now())) && { setup: { email: setup.adminEmail ? 'fixed' : 'ask' } }),
+    }),
+  );
 
-  const { demo } = opts;
+  if (setup) {
+    const wrong = new RateLimit(10, 15 * 60_000, now);
+    app.post('/v1/auth/bootstrap', async (c) => {
+      const b = parseBody(SetupBody, await c.req.json().catch(() => ({})));
+      const refuse = () => {
+        const ip = clientIp(c) ?? 'unknown';
+        if (wrong.full(ip)) throw new KolesError('rate_limited', 'too many attempts: try again in 15 min', { retryAfter: 900 });
+        wrong.take(ip);
+        // one answer for wrong, used, too late and "somebody is here already"
+        throw new KolesError('forbidden', 'This setup link does not work: it is wrong, was used or is older than an hour. While the server has no accounts, restarting it prints a new one.');
+      };
+      // The link first: whoever does not have it learns nothing about KOLES_ADMIN_EMAIL and cannot shut out the one who has.
+      if (!(await setupValid(k, b.token, now()))) refuse();
+      const email = setup.adminEmail ?? b.email;
+      if (!email) throw new KolesError('bad_input', 'enter your email address');
+      if (isSystemEmail(email) || (b.email && b.email !== email)) throw new KolesError('bad_input', 'the first administrator is the address in KOLES_ADMIN_EMAIL');
+      if (!(await claimSetup(k, b.token, now()))) refuse();
+      let entered: Response;
+      let user: { id: string; email: string };
+      try {
+        entered = await auth().enroll(c.req.raw.headers, { email, name: b.name });
+        if (!entered.ok) throw new Error(`sign-in answered ${entered.status}`);
+        ({ user } = (await entered.json()) as { user: { id: string; email: string } });
+      } catch (e) {
+        await releaseSetup(k, b.token);
+        throw e;
+      }
+      // The account is there and signed in: a space that failed can be created on the next screen.
+      const space = await k
+        .execute({ tenantId: randomUUID(), actorId: user.id, source: 'ui', command: 'core.space.create', input: { name: b.space, kind: 'team' } })
+        .then((r) => r.result as { slug: string; name: string })
+        .catch((e: unknown) => (console.error('[setup] the first space was not created:', e), null));
+      console.log('the first administrator is here: the setup link no longer works');
+      const headers = new Headers({ 'content-type': 'application/json', 'cache-control': 'no-store' });
+      for (const line of entered.headers.getSetCookie()) headers.append('set-cookie', line);
+      return new Response(JSON.stringify({ user: { id: user.id, email: user.email }, space: space && { slug: space.slug, name: space.name } }), { status: 201, headers });
+    });
+  }
+
   if (demo) {
     const wrong = new RateLimit(10, 15 * 60_000, now);
     app.post('/v1/demo/sign-in', async (c) => {
@@ -459,6 +535,9 @@ export function createHttp(k: Kernel, hub: RealtimeHub | null, opts: HttpOptions
       return { tenant, members, domains, enabled, inGroups, acting, overrides };
     });
     const view = await accountView(acc.id, acc.email, acc.emailVerified);
+    // ADR 0025: what a paid module without a license would refuse is not offered. A Community build says nothing of licenses.
+    await k.licenseFor(data.enabled);
+    const license = await licenseView(k, { tenantId: s.tenantId, actorId: s.accountId, role: s.role });
     // Commands of the enabled modules this role (or one of the caller's groups, ADR 0018 §6) may run — what the palette
     // offers (ADR 0016 §3); the bus re-checks on every call.
     const { inGroups, acting, overrides, ...rest } = data;
@@ -467,7 +546,7 @@ export function createHttp(k: Kernel, hub: RealtimeHub | null, opts: HttpOptions
       .filter((m) => data.enabled.includes(m.name))
       .flatMap((m) =>
         Object.entries(m.commands)
-          .filter(([, cmd]) => !cmd.system && (actionsOf(m.permissions.roles, s.role).includes(cmd.action) || (acting.get(m.name) ?? []).includes(cmd.action)))
+          .filter(([name, cmd]) => !cmd.system && k.writable(m.name, name) && (actionsOf(m.permissions.roles, s.role).includes(cmd.action) || (acting.get(m.name) ?? []).includes(cmd.action)))
           .map(([name, cmd]) => ({ name, module: m.name, description: cmd.description, needsInput: ((cmd.input as { required?: unknown[] }).required?.length ?? 0) > 0 })),
       );
     const groups = [...declaredGroups(k)]
@@ -481,7 +560,7 @@ export function createHttp(k: Kernel, hub: RealtimeHub | null, opts: HttpOptions
         .flatMap((m) => Object.entries(m.entities).map(([t, d]) => ({ type: `${m.name}.${t}`, title: d.title, declared: d.fields ?? {} }))),
       overrides: overrides.filter((o) => typeDef(k, o.type)),
     };
-    return c.json({ ...view, ...rest, role: s.role, ai: { enabled: !!provider, transcripts: !!k.transcriber }, commands, groups, ...(fields ? { fields } : {}), ...(s.role === 'owner' || s.role === 'admin' ? { installed: k.manifests().map((m) => ({ name: m.name, title: m.title })) } : {}) });
+    return c.json({ ...view, ...rest, role: s.role, ai: { enabled: !!provider, transcripts: !!k.transcriber }, commands, groups, ...(fields ? { fields } : {}), ...(license ? { license } : {}), ...(s.role === 'owner' || s.role === 'admin' ? { installed: k.manifests().map((m) => ({ name: m.name, title: m.title })) } : {}) });
   });
 
   // The account's time zone (ADR 0017 §2): an account-level core command — there is no space, so it is journalled under
@@ -493,6 +572,27 @@ export function createHttp(k: Kernel, hub: RealtimeHub | null, opts: HttpOptions
     const r = await k.execute({ tenantId: a.id, actorId: a.id, source: 'ui', command: 'core.account.setTimeZone', input: { timeZone: body.timeZone } });
     return c.json(r.result as { timeZone: string });
   });
+
+  /* ------------------------------------------------------------ web push (ADR 0026) */
+
+  const { push } = k;
+  if (push) {
+    // each one looks a name up; a browser says who it is again at every start of the app
+    const rate = new RateLimit(120, 3_600_000, now);
+    app.use('/v1/push/*', withAccount);
+    app.get('/v1/push/vapid-public-key', async (c) => c.json({ publicKey: await push.publicKey() }));
+    app.post('/v1/push/subscribe', async (c) => {
+      const d = await signedIn(c.req.raw.headers);
+      const wait = rate.take(d.accountId);
+      if (wait) throw new KolesError('rate_limited', `too many attempts: try again in ${Math.ceil(wait / 60)} min`, { retryAfter: wait });
+      const body = parseBody(PushSubscriptionInput, await c.req.json().catch(() => ({})));
+      return c.json(await push.subscribe({ accountId: d.accountId, sessionToken: d.token }, body, c.req.header('user-agent')), 201);
+    });
+    app.delete('/v1/push/subscribe', async (c) => {
+      const { endpoint } = parseBody(PushSubscriptionInput.pick({ endpoint: true }), await c.req.json().catch(() => ({})));
+      return c.json(await push.unsubscribe(c.get('account').id, endpoint));
+    });
+  }
 
   /* ------------------------------------------------------------ accounts on this device (ADR 0012 §6) */
 
@@ -566,7 +666,7 @@ export function createHttp(k: Kernel, hub: RealtimeHub | null, opts: HttpOptions
   app.post('/v1/tokens', async (c) => {
     const s = c.get('session');
     const input = parseBody(TokenRequest, await c.req.json().catch(() => ({})));
-    if (now() - s.verifiedAt > TOKEN_PROOF_MS) throw new KolesError('reauth_required', 'confirm it is you: enter the code we email you', { accountId: s.accountId, email: s.email });
+    if (auth().mail && now() - s.verifiedAt > TOKEN_PROOF_MS) throw new KolesError('reauth_required', 'confirm it is you: enter the code we email you', { accountId: s.accountId, email: s.email });
     const token = newToken();
     // the bus writes its input and result down, so it gets the hash alone
     const r = await k.execute({ tenantId: s.tenantId, actorId: s.accountId, source: 'ui', command: 'core.token.create', input: { ...input, id: randomUUID(), hash: tokenHash(token), hint: token.slice(-4) } });
@@ -602,7 +702,7 @@ export function createHttp(k: Kernel, hub: RealtimeHub | null, opts: HttpOptions
   const oauth =
     opts.mcp === null || opts.oauth === null || !oauthPossible(k.publicUrl, isLoopbackUrl(k.publicUrl))
       ? null
-      : mountOAuth(app, k, { ...opts.oauth, ...(opts.oauth?.rate === undefined && opts.dev && { rate: null }) }, { now, clientIp, signedIn: (h) => signedIn(h), inSpace, isDemo: (email) => !!demo && email.toLowerCase() === demo.email });
+      : mountOAuth(app, k, { ...opts.oauth, ...(opts.oauth?.rate === undefined && opts.dev && { rate: null }) }, { now, clientIp, signedIn: (h) => signedIn(h), inSpace, canProve: () => auth().mail, isDemo: (email) => !!demo && email.toLowerCase() === demo.email });
   if (oauth) {
     app.use('/v1/oauth/grants', authed);
     app.use('/v1/oauth/grants/*', authed);

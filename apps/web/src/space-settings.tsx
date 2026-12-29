@@ -10,12 +10,15 @@
  * “Copy invite link” of the prototype is not here: S0 invites are per address (a one-time link in the letter, ADR 0016
  * §8); a reusable link (role, expiry, uses — grill S7) is not part of S1.
  */
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from '@tanstack/react-router';
 import { spacePath, useEntities, useMe, useStore, useToasts, useUndoToast } from '@koles/client';
 import { MembersPanel } from './members.tsx';
 import { SpaceIcon } from './spaces.tsx';
 import { useShell } from './shell.tsx';
+import { SETTINGS_SECTIONS } from '#registry';
+import { LicenseSection } from './license.tsx';
+import { btn, field, outline, primary, Section } from './settings-kit.tsx';
 
 export const SETTINGS_PATH = '/settings';
 
@@ -84,27 +87,14 @@ export function SpaceSettingsScreen() {
             <Domains manager={manager} />
           </>
         )}
+        <LicenseSection />
+        {SETTINGS_SECTIONS.map(({ id, View }) => (
+          <View key={id} />
+        ))}
       </div>
     </div>
   );
 }
-
-function Section({ title, children, right, testId }: { title: string; children: ReactNode; right?: ReactNode; testId?: string }) {
-  return (
-    <section className="border-t border-line py-5" data-testid={testId}>
-      <div className="mb-3 flex items-center gap-2">
-        <h2 className="flex-1 text-[14px] font-semibold">{title}</h2>
-        {right}
-      </div>
-      {children}
-    </section>
-  );
-}
-
-const btn = 'h-8 rounded-lg px-3 text-[13px] font-medium disabled:opacity-50';
-const primary = `${btn} bg-primary text-on-primary hover:bg-primary-hover`;
-const outline = `${btn} border border-line hover:bg-hover`;
-const field = 'h-8 min-w-0 flex-1 rounded-lg border border-line bg-bg px-2.5 text-[13px] outline-none focus:border-accent';
 
 /* ------------------------------------------------------------------ personal: only you, make it a team */
 

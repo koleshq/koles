@@ -49,6 +49,8 @@ import {
   type UndoToastApi,
   type Workspace,
 } from '@koles/client';
+import { MODULES } from '#registry';
+import { LicenseBanner } from './license.tsx';
 import { CodeStep, rememberNext } from './login.tsx';
 import { ApiTokensScreen } from './api-settings.tsx';
 import { NoAccess } from './spaces.tsx';
@@ -60,6 +62,7 @@ import { SpaceSettingsScreen } from './space-settings.tsx';
 import { DevDiscussion } from './dev-discussion.tsx';
 import { RouterSync, TopControls, WorkspaceArea, WorkspaceProvider, loadWorkspace, useWorkspace, type ShellScreens } from './workspace.tsx';
 import { markRead, meReadAt, readClock } from './me-read.ts';
+import { resyncPush } from './push.ts';
 import { Rail } from './rail.tsx';
 import { ownerModuleOf } from './owner.ts';
 import { PersonScreen, personPath } from './person.tsx';
@@ -68,11 +71,6 @@ import { UiProvider, useUi } from './theme.tsx';
 import { MobileShell } from './mobile/app.tsx';
 import { MobileSearch } from './mobile/search.tsx';
 import { YouScreen } from './mobile/you.tsx';
-
-const MODULES: Record<string, () => Promise<{ default: ClientModule }>> = {
-  tasks: () => import('@koles/mod-tasks/client'),
-  messenger: () => import('@koles/mod-messenger/client'),
-};
 
 export interface ShellApi {
   slug: string;
@@ -236,6 +234,7 @@ function SpaceSession({ slug }: { slug: string }) {
       if (!('offline' in online)) {
         keepForOffline(slug, store, me, device);
         void syncTimeZone(me.account.timeZone, me.account.id).catch(() => undefined); // the browser's zone, if it changed (ADR 0017 §2)
+        void resyncPush(me.account.id).catch(() => undefined); // this browser's notifications, if they are on (ADR 0026)
       }
       setAccounts(device);
       setState({ kind: 'ready', store, me, modules, workspace });
@@ -378,6 +377,7 @@ function DesktopShell({ shell, state, screens }: { shell: ShellApi; state: Extra
         <div className="flex h-screen bg-bg text-fg">
           <ShellRail shell={shell} modules={state.modules} />
           <div className="flex min-w-0 flex-1 flex-col">
+            <LicenseBanner />
             <div className="flex items-stretch">
               <div className="min-w-0 flex-1">
                 <AiBar />

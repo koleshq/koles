@@ -46,7 +46,7 @@ export const NAME_MAX = 80;
 export const plainName = (s: string | null | undefined) => (s ?? '').split(CONTROLS).join(' ').trim().slice(0, NAME_MAX);
 const SPACE_NAME = z.string().trim().min(1).max(80).refine((s) => !hasControls(s), 'a name is one line of plain text');
 /** First path segments the web app owns; a team slug never takes them. `p` is the personal prefix (`/p/alex`). */
-const RESERVED = new Set(['p', 'api', 'v1', 'mcp', 'oauth', 'login', 'invite', 'new', 'spaces', 'dev', 'assets', 'settings', 'auth', 'internal', 'www', 'app', 'admin']);
+const RESERVED = new Set(['p', 'api', 'v1', 'mcp', 'oauth', 'login', 'setup', 'invite', 'new', 'spaces', 'dev', 'assets', 'settings', 'auth', 'internal', 'www', 'app', 'admin']);
 
 const TRANSLIT: Record<string, string> = Object.fromEntries(
   'а:a б:b в:v г:g д:d е:e ё:e ж:zh з:z и:i й:y к:k л:l м:m н:n о:o п:p р:r с:s т:t у:u ф:f х:h ц:ts ч:ch ш:sh щ:sch ъ: ы:y ь: э:e ю:yu я:ya'
@@ -359,7 +359,9 @@ export const CORE_COMMANDS: Record<string, CoreCommandDef> = {
       const k = ctx.kernel;
       ctx.after(async () => {
         // D37: a module may be for team spaces only (`ModuleManifest.spaces`) — the messenger
-        for (const m of k.moduleNames) if (k.switchesOnIn(m, input.kind)) await k.setEnabled(ctx.tenantId, ctx.actorId, m, true);
+        // ADR 0025: without a license a paid module stays off, and the space is created all the same
+        await k.licenseFor(k.moduleNames);
+        for (const m of k.moduleNames) if (k.switchesOnIn(m, input.kind) && k.licensed(m)) await k.setEnabled(ctx.tenantId, ctx.actorId, m, true);
       });
       return { id: ctx.tenantId, slug, name: input.name, kind: input.kind };
     },
@@ -503,7 +505,8 @@ export const CORE_COMMANDS: Record<string, CoreCommandDef> = {
       const k = ctx.kernel;
       const had = new Set(((await tx.query(`select module from core.tenant_module`)).rows as Array<{ module: string }>).map((r) => r.module));
       ctx.after(async () => {
-        for (const m of k.moduleNames) if (!had.has(m) && k.switchesOnIn(m, 'team') && !k.switchesOnIn(m, 'personal')) await k.setEnabled(ctx.tenantId, ctx.actorId, m, true);
+        await k.licenseFor(k.moduleNames);
+        for (const m of k.moduleNames) if (!had.has(m) && k.switchesOnIn(m, 'team') && !k.switchesOnIn(m, 'personal') && k.licensed(m)) await k.setEnabled(ctx.tenantId, ctx.actorId, m, true);
       });
       return { id: ctx.tenantId, slug, name: input.name, kind: 'team' };
     },
