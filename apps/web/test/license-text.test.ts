@@ -19,9 +19,17 @@ describe('the section', () => {
     expect(statusText({ ...none, problem: 'signature' })).toMatch(/not signed by a key this server knows/);
   });
 
+  it('an owner who is not the administrator of the server gets no dates', () => {
+    const theirs = info({ org: null, tier: null, expiresAt: null, graceUntil: null, seats: null, people: null, admin: false, manage: 'admin' });
+    expect(statusText({ ...theirs, state: 'grace' })).toBe('The license has expired. Pro keeps working for a few more days.');
+    expect(statusText({ ...theirs, state: 'readonly' })).toMatch(/read-only/);
+    expect(bannerOf({ ...theirs, state: 'grace' }, 0)).toBeNull();
+  });
+
   it('people over the package: said, and nobody is blocked', () => {
     expect(peopleText(info())).toBe('37 of 50');
     expect(peopleText(info({ people: 52 }))).toBe('52 of 50 people. Nobody is blocked — contact us to extend.');
+    expect(peopleText(info({ people: null, seats: null }))).toBe('—');
     expect(peopleText(info({ seats: null }))).toBe('37');
   });
 

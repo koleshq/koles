@@ -45,7 +45,7 @@ export interface LicenseInfo {
   graceUntil: string | null;
   /** People the package is meant for (null — no ceiling) and people there are; going over stops nobody. */
   seats: number | null;
-  people: number;
+  people: number | null;
   features: Array<{ name: string; built: boolean }>;
   /** Who changes the key: this person, the environment, nobody until KOLES_ADMIN_EMAIL is set, or the server's administrator. */
   manage: 'here' | 'env' | 'unset' | 'admin';

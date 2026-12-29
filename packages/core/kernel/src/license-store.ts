@@ -160,7 +160,7 @@ export class License {
 
   /**
    * Asks the license service whether the key was renewed (KOLES_LICENSE_REFRESH=1). The key is all that is sent. A new key
-   * goes through the same verification, belongs to the same license and was issued later. No answer, an error or `revoked`
+   * goes through the same verification, belongs to the same license, was issued later and gives no less. No answer, an error or `revoked`
    * never shorten what the present key gives: neither an outage nor a break-in there can switch Pro off.
    */
   async refresh(): Promise<RefreshOutcome> {
@@ -183,6 +183,8 @@ export class License {
       console.warn(`[license] the license service did not help, nothing changes: ${e instanceof z.ZodError || e instanceof SyntaxError ? 'an unknown answer' : (e as Error).message}`);
       return 'unreachable';
     }
+    // an administrator entered another key while the service was thinking: the answer is about the old one
+    if (this.held.key !== key) return 'current';
     this.revoked = answer.status === 'revoked';
     if (this.revoked) return 'revoked';
     const next = answer.key === undefined ? null : cleanLicenseKey(answer.key);
@@ -190,6 +192,10 @@ export class License {
     try {
       const c = verifyLicense(next, this.keys);
       if (c.licenseId !== claims.licenseId || Date.parse(c.issuedAt) <= Date.parse(claims.issuedAt)) return 'current';
+      if (graceEnd(c) < graceEnd(claims) || claims.features.some((f) => !c.features.includes(f))) {
+        console.warn('[license] the license service sent a key that gives less than the present one, the present one stays');
+        return 'current';
+      }
     } catch (e) {
       if (!(e instanceof LicenseError)) throw e;
       console.warn('[license] the license service sent a key that is not accepted, the present one stays');
@@ -264,7 +270,10 @@ export const licensedPeople = (db: Db): Promise<number> =>
     return Number(r.rows[0].n);
   });
 
-/** The license as `/v1/me` gives it. Never the key. */
+/**
+ * The license as `/v1/me` gives it. Never the key. Whose license it is, its dates and how many people the server has are
+ * for the administrator of the server alone: anybody with an account may create a team space and become its owner.
+ */
 export interface LicenseView {
   state: LicenseState;
   problem: LicenseProblem | null;
@@ -273,7 +282,7 @@ export interface LicenseView {
   expiresAt: string | null;
   graceUntil: string | null;
   seats: number | null;
-  people: number;
+  people: number | null;
   /** `built` false — paid for, but this build has no such feature. */
   features: Array<{ name: string; built: boolean }>;
   /** Who changes the key: `here` — this person; `env` — KOLES_LICENSE_KEY; `unset` — nobody until KOLES_ADMIN_EMAIL is set; `admin` — the server's administrator, someone else. */
@@ -300,6 +309,10 @@ export async function licenseView(k: Kernel, who: { tenantId: string; actorId: s
   if (!admin && !manager) return null;
   await k.license.fresh();
   const c = k.license.claims;
+  const features = (c?.features ?? []).map((name) => ({ name, built: k.builtFeatures.has(name) }));
+  const manage = k.license.fromEnv ? 'env' : !k.adminEmail ? 'unset' : admin ? 'here' : 'admin';
+  if (!admin)
+    return { state: k.license.state(), problem: null, org: null, tier: null, expiresAt: null, graceUntil: null, seats: null, people: null, features: features.filter((f) => f.built), manage, admin };
   return {
     state: k.license.state(),
     problem: k.license.problem,
@@ -309,10 +322,11 @@ export async function licenseView(k: Kernel, who: { tenantId: string; actorId: s
     graceUntil: c ? new Date(graceEnd(c)).toISOString() : null,
     seats: c?.seats ?? null,
     people: await licensedPeople(k.db),
-    features: (c?.features ?? []).map((name) => ({ name, built: k.builtFeatures.has(name) })),
-    manage: k.license.fromEnv ? 'env' : !k.adminEmail ? 'unset' : admin ? 'here' : 'admin',
+    features,
+    manage,
     admin,
-    ...(admin && { revoked: k.license.revoked, renewable: k.license.renewable }),
+    revoked: k.license.revoked,
+    renewable: k.license.renewable,
   };
 }
 

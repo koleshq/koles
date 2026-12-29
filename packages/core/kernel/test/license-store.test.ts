@@ -183,8 +183,8 @@ describe('who sees it', () => {
     expect(mine).toMatchObject({ state: 'active', org: 'Acme Ltd', tier: 'pro', seats: 1, people: 3, manage: 'here', admin: true, revoked: false, problem: null, graceUntil: new Date(GRACE_ENDS).toISOString() });
     expect(mine.features).toEqual([{ name: 'probe', built: true }, { name: 'sso.oidc', built: true }, { name: 'other', built: false }]);
     const his = (await me(bob, 'globex')).license!;
-    expect(his).toMatchObject({ state: 'active', manage: 'admin', admin: false });
-    expect(his).not.toHaveProperty('revoked');
+    // anybody may create a team space: its owner hears whether Pro works, not whose license it is, how long and for how many
+    expect(his).toEqual({ state: 'active', problem: null, org: null, tier: null, expiresAt: null, graceUntil: null, seats: null, people: null, features: (mine.features as Array<{ built: boolean }>).filter((f) => f.built), manage: 'admin', admin: false });
     expect((await me(maria)).license).toBeUndefined();
     // everyone owns a personal space: only the administrator sees the license there
     const own = async (jar: Jar) => {
@@ -199,6 +199,8 @@ describe('who sees it', () => {
     const plain = client(kernel({ key }, { edition: undefined }));
     const jar = await plain.signIn(DEV_EMAIL.alex);
     expect((await plain.json(jar, 'GET', '/v1/me', undefined, 'acme')).body).not.toHaveProperty('license');
+    expect(JSON.stringify((await plain.json(jar, 'GET', '/v1/openapi.json', undefined, 'acme')).body)).not.toContain('core.license');
+    expect((await plain.json(jar, 'POST', '/v1/commands/core.license.set', { input: { key } }, 'acme')).body.error.code).toBe('unknown_command');
     await plain.close();
   });
 
@@ -284,6 +286,28 @@ describe('the question about a renewal (KOLES_LICENSE_REFRESH=1)', () => {
       expect(await k.license.refresh()).toBe('current');
       expect(k.license.claims).toEqual(claimsOf());
     }
+  });
+
+  it('a renewed key that ends earlier or gives fewer features does not replace the present one', async () => {
+    const later = { issuedAt: new Date(ISSUED + DAY_MS).toISOString() };
+    for (const less of [{ expiresAt: new Date(EXPIRES - DAY_MS).toISOString() }, { gracePeriod: 0 }, { features: [], expiresAt: new Date(EXPIRES + DAY_MS).toISOString() }]) {
+      const k = await asking(answers(json({ status: 'active', key: licenseKey({ ...later, ...less }) })));
+      expect(await k.license.refresh()).toBe('current');
+      expect(k.license.claims).toEqual(claimsOf());
+    }
+  });
+
+  it('"revoked" about the old key does not stick to one entered meanwhile', async () => {
+    let k: Kernel;
+    k = await asking(
+      answers(async () => {
+        await sys.admin.query('update core.license set key = $1', [licenseKey({ org: 'Entered meanwhile' })]);
+        await k.license.reload();
+        return Response.json({ status: 'revoked' });
+      }),
+    );
+    expect(await k.license.refresh()).toBe('current');
+    expect(k.license.revoked).toBe(false);
   });
 
   it('a key entered while the answer was on its way is not overwritten', async () => {

@@ -25,13 +25,14 @@ const PROBLEMS: Record<NonNullable<LicenseInfo['problem']>, string> = {
 export function statusText(l: LicenseInfo): string | null {
   if (l.problem) return `${PROBLEMS[l.problem]} Paid features are read-only until it is replaced.`;
   if (l.state === 'community') return 'No license. Chat and tasks work without one.';
+  if (l.state === 'grace' && !l.expiresAt) return 'The license has expired. Pro keeps working for a few more days.';
   if (l.state === 'grace') return `Expired on ${day(l.expiresAt!, false)}. Pro keeps working until ${day(l.graceUntil!, false)}.`;
   if (l.state === 'readonly') return 'Pro is read-only. Nothing was deleted: you can view and export it.';
   return null;
 }
 
 export const peopleText = (l: LicenseInfo) =>
-  l.seats === null ? `${l.people}` : l.people > l.seats ? `${l.people} of ${l.seats} people. Nobody is blocked — contact us to extend.` : `${l.people} of ${l.seats}`;
+  l.people === null ? '—' : l.seats === null ? `${l.people}` : l.people > l.seats ? `${l.people} of ${l.seats} people. Nobody is blocked — contact us to extend.` : `${l.people} of ${l.seats}`;
 
 /** Who changes the key, when it is not done with the form here. */
 export function manageText(l: LicenseInfo): string | null {
