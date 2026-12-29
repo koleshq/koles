@@ -8,6 +8,7 @@
  * a block above the text.
  */
 import { memo, useEffect, useMemo, useRef, useState, useSyncExternalStore, type DragEvent, type KeyboardEvent, type ReactNode } from 'react';
+import { Icon } from '../icons.tsx';
 import { useMe, useStore } from '../react.tsx';
 import { fileUrl, formatBytes, type FileData } from '../attachments.tsx';
 import { messageActionsFor, SlotBoundary, useLinkifyContext, useSlots } from '../slots.ts';
@@ -204,22 +205,22 @@ export const MessageRow = memo(function MessageRow({ m, showHeader, inThread, ed
           {!actions.readOnly && <ReactionPicker onPick={(e) => actions.react(m.id, e, true)} onOpenChange={setPicking} />}
           {!actions.readOnly && !inThread && !d.parentId && (
             <ToolButton title="Reply in thread" testId="message-reply" onClick={() => actions.openThread(m.id)}>
-              {'\u21A9\uFE0E'}
+              <Icon name="reply" size={16} />
             </ToolButton>
           )}
           {!actions.readOnly && (
             <>
               <ToolButton title="Quote" testId="message-quote-action" onClick={() => actions.quote(m)}>
-                ❝
+                <Icon name="quote" size={15} />
               </ToolButton>
               <span draggable onDragStart={onDragStart} title="Drag into a composer to quote" data-testid="message-drag" className="flex size-7 cursor-grab items-center justify-center rounded text-zinc-400 hover:bg-zinc-100 hover:text-zinc-900">
-                ⠿
+                <Icon name="drag" size={16} />
               </span>
             </>
           )}
           <span className="relative">
             <ToolButton title="More" testId="message-more" onClick={() => setMenu(!menu)}>
-              ⋯
+              <Icon name="more" size={16} />
             </ToolButton>
             {menu && (
               <Menu onClose={() => setMenu(false)} closeOnClick>
@@ -261,7 +262,7 @@ function SlotActions({ m }: { m: MessageEntity }) {
       <div className="my-1 border-t border-zinc-100" />
       {items.map((a) => (
         <MenuItem key={`${a.module}:${a.id}`} testId="message-slot-action" onClick={() => void Promise.resolve(a.run()).catch((e: unknown) => console.error(`${a.module}: ${a.title} failed`, e))}>
-          {a.icon && <span aria-hidden>{a.icon}</span>} {a.title}
+          {a.icon && <Icon name={a.icon} size={15} className="text-zinc-500" />} {a.title}
         </MenuItem>
       ))}
     </>
@@ -285,7 +286,7 @@ function Files({ files, m, decor }: { files: readonly FileEntity[]; m: MessageEn
           </a>
         ) : (
           <a key={f.id} href={fileUrl(store, f.id, true)} className="flex items-center gap-2 rounded-lg border border-zinc-200 px-2.5 py-1.5 hover:bg-zinc-50" data-testid="message-file">
-            <span aria-hidden>📎</span>
+            <Icon name="file" size={16} className="text-zinc-500" />
             <span>
               <span className="block text-[12.5px] font-medium">{f.data.name}</span>
               <span className="block text-[11px] text-zinc-400">{formatBytes(f.data.size)}</span>

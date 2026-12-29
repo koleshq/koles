@@ -11,6 +11,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate } from '@tanstack/react-router';
 import {
+  Icon,
   AiAnswerView,
   AiSourceBadge,
   AnswerText,
@@ -106,13 +107,13 @@ export function DevDiscussion() {
     () => ({
       name: 'dev',
       title: 'Dev probe',
-      icon: '⚙',
+      icon: 'code',
       View: () => null,
       predictors: {},
       slots: {
         messageActions: (m) => [
-          { id: 'show-id', title: 'Dev: show message id', icon: '🔎', run: () => setProbe(m.id) },
-          ...(ai ? [{ id: 'ai-extract', title: 'Extract tasks (AI)', icon: '✦', run: () => ai.plan(m.body || 'extract', { intent: 'extract', sources: [m.id] }) }] : []),
+          { id: 'show-id', title: 'Dev: show message id', icon: 'search' as const, run: () => setProbe(m.id) },
+          ...(ai ? [{ id: 'ai-extract', title: 'Extract tasks (AI)', icon: 'ai' as const, run: () => ai.plan(m.body || 'extract', { intent: 'extract', sources: [m.id] }) }] : []),
         ],
         cards: { 'tasks.task': DevTaskCard, 'core.discussion': BrokenCard },
         linkify: [{ pattern: /\bdev:broken\b/, resolve: () => id ?? null }],
@@ -181,7 +182,7 @@ export function DevDiscussion() {
               className={`flex w-full items-center gap-2 rounded px-2 py-1.5 text-left text-[13px] ${d.id === id ? 'bg-copper-50 text-copper-800' : 'hover:bg-zinc-100'}`}
             >
               <span className="min-w-0 flex-1 truncate">{d.title}</span>
-              {d.data.audience && <span title="Only its audience sees it">🔒</span>}
+              {d.data.audience && <span title="Only its audience sees it"><Icon name="lock" size={12} /></span>}
               <span className="text-[11px] text-zinc-400 tabular-nums">{d.data.messageCount}</span>
             </button>
           ))}
@@ -213,10 +214,10 @@ export function DevDiscussion() {
                     </span>
                   )}
                   {ai && <><button type="button" onClick={() => setPanel(panel === 'ask' ? null : 'ask')} data-testid="dev-ai-ask" aria-pressed={panel === 'ask'} className="shrink-0 rounded border border-copper-300 px-2 py-0.5 text-[12px] whitespace-nowrap text-copper-700 hover:bg-copper-50">
-                    ✦ Ask AI about this discussion
+                    <Icon name="ai" size={12} /> Ask AI about this discussion
                   </button>
                   <button type="button" onClick={() => setPanel(panel === 'catchup' ? null : 'catchup')} data-testid="dev-ai-catchup" aria-pressed={panel === 'catchup'} className="shrink-0 rounded border border-copper-300 px-2 py-0.5 text-[12px] whitespace-nowrap text-copper-700 hover:bg-copper-50">
-                    ✦ Catch up
+                    <Icon name="ai" size={12} /> Catch up
                   </button></>}
                   <button type="button" onClick={() => void fillWith()} data-testid="dev-fill" className="shrink-0 rounded border border-zinc-300 px-2 py-0.5 text-[12px] whitespace-nowrap hover:bg-zinc-100">
                     Fill with 1 000 messages
@@ -270,7 +271,7 @@ function DevAiPanel({ kind, discussionId, onOpen, onClose }: { kind: 'ask' | 'ca
           </button>
         </div>
       )}
-      {(kind === 'ask' ? ask.busy : catchup.busy) && <div className="py-1 text-[12px] text-zinc-400">✦ thinking…</div>}
+      {(kind === 'ask' ? ask.busy : catchup.busy) && <div className="py-1 text-[12px] text-zinc-400"><Icon name="ai" size={12} /> thinking…</div>}
       {error && (
         <div data-testid="dev-ai-error" className="py-1 text-[12px] text-red-600">
           {error}

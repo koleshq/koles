@@ -120,6 +120,35 @@ jobs:
           path: test-results
           retention-days: 7
 
+  engines:
+    name: Browser tests (Firefox, WebKit)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      KOLES_PG_LC_ALL: C.UTF-8
+      PG_BIN: /usr/lib/postgresql/17/bin
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: 24
+          cache: pnpm
+      - name: Postgres 17
+        run: |
+          sudo apt-get install -y -qq postgresql-common
+          sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y
+          sudo apt-get install -y -qq postgresql-17
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm exec playwright install --with-deps firefox webkit
+      - run: pnpm e2e:engines
+      - if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: e2e-traces-engines
+          path: test-results
+          retention-days: 7
+
   image:
     name: Docker image (${{ matrix.arch }})
     runs-on: ${{ matrix.runner }}

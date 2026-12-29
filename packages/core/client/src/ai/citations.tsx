@@ -4,6 +4,7 @@
  * (a discussion screen) passes `onOpen` to jump to the cited message instead.
  */
 import { Fragment, type ReactNode } from 'react';
+import { Icon, type IconName } from '../icons.tsx';
 import { useSlots } from '../slots.ts';
 import type { AiAnswer, AiCitation } from '../ai.tsx';
 import { AiSourceBadge, SharedContextNotice } from './source-badge.tsx';
@@ -16,8 +17,8 @@ export function useOpenCitation(onOpen?: OpenCitation): OpenCitation {
   return onOpen ?? ((c) => slots.open(c.entityId));
 }
 
-const ICON: Record<string, string> = { 'core.message': '💬', 'core.file': '📎', 'core.discussion': '💬' };
-const iconOf = (type: string) => ICON[type] ?? (type.endsWith('.task') ? '☑' : '◆');
+const ICON: Record<string, IconName> = { 'core.message': 'chat', 'core.file': 'file', 'core.discussion': 'chat' };
+const iconOf = (type: string): IconName => ICON[type] ?? (type.endsWith('.task') ? 'tasks' : 'diamond');
 
 /** The numbered sources; each one a button that opens it. */
 export function Citations({ citations, onOpen }: { citations: readonly AiCitation[]; onOpen?: OpenCitation }) {
@@ -36,9 +37,7 @@ export function Citations({ citations, onOpen }: { citations: readonly AiCitatio
             className="flex w-full items-baseline gap-1.5 rounded px-1.5 py-1 text-left text-[12px] hover:bg-copper-50 focus-visible:bg-copper-50 focus-visible:outline-none"
           >
             <span className="shrink-0 font-mono text-[11px] text-copper-600">[{i + 1}]</span>
-            <span aria-hidden className="shrink-0">
-              {iconOf(c.type)}
-            </span>
+            <Icon name={iconOf(c.type)} size={13} className="translate-y-[2px] text-zinc-500" />
             <span className="min-w-0 flex-1">
               <span className="font-medium text-zinc-800">{c.title}</span>
               {c.quote && <span className="text-zinc-500"> — “{c.quote}”</span>}

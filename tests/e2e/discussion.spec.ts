@@ -333,7 +333,7 @@ test('a feed of 1 000 opens with one page of 50 and reads pages of 50 upward wit
   await alex.goto(url(big));
   await expect(alex.getByTestId('discussion')).toBeVisible();
   await send(alex, `Fresh one ${RUN}`);
-  await expect(maria.getByTestId('feed-new')).toHaveText('↓ 1 new message', { timeout: 10_000 });
+  await expect(maria.getByTestId('feed-new')).toHaveText('1 new message', { timeout: 10_000 });
   await maria.getByTestId('feed-new').click();
   await expect(msg(maria, `Fresh one ${RUN}`)).toBeInViewport();
   await expect(maria.getByTestId('feed-new')).toHaveCount(0);

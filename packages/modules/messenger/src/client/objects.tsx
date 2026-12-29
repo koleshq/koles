@@ -11,7 +11,7 @@
  * end, `slots.discussionSeen`), it is marked read here too.
  */
 import { useEffect, useMemo, useSyncExternalStore } from 'react';
-import { Discussion, useEntities, useEntity, useMe, useModulePath, useSlots, useStore, type ClientEntity, type DiscussionData, type DiscussionSeen, type DiscussionSeenSlot, type SyncStore } from '@koles/client';
+import { Icon, type IconName, Discussion, useEntities, useEntity, useMe, useModulePath, useSlots, useStore, type ClientEntity, type DiscussionData, type DiscussionSeen, type DiscussionSeenSlot, type SyncStore } from '@koles/client';
 import { OBJECT_READ, type ObjectReadData, type ObjectWhy } from '../shared.ts';
 import { dataOf } from './snapshot.ts';
 import { snap } from './snapshot.ts';
@@ -24,7 +24,7 @@ export interface ObjectConversation {
   label: string;
   module: string;
   moduleTitle: string;
-  icon: string;
+  icon: IconName;
   unread: number;
   why: ObjectWhy;
   /** The last message's time (its order in the section). */
@@ -55,7 +55,7 @@ export function objectsOf(
   reads: readonly ClientEntity[],
   get: (id: string) => ClientEntity | undefined,
   me: string,
-  modules: ReadonlyArray<{ name: string; title: string; icon: string }>,
+  modules: ReadonlyArray<{ name: string; title: string; icon: IconName }>,
   max = OBJECTS_MAX,
   views: ReadonlyMap<string, string> = new Map(),
 ): ObjectConversation[] {
@@ -182,9 +182,7 @@ export function ObjectScreen({ discussionId }: { discussionId: string }) {
   return (
     <div className="flex h-full min-h-0 flex-col" data-testid="messenger-object" data-discussion={discussionId} data-subject={subjectId}>
       <div className="flex h-11 shrink-0 items-center gap-2 border-b border-zinc-200 px-4" data-testid="messenger-header">
-        <span className="text-zinc-400" aria-hidden="true">
-          {module?.icon ?? '💬'}
-        </span>
+        <Icon name={module?.icon ?? 'chat'} size={16} className="text-zinc-400" />
         <span className="truncate text-[14px] font-semibold" data-testid="messenger-object-title">
           {label}
         </span>

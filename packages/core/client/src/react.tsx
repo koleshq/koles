@@ -1,4 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useSyncExternalStore, type ComponentType, type ReactNode } from 'react';
+import { type IconName } from './icons.tsx';
 import { pageKey, type ClientEntity, type ClientRelation, type PageQuery, type Predictor, type SyncStore } from './store.ts';
 import type { AccountMe, SpaceRef } from './auth.ts';
 import type { PaletteSource } from './palette.ts';
@@ -62,7 +63,7 @@ export type FieldClass = 'public' | 'personal' | 'restricted';
 export interface ClientModule {
   name: string;
   title: string;
-  icon: string;
+  icon: IconName;
   View: ComponentType;
   predictors: Record<string, Predictor>;
   /** Items for the command palette (ADR 0016 §3): navigation and command calls; built per query. */
@@ -97,7 +98,7 @@ export interface ClientModule {
    */
   useBadge?: () => number;
   /** The title of a tab at one of the module's addresses (`#general` for `c/<id>`); null — the module's title. */
-  tabTitle?: (segments: readonly string[], store: SyncStore) => { title: string; icon?: string } | null;
+  tabTitle?: (segments: readonly string[], store: SyncStore) => { title: string; icon?: IconName } | null;
 }
 
 /** Navigation inside the module for `openEntity`, which runs outside the module's screen (no `useModulePath` there). */

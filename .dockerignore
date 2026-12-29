@@ -17,6 +17,7 @@ playwright-report
 docker-compose.yml
 Dockerfile
 *.md
+!THIRD_PARTY_NOTICES.md
 
 # kolesctl: an installation and its backups hold the database, the uploads and the secrets
 /backups/

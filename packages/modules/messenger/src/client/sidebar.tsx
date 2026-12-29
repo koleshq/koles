@@ -9,14 +9,14 @@
  * person's status mark.
  */
 import { useMemo } from 'react';
-import { useMe, useModulePath, useStore, type SidebarSection } from '@koles/client';
+import { Icon, useMe, useModulePath, useStore, type SidebarSection } from '@koles/client';
 import { NO_ARRANGEMENT, channelName, channelPath, moveBefore, objectPath, route, sidebarOrder, useArrangement, useChannels, useStatuses, type Arrangement, type Channel } from './model.ts';
 import { dialogRequest } from './requests.ts';
 import { forwardDrop, useForward, type ForwardTo } from './forward.tsx';
 import { handoffTicket, useHandoffTicket, useObjects, whyHint, type ObjectConversation } from './objects.tsx';
 import { AWAY_EMOJI, type StatusData } from '../shared.ts';
 
-const PLUS = <span aria-hidden="true">＋</span>;
+const PLUS = <Icon name="plus" size={14} />;
 
 export function messengerSidebar(
   list: readonly Channel[],
@@ -40,7 +40,7 @@ export function messengerSidebar(
     id: c.id,
     label: c.kind === 'channel' ? (c.name ?? '') : channelName(c, people),
     sub: channelPath(c.id),
-    icon: c.kind === 'dm' ? '@' : c.isPrivate ? '🔒' : '#',
+    icon: <Icon name={c.kind === 'dm' ? 'at' : c.isPrivate ? 'lock' : 'hash'} size={14} label={c.kind === 'channel' && c.isPrivate ? 'Private' : undefined} />,
     active: openId === c.id,
     count: c.unread,
     countHint: c.unread ? `${c.unread} unread` : undefined,
@@ -67,7 +67,7 @@ export function messengerSidebar(
     {
       id: 'channels',
       title: 'Channels',
-      rows: [...channels.map(row), { id: 'browse', label: 'Browse channels', sub: 'browse', icon: '⊕', active: at.kind === 'browse', testId: 'messenger-nav-browse' }],
+      rows: [...channels.map(row), { id: 'browse', label: 'Browse channels', sub: 'browse', icon: <Icon name="plus" size={14} />, active: at.kind === 'browse', testId: 'messenger-nav-browse' }],
       drop: toChannels,
       ...(canCreate.channel ? { action: { label: 'New channel', icon: PLUS, run: () => dialogRequest.open('channel'), testId: 'messenger-new-channel' } } : {}),
     },
@@ -87,7 +87,7 @@ export function messengerSidebar(
               id: `o:${o.discussionId}`,
               label: o.label,
               sub: o.handoff ? `${objectPath(o.discussionId)}?open=${ticket}` : objectPath(o.discussionId),
-              icon: o.icon,
+              icon: <Icon name={o.icon} size={14} />,
               active: at.kind === 'object' && at.id === o.discussionId,
               count: o.unread,
               countHint: o.unread ? `${o.unread} unread · ${whyHint(o.why)}` : whyHint(o.why),
@@ -98,7 +98,7 @@ export function messengerSidebar(
         ]
       : []),
     // M2: the decision log of everything the person sees (ADR 0010)
-    { id: 'decisions', rows: [{ id: 'decisions', label: 'Decisions', sub: 'decisions', icon: '⚖', active: at.kind === 'decisions', testId: 'messenger-nav-decisions' }] },
+    { id: 'decisions', rows: [{ id: 'decisions', label: 'Decisions', sub: 'decisions', icon: <Icon name="decision" size={14} />, active: at.kind === 'decisions', testId: 'messenger-nav-decisions' }] },
   ];
 }
 

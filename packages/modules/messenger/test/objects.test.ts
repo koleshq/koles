@@ -160,8 +160,8 @@ describe.skipIf(!inProfile('tasks'))('Objects — a task’s Discussion tab', ()
 
 describe('Objects — rules and the sidebar', () => {
   const mods = [
-    { name: 'tasks', title: 'Tasks', icon: '☑' },
-    { name: 'messenger', title: 'Messages', icon: '💬' },
+    { name: 'tasks', title: 'Tasks', icon: 'tasks' as const },
+    { name: 'messenger', title: 'Messages', icon: 'chat' as const },
   ];
 
   it('followers are read from the snapshot’s conventional fields; one’s own message is never unread', () => {
@@ -188,8 +188,8 @@ describe('Objects — rules and the sidebar', () => {
     ];
     const list = objectsOf(reads, (id) => store.get(id), 'me', mods);
     expect(list.map((o) => [o.label, o.unread, o.icon])).toEqual([
-      ['Cycle 3', 0, '☑'],
-      ['WEB-7 Plan the launch', 2, '☑'],
+      ['Cycle 3', 0, 'tasks'],
+      ['WEB-7 Plan the launch', 2, 'tasks'],
     ]);
     expect(objectLabel(ent('x', 't', 'm', 'WEB-7 already keyed', { key: 'WEB-7' }))).toBe('WEB-7 already keyed');
     // the read ones beyond the limit fall off; the unread ones stay
@@ -207,7 +207,7 @@ describe('Objects — rules and the sidebar', () => {
     const secs = messengerSidebar([], route(['o', 'd1']), me, { channel: false, dm: false }, undefined, undefined, undefined, undefined, rows);
     expect(secs.map((s) => s.id)).toEqual(['channels', 'dms', 'objects', 'decisions']);
     const row = secs.find((s) => s.id === 'objects')!.rows[0]!;
-    expect(row).toMatchObject({ label: 'WEB-7 Plan', sub: 'o/d1', count: 2, unread: true, active: true, icon: '☑', testId: 'messenger-nav-object-s1' });
+    expect(row).toMatchObject({ label: 'WEB-7 Plan', sub: 'o/d1', count: 2, unread: true, active: true, icon: { props: { name: 'tasks' } }, testId: 'messenger-nav-object-s1' });
   });
 
   it('opening one predicts it read at once', () => {

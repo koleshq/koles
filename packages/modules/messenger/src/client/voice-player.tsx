@@ -8,7 +8,7 @@
  * the catch-up and the AI read (ADR 0018 §4).
  */
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { fileUrl, useMe, useStore, useUndoToast, type FileEntity } from '@koles/client';
+import { Icon, fileUrl, useMe, useStore, useUndoToast, type FileEntity } from '@koles/client';
 
 export const isVoice = (f: { data: { mime: string } }) => f.data.mime.startsWith('audio/');
 
@@ -136,7 +136,7 @@ export function VoicePlayer({ file: f, readOnly }: { file: FileEntity; readOnly?
           data-testid="voice-play"
           data-playing={playing || undefined}
         >
-          {playing ? '❚❚' : '▶'}
+          <Icon name={playing ? 'pause' : 'play'} size={13} filled />
         </button>
         <div
           role="slider"
@@ -232,11 +232,11 @@ export function Transcript({ file: f, readOnly }: { file: FileEntity; readOnly?:
     <div className="mt-1" data-testid="voice-transcript-box">
       <div className="flex items-center gap-2 text-[12px] text-zinc-500">
         <button type="button" onClick={() => setOpen((o) => !o)} aria-expanded={open} className="inline-flex items-center gap-1 hover:text-zinc-900" data-testid="voice-transcript-toggle">
-          ≡ Transcript {open ? '▴' : '▾'}
+          <Icon name="text" size={13} /> Transcript <Icon name={open ? 'chevronUp' : 'chevronDown'} size={12} />
         </button>
         {open && text && by && (
           <span className="text-[11px] text-zinc-400" data-testid="voice-transcript-by" data-by={f.data.transcriptBy}>
-            {f.data.transcriptBy === 'manual' ? '' : '✦ '}
+            {f.data.transcriptBy !== 'manual' && <Icon name="ai" size={12} />}
             {by}
           </span>
         )}

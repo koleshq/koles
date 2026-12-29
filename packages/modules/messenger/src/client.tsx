@@ -17,7 +17,7 @@
  * Quiet with a deterministic gist per row (`client/mobile/`); a row opens the conversation on the phone's stack, a topic
  * or a thread opens over the channel.
  */
-import { defineClientModule, type MessageActionsSlot, type SyncStore } from '@koles/client';
+import { type IconName, defineClientModule, type MessageActionsSlot, type SyncStore } from '@koles/client';
 import { CHANNEL, type ChannelData } from './shared.ts';
 import { MessengerApp } from './client/app.tsx';
 import { MessengerBackground } from './client/background.tsx';
@@ -64,33 +64,27 @@ function useUnreadBadge(): number {
   return totalUnread(useChannels().all);
 }
 
-const CHAT_ICON = (
-  <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-    <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
-  </svg>
-);
-
 /** A tab's title: `#general` (a topic of it too), a DM, Channels. */
-function tabTitle(segments: readonly string[], store: SyncStore) {
+function tabTitle(segments: readonly string[], store: SyncStore): { title: string; icon: IconName } | null {
   const r = route(segments);
-  if (r.kind === 'browse') return { title: 'Channels', icon: '#' };
-  if (r.kind === 'decisions') return { title: 'Decisions', icon: '⚖' };
+  if (r.kind === 'browse') return { title: 'Channels', icon: 'hash' };
+  if (r.kind === 'decisions') return { title: 'Decisions', icon: 'decision' };
   if (r.kind === 'object') {
     const d = store.visible().get(r.id)?.data as { subjectId?: string | null } | undefined;
     const subject = d?.subjectId ? store.visible().get(d.subjectId) : undefined;
-    return subject ? { title: objectLabel(subject), icon: '💬' } : null;
+    return subject ? { title: objectLabel(subject), icon: 'chat' } : null;
   }
   if (r.kind !== 'channel' && r.kind !== 'topic') return null;
   const e = store.visible().get(r.id);
   if (e?.type !== CHANNEL) return null;
   const d = dataOf<ChannelData>(e);
-  return d.kind === 'dm' ? { title: 'Direct message', icon: '@' } : { title: `#${d.name}`, icon: d.isPrivate ? '🔒' : '#' };
+  return d.kind === 'dm' ? { title: 'Direct message', icon: 'at' } : { title: `#${d.name}`, icon: d.isPrivate ? 'lock' : 'hash' };
 }
 
 export default defineClientModule({
   name: 'messenger',
   title: 'Messages',
-  icon: '💬',
+  icon: 'chat',
   View: MessengerView,
   predictors,
   palette,
@@ -110,6 +104,6 @@ export default defineClientModule({
     discussionSeen,
     // MB1/MB2: the phone's Chats tab (second, D47) — Moving / Quiet with the gist; a conversation opens on the stack with the
     // module's screen
-    mobile: { tab: { title: 'Chats', icon: CHAT_ICON, View: MobileChats, order: 10, useBadge: useUnreadBadge } },
+    mobile: { tab: { title: 'Chats', icon: 'chat', View: MobileChats, order: 10, useBadge: useUnreadBadge } },
   },
 });

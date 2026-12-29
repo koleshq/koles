@@ -8,7 +8,7 @@
  * an archived one counts nothing unread anyway.
  */
 import { useEffect, useRef, useState } from 'react';
-import { AiSourceBadge, useAiEnabled, useCatchup, useModulePath, useStore } from '@koles/client';
+import { Icon, AiSourceBadge, useAiEnabled, useCatchup, useModulePath, useStore } from '@koles/client';
 import { channelPath, type Channel } from './model.ts';
 
 /** “Tue”, “today 9:40”, “Sep 12” — when the person last read the channel. */
@@ -72,9 +72,7 @@ function Bar({ channel }: { channel: Channel }) {
   return (
     <div className="shrink-0 border-b border-copper-100 bg-copper-50/50" data-testid="catchup" data-open={open || undefined}>
       <div className="flex h-9 items-center gap-2 px-4 text-[12.5px]">
-        <span className="text-copper-500" aria-hidden="true">
-          ✦
-        </span>
+        <Icon name="ai" size={14} className="text-copper-500" />
         <span className="truncate font-medium whitespace-nowrap" data-testid="catchup-count">
           {count} new since {sinceLabel(snap.since)}
         </span>
@@ -86,10 +84,10 @@ function Bar({ channel }: { channel: Channel }) {
         ) : (
           <>
             <button type="button" onClick={() => setOpen(false)} className="text-zinc-500 hover:text-zinc-900" data-testid="catchup-hide">
-              Hide ▴
+              Hide <Icon name="chevronUp" size={12} />
             </button>
             <button type="button" onClick={() => void run()} title="Summarize again" aria-label="Summarize again" className="text-zinc-500 hover:text-zinc-900" data-testid="catchup-again">
-              ↻
+              <Icon name="refresh" size={13} />
             </button>
           </>
         )}
@@ -127,9 +125,7 @@ function Bar({ channel }: { channel: Channel }) {
                           data-testid="catchup-point"
                           data-message={m}
                         >
-                          <span aria-hidden="true" className="mt-px text-zinc-400 group-hover:text-copper-600">
-                            ↳
-                          </span>
+                          <Icon name="subitem" size={14} className="mt-0.5 text-zinc-400 group-hover:text-copper-600" />
                           <span className="flex-1">{p.text}</span>
                         </button>
                       </li>

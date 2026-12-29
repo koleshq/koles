@@ -41,7 +41,7 @@ test('an owner manages webhooks; a message in Slack’s format reaches the chann
   expect((await say(next, 'x')).status()).toBe(403);
 
   await page.goto('/acme/m/messenger');
-  await page.getByRole('navigation', { name: 'Messages' }).getByRole('link', { name: '# general' }).click();
+  await page.getByRole('navigation', { name: 'Messages' }).getByRole('link', { name: 'general' }).click();
   const message = page.getByTestId('message').filter({ hasText: word });
   await expect(message.getByTestId('message-author')).toHaveText(hook);
   await expect(message.getByRole('link', { name: 'log' })).toHaveAttribute('href', 'https://ci.example/1');

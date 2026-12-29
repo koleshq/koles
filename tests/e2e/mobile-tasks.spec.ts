@@ -85,7 +85,7 @@ test('the Tasks tab: Today / Upcoming / My tasks / Projects; Today lists mine wi
   await expect(alex.getByTestId('mobile-today')).toBeVisible();
   for (const t of ['done', 'finger', 'move', 'deadline', 'typed']) await expect(row(alex, `Phone ${t} ${RUN}`)).toBeVisible();
   const badge = alex.locator('[data-testid=mobile-tab-badge][data-tab="tasks"]');
-  await expect.poll(async () => Number((await badge.getAttribute('aria-label'))?.split(' ')[0] ?? 0)).toBeGreaterThanOrEqual(5);
+  await expect.poll(async () => Number((await badge.getAttribute('data-count')) ?? 0)).toBeGreaterThanOrEqual(5);
   await segment(alex, 'mine').click();
   await expect(alex.getByTestId('mobile-tasks-mine')).toBeVisible();
   await expect(row(alex, `Phone done ${RUN}`)).toBeVisible();

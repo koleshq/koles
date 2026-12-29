@@ -99,7 +99,7 @@ export function Authorize() {
   };
 
   if (confirmAs) {
-    return <CodeStep email={confirmAs} autoSend title="Confirm it’s you" note={<>An application gets access to your data, so we check it is you. </>} onBack={() => setConfirmAs(null)} backLabel="← Back" onSignedIn={() => decide(true)} />;
+    return <CodeStep email={confirmAs} autoSend title="Confirm it’s you" note={<>An application gets access to your data, so we check it is you. </>} onBack={() => setConfirmAs(null)} backLabel="Back" onSignedIn={() => decide(true)} />;
   }
   if (gone) return <Card title="Back to the application" subtitle={gone}>{null}</Card>;
   if (error && !ask) {

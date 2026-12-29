@@ -22,7 +22,8 @@
     "kolesctl": "node packages/cli/src/main.ts",
     "bench": "tsx scripts/bench.ts",
     "verify": "bash scripts/verify.sh",
-    "e2e": "playwright test"
+    "e2e": "playwright test --project=chrome",
+    "e2e:engines": "playwright test --project=firefox --project=webkit"
   },
   "devDependencies": {
     "@axe-core/playwright": "^4.13.0",

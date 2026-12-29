@@ -23,6 +23,7 @@
  * screen in its pane: `ClientModule.useSidebar()` returns `SidebarSection[]` (types below).
  */
 import { Component, createContext, createElement, useContext, useMemo, type ComponentType, type ErrorInfo, type ReactNode } from 'react';
+import { type IconName } from './icons.tsx';
 import type { ClientEntity, SyncStore } from './store.ts';
 import type { ClientModule, Me } from './react.tsx';
 import { useStore } from './react.tsx';
@@ -33,7 +34,7 @@ import type { InboxSection } from './inbox-model.ts';
 export interface MessageAction {
   id: string;
   title: string;
-  icon?: string;
+  icon?: IconName;
   command?: string;
   run: () => void | Promise<unknown>;
 }
@@ -86,7 +87,7 @@ export type PersonSection = ComponentType<{ accountId: string }>;
  */
 export interface MobileTab {
   title: string;
-  icon: ReactNode;
+  icon: IconName;
   View: ComponentType;
   /** Smaller first; ties — the registry's order. The messenger's Chats is 10, Tasks 20 (D47). */
   order?: number;

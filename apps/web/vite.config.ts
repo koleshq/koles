@@ -49,8 +49,29 @@ function pwa(): Plugin {
   };
 }
 
+/**
+ * The licences of what is built into the app reach the browser with it: THIRD_PARTY_NOTICES.md of the repository, served as
+ * `/third-party-notices.txt` (linked from the profile menu and the phone's You) by the dev server and by a build.
+ */
+const readNotices = () => readFileSync(resolve(import.meta.dirname, '../../THIRD_PARTY_NOTICES.md'), 'utf8');
+
+function notices(): Plugin {
+  return {
+    name: 'koles-notices',
+    configureServer(server) {
+      server.middlewares.use('/third-party-notices.txt', (_req, res) => {
+        res.setHeader('content-type', 'text/plain; charset=utf-8');
+        res.end(readNotices());
+      });
+    },
+    generateBundle() {
+      this.emitFile({ type: 'asset', fileName: 'third-party-notices.txt', source: readNotices() });
+    },
+  };
+}
+
 export default defineConfig({
-  plugins: [react(), tailwind(), pwa()],
+  plugins: [react(), tailwind(), notices(), pwa()],
   // several dev servers of one checkout (the e2e stacks) would rewrite one cache under each other
   cacheDir: process.env.KOLES_VITE_CACHE || 'node_modules/.vite',
   server: {

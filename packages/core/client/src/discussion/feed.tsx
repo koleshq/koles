@@ -5,6 +5,7 @@
  * someone writes while the reader is scrolled up (at the bottom the feed follows; my own message always scrolls to it).
  */
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { Icon } from '../icons.tsx';
 import { useEntities, usePage, useMe, useStore, type PageView } from '../react.tsx';
 import { FILE_TYPE } from '../attachments.tsx';
 import type { ClientRelation } from '../store.ts';
@@ -258,7 +259,7 @@ export function Feed({ top, page, editingId, flash, actions, empty = 'No message
           data-testid="feed-new"
           className="absolute bottom-3 left-1/2 z-10 -translate-x-1/2 rounded-full bg-accent px-3 py-1 text-[12px] font-medium text-on-accent shadow-md hover:bg-accent-hover"
         >
-          ↓ {fresh} new {fresh === 1 ? 'message' : 'messages'}
+          <Icon name="arrowDown" size={13} /> {fresh} new {fresh === 1 ? 'message' : 'messages'}
         </button>
       )}
     </div>

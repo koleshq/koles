@@ -4,6 +4,7 @@
  * empty composer closes the thread (the draft stays); ↑ edits my last reply.
  */
 import { useLayoutEffect, useMemo, useRef, type Ref } from 'react';
+import { Icon } from '../icons.tsx';
 import { useMe, usePage, useStore } from '../react.tsx';
 import { Composer, type ComposerHandle, type ComposerProps } from './composer.tsx';
 import { draftKeyOf } from './drafts.tsx';
@@ -55,7 +56,7 @@ export function Thread({ target, root, audience, editingId, flash, actions, onCl
         <span className="text-[12px] text-zinc-400">{replies.length ? `${replies.length} ${replies.length === 1 ? 'reply' : 'replies'}` : ''}</span>
         <span className="flex-1" />
         <button type="button" onClick={onClose} aria-label="Close thread" title="Close (Esc)" data-testid="thread-close" className="rounded px-1.5 text-zinc-400 hover:bg-zinc-100 hover:text-zinc-800">
-          ✕
+          <Icon name="x" size={16} />
         </button>
       </div>
       <div ref={scroller} className="min-h-0 flex-1 overflow-y-auto py-2">

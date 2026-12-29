@@ -13,6 +13,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react';
 import { useNavigate } from '@tanstack/react-router';
 import {
+  Icon,
   Avatar,
   InboxCard,
   LATER_OPTIONS,
@@ -238,7 +239,7 @@ function SectionTitle({ title, count }: { title: string; count: number }) {
 function Empty() {
   return (
     <div className="flex flex-col items-center px-8 pt-20 pb-10 text-center" data-testid="inbox-empty">
-      <span className="flex h-12 w-12 items-center justify-center rounded-full bg-copper-50 text-xl text-copper-600">✓</span>
+      <span className="flex h-12 w-12 items-center justify-center rounded-full bg-copper-50 text-copper-600"><Icon name="check" size={22} /></span>
       <div className="mt-4 text-[16px] font-semibold">You’re all caught up</div>
       <p className="mt-1 max-w-[340px] text-[13px] text-zinc-500">New mentions and anything that needs you land here. Nothing needs you right now.</p>
     </div>
@@ -272,8 +273,16 @@ function InboxRow({ item, selected, laterOpen, onSelect, onOpen, onDone, onLater
   return (
     <div className="relative mx-2 overflow-hidden rounded-lg">
       {swipe.dx !== 0 && (
-        <div className={`absolute inset-0 flex items-center px-5 text-[12.5px] font-semibold text-white ${swipe.dx < 0 ? 'justify-end bg-emerald-600' : 'justify-start bg-amber-500'}`} aria-hidden>
-          {swipe.dx < 0 ? 'Done ✓' : '⏰ Tomorrow 9:00'}
+        <div className={`absolute inset-0 flex items-center gap-1.5 px-5 text-[12.5px] font-semibold text-white ${swipe.dx < 0 ? 'justify-end bg-emerald-600' : 'justify-start bg-amber-500'}`} aria-hidden>
+          {swipe.dx < 0 ? (
+            <>
+              Done <Icon name="check" size={15} />
+            </>
+          ) : (
+            <>
+              <Icon name="alarm" size={15} /> Tomorrow 9:00
+            </>
+          )}
         </div>
       )}
       <div
@@ -297,7 +306,7 @@ function InboxRow({ item, selected, laterOpen, onSelect, onOpen, onDone, onLater
         {d.actorId ? (
           <Avatar id={d.actorId} name={who} size={30} />
         ) : (
-          <span className="flex h-[30px] w-[30px] shrink-0 items-center justify-center rounded-full bg-copper-100 text-copper-600">⏰</span>
+          <span className="flex h-[30px] w-[30px] shrink-0 items-center justify-center rounded-full bg-copper-100 text-copper-600"><Icon name="alarm" size={16} /></span>
         )}
         <div className="min-w-0 flex-1">
           <div className="flex min-w-0 items-center gap-1.5 text-[12px] whitespace-nowrap">
@@ -305,7 +314,7 @@ function InboxRow({ item, selected, laterOpen, onSelect, onOpen, onDone, onLater
               {who}
             </span>
             <span className="min-w-0 shrink truncate text-zinc-500" data-testid="inbox-row-context" title={d.context}>
-              {d.subjectType === 'core.message' || d.subjectType === 'core.discussion' ? '💬 ' : ''}
+              {(d.subjectType === 'core.message' || d.subjectType === 'core.discussion') && <Icon name="chat" size={12} className="mr-1" />}
               {d.context}
             </span>
             <span className="text-zinc-300">·</span>
@@ -314,7 +323,11 @@ function InboxRow({ item, selected, laterOpen, onSelect, onOpen, onDone, onLater
               {d.count > 1 && <span className="ml-1 rounded bg-zinc-100 px-1 text-[10.5px] text-zinc-500 tabular-nums">×{d.count}</span>}
             </span>
             <span className={`ml-auto shrink-0 pl-2 text-[11.5px] text-zinc-400 tabular-nums group-hover:invisible ${selected || laterOpen ? 'invisible' : ''}`} data-testid="inbox-row-time" title={new Date(d.updatedAt).toLocaleString()}>
-              {state === 'later' && d.laterUntil ? `⏰ ${untilLabel(d.laterUntil)}` : state === 'done' ? (d.resolvedBy ? 'Resolved' : 'Done') : state === 'not_for_me' ? 'Not for me' : ageLabel(d.updatedAt)}
+              {state === 'later' && d.laterUntil ? (
+                <>
+                  <Icon name="alarm" size={12} /> {untilLabel(d.laterUntil)}
+                </>
+              ) : state === 'done' ? (d.resolvedBy ? 'Resolved' : 'Done') : state === 'not_for_me' ? 'Not for me' : ageLabel(d.updatedAt)}
             </span>
           </div>
           {d.preview && (
@@ -331,13 +344,13 @@ function InboxRow({ item, selected, laterOpen, onSelect, onOpen, onDone, onLater
         >
           {state !== 'done' && (
             <RowAction label="Done" keyHint="E" testId="inbox-done" onClick={onDone}>
-              ✓
+              <Icon name="check" size={15} />
             </RowAction>
           )}
           {(state === 'open' || state === 'later') && (
             <span className="relative">
               <RowAction label="Later" keyHint="L" testId="inbox-later" onClick={() => onLaterMenu(!laterOpen)}>
-                ⏰
+                <Icon name="alarm" size={15} />
               </RowAction>
               {laterOpen && (
                 <div className="absolute top-full right-0 z-10 mt-1 w-48 rounded-md border border-zinc-200 bg-white p-1 shadow-lg" role="menu" data-testid="inbox-later-menu">
@@ -353,12 +366,12 @@ function InboxRow({ item, selected, laterOpen, onSelect, onOpen, onDone, onLater
           )}
           {state !== 'not_for_me' && state !== 'done' && (
             <RowAction label="Not for me" keyHint="N" testId="inbox-not-for-me" onClick={onNotForMe}>
-              ⊘
+              <Icon name="ban" size={15} />
             </RowAction>
           )}
           {state !== 'open' && (
             <RowAction label={state === 'later' ? 'Back to inbox' : 'Restore'} keyHint="R" testId="inbox-restore" onClick={onRestore}>
-              ↩
+              <Icon name="undo" size={15} />
             </RowAction>
           )}
         </div>

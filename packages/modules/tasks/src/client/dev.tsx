@@ -80,8 +80,9 @@ export function PointsChip({ task, data, big }: { task: Task; data: TasksData; b
 export function RolloverChip({ n }: { n: number }) {
   if (!n) return null;
   return (
-    <span title={`Rolled over ${n} time${n === 1 ? '' : 's'} — the cycle ended with it open`} data-testid="task-rollovers" data-rollovers={n} className="inline-flex shrink-0 items-center text-[10.5px] font-medium text-amber-600 tabular-nums">
-      ↻{n}
+    <span title={`Rolled over ${n} time${n === 1 ? '' : 's'} — the cycle ended with it open`} data-testid="task-rollovers" data-rollovers={n} className="inline-flex shrink-0 items-center gap-0.5 text-[10.5px] font-medium text-amber-600 tabular-nums">
+      <Icon.repeat size={11} />
+      {n}
     </span>
   );
 }

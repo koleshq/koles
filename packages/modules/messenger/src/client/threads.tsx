@@ -8,7 +8,7 @@
  * it, never inside the link (valid markup, each control reachable by Tab).
  */
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { Avatar, Composer, draftKeyOf, excerpt, useFeed, useFilesIndex, useModulePath, usePage, usePeople, useStore, type MessageEntity } from '@koles/client';
+import { Icon, Avatar, Composer, draftKeyOf, excerpt, useFeed, useFilesIndex, useModulePath, usePage, usePeople, useStore, type MessageEntity } from '@koles/client';
 import { TOPIC, type TopicData } from '../shared.ts';
 import { lastActivity, topicPath, useForwards, useStatusBook, type Channel } from './model.ts';
 import { COMPOSER_TOOLS, useAudience } from './feed.tsx';
@@ -22,11 +22,22 @@ function usePreview() {
   return (m: MessageEntity) => {
     const text = excerpt(m.data.body, 140);
     if (text) return text;
-    if (forwards.has(m.id)) return '↪ Forwarded message';
+    if (forwards.has(m.id)) return <><Icon name="forward" size={13} /> Forwarded message</>;
     const files = filesOf(m.id);
     const voice = files.find(isVoice);
-    if (voice) return `🎤 Voice message${voice.data.transcript ? `: ${excerpt(voice.data.transcript, 120)}` : ''}`;
-    return files.length ? `📎 ${files.map((f) => f.data.name).join(', ')}` : '';
+    if (voice)
+      return (
+        <>
+          <Icon name="mic" size={13} /> Voice message{voice.data.transcript ? `: ${excerpt(voice.data.transcript, 120)}` : ''}
+        </>
+      );
+    return files.length ? (
+      <>
+        <Icon name="file" size={13} /> {files.map((f) => f.data.name).join(', ')}
+      </>
+    ) : (
+      ''
+    );
   };
 }
 import { RowTitle, type TopicTitleValue } from './topic-title.tsx';

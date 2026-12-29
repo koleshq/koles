@@ -660,8 +660,8 @@ function Card({ task, col, path, cards, line }: { task: Task; col: BoardColumn; 
     </span>
   );
   const clip = files > 0 && (
-    <span className="shrink-0 tabular-nums" title={`${files} attachment${files === 1 ? '' : 's'}`} data-testid="card-files">
-      📎 {files}
+    <span className="inline-flex shrink-0 items-center gap-0.5 tabular-nums" title={`${files} attachment${files === 1 ? '' : 's'}`} data-testid="card-files">
+      <Icon.paperclip size={11} /> {files}
     </span>
   );
   const avatar = !solo && <Avatar id={task.assigneeId} name={task.assigneeId ? data.personName(task.assigneeId) : ''} size={density === 'cards' ? 18 : 16} />;

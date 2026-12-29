@@ -386,7 +386,7 @@ const RowContent = memo(function RowContent({ v, live, toggle }: { v: RowView; l
         <span className={cx('min-w-0 flex-1 truncate', closed && 'text-zinc-400 line-through decoration-1', task.category === 'cancelled' && 'text-zinc-300')} data-testid="row-title">
           {parent && (
             <span className="mr-1 text-zinc-400" data-testid="row-crumb">
-              {parent.title} ›
+              {parent.title} <Icon.chevron size={10} />
             </span>
           )}
           {task.milestone && <span className="mr-1.5 inline-block size-2 rotate-45 rounded-[2px] bg-red-500 align-middle" title="Milestone" />}
@@ -439,7 +439,8 @@ const RowContent = memo(function RowContent({ v, live, toggle }: { v: RowView; l
         onPointerDown={(e) => e.stopPropagation()}
         className={cx('shrink-0 rounded px-1 text-[11.5px] tabular-nums', v.open ? 'bg-copper-100 text-copper-700' : v.files ? 'text-zinc-500 hover:bg-zinc-100' : 'text-zinc-300 opacity-0 group-hover:opacity-100 hover:bg-zinc-100')}
       >
-        📎{v.files ? ` ${v.files}` : ''}
+        <Icon.paperclip size={12} />
+        {v.files ? ` ${v.files}` : ''}
       </button>
       <PriorityBadge p={task.priority} />
       <WhenChip task={task} today={v.today} className="w-[76px] shrink-0 justify-end text-[11.5px]" />

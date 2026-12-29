@@ -17,6 +17,7 @@
 import { createContext, createElement, useCallback, useContext, useEffect, useMemo, useRef, useState, type ComponentType, type ReactNode } from 'react';
 import { useRouter } from '@tanstack/react-router';
 import {
+  Icon,
   ModuleLocationProvider,
   Workspace,
   WorkspaceControls,
@@ -180,15 +181,15 @@ export function useWorkspace(): Workspace {
 }
 
 const SHELL_TITLES: Record<string, TabTitle> = {
-  '': { title: 'Home', icon: '⌂' },
-  inbox: { title: 'Inbox', icon: '📥' },
-  settings: { title: 'Space settings', icon: '⚙' },
-  'settings/members': { title: 'Members', icon: '👥' },
-  'settings/tokens': { title: 'API tokens and MCP', icon: '🔑' },
-  dev: { title: 'API · metrics', icon: '⚙' },
-  search: { title: 'Search', icon: '🔍' },
-  you: { title: 'You', icon: '👤' },
-  'dev/discussion': { title: 'Discussions (dev)', icon: '💬' },
+  '': { title: 'Home', icon: 'home' },
+  inbox: { title: 'Inbox', icon: 'inbox' },
+  settings: { title: 'Space settings', icon: 'settings' },
+  'settings/members': { title: 'Members', icon: 'users' },
+  'settings/tokens': { title: 'API tokens and MCP', icon: 'key' },
+  dev: { title: 'API · metrics', icon: 'activity' },
+  search: { title: 'Search', icon: 'search' },
+  you: { title: 'You', icon: 'user' },
+  'dev/discussion': { title: 'Discussions (dev)', icon: 'chat' },
 };
 
 export function WorkspaceArea({ ws, base, modules, screens }: { ws: Workspace; base: string; modules: Record<string, ClientModule>; screens: ShellScreens }) {
@@ -212,7 +213,7 @@ export function useTitleOf(modules: Record<string, ClientModule>): (path: string
   return useCallback(
     (path: string): TabTitle => {
       const loc = tabLocation(path);
-      if (!loc.module && loc.segments[0] === 'people' && loc.segments.length === 2) return { title: me.members.find((x) => x.id === loc.segments[1])?.name ?? 'Person', icon: '👤', hint: 'Profile' };
+      if (!loc.module && loc.segments[0] === 'people' && loc.segments.length === 2) return { title: me.members.find((x) => x.id === loc.segments[1])?.name ?? 'Person', icon: 'user', hint: 'Profile' };
       if (loc.module) {
         const m = modules[loc.module];
         const own = m?.tabTitle?.(loc.segments, store);
@@ -356,19 +357,19 @@ export function LayoutsMenu({ onClose }: { onClose: () => void }) {
               }}
               data-testid="layout-switch"
             >
-              <span className="w-3.5 text-copper-600">{active ? '✓' : ''}</span>
+              <span className="w-3.5 text-copper-600">{active && <Icon name="check" size={14} />}</span>
               <span className="truncate">{l.name}</span>
               {modified && <span className="text-[11px] text-muted italic" data-testid="layout-modified">modified</span>}
             </button>
             <span className="flex items-center opacity-60 group-hover:opacity-100">
               <IconBtn title="Overwrite with the current layout" onClick={() => ws.overwriteLayout(l.id)} action="overwrite">
-                ⟳
+                <Icon name="refresh" size={14} />
               </IconBtn>
               <IconBtn title="Rename" onClick={() => setRenaming({ id: l.id, v: l.name })} action="rename">
-                ✎
+                <Icon name="edit" size={14} />
               </IconBtn>
               <IconBtn title="Delete" onClick={() => ws.deleteLayout(l.id)} action="delete">
-                🗑
+                <Icon name="trash" size={14} />
               </IconBtn>
             </span>
           </div>

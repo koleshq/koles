@@ -10,6 +10,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from 'react';
 import { useNavigate } from '@tanstack/react-router';
 import {
+  Icon, type IconName,
   FILE_TYPE,
   loadRecent,
   matchScore,
@@ -44,7 +45,7 @@ interface Row {
   group: PaletteGroup;
   title: string;
   hint?: string;
-  icon?: string;
+  icon?: IconName;
   snippet?: string | null;
   /** What goes into Recent when the row runs (null = not remembered). */
   remember: RecentEntry | null;
@@ -196,15 +197,15 @@ function Palette({ modules, base, slug, accounts, openSpace, askAi, onClose }: P
       const several = accounts.length > 1;
       const navigation: PaletteItem[] = [
         ...Object.values(modules).map((m): PaletteItem => ({ id: `nav.module.${m.name}`, title: m.title, group: 'navigation', icon: m.icon, hint: 'Module', keywords: [m.name], run: (c) => c.openModule(m.name) })),
-        { id: 'nav.settings', title: 'Space settings', group: 'navigation', icon: '⚙', hint: 'Space', keywords: ['settings', 'domain', 'join', 'requests', 'members', 'team', 'personal'], run: (c) => c.navigate('/settings') },
-        ...(me.role !== 'guest' ? [{ id: 'nav.tokens', title: 'API tokens and MCP', group: 'navigation', icon: '🔑', hint: 'You', keywords: ['mcp', 'api', 'token', 'claude', 'cursor', 'agent'], run: (c) => c.navigate('/settings/tokens') } satisfies PaletteItem] : []),
-        ...(me.role === 'owner' || me.role === 'admin' ? [{ id: 'nav.webhooks', title: 'Webhooks', group: 'navigation', icon: '🔔', hint: 'Space', keywords: ['webhook', 'integration', 'slack', 'api', 'events'], run: (c) => c.navigate('/settings/webhooks') } satisfies PaletteItem] : []),
-        ...(me.tenant.kind === 'team' ? [{ id: 'nav.members', title: 'Members', group: 'navigation', icon: '👥', hint: 'Space', keywords: ['people', 'invite', 'team', 'settings'], run: (c) => c.navigate('/settings/members') } satisfies PaletteItem] : []),
-        { id: 'nav.dev', title: 'API · metrics', group: 'navigation', icon: '⚙', hint: 'Space', keywords: ['openapi', 'developer', 'sync'], run: (c) => c.navigate('/dev') },
+        { id: 'nav.settings', title: 'Space settings', group: 'navigation', icon: 'settings', hint: 'Space', keywords: ['settings', 'domain', 'join', 'requests', 'members', 'team', 'personal'], run: (c) => c.navigate('/settings') },
+        ...(me.role !== 'guest' ? [{ id: 'nav.tokens', title: 'API tokens and MCP', group: 'navigation', icon: 'key', hint: 'You', keywords: ['mcp', 'api', 'token', 'claude', 'cursor', 'agent'], run: (c) => c.navigate('/settings/tokens') } satisfies PaletteItem] : []),
+        ...(me.role === 'owner' || me.role === 'admin' ? [{ id: 'nav.webhooks', title: 'Webhooks', group: 'navigation', icon: 'webhook', hint: 'Space', keywords: ['webhook', 'integration', 'slack', 'api', 'events'], run: (c) => c.navigate('/settings/webhooks') } satisfies PaletteItem] : []),
+        ...(me.tenant.kind === 'team' ? [{ id: 'nav.members', title: 'Members', group: 'navigation', icon: 'users', hint: 'Space', keywords: ['people', 'invite', 'team', 'settings'], run: (c) => c.navigate('/settings/members') } satisfies PaletteItem] : []),
+        { id: 'nav.dev', title: 'API · metrics', group: 'navigation', icon: 'activity', hint: 'Space', keywords: ['openapi', 'developer', 'sync'], run: (c) => c.navigate('/dev') },
         ...accounts.flatMap((a) =>
           a.spaces
             .filter((s) => s.slug !== slug)
-            .map((s): PaletteItem => ({ id: `nav.space.${a.account.id}.${s.slug}`, title: `Switch to ${s.name}`, group: 'navigation', icon: '⇄', hint: several ? a.account.email : 'Space', keywords: ['space', 'switch', s.slug], run: () => void openSpace(s.slug, a.account.id) })),
+            .map((s): PaletteItem => ({ id: `nav.space.${a.account.id}.${s.slug}`, title: `Switch to ${s.name}`, group: 'navigation', icon: 'switch', hint: several ? a.account.email : 'Space', keywords: ['space', 'switch', s.slug], run: () => void openSpace(s.slug, a.account.id) })),
         ),
       ];
       const contributed = Object.values(modules).flatMap((m) => {
@@ -217,7 +218,7 @@ function Palette({ modules, base, slug, accounts, openSpace, askAi, onClose }: P
       });
       const mac = isMac();
       const people = me.members.map(
-        (m): PaletteItem => ({ id: `person.${m.id}`, title: m.name, group: 'people', icon: '@', hint: m.id === me.account.id ? 'You' : m.role, keywords: [m.email, m.role, 'person', 'profile'], run: (c) => c.navigate(personPath(m.id)) }),
+        (m): PaletteItem => ({ id: `person.${m.id}`, title: m.name, group: 'people', icon: 'at', hint: m.id === me.account.id ? 'You' : m.role, keywords: [m.email, m.role, 'person', 'profile'], run: (c) => c.navigate(personPath(m.id)) }),
       );
       const active = wsState.layouts.find((l) => l.id === wsState.activeLayoutId);
       const saveAs = /^save\s+(?:(?:the\s+)?layout\s+)?(?:as\s+)?(.+)$/i.exec(text.trim())?.[1]?.trim();
@@ -264,7 +265,7 @@ function Palette({ modules, base, slug, accounts, openSpace, askAi, onClose }: P
       group,
       title: h.title,
       snippet: h.snippet,
-      icon: h.type === FILE_TYPE ? '📎' : modules[h.module]?.icon,
+      icon: h.type === FILE_TYPE ? 'file' : modules[h.module]?.icon,
       hint: h.type === FILE_TYPE ? 'File' : (modules[h.module]?.title ?? h.module),
       remember: { kind: 'entity', id: h.id, module: h.module, type: h.type, title: h.title },
       run: () => ctx.openEntity(h.id, h.module),
@@ -293,7 +294,7 @@ function Palette({ modules, base, slug, accounts, openSpace, askAi, onClose }: P
         .toSorted((a, b) => b.s - a.s)
         .map((x) => itemRow(x.i));
     const found = hits && hits.q === q ? hits.results.map((h) => entityRow(h, 'search')) : [];
-    const ai: Row | null = askAi ? { key: 'ai:ask', group: 'ai', title: `Ask AI: ${q}`, icon: '✦', hint: 'AI', remember: null, run: () => askAi(q) } : null;
+    const ai: Row | null = askAi ? { key: 'ai:ask', group: 'ai', title: `Ask AI: ${q}`, icon: 'ai', hint: 'AI', remember: null, run: () => askAi(q) } : null;
     return [...ranked('navigation'), ...ranked('people'), ...found, ...ranked('workspace'), ...ranked('commands'), ...(ai ? [ai] : [])];
   }, [q, recent, hits, itemsFor, ctxFor, modules, store, askAi]);
 
@@ -340,7 +341,7 @@ function Palette({ modules, base, slug, accounts, openSpace, askAi, onClose }: P
     <div className="fixed inset-0 z-50 flex items-start justify-center bg-zinc-900/20 px-4 pt-[14vh]" onMouseDown={(e) => e.target === e.currentTarget && onClose()} data-testid="palette-backdrop">
       <div role="dialog" aria-modal="true" aria-label="Command palette" className="w-full max-w-xl overflow-hidden rounded-xl border border-zinc-200 bg-white shadow-2xl" data-testid="palette" onKeyDown={onKeyDown}>
         <div className="flex items-center gap-2 border-b border-zinc-100 px-3.5">
-          <span className="text-sm text-zinc-400">⌘</span>
+          <Icon name="command" size={16} className="text-zinc-400" />
           <input
             ref={inputRef}
             value={query}
@@ -386,7 +387,7 @@ function Palette({ modules, base, slug, accounts, openSpace, askAi, onClose }: P
                   onClick={() => runRow(r)}
                   className={`mx-1.5 flex cursor-default items-center gap-2.5 rounded-md px-2 py-1.5 text-sm ${isActive ? 'bg-zinc-100 text-zinc-900' : 'text-zinc-700'}`}
                 >
-                  <span className="w-4 shrink-0 text-center text-xs text-zinc-400">{r.icon ?? '·'}</span>
+                  <span className="flex w-4 shrink-0 justify-center text-zinc-400">{r.icon ? <Icon name={r.icon} size={15} /> : '·'}</span>
                   <span className="min-w-0 flex-1">
                     <span className="block truncate" data-testid="palette-item-title">
                       {r.title}

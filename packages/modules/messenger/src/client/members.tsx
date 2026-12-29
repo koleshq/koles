@@ -3,7 +3,7 @@
  * remove one, leave — every change with an Undo toast. A DM lists its people only (a new set of people is a new DM).
  */
 import { useMemo, useState } from 'react';
-import { Avatar, useMe, useModulePath } from '@koles/client';
+import { Icon, Avatar, useMe, useModulePath } from '@koles/client';
 import type { Channel } from './model.ts';
 import { useCommand } from './command.ts';
 
@@ -23,7 +23,7 @@ export function MembersPanel({ channel, onClose }: { channel: Channel; onClose: 
         <span className="text-[12px] text-zinc-400 tabular-nums">{channel.memberIds.length}</span>
         <span className="flex-1" />
         <button type="button" onClick={onClose} aria-label="Close members" className="rounded px-1.5 text-zinc-400 hover:bg-zinc-100 hover:text-zinc-800" data-testid="messenger-members-close">
-          ✕
+          <Icon name="x" size={16} />
         </button>
       </div>
       <ul className="min-h-0 flex-1 overflow-y-auto py-1">

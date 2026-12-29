@@ -6,10 +6,9 @@
  * recent items. The phone's Search tab; on the desktop the same screen at `/search`.
  */
 import { useEffect, useMemo, useState } from 'react';
-import { aroundMatch, highlightParts, loadRecent, pushRecent, useMe, useSlots, useStore, type SearchHit } from '@koles/client';
+import { Icon, aroundMatch, highlightParts, loadRecent, pushRecent, useMe, useSlots, useStore, type SearchHit } from '@koles/client';
 import { useShell } from '../shell.tsx';
 import { personPath } from '../person.tsx';
-import { RailIcon } from '../ui.tsx';
 import { Eyebrow, MobileHeader, useOpenAddress } from './stack.tsx';
 
 const MIN_CHARS = 2;
@@ -93,7 +92,7 @@ export function MobileSearch() {
       <MobileHeader title="Search" />
       <div className="px-4 pb-2">
         <label className="flex h-11 items-center gap-2.5 rounded-lg border border-line-strong bg-elevated px-3 focus-within:border-accent">
-          <span className="shrink-0 text-muted">{RailIcon.search(17)}</span>
+          <span className="shrink-0 text-muted"><Icon name="search" size={18} /></span>
           <input
             value={query}
             onChange={(e) => setQuery(e.target.value)}
@@ -107,7 +106,7 @@ export function MobileSearch() {
           />
           {query && (
             <button type="button" onClick={() => setQuery('')} className="-mr-1 flex h-8 w-8 items-center justify-center rounded text-muted active:bg-hover" aria-label="Clear" data-testid="mobile-search-clear">
-              {RailIcon.close(15)}
+              <Icon name="x" size={16} />
             </button>
           )}
         </label>

@@ -2,6 +2,7 @@
  * Bulk actions over a selection (prototype tasks/BulkBar.tsx, K2): one batch, one toast, one Undo. Shown when more
  * than one task is selected; every button is also a key (the hint).
  */
+import { Icon } from './ui.tsx';
 import { useEffect } from 'react';
 import { useStore, UndoToast } from '@koles/client';
 import { bulkGroup, notice, undoBulkGroup, useBulkGroup, type Actions } from './actions.ts';
@@ -42,7 +43,7 @@ export function BulkBar({ ids, actions, onClear, onPick, solo }: { ids: string[]
         })}
         <span className="mx-0.5 h-5 w-px bg-zinc-200" />
         <button type="button" onClick={onClear} className="rounded-md px-1.5 py-1 text-[12px] text-zinc-400 hover:bg-zinc-100 hover:text-zinc-900" aria-label="Clear selection (Esc)" data-testid="bulk-clear">
-          ✕
+          <Icon.x size={13} />
         </button>
       </div>
     </div>
@@ -72,7 +73,7 @@ export function ModuleToasts() {
         <div role="status" className="fixed top-3 left-1/2 z-40 max-w-[90vw] -translate-x-1/2 rounded-md border border-amber-200 bg-amber-50 px-3 py-1.5 text-[12.5px] text-amber-800 shadow" data-testid="tasks-notice">
           {n.text}
           <button type="button" onClick={() => notice.set(null)} className="ml-2 text-amber-500 hover:text-amber-800" aria-label="dismiss">
-            ✕
+            <Icon.x size={13} />
           </button>
         </div>
       )}

@@ -6,6 +6,7 @@
  * Sent through the composer: a message without text and the recording as its `core.file` (the upload names its length, so
  * the transcript knows it) — the core transcribes it right after (`Transcriber`, if it has one) and the text arrives live.
  */
+import { Icon } from '@koles/client';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { ComposerToolProps } from '@koles/client';
 import { VOICE_MAX_MS, VOICE_MIN_MS } from '../shared.ts';
@@ -179,7 +180,7 @@ export function VoiceRecorder({ active, setActive, send, testId }: ComposerToolP
           className="flex h-6 min-w-6 items-center justify-center rounded px-1 text-[12px] text-zinc-500 hover:bg-zinc-100 hover:text-zinc-900"
           data-testid={`${testId}-record`}
         >
-          🎤
+          <Icon name="mic" size={15} />
         </button>
         {error && (
           <span className="ml-1 max-w-64 truncate text-[11.5px] text-red-600" role="alert" title={error} data-testid={`${testId}-record-error`}>
@@ -228,7 +229,7 @@ export function VoiceRecorder({ active, setActive, send, testId }: ComposerToolP
             className="inline-flex h-7 shrink-0 items-center gap-1.5 rounded-md bg-primary px-2.5 text-[12.5px] font-medium text-on-primary hover:bg-primary-hover disabled:opacity-60"
             data-testid={`${testId}-record-stop`}
           >
-            ■ Stop and send
+            <Icon name="stop" size={11} filled /> Stop and send
           </button>
         </>
       )}

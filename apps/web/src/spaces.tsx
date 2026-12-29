@@ -9,7 +9,7 @@
  */
 import { useCallback, useEffect, useState } from 'react';
 import { useNavigate, useParams } from '@tanstack/react-router';
-import { api, joinByDomain, lastDeviceSpace, lastSpace, listAccounts, loadAccount, spacePath, type AccountMe, type DeviceAccount, type DomainSpace, type PendingInvite, type SpaceRef } from '@koles/client';
+import { Icon, api, joinByDomain, lastDeviceSpace, lastSpace, listAccounts, loadAccount, spacePath, type AccountMe, type DeviceAccount, type DomainSpace, type PendingInvite, type SpaceRef } from '@koles/client';
 import { Card, ghostCls, inputCls, primaryCls, rememberNext } from './login.tsx';
 
 const PUBLIC = /@(gmail\.com|googlemail\.com|outlook\.com|hotmail\.com|live\.com|yahoo\.com|icloud\.com|me\.com|proton\.me|protonmail\.com|yandex\.(ru|com)|ya\.ru|mail\.ru|aol\.com|gmx\.[a-z.]+)$/i;
@@ -113,7 +113,7 @@ function SpacePicker({ accounts }: { accounts: DeviceAccount[] }) {
     <Card title="Choose a space">
       <AccountSpaces accounts={accounts} onPick={(s) => void nav({ href: spacePath(s.slug) })} />
       <button className={`${ghostCls} mt-3`} onClick={() => void nav({ to: '/new' })}>
-        + Create a space
+        <Icon name="plus" size={14} /> Create a space
       </button>
     </Card>
   );
@@ -213,7 +213,7 @@ function CreateSpace({ me, first = false }: { me: AccountMe; first?: boolean }) 
       {!hasPersonal && (
         <div className="mt-5 border-t border-zinc-100 pt-4">
           <button className={ghostCls} disabled={busy} onClick={() => void create('personal')} data-testid="space-create-personal">
-            Just for me →
+            Just for me <Icon name="arrowRight" size={14} />
           </button>
           {work && <p className="mt-1 px-2 text-xs text-amber-700">This is a work address — the company controls it. Personal tasks are better kept on a personal email.</p>}
         </div>
@@ -227,7 +227,7 @@ function CreateSpace({ me, first = false }: { me: AccountMe; first?: boolean }) 
       )}
       {!first && (
         <button className={`${ghostCls} mt-4`} onClick={() => history.back()}>
-          ← Back
+          <Icon name="arrowLeft" size={14} /> Back
         </button>
       )}
     </Card>
@@ -347,7 +347,13 @@ function ColleagueList({ view }: { view: AccountView }) {
               </button>
             ) : s.request ? (
               <span className="text-xs text-zinc-500" data-testid={`request-state-${s.slug}`}>
-                {s.request === 'declined' ? 'Declined' : '⏳ Request sent'}
+                {s.request === 'declined' ? (
+                  'Declined'
+                ) : (
+                  <>
+                    <Icon name="waiting" size={12} /> Request sent
+                  </>
+                )}
               </span>
             ) : (
               <button
@@ -455,7 +461,7 @@ function HomeLink() {
   const nav = useNavigate();
   return (
     <button className={ghostCls} onClick={() => void nav({ to: '/' })}>
-      ← Your spaces
+      <Icon name="arrowLeft" size={14} /> Your spaces
     </button>
   );
 }
@@ -477,7 +483,7 @@ export function NoAccess({ emails }: { emails: string[] }) {
           Sign in with another account
         </button>
         <button className={ghostCls} onClick={() => void nav({ to: '/' })} data-testid="no-access-back">
-          ← Back to your spaces
+          <Icon name="arrowLeft" size={14} /> Back to your spaces
         </button>
       </div>
     </Card>

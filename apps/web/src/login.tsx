@@ -7,7 +7,7 @@
  */
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useNavigate } from '@tanstack/react-router';
-import { authConfig, demoSignIn, listAccounts, loadAccount, sendCode, signInWithGoogle, syncTimeZone, verifyCode, type AuthConfig, type DeviceAccount } from '@koles/client';
+import { Icon, authConfig, demoSignIn, listAccounts, loadAccount, sendCode, signInWithGoogle, syncTimeZone, verifyCode, type AuthConfig, type DeviceAccount } from '@koles/client';
 
 const RESEND_S = 30;
 
@@ -50,7 +50,7 @@ function fromHash() {
 }
 
 /** The code field: auto-submits on the 6th digit typed (a code from a link waits for the button), resend with a timer. Sends the first code itself when `autoSend`. */
-export function CodeStep({ email, initialCode = '', autoSend = false, onSignedIn, onBack, inviteOnly = false, title = 'Check your email', note, backLabel = '← Another email' }: {
+export function CodeStep({ email, initialCode = '', autoSend = false, onSignedIn, onBack, inviteOnly = false, title = 'Check your email', note, backLabel = 'Another email' }: {
   email: string;
   initialCode?: string;
   autoSend?: boolean;
@@ -161,7 +161,7 @@ export function CodeStep({ email, initialCode = '', autoSend = false, onSignedIn
       <div className="mt-4 flex items-center justify-between">
         {onBack ? (
           <button className={ghostCls} onClick={onBack} data-testid="login-other-email">
-            {backLabel}
+            <Icon name="arrowLeft" size={14} /> {backLabel}
           </button>
         ) : (
           <span />
@@ -273,7 +273,7 @@ export function Login() {
       {cfg?.demo && <DemoForm onSignedIn={done} />}
       {adding && (
         <button className={`${ghostCls} mt-4`} onClick={() => history.back()} data-testid="login-cancel">
-          ← Back
+          <Icon name="arrowLeft" size={14} /> Back
         </button>
       )}
       {cfg?.registration === 'invite_only' && !adding && (

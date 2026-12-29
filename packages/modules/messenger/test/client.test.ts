@@ -3,6 +3,7 @@
  * counts by mode, bold rows), the rail's total, where “New” goes, a topic's last activity, the unread counters the server
  * and the predictors share, names, and the optimistic predictions of the commands.
  */
+import type { ReactElement } from 'react';
 import { describe, expect, it } from 'vitest';
 import { AUDIENCE_MEMBERS, mentionable, type ClientEntity, type PredictContext } from '@koles/client';
 import { channelName, channelsOf, decisionsPath, firstUnreadIndex, lastActivity, moveBefore, route, sidebarOrder, totalUnread } from '../src/client/model.ts';
@@ -81,6 +82,12 @@ describe('unread and the sidebar', () => {
     expect(s[1]!.rows.map((r) => r.label)).toEqual(['Maria', 'Maria, Bob']);
     expect(s[0]!.action?.testId).toBe('messenger-new-channel');
     expect(messengerSidebar(list, route([]), people, { channel: false, dm: false })[0]!.action).toBeUndefined(); // a guest
+  });
+
+  it('the lock of a private channel is read out; a public one and a DM say nothing more than their name', () => {
+    const some = channelsOf([channel('open'), channel('secret', { isPrivate: true }), channel('dm', { kind: 'dm', name: null, isPrivate: true, mode: 'chat', memberIds: [ME, 'maria'] })], [], new Map(), ME);
+    const icons = messengerSidebar(some, route([]), people, { channel: true, dm: true }).flatMap((x) => x.rows).map((r) => [r.id, (r.icon as ReactElement<{ label?: string }> | undefined)?.props.label]);
+    expect(Object.fromEntries(icons)).toMatchObject({ open: undefined, secret: 'Private', dm: undefined });
   });
 
   it('Starred first, in my order (channels and DMs); my channel order, then by name; a drop / ⌥↑↓ rearranges', () => {
