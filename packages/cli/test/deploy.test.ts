@@ -12,6 +12,7 @@ import { parse as yaml } from 'yaml';
 import { serverConfig } from '@koles/core/config';
 import { dbConfigFromEnv } from '@koles/core/db';
 import { smtpFromEnv } from '@koles/core/mailer';
+import { cloudInit } from '../../../deploy/cloud/embed.ts';
 import { VERSION } from '../src/version.ts';
 
 const root = path.resolve(import.meta.dirname, '../../..');
@@ -26,7 +27,7 @@ const envOf = (s: Service): Record<string, string> =>
   Object.fromEntries(Array.isArray(s.environment) ? s.environment.map((e) => [e.split('=')[0]!, e.slice(e.indexOf('=') + 1)]) : Object.entries(s.environment ?? {}).map(([k, v]) => [k, v]));
 
 const COMPOSE: Array<[string, string, string]> = [
-  ...['coolify', 'dokploy', 'portainer', 'casaos'].map((p): [string, string, string] => [p, read(`${p}/docker-compose.yml`), 'koles']),
+  ...['coolify', 'dokploy', 'portainer', 'casaos', 'truenas', 'elestio', 'cloud'].map((p): [string, string, string] => [p, read(`${p}/docker-compose.yml`), 'koles']),
   ['umbrel', read('umbrel/docker-compose.yml'), 'server'],
   ['kolesctl', fs.readFileSync(path.join(root, 'packages/cli/templates/docker-compose.yml'), 'utf8'), 'koles'],
 ];
@@ -37,15 +38,15 @@ describe('every template', () => {
       const parsed: unknown = f.endsWith('.json') ? JSON.parse(read(f)) : /\.ya?ml$/.test(f) ? yaml(read(f)) : f.endsWith('.toml') ? toml(read(f)) : {};
       expect(parsed, f).toBeTypeOf('object');
     }
-    for (const p of ['coolify', 'dokploy', 'umbrel', 'casaos', 'portainer', 'railway', 'render', 'fly']) expect(read('README.md'), p).toContain(`(${p}/`);
+    for (const p of fs.readdirSync(deploy).filter((d) => !d.includes('.'))) expect(read('README.md'), p).toContain(`(${p}/`);
   });
 
   it('names one release, never a moving tag, and stays away from the Docker socket', () => {
     for (const f of all.filter((x) => !x.endsWith('.svg'))) {
       expect(read(f), f).not.toMatch(/docker\.sock|privileged:|network_mode:/);
-      expect(read(f).match(/koleshq\/koles:(?!v\d|\$\{KOLES_VERSION:-v\d|vX)\S*/g), f).toBeNull();
+      expect(read(f).match(/koleshq\/koles:(?!v\d|\$\{KOLES_VERSION:-v\d|\$\$cap_koles_version|vX)\S*/g), f).toBeNull();
     }
-    for (const f of all.filter((x) => /\.(ya?ml|toml|json)$/.test(x))) for (const v of read(f).match(/(?<![\w.])v\d+\.\d+\.\d+(?![\w.])/g) ?? []) expect([f, v]).toEqual([f, VERSION]);
+    for (const f of all.filter((x) => /\.(ya?ml|toml|json|xml|hcl)$|Dockerfile$/.test(x))) for (const v of read(f).match(/(?<![\w.])v\d+\.\d+\.\d+(?![\w.])/g) ?? []) expect([f, v]).toEqual([f, VERSION]);
   });
 });
 
@@ -60,8 +61,8 @@ describe.each(COMPOSE)('Compose: %s', (name, text, app) => {
     expect(JSON.stringify(services.db!.volumes)).toContain('/var/lib/postgresql/data');
     expect(services.db!.healthcheck!.test[1]).toContain('pg_isready');
     expect(services.db!.ports).toBeUndefined();
-    const named = [app, 'db'].flatMap((s) => services[s]!.volumes!).flatMap((v) => (typeof v === 'string' && /^[\w-]+:/.test(v) ? [v.split(':')[0]!] : []));
-    expect(Object.keys(volumes ?? {}).toSorted()).toEqual(named.toSorted()); // Compose refuses a volume that is not declared
+    const named = Object.values(services).flatMap((s) => s.volumes ?? []).flatMap((v) => (typeof v === 'string' && /^[\w-]+:/.test(v) ? [v.split(':')[0]!] : []));
+    expect(Object.keys(volumes ?? {}).toSorted()).toEqual([...new Set(named)].toSorted()); // Compose refuses a volume that is not declared
     for (const s of Object.values(services)) expect([s.build, s.container_name, s.networks]).toEqual([undefined, undefined, undefined]);
   });
 
@@ -101,7 +102,7 @@ describe('the server gets the database password from every template, and mail wo
 
   it.each(COMPOSE.filter(([name]) => name !== 'kolesctl'))('%s: no mail server is no error, 465 is TLS from the first byte, another port can ask for it', (_name, text, app) => {
     const env = envOf(composeOf(text).services[app]!);
-    const smtp = (over: Record<string, string>) => smtpFromEnv({ ...filled(env, over), ...(_name === 'casaos' && over) });
+    const smtp = (over: Record<string, string>) => smtpFromEnv({ ...filled(env, over), ...(['casaos', 'truenas'].includes(_name) && over) });
     const mail = { KOLES_SMTP_HOST: 'mail', KOLES_SMTP_FROM: 'k@example.com' };
     expect(smtp({})).toBeNull();
     expect(smtp(mail)).toMatchObject({ port: 587, secure: false });
@@ -158,6 +159,12 @@ describe('the Docker quick start of the website', () => {
   });
 });
 
+/** The settings a server needs, whatever the platform calls its fields. */
+const starts = (env: Record<string, string>, db: string) => {
+  expect(serverConfig({ ...env, KOLES_AUTH_SECRET: 'a'.repeat(32) })).toMatchObject({ dev: false, smtp: null });
+  expect(new URL(dbConfigFromEnv(undefined, { ...env, KOLES_PG_PASSWORD: 'x' }).adminUrl)).toMatchObject({ username: 'koles', host: db, pathname: '/koles' });
+};
+
 describe('what each platform asks for', () => {
   it('Coolify: the header, and its own variables', () => {
     const text = read('coolify/docker-compose.yml');
@@ -188,8 +195,8 @@ describe('what each platform asks for', () => {
   it('Dokploy, Umbrel, CasaOS start without an administrator’s address; Umbrel and Portainer trust no proxy until told to', () => {
     for (const [name, text, app] of COMPOSE) {
       const env = filled(envOf(composeOf(text).services[app]!));
-      if (['dokploy', 'umbrel', 'casaos'].includes(name)) expect([name, env.KOLES_ADMIN_EMAIL]).toEqual([name, '']);
-      if (['umbrel', 'portainer', 'casaos'].includes(name)) expect([name, env.KOLES_TRUST_PROXY ?? '', env.KOLES_CLIENT_IP_HEADER ?? '']).toEqual([name, '', '']);
+      if (['dokploy', 'umbrel', 'casaos', 'truenas', 'elestio', 'cloud'].includes(name)) expect([name, env.KOLES_ADMIN_EMAIL]).toEqual([name, '']);
+      if (['umbrel', 'portainer', 'casaos', 'truenas', 'elestio'].includes(name)) expect([name, env.KOLES_TRUST_PROXY ?? '', env.KOLES_CLIENT_IP_HEADER ?? '']).toEqual([name, '', '']);
     }
     expect(read('umbrel/docker-compose.yml')).toMatch(/# KOLES_TRUST_PROXY: "1"[\s\S]*# KOLES_CLIENT_IP_HEADER:/);
     const { templates } = JSON.parse(read('portainer/templates.json')) as { templates: Array<{ env: Array<{ name: string; default?: string }> }> };
@@ -205,10 +212,10 @@ describe('what each platform asks for', () => {
     expect(x.description.en_US).toMatch(/142 MB idle[\s\S]*No minimum has been tested/);
   });
 
-  it('CasaOS: the server reads the two secrets from the files the database makes', () => {
-    const { services } = composeOf(read('casaos/docker-compose.yml'));
+  it.each(['casaos', 'truenas', 'elestio'])('%s: the server reads the two secrets from the files the database makes', (name) => {
+    const { services } = composeOf(read(`${name}/docker-compose.yml`));
     expect(envOf(services.koles!)).toMatchObject({ KOLES_AUTH_SECRET: '', KOLES_AUTH_SECRET_FILE: '/secrets/auth', KOLES_PG_PASSWORD_FILE: '/secrets/postgres' });
-    expect(services.koles!.volumes).toContainEqual(expect.objectContaining({ target: '/secrets', read_only: true }));
+    expect(services.koles!.volumes).toContainEqual(name === 'casaos' ? expect.objectContaining({ target: '/secrets', read_only: true }) : expect.stringMatching(/:\/secrets:ro$/));
     expect(JSON.stringify(services.db!.command)).toContain('for name in auth postgres');
   });
 
@@ -241,5 +248,70 @@ describe('what each platform asks for', () => {
     expect(app!.http_service!.internal_port).toBe(Number(app!.env.PORT));
     expect(db!.http_service).toBeUndefined();
     expect(toml(read('railway/railway.toml'))).toMatchObject({ build: { builder: 'DOCKERFILE' }, deploy: { healthcheckPath: '/v1/health' } });
+  });
+
+  it('Unraid: the two templates fit together, and no secret has a default', () => {
+    const [app, db] = ['koles', 'koles-postgres'].map((f) => {
+      const xml = read(`unraid/${f}.xml`);
+      const fields = [...xml.matchAll(/<Config ([^>]*)\/>/g)].map((m) => Object.fromEntries([...m[1]!.matchAll(/(\w+)="([^"]*)"/g)].map((a) => [a[1]!, a[2]!])));
+      for (const c of fields) expect(Object.keys(c)).toEqual(['Name', 'Target', 'Default', 'Mode', 'Description', 'Type', 'Display', 'Required', 'Mask']);
+      return { xml, of: (target: string) => fields.find((c) => c.Target === target)!, env: Object.fromEntries(fields.filter((c) => c.Type === 'Variable').map((c) => [c.Target!, c.Default!])) };
+    }) as [{ xml: string; of: (t: string) => Record<string, string>; env: Record<string, string> }, { xml: string; of: (t: string) => Record<string, string>; env: Record<string, string> }];
+    expect(app.xml).toContain(`<Repository>ghcr.io/koleshq/koles:${VERSION}</Repository>`);
+    expect(db.xml).toMatch(/<Repository>postgres:17\.\d+<\/Repository>/);
+    for (const c of [app.of('KOLES_AUTH_SECRET'), app.of('KOLES_PG_PASSWORD'), db.of('POSTGRES_PASSWORD')]) expect(c).toMatchObject({ Default: '', Required: 'true', Mask: 'true' });
+    expect(app.of('KOLES_PG_PORT').Default).toBe(db.of('5432').Default);
+    starts({ ...app.env, KOLES_PUBLIC_URL: 'http://192.168.1.20:8247', KOLES_PG_HOST: '192.168.1.20' }, '192.168.1.20:5447');
+    for (const [, icon] of `${app.xml}${db.xml}${read('unraid/ca_profile.xml')}`.matchAll(/<(?:Icon|Screenshot)>([^<]*)</g)) {
+      expect(icon).toMatch(/^https:\/\/raw\.githubusercontent\.com\/koleshq\/koles\/main\//); // other hosts are blocked
+      expect(fs.existsSync(path.join(root, icon!.split('/main/')[1]!)), icon).toBe(true);
+    }
+  });
+
+  it('Runtipi: every variable of the stack is a field or the platform’s own, and the secrets are long enough', () => {
+    const app = JSON.parse(read('runtipi/koles/config.json')) as { version: string; form_fields: Array<{ type: string; env_variable: string; min?: number }> };
+    const { services } = JSON.parse(read('runtipi/koles/docker-compose.json')) as { services: Array<{ name: string; image: string; environment: Array<{ key: string; value: string }> }> };
+    expect(app.version).toBe(VERSION);
+    expect(services.map((s) => s.image)).toEqual([`ghcr.io/koleshq/koles:${VERSION}`, expect.stringMatching(/^postgres:17\.\d+$/)]);
+    const fields = app.form_fields.map((f) => f.env_variable);
+    for (const [, v] of JSON.stringify(services).matchAll(/\$\{(\w+)\}/g)) expect([...fields, 'APP_DOMAIN', 'APP_DATA_DIR']).toContain(v);
+    expect(app.form_fields.filter((f) => f.type === 'random').map((f) => f.min! >= 32)).toEqual([true, true]);
+    starts(filled(Object.fromEntries(services[0]!.environment.map((e) => [e.key, e.value])), { APP_DOMAIN: 'k.example.com' }), 'koles-db:5432');
+  });
+
+  it('CapRover: every variable is declared, and what CapRover fills in passes the form’s own checks', () => {
+    const text = read('caprover/koles.yml');
+    const t = yaml(text) as { captainVersion: number; services: Record<string, Service>; caproverOneClickApp: { description: string; variables: Array<{ id: string; defaultValue?: string; validRegex?: string }> } };
+    const vars = t.caproverOneClickApp.variables;
+    expect(t.captainVersion).toBe(5);
+    expect(t.caproverOneClickApp.description.length).toBeLessThanOrEqual(200);
+    for (const [v] of text.matchAll(/\$\$cap_\w+/g)) expect(['$$cap_appname', '$$cap_root_domain', '$$cap_gen_random_hex', ...vars.map((x) => x.id)]).toContain(v);
+    const value = (x: (typeof vars)[number]) => (x.defaultValue ?? '').replace(/\$\$cap_gen_random_hex\((\d+)\)/, (_, n: string) => 'a'.repeat(Number(n)));
+    for (const x of vars) if (x.validRegex) expect(value(x), x.id).toMatch(new RegExp(x.validRegex.slice(1, -1)));
+    const env = Object.fromEntries(Object.entries(envOf(t.services['$$cap_appname']!)).map(([k, v]) => [k, vars.reduce((s, x) => s.replaceAll(x.id, () => value(x)), v).replaceAll('$$cap_appname', () => 'team').replaceAll('$$cap_root_domain', () => 'example.com')]));
+    starts(env, 'srv-captain--team-db:5432');
+  });
+
+  it('Cosmos: the two services share a password, and a secret is two of the platform’s, which have 24 characters', () => {
+    const c = JSON.parse(read('cosmos/cosmos-compose.json')) as { services: Record<string, { image: string; environment: string[] }> };
+    const [app, db] = ['{ServiceName}', '{ServiceName}-db'].map((s) => ({ image: c.services[s]!.image, env: envOf(c.services[s]! as Service) }));
+    expect([app!.image, (JSON.parse(read('cosmos/description.json')) as { image: string }).image]).toEqual(Array(2).fill(`ghcr.io/koleshq/koles:${VERSION}`));
+    expect(app!.env.KOLES_AUTH_SECRET).toBe('{Passwords.0}{Passwords.1}');
+    expect(app!.env.KOLES_PG_PASSWORD).toBe(db!.env.POSTGRES_PASSWORD);
+    const rendered = Object.fromEntries(Object.entries(app!.env).map(([k, v]) => [k, v.replace('{RootProtocol}', 'https').replace(/\{Hostnames.*\}/, 'k.example.com').replaceAll('{ServiceName}', 'koles').replace('{Context.smtpPort}', '587').replace(/\{Context\.\w+\}/, '')]));
+    starts(rendered, 'koles-db:5432');
+  });
+
+  it('Cloudron, YunoHost: the version of the release', () => {
+    expect(JSON.parse(read('cloudron/CloudronManifest.json'))).toMatchObject({ manifestVersion: 2, version: VERSION.slice(1), upstreamVersion: VERSION.slice(1), healthCheckPath: '/v1/health', httpPort: 8080 });
+    const y = toml(read('yunohost/manifest.toml')) as { version: string; resources: { sources: { main: { url: string; sha256: string } } } };
+    expect(y.version).toMatch(new RegExp(`^${VERSION.slice(1).replaceAll('.', '\\.')}~ynh\\d+$`));
+    expect(y.resources.sources.main).toMatchObject({ url: expect.stringContaining(`/${VERSION}.tar.gz`), sha256: expect.stringMatching(/^[0-9a-f]{64}$/) });
+  });
+
+  it('cloud-init: carries the files beside it as they are now', () => {
+    expect(read('cloud/cloud-init.yaml')).toBe(cloudInit());
+    const c = yaml(read('cloud/cloud-init.yaml')) as { write_files: Array<{ path: string; content: string }> };
+    expect(c.write_files.map((f) => f.content)).toEqual([read('cloud/docker-compose.yml'), read('cloud/koles-setup')]);
   });
 });

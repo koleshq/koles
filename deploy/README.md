@@ -1,19 +1,29 @@
 # Deploy Koles
 
-Templates for eight platforms. Each starts the same two containers — Koles and its own Postgres 17 — at one pinned release, with the
-same settings, and none of them touches the Docker socket.
+Templates for the platforms below. Each starts Koles and a Postgres 17 of its own at one pinned release, with the same settings, and none of them
+touches the Docker socket.
 
-> **State.** The files follow each platform's format, and CI checks what it can (below). None has been deployed on its platform yet, and
-> none is in a marketplace. They name `v0.5.0`: until that release is out, the image does not exist. The
-> oldest release they work with is v0.4.0: earlier ones need SMTP and a password inside `DATABASE_URL`.
+> **State.** The files follow each platform's format, and are checked as said [below](#what-is-checked-and-what-is-not). None has been deployed on its
+> platform yet, and none is in a marketplace. They name `v0.5.0`. The oldest release they work with is v0.4.0: earlier ones need SMTP and a
+> password inside `DATABASE_URL`.
 
 | Platform | Files | Secrets | What to know first |
 |---|---|---|---|
 | [Coolify](coolify/) | `docker-compose.yml` | made by Coolify | Paste it into **Docker Compose Empty** |
 | [Dokploy](dokploy/) | `docker-compose.yml`, `template.toml`, `meta.json` | made by Dokploy | Set `KOLES_PUBLIC_URL` to `https://…` once the domain has a certificate |
-| [Umbrel](umbrel/) | `docker-compose.yml`, `umbrel-app.yml`, `exports.sh` | derived by the device | The setup link is only in the app's log. The store also needs the digest of the image |
+| [Umbrel](umbrel/) | `docker-compose.yml`, `umbrel-app.yml`, `exports.sh` | derived by the device | The setup link is only in the app's log |
 | [CasaOS / ZimaOS](casaos/) | `docker-compose.yml` | made on the first start | Set `KOLES_PUBLIC_URL` to the address you open |
 | [Portainer](portainer/) | `docker-compose.yml`, `templates.json` | you make two | Listens on 127.0.0.1 until you change `KOLES_BIND` |
+| [Unraid](unraid/) | `koles.xml`, `koles-postgres.xml`, `ca_profile.xml` | you make two | Two templates: install the database first |
+| [TrueNAS](truenas/) | `docker-compose.yml` | made on the first start | **Install via YAML**; set `KOLES_PUBLIC_URL` in it first |
+| [Runtipi](runtipi/) | `koles/` with `config.json`, `docker-compose.json`, `metadata/` | made by Runtipi | Sign-in works at one address: the domain, or the local one |
+| [CapRover](caprover/) | `koles.yml` | made by CapRover | Paste it into **One-Click Apps → Template**, then enable HTTPS before you open Koles |
+| [Cosmos](cosmos/) | `cosmos-compose.json`, `description.json` | made by Cosmos | Its own login stays off: MCP clients could not pass it |
+| [Cloudron](cloudron/) | `CloudronManifest.json`, `Dockerfile`, scripts | made on the first start | An image of its own, with Postgres 17 inside; mail works from the start |
+| [Elestio](elestio/) | `elestio.yml`, `docker-compose.yml` | made on the first start | Deploy it from a Git repository with these two files in its root |
+| [Cloud server](cloud/): Hetzner, DigitalOcean, … | `cloud-init.yaml`, `koles-setup` | made on the server | Koles with HTTPS on a new Ubuntu server; you need a domain |
+| [DigitalOcean Marketplace](digitalocean/) | `koles.pkr.hcl` | made on the Droplet | Builds the image of a listing; to run Koles take the line above |
+| [YunoHost](yunohost/) | `manifest.toml`, plan | — | Not installable yet: its package has to be a repository of its own |
 | [Railway](railway/) | `railway.toml`, `README.md` | made by a template | Railway is retiring `railway.toml`: set the service up by the README |
 | [Render](render/) | `render.yaml` | made by Render | Two paid services and two paid disks |
 | [Fly.io](fly/) | `fly.toml`, `postgres.toml`, `README.md` | you make two | Command line; two machines that stay on and two volumes, all paid |
@@ -67,7 +77,7 @@ grows. Keep both volumes in your backups: `/data` and the one of Postgres.
 ## Questions
 
 **Which image do I get on ARM?** The same tag. A release is one multi-platform index with `linux/amd64` and `linux/arm64`. To pin it by digest:
-`docker buildx imagetools inspect ghcr.io/koleshq/koles:v0.5.0`. The digest exists once the release does.
+`docker buildx imagetools inspect ghcr.io/koleshq/koles:v0.5.0`.
 
 **What does the health check cover?** `GET /v1/health` answers `{"ok":true}` while the server runs; the image and the templates rely on that path.
 It does not ask the database, and there is no separate readiness check. The `db` service has its own, `pg_isready`. For the whole picture run
@@ -89,8 +99,8 @@ capabilities. Start it as that user yourself: `user: "1000:1000"` in Compose, `r
 again. So the platforms without `depends_on` (Railway, Render, Fly.io) need no workaround. A wrong password or database name stops it at once.
 
 **Is `KOLES_TRUST_PROXY=1` right for my platform?** Koles takes the last address in `X-Forwarded-For`, which is right behind exactly one proxy
-that adds it. Coolify and Dokploy put one in front. Fly.io lets clients add entries, so its template uses `KOLES_CLIENT_IP_HEADER`. For Railway
-and Render `1` is our reading of their documentation, not tested there. Umbrel leaves both off until its proxy is checked, and Portainer until you say so:
+that adds it. Coolify, Dokploy, CapRover, Cloudron and the Caddy of `cloud/` put one in front. Fly.io lets clients add entries, so its template uses `KOLES_CLIENT_IP_HEADER`. For Railway
+and Render `1` is our reading of their documentation, not tested there. Umbrel, Cosmos and Elestio leave it off until their proxies are checked, and Portainer, Unraid and TrueNAS until you say so:
 the variable is empty by default, because with `KOLES_BIND=0.0.0.0` a `1` would let clients choose their own address.
 
 **Where are the files?** The Portainer stack is `deploy/portainer/docker-compose.yml`. The Render Blueprint is `deploy/render/render.yaml`, not in the
@@ -114,14 +124,50 @@ For the maintainers, once the tag `vX.Y.Z` is pushed and the **Docker image** wo
       the ordinary login of `mcp-publisher` does not reach the organization's name.
 - [ ] Read the digest of the multi-platform index, the first `Digest:` line, not the one of a single platform:
       `docker buildx imagetools inspect ghcr.io/koleshq/koles:vX.Y.Z`
-- [ ] Pin it in `deploy/umbrel/docker-compose.yml`: `server.image` becomes `ghcr.io/koleshq/koles:vX.Y.Z@sha256:<digest>`, and the
-      "RELEASE STEP" comment above it goes. Do it in a commit after the tag: the digest does not exist before.
+- [ ] Pin it in `deploy/umbrel/docker-compose.yml`: `server.image` becomes `ghcr.io/koleshq/koles:vX.Y.Z@sha256:<digest>`.
+      Do it in a commit after the tag: the digest does not exist before.
+- [ ] Put the SHA-256 of the source archive into `deploy/yunohost/manifest.toml`:
+      `curl -sL https://github.com/koleshq/koles/archive/refs/tags/vX.Y.Z.tar.gz | sha256sum`
+- [ ] Read the description on the package page of GitHub: it comes from the annotations of the index, first in the release after v0.5.0.
 - [ ] Check that the pinned name pulls: `docker pull ghcr.io/koleshq/koles:vX.Y.Z@sha256:<digest>`
 - [ ] At the next version bump take the old digest off together with the old tag: Docker follows the digest and ignores the tag.
 - [ ] Update the copies in marketplaces; Umbrel has its own list in [`umbrel/README.md`](umbrel/README.md).
 
+## Where each one is submitted
+
+Nothing has been submitted. A listing is made in the marketplace's own repository or form, by a maintainer, after a test on the platform itself.
+Rules as read on 2026-12-29: read them again on the day.
+
+| Marketplace | Where | What goes there |
+|---|---|---|
+| Coolify | pull request to [coollabsio/coolify](https://github.com/coollabsio/coolify), `templates/compose/` | the file as `koles.yaml`, a logo |
+| Dokploy | pull request to [Dokploy/templates](https://github.com/Dokploy/templates), `blueprints/koles/` | the folder |
+| Umbrel | pull request to [getumbrel/umbrel-apps](https://github.com/getumbrel/umbrel-apps), or a community store of ours | [`umbrel/README.md`](umbrel/README.md) |
+| CasaOS | pull request to [IceWhaleTech/CasaOS-AppStore](https://github.com/IceWhaleTech/CasaOS-AppStore), `Apps/Koles/` | the file, icon, screenshots |
+| Portainer | no public store: people add the address of `templates.json` | nothing |
+| Unraid | a public template repository of ours, then <https://ca.unraid.net/submit/new> | [`unraid/README.md`](unraid/README.md) |
+| TrueNAS | an issue in [truenas/apps](https://github.com/truenas/apps) first, then a pull request to `ix-dev/community/koles/` | written anew in their catalogue format (`app.yaml`, `questions.yaml`, a template). Theirs asks whether an LLM wrote parts of it: say so |
+| Runtipi | the official store takes no new apps: a store of ours, from [runtipi/example-appstore](https://github.com/runtipi/example-appstore) | the folder `koles/` into `apps/` |
+| CapRover | [caprover/one-click-apps](https://github.com/caprover/one-click-apps), `public/v5/`, asks for 1,000 stars or 10,000 downloads: until then a repository of ours | `koles.yml` into `apps/`, `site/assets/koles-logo-512.png` as `logos/koles.png` |
+| Cosmos | pull request to [azukaar/cosmos-servapps-official](https://github.com/azukaar/cosmos-servapps-official), `servapps/Koles/` | [`cosmos/README.md`](cosmos/README.md) |
+| Cloudron | our own `CloudronVersions.json` at a public address; the App Store is the Cloudron team's decision | [`cloudron/README.md`](cloudron/README.md) |
+| Elestio | no public form: <https://elest.io/contact>. They decide and write the catalogue entry | the folder, if they ask for it |
+| Hetzner | Cloud Apps takes no new apps | nothing; `cloud/` is a guide of ours |
+| DigitalOcean | Vendor Portal, with a vendor account | [`digitalocean/README.md`](digitalocean/README.md) |
+| YunoHost | a repository `koles_ynh`, then a pull request to [YunoHost/apps](https://github.com/YunoHost/apps) | [`yunohost/README.md`](yunohost/README.md) |
+| Railway, Render, Fly.io | Railway: publish a template from a project of ours. Render and Fly.io have no store for it | their folders |
+| Docker Hub | a mirror of the GHCR image, which needs an account and a job that copies the finished index | nothing here yet |
+
 ## What is checked, and what is not
 
 CI parses every file, checks the versions and variables, runs `docker compose config` on the Compose ones, and starts two of them for
-real on amd64 and arm64: the one of `kolesctl` and CasaOS. By hand they were checked against the published schemas of Compose, Render,
-Railway and Fly.io. Not checked: the platforms themselves — their proxies, disks, limits and forms.
+real on amd64 and arm64: the one of `kolesctl` and CasaOS.
+
+By hand, once, on 2026-12-29, amd64:
+
+- against the published schemas or validators: Render, Railway, Fly.io, Runtipi, YunoHost, Cosmos, CapRover, Cloudron, cloud-init, Packer. For Unraid there is only
+  a validator on its website; the files follow its field reference. Elestio publishes no schema: the file follows a public template of theirs;
+- started in plain Docker with what the platform would fill in, up to the first administrator and a restart: Unraid, TrueNAS, Runtipi, CapRover, Cosmos, Elestio, `cloud/`
+  and Cloudron, the last with a backup and a restore.
+
+Not checked: the platforms themselves — their proxies, disks, limits and forms. The DigitalOcean image has not been built.

@@ -61,6 +61,14 @@ test "$(dc exec -T koles cat /data/uploads/marker)" = kept
 echo "ok: restored"
 ctl doctor --dir "$AT"
 
+say "files outside the volume are never a backup without them"
+sed -i 's#^KOLES_FILES_DIR=.*#KOLES_FILES_DIR=/srv/uploads#' "$AT/.env"
+if ctl backup --dir "$AT" --to "$WORK/outside" 2> "$WORK/refused"; then echo "the backup succeeded"; exit 1; fi
+grep 'is in no volume' "$WORK/refused"
+test -z "$(ls "$WORK/outside")"
+sed -i 's#^KOLES_FILES_DIR=.*#KOLES_FILES_DIR=/data/uploads#' "$AT/.env"
+echo "ok: refused"
+
 say "kolesctl import, twice"
 node --input-type=module - "$PWD/packages/cli/test/fixtures.ts" "$WORK/slack.zip" <<'JS'
 import fs from 'node:fs';
@@ -82,9 +90,9 @@ echo "ok: imported once"
 dc down -v
 
 say "the deploy templates are Compose projects"
-export SERVICE_URL_KOLES=https://k.example.com SERVICE_PASSWORD_64_AUTH=x SERVICE_PASSWORD_64_POSTGRES=x KOLES_PUBLIC_URL=https://k.example.com KOLES_AUTH_SECRET=x POSTGRES_PASSWORD=x KOLES_ADMIN_EMAIL=a@example.com
+export SERVICE_URL_KOLES=https://k.example.com SERVICE_PASSWORD_64_AUTH=x SERVICE_PASSWORD_64_POSTGRES=x KOLES_PUBLIC_URL=https://k.example.com KOLES_AUTH_SECRET=x POSTGRES_PASSWORD=x KOLES_ADMIN_EMAIL=a@example.com KOLES_DOMAIN=k.example.com
 export DEVICE_DOMAIN_NAME=umbrel.local APP_PROXY_PORT=8247 APP_KOLES_AUTH_SECRET=x APP_KOLES_POSTGRES_PASSWORD=x APP_DATA_DIR=/tmp/umbrel
-for p in coolify dokploy portainer casaos; do docker compose -f "deploy/$p/docker-compose.yml" config -q; echo "ok: $p"; done
+for p in coolify dokploy portainer casaos truenas elestio cloud; do docker compose -f "deploy/$p/docker-compose.yml" config -q; echo "ok: $p"; done
 # Umbrel adds the image of its proxy itself
 printf 'services:\n  app_proxy:\n    image: scratch\n' > "$WORK/proxy.yml"
 docker compose -f deploy/umbrel/docker-compose.yml -f "$WORK/proxy.yml" config -q

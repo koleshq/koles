@@ -370,7 +370,7 @@ describe('upgrade', () => {
 const HERE = { DATABASE_URL: 'postgres://koles:pa%24s@db.example:6000/work', KOLES_FILES_DIR: '/srv/files' };
 
 // stands in for the container: runs its shell line here, with the environment and the mounts the container would have
-const mount = (at: string, type = 'ext4', n = 2) => `${n} 1 254:32 /var/lib/docker/volumes/x ${at.replaceAll(' ', '\\040')} rw,relatime - ${type} /dev/vdc rw`;
+const mount = (point: string, type = 'ext4', id = 2) => `${id} 1 254:32 /var/lib/docker/volumes/x ${point.replaceAll(' ', '\\040')} rw,relatime - ${type} /dev/vdc rw`;
 const inContainer = (filesDir: string | undefined, mounts: string[] = [mount(dir)]) => {
   const c = world();
   const fake = c.w.run;
@@ -470,8 +470,8 @@ describe('backup and restore', () => {
     expect(await tryIt([], '--no-files')).toBe(0);
     fs.rmSync(to, { recursive: true });
     // a volume over the folder, and one mounted as the folder itself
-    for (const at of [path.join(dir, 'srv'), uploads]) {
-      expect(await tryIt([mount('/data'), mount(at)])).toBe(0);
+    for (const volume of [path.join(dir, 'srv'), uploads]) {
+      expect(await tryIt([mount('/data'), mount(volume)])).toBe(0);
       expect(await code(['restore', path.join(to, fs.readdirSync(to)[0]!), '--dir', dir, '--yes'], inContainer(uploads, []).w)).toMatch(/is in no volume[\s\S]*The current data was not changed/);
       fs.rmSync(to, { recursive: true });
     }
