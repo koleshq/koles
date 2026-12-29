@@ -64,9 +64,9 @@
           "license": "AGPL-3.0-only",
           "homepage": "https://koles.app",
           "repository": "https://github.com/koleshq/koles",
-          "releaseUrl": "https://github.com/koleshq/koles/releases/tag/v0.3.1",
+          "releaseUrl": "https://github.com/koleshq/koles/releases/latest",
           "supportUrl": "https://koles.app/support.html",
-          "dockerImage": "ghcr.io/koleshq/koles:v0.3.1",
+          "dockerImage": "ghcr.io/koleshq/koles:latest",
           "deployment": "self-hosted",
           "transport": {
             "type": "streamable-http",

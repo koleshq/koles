@@ -50,7 +50,7 @@ Open `KOLES_PUBLIC_URL` (http://localhost:8080 by default), sign in with `KOLES_
 To try it without a mail server, uncomment the three `mailpit` lines in `.env` and read the letters at http://localhost:8025.
 
 This builds the image on your machine. To skip the build, use the ready image of a release (amd64): set
-`KOLES_IMAGE=ghcr.io/koleshq/koles:latest` in `.env`, or a fixed version such as `:v0.3.1`, then:
+`KOLES_IMAGE=ghcr.io/koleshq/koles:latest` in `.env`, or the tag of a [release](https://github.com/koleshq/koles/releases), then:
 
 ```sh
 docker compose pull && docker compose up -d --no-build
@@ -127,9 +127,9 @@ Cursor, in `.cursor/mcp.json`:
 
 Then ask, for example: "What is on me in Koles this week?"
 
-- **One token or connection is one person in one space.** By default it reads and writes; a token lasts 30 days (90 at most), a
-  connection up to 90. Deleting and administering are separate switches. Guests cannot connect an agent. Revoke a token on the same
-  screen: it stops at once.
+- **One token or connection is one person in one space.** By default it reads and writes; a token lasts 30 days, and
+  neither a token nor a connection lasts longer than 90 days unless an owner or admin of the space changes the limit. Deleting
+  and administering are separate switches. Guests cannot connect an agent. Revoke a token on the same screen: it stops at once.
 - **A few tools cover every module.** `koles_context`, `koles_discover` and `koles_query` read; `koles_execute` and `koles_batch` change;
   `koles_delete` and `koles_admin` appear only when you allow them. The agent looks up commands and their schemas when it needs them, so
   the tools take little of its context.
