@@ -209,7 +209,7 @@ describe('what each platform asks for', () => {
     expect(x).toMatchObject({ id: expect.any(String), main: 'koles', index: '/', icon: expect.any(String), title: { en_US: 'Koles' }, category: 'Productivity', version: VERSION, architectures: ['amd64', 'arm64'] });
     expect((c.services.koles!.ports as Array<{ published: string }>)[0]!.published).toBe(x.port_map);
     expect(envOf(c.services.koles!).KOLES_PUBLIC_URL).toMatch(new RegExp(`:${x.port_map}$`));
-    expect(x.description.en_US).toMatch(/142 MB idle[\s\S]*No minimum has been tested/);
+    expect(x.description.en_US).toMatch(/158 MiB idle[\s\S]*No minimum has been tested/);
   });
 
   it.each(['casaos', 'truenas', 'elestio'])('%s: the server reads the two secrets from the files the database makes', (name) => {

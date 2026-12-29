@@ -71,8 +71,9 @@ email. Until then stay signed in. If you did sign out, set `KOLES_SMTP_*`, resta
 
 ## Memory, disk, processor
 
-Measured before v0.3.0, not a tested minimum: Koles 142 MB idle and 173 MB under load, Postgres 33–47 MB with an empty database, more as data
-grows. Keep both volumes in your backups: `/data` and the one of Postgres.
+Measured on the v0.5.0 image (amd64, three clean installs), not a tested minimum: Koles 158 MiB idle, up to 313 MiB while 10 clients sent about 65
+requests a second for 18 seconds, and about 335 MiB for a moment at startup. Postgres takes 59–62 MiB with an empty database, more as data grows. The
+image is a 97 MB download and 316 MB unpacked. Keep both volumes in your backups: `/data` and the one of Postgres.
 
 ## Questions
 
