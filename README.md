@@ -217,6 +217,7 @@ to start with it when `NODE_ENV=production` or when `KOLES_PUBLIC_URL` is not a 
 pnpm build && pnpm typecheck && pnpm lint && pnpm lint:boundaries
 pnpm test           # needs the local Postgres
 pnpm e2e            # Chrome; starts its own server, web server and database
+pnpm e2e:engines    # what Firefox and WebKit draw their own way (once: pnpm exec playwright install --with-deps firefox webkit)
 ```
 
 The server runs in Node without a build step, so its sources keep to TypeScript that Node can strip (`erasableSyntaxOnly`).
@@ -261,4 +262,4 @@ Security problems go through [`SECURITY.md`](SECURITY.md), not through public is
 ## License
 
 [GNU AGPL-3.0](LICENSE) (`AGPL-3.0-only`). You may use, change and share Koles, also at work. If you change it and let other people
-use your version over a network, you must offer them the source of that version.
+use your version over a network, you must offer them the source of that version. The icons are [Lucide](THIRD_PARTY_NOTICES.md) (ISC).

@@ -72,7 +72,7 @@ export function LaneBar({ lanes, options, tree, setOpts }: { lanes: LaneField[];
       )}
       {lanes.map((f, i) => (
         <span key={f} className="inline-flex h-7 items-center gap-0.5 rounded-md border border-copper-200 bg-copper-50/60 pr-0.5 pl-1.5" data-lane-level={i + 1} data-lane-field={f}>
-          {i > 0 && <span className="text-zinc-400">›</span>}
+          {i > 0 && <Icon.chevron size={11} className="text-zinc-400" />}
           <select aria-label={`Swimlane level ${i + 1}`} value={f} onChange={(e) => set(lanes.map((x, j) => (j === i ? (e.target.value as LaneField) : x)))} className="bg-transparent font-medium text-zinc-900 outline-none">
             {options
               .filter((o) => o === f || !lanes.includes(o))

@@ -11,7 +11,7 @@
  * Used by every screen's new-task row (`task-input`), the global Q dialog (`quick-add`), and the full view's subtasks.
  */
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ClipboardEvent, type ReactNode } from 'react';
-import { aiPlan, useAiEnabled, useInlineAssist, useStore } from '@koles/client';
+import { Icon as Glyph, aiPlan, useAiEnabled, useInlineAssist, useStore } from '@koles/client';
 import { localSplit, looksLikeSeveral, type SplitItem } from '../domain/ai-local.ts';
 import { createInput, type QuickDefaults } from '../domain/defaults.ts';
 import { formatDay, parseQuickAdd, splitLines, type QuickAddResult, type QuickToken, type TokenKind } from '../domain/quickadd.ts';
@@ -273,7 +273,7 @@ export function QuickAdd({
         )}
         {v.trim() && !draft && (
           <button type="submit" className="inline-flex h-6 shrink-0 items-center gap-1 rounded bg-primary px-2 text-[12px] font-medium text-on-primary hover:bg-primary-hover" data-testid="quick-add-submit">
-            ↵ Add
+            <Glyph name="enter" size={13} /> Add
           </button>
         )}
         {assist.button}

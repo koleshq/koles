@@ -11,6 +11,7 @@
  * its pieces come in (ties are broken by id). Pure — the screen (`chats.tsx`) gathers the input from the store; tests:
  * `test/mobile-gist.test.ts`.
  */
+import type { IconName } from '@koles/client';
 import { looksLike } from '../../domain/suggest.ts';
 import type { ChannelMode, ReadStateData } from '../../shared.ts';
 
@@ -38,7 +39,7 @@ export interface GistObject {
   /** ` Plan the launch`. */
   title: string;
   /** The module's icon (its glyph on the row). */
-  icon: string;
+  icon: IconName;
   unread: number;
   lastReadAt: string | null;
   createdAt: string;
@@ -138,7 +139,7 @@ export interface ChatRow {
   /** A DM's other people (its avatars). */
   people: string[];
   /** An object's module icon. */
-  icon?: string;
+  icon?: IconName;
   /** The last message's time (replies included); null — nothing was said yet. */
   lastAt: string | null;
   createdAt: string;

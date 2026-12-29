@@ -7,12 +7,13 @@ import type { ReactNode } from 'react';
 import { useDroppable } from '@dnd-kit/core';
 import { SortableContext, horizontalListSortingStrategy, useSortable } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
+import { Icon, type IconName } from '../icons.tsx';
 import type { PaneNode, Tab } from './layout.ts';
 import type { Workspace } from './store.ts';
 
 export interface TabTitle {
   title: string;
-  icon?: ReactNode;
+  icon?: IconName;
   /** Shown faint after the title (a subpath). */
   hint?: string;
 }
@@ -45,7 +46,7 @@ export function TabBar({ ws, pane, focused, multi, fullView, hiddenPanes, titleO
       </SortableContext>
       <div ref={setNodeRef} className={`flex min-w-6 flex-1 items-center gap-0.5 px-1 ${isOver ? 'bg-copper-50' : ''}`} onDoubleClick={(e) => e.target === e.currentTarget && ws.toggleFullView(pane.id)} data-testid="tab-bar-rest">
         <BarButton title="New tab" onClick={() => ws.openTab(newTabPath(), pane.id)} testId="pane-new-tab">
-          ＋
+          <Icon name="plus" size={16} />
         </BarButton>
         <span className="h-full flex-1" onDoubleClick={() => ws.toggleFullView(pane.id)} />
         {fullView ? (
@@ -56,7 +57,7 @@ export function TabBar({ ws, pane, focused, multi, fullView, hiddenPanes, titleO
             className="flex h-6 items-center gap-1.5 rounded-md border border-copper-200 bg-copper-50/60 px-2 text-[12px] font-medium text-copper-700 hover:bg-copper-50"
             data-testid="pane-exit-fullview"
           >
-            ⤡ Exit full view
+            <Icon name="shrink" size={14} /> Exit full view
             {hiddenPanes > 0 && (
               <span className="font-normal text-zinc-500">
                 · {hiddenPanes} {hiddenPanes === 1 ? 'pane' : 'panes'} hidden
@@ -66,10 +67,10 @@ export function TabBar({ ws, pane, focused, multi, fullView, hiddenPanes, titleO
         ) : (
           <>
             <BarButton title={`Split right (${kbd.split()})`} onClick={() => ws.split(pane.id)} testId="pane-split">
-              ◫
+              <Icon name="split" size={16} />
             </BarButton>
             <BarButton title={`Full view (${kbd.fullView()})`} onClick={() => ws.toggleFullView(pane.id)} testId="pane-fullview">
-              ⤢
+              <Icon name="expand" size={15} />
             </BarButton>
           </>
         )}
@@ -109,7 +110,7 @@ function TabItem({ ws, tab, paneId, active, focused, title }: { ws: Workspace; t
       data-active={active ? 'true' : 'false'}
     >
       {active && <span className={`absolute inset-x-0 top-0 h-[2px] ${focused ? 'bg-copper-500' : 'bg-zinc-300'}`} />}
-      {title.icon && <span className="shrink-0 text-[12px] opacity-80">{title.icon}</span>}
+      {title.icon && <Icon name={title.icon} size={14} className={active ? 'text-copper-600' : 'opacity-80'} />}
       <span className="min-w-0 flex-1 truncate" data-testid="tab-title">
         {title.title}
         {title.hint && <span className="ml-1 text-zinc-400">{title.hint}</span>}
@@ -126,7 +127,7 @@ function TabItem({ ws, tab, paneId, active, focused, title }: { ws: Workspace; t
         data-testid="tab-close"
         className={`flex h-5 w-5 shrink-0 items-center justify-center rounded text-[11px] text-zinc-400 hover:bg-zinc-200 hover:text-zinc-900 ${active ? 'opacity-100' : 'opacity-0 group-hover:opacity-100'}`}
       >
-        ✕
+        <Icon name="x" size={13} />
       </button>
     </div>
   );

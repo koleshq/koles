@@ -5,8 +5,9 @@
  * «Install app» (MB1, D44) while the browser offers to install.
  */
 import { useNavigate } from '@tanstack/react-router';
-import { panes, useMe, type Workspace } from '@koles/client';
-import { MenuItem, RailIcon } from './ui.tsx';
+import { Icon, panes, useMe, type Workspace } from '@koles/client';
+import { CountText } from './nav-badge.tsx';
+import { MenuItem } from './ui.tsx';
 import { ModuleToggles } from './sidebar.tsx';
 import { personPath } from './person.tsx';
 import { useWorkspace } from './workspace.tsx';
@@ -46,7 +47,7 @@ export function ProfileMenu({ shell, onClose }: { shell: ShellApi; onClose: () =
         </div>
       </div>
       <Sep />
-      <MenuItem icon={RailIcon.user(14)} onClick={() => go(personPath(me.account.id))} testId="menu-profile">
+      <MenuItem icon={<Icon name="user" size={16} />} onClick={() => go(personPath(me.account.id))} testId="menu-profile">
         Your profile
       </MenuItem>
       <Segmented<Theme> label="Theme" value={ui.prefs.theme} options={[['light', 'Light'], ['dark', 'Dark']]} onChange={ui.setTheme} testId="menu-theme" />
@@ -54,7 +55,7 @@ export function ProfileMenu({ shell, onClose }: { shell: ShellApi; onClose: () =
       <PushSwitch testId="menu-push" />
       <Sep />
       <MenuItem
-        icon={RailIcon.keyboard(14)}
+        icon={<Icon name="keyboard" size={16} />}
         hint="?"
         onClick={() => {
           onClose();
@@ -64,31 +65,31 @@ export function ProfileMenu({ shell, onClose }: { shell: ShellApi; onClose: () =
       >
         Keyboard shortcuts
       </MenuItem>
-      <MenuItem icon={RailIcon.panel(14)} hint={mac ? '⌘.' : 'Ctrl+.'} onClick={() => (ui.toggleSidebar(), onClose())} testId="menu-sidebar">
+      <MenuItem icon={<Icon name="panel" size={16} />} hint={mac ? '⌘.' : 'Ctrl+.'} onClick={() => (ui.toggleSidebar(), onClose())} testId="menu-sidebar">
         {ui.prefs.sidebar ? 'Hide the sidebar' : 'Show the sidebar'}
       </MenuItem>
-      <MenuItem icon={RailIcon.layouts(14)} onClick={() => (resetLayout(ws), onClose())} testId="menu-reset-layout">
+      <MenuItem icon={<Icon name="restore" size={16} />} onClick={() => (resetLayout(ws), onClose())} testId="menu-reset-layout">
         Reset layout
       </MenuItem>
       <InstallAppItem onDone={onClose} />
       <Sep />
-      <MenuItem icon={RailIcon.gear(14)} onClick={() => go(SETTINGS_PATH)} testId="menu-space-settings">
+      <MenuItem icon={<Icon name="settings" size={16} />} onClick={() => go(SETTINGS_PATH)} testId="menu-space-settings">
         Space settings
         {me.tenant.kind === 'personal' && <span className="ml-1.5 text-[11.5px] text-muted">· only you</span>}
         {manager && requests > 0 && <RequestsBadge n={requests} />}
       </MenuItem>
       {me.tenant.kind === 'team' && (
-        <MenuItem icon={RailIcon.users(14)} onClick={() => go('/settings/members')} testId="menu-members">
+        <MenuItem icon={<Icon name="users" size={16} />} onClick={() => go('/settings/members')} testId="menu-members">
           Members and invites
         </MenuItem>
       )}
       {me.role !== 'guest' && (
-        <MenuItem icon={RailIcon.keyboard(14)} onClick={() => go(TOKENS_PATH)} testId="menu-tokens">
+        <MenuItem icon={<Icon name="key" size={16} />} onClick={() => go(TOKENS_PATH)} testId="menu-tokens">
           API tokens and MCP
         </MenuItem>
       )}
       {manager && (
-        <MenuItem icon={RailIcon.panel(14)} onClick={() => go(WEBHOOKS_PATH)} testId="menu-webhooks">
+        <MenuItem icon={<Icon name="webhook" size={16} />} onClick={() => go(WEBHOOKS_PATH)} testId="menu-webhooks">
           Webhooks
         </MenuItem>
       )}
@@ -98,16 +99,16 @@ export function ProfileMenu({ shell, onClose }: { shell: ShellApi; onClose: () =
           <ModuleToggles testPrefix="menu-toggle" />
         </div>
       )}
-      <MenuItem icon={RailIcon.gear(14)} onClick={() => go('/dev')} testId="menu-dev">
+      <MenuItem icon={<Icon name="activity" size={16} />} onClick={() => go('/dev')} testId="menu-dev">
         API · metrics
       </MenuItem>
       {import.meta.env.DEV && (
-        <MenuItem icon={RailIcon.dev(14)} onClick={() => go('/dev/discussion')} testId="nav-dev-discussion">
+        <MenuItem icon={<Icon name="code" size={16} />} onClick={() => go('/dev/discussion')} testId="nav-dev-discussion">
           Discussions (dev)
         </MenuItem>
       )}
       <Sep />
-      <MenuItem icon={RailIcon.logout(14)} onClick={() => void shell.signOutOf(me.account.id)} testId="menu-sign-out">
+      <MenuItem icon={<Icon name="logout" size={16} />} onClick={() => void shell.signOutOf(me.account.id)} testId="menu-sign-out">
         Sign out of {me.account.email}
       </MenuItem>
     </div>
@@ -135,8 +136,8 @@ export function PushSwitch({ testId }: { testId: string }) {
 /** Join requests waiting (owners and admins): the badge on the ways into Space settings. */
 export function RequestsBadge({ n }: { n: number }) {
   return (
-    <span className="ml-1.5 inline-block min-w-4 rounded-full bg-accent px-1 text-center text-[10.5px] leading-4 font-semibold text-on-accent tabular-nums" data-testid="requests-badge" aria-label={`${n} join ${n === 1 ? 'request' : 'requests'}`}>
-      {n}
+    <span className="ml-1.5 inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-accent px-1 align-[-0.2em] text-[11px] font-semibold text-on-accent" data-testid="requests-badge" aria-label={`${n} join ${n === 1 ? 'request' : 'requests'}`}>
+      <CountText>{String(n)}</CountText>
     </span>
   );
 }
@@ -150,7 +151,7 @@ function InstallAppItem({ onDone }: { onDone: () => void }) {
   if (!can) return null;
   return (
     <MenuItem
-      icon={RailIcon.download(14)}
+      icon={<Icon name="download" size={16} />}
       onClick={() => {
         onDone();
         void install();

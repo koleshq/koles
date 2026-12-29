@@ -153,9 +153,7 @@ export function Sheet({ title, onClose, children, testId }: { title: string; onC
         <div className="mb-2 flex items-center justify-between">
           <span className="text-[11.5px] font-semibold tracking-wide text-faint uppercase">{title}</span>
           <button type="button" onClick={onClose} className="-mr-1.5 flex size-9 items-center justify-center rounded-md text-muted active:bg-hover" aria-label="Close" data-testid={`${testId}-close`}>
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" aria-hidden="true">
-              <path d="M18 6 6 18M6 6l12 12" />
-            </svg>
+            <Icon.x size={18} />
           </button>
         </div>
         {children}

@@ -13,7 +13,7 @@
  * that have messages but none in the store — the same page the conversation's feed reads, so opening it is instant.
  */
 import { useEffect, useMemo, useSyncExternalStore, type ReactNode } from 'react';
-import { Avatar, DISCUSSION_TYPE, FILE_TYPE, INBOX_TYPE, MESSAGE_TYPE, ageLabel, feedQuery, rootOf, useEntities, useMe, useModulePath, useStore, type DiscussionData, type FileData, type InboxItemData, type MessageData } from '@koles/client';
+import { Icon, Avatar, DISCUSSION_TYPE, FILE_TYPE, INBOX_TYPE, MESSAGE_TYPE, ageLabel, feedQuery, rootOf, useEntities, useMe, useModulePath, useStore, type DiscussionData, type FileData, type InboxItemData, type MessageData } from '@koles/client';
 import { DECISION, OBJECT_READ, type DecisionData, type ObjectReadData } from '../../shared.ts';
 import { channelName, useChannels } from '../model.ts';
 import { useObjects } from '../objects.tsx';
@@ -239,7 +239,7 @@ function FactView({ f }: { f: Fact }) {
     case 'decided':
       return (
         <span {...kind}>
-          <span aria-hidden="true">◆ </span>
+          <Icon name="decision" size={13} className="text-muted" />{' '}
           <span className="text-muted">decided </span>
           {f.text}
           {f.more > 0 && <span className="text-muted tabular-nums"> +{f.more}</span>}
@@ -254,7 +254,7 @@ function FactView({ f }: { f: Fact }) {
     case 'proposed':
       return (
         <span className="text-muted" {...kind}>
-          <span aria-hidden="true">◇ </span>
+          <Icon name="diamond" size={12} />{' '}
           {f.n > 1 ? `${f.n} proposed` : `proposed: ${f.text}`}
         </span>
       );
@@ -275,7 +275,6 @@ function FactView({ f }: { f: Fact }) {
 
 /* ------------------------------------------------------------------ the glyph: what kind of conversation */
 
-const stroke = { fill: 'none', stroke: 'currentColor', strokeLinecap: 'round', strokeLinejoin: 'round' } as const;
 
 function Glyph({ r, size, strong = false }: { r: ChatRow; size: number; strong?: boolean }) {
   const me = useMe();
@@ -296,21 +295,11 @@ function Glyph({ r, size, strong = false }: { r: ChatRow; size: number; strong?:
     );
   } else {
     const px = Math.round(size * 0.5);
-    const w = strong ? 2 : 1.7;
     const icon =
       r.kind === 'object' ? (
-        <span style={{ fontSize: Math.round(size * 0.46) }} aria-hidden="true">
-          {r.icon ?? '💬'}
-        </span>
-      ) : r.mode === 'threads' ? (
-        <svg width={px} height={px} viewBox="0 0 24 24" strokeWidth={w} {...stroke} aria-hidden="true">
-          <path d="m12 3 9 5-9 5-9-5 9-5z" />
-          <path d="m3 13 9 5 9-5" />
-        </svg>
+        <Icon name={r.icon ?? 'chat'} size={px} />
       ) : (
-        <svg width={px} height={px} viewBox="0 0 24 24" strokeWidth={w} {...stroke} aria-hidden="true">
-          <path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z" />
-        </svg>
+        <Icon name={r.mode === 'threads' ? 'layers' : 'chat'} size={px} />
       );
     body = (
       <span className={`flex items-center justify-center rounded-lg border border-line bg-bg ${strong ? 'text-fg' : 'text-muted'}`} style={{ width: size, height: size }} data-glyph={r.kind === 'object' ? 'object' : r.mode}>
@@ -323,10 +312,7 @@ function Glyph({ r, size, strong = false }: { r: ChatRow; size: number; strong?:
       {body}
       {r.isPrivate && r.kind === 'channel' && (
         <span className="absolute -right-1 -bottom-1 flex items-center justify-center rounded-sm border border-line bg-bg text-muted" style={{ width: Math.max(13, size * 0.4), height: Math.max(13, size * 0.4) }} aria-label="Private" data-private>
-          <svg width={Math.max(8, Math.round(size * 0.24))} height={Math.max(8, Math.round(size * 0.24))} viewBox="0 0 24 24" strokeWidth={2.4} {...stroke} aria-hidden="true">
-            <rect x="4" y="11" width="16" height="10" rx="2" />
-            <path d="M8 11V7a4 4 0 0 1 8 0v4" />
-          </svg>
+          <Icon name="lock" size={Math.max(9, Math.round(size * 0.24))} />
         </span>
       )}
     </span>

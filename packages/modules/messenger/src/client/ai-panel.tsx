@@ -16,6 +16,7 @@
  */
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import {
+  Icon,
   AiAnswerView,
   AiSourceBadge,
   Citations,
@@ -214,9 +215,7 @@ export function AiPanel({ onClose }: { onClose: () => void }) {
   return (
     <aside className="flex h-full w-[min(380px,45%)] min-w-[300px] shrink-0 flex-col border-l border-zinc-200 bg-white" data-testid="ai-panel" aria-label="Ask AI">
       <div className="flex h-11 shrink-0 items-center gap-2 border-b border-zinc-200 px-3">
-        <span className="text-copper-500" aria-hidden="true">
-          ✦
-        </span>
+        <Icon name="ai" size={16} className="text-copper-500" />
         <span className="text-[13px] font-semibold">Ask Koles AI</span>
         <span className="flex-1" />
         {items.length > 0 && (
@@ -224,8 +223,8 @@ export function AiPanel({ onClose }: { onClose: () => void }) {
             Clear
           </button>
         )}
-        <button type="button" onClick={onClose} aria-label="Close the AI panel" title="Close (⌘J)" className="h-7 w-7 rounded-md text-zinc-500 hover:bg-zinc-100 hover:text-zinc-900" data-testid="ai-panel-close">
-          ×
+        <button type="button" onClick={onClose} aria-label="Close the AI panel" title="Close (⌘J)" className="flex h-7 w-7 items-center justify-center rounded-md text-zinc-500 hover:bg-zinc-100 hover:text-zinc-900" data-testid="ai-panel-close">
+          <Icon name="x" size={16} />
         </button>
       </div>
       {here && (
@@ -308,10 +307,10 @@ export function AiPanel({ onClose }: { onClose: () => void }) {
             data-testid="ai-panel-input"
           />
           <button type="submit" disabled={!q.trim()} aria-label="Ask" className="flex h-7 w-7 items-center justify-center rounded-md bg-primary text-on-primary disabled:bg-zinc-100 disabled:text-zinc-400" data-testid="ai-panel-send">
-            ↑
+            <Icon name="arrowUp" size={16} />
           </button>
         </div>
-        <div className="mt-1.5 px-1 text-[11px] text-zinc-400">🛡 Scope: your access — {where}</div>
+        <div className="mt-1.5 px-1 text-[11px] text-zinc-400"><Icon name="shield" size={12} /> Scope: your access — {where}</div>
       </form>
     </aside>
   );

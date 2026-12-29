@@ -10,6 +10,7 @@
  * with its ordinary command).
  */
 import { createContext, useCallback, useContext, useEffect, useId, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from 'react';
+import { Icon } from './icons.tsx';
 import { useMe, useStore } from './react.tsx';
 import type { SyncStore } from './store.ts';
 
@@ -214,7 +215,7 @@ export function useInlineAssist(opts: InlineAssistOptions) {
       onClick={() => (open ? close() : start())}
       className="shrink-0 rounded px-1.5 text-sm text-copper-500 hover:bg-copper-50 disabled:text-zinc-300"
     >
-      ✦
+      <Icon name="ai" size={15} />
     </button>
   ) : null;
 
@@ -236,7 +237,7 @@ export function useInlineAssist(opts: InlineAssistOptions) {
       }}
       className={`absolute top-full ${opts.align === 'right' ? 'right-0' : 'left-0'} z-30 mt-1 w-80 overflow-hidden rounded-md border border-zinc-200 bg-white text-sm shadow-lg outline-none`}
     >
-      {busy && <div className="px-3 py-2 text-xs text-zinc-400">✦ thinking…</div>}
+      {busy && <div className="px-3 py-2 text-xs text-zinc-400"><Icon name="ai" size={12} /> thinking…</div>}
       {error && <div className="px-3 py-2 text-xs text-red-600">{error}</div>}
       {suggestion !== null ? (
         <div className="p-2" data-testid="assist-suggestion">
@@ -268,7 +269,9 @@ export function useInlineAssist(opts: InlineAssistOptions) {
                 onClick={() => void run(a)}
                 className={`flex cursor-pointer items-baseline justify-between gap-3 px-3 py-1.5 ${i === active ? 'bg-copper-50 text-copper-900' : ''}`}
               >
-                <span>✦ {a.label}</span>
+                <span>
+                  <Icon name="ai" size={13} /> {a.label}
+                </span>
                 <span className="text-[11px] text-zinc-400">{a.hint}</span>
               </li>
             ))}

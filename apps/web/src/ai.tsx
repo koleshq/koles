@@ -5,7 +5,7 @@
  * multi-line paste and the inline assistant of module fields all come here through `useAi()`.
  */
 import { useCallback, useEffect, useMemo, useRef, useState, type ClipboardEvent as ReactClipboardEvent, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from 'react';
-import { AiHostProvider, aiApply, aiPlan, aiSuggest, pastedLines, useAi, useAiEnabled, useStore, useUndoToast, type AiHost, type AiPlan, type AiPlanOptions } from '@koles/client';
+import { Icon, AiHostProvider, aiApply, aiPlan, aiSuggest, pastedLines, useAi, useAiEnabled, useStore, useUndoToast, type AiHost, type AiPlan, type AiPlanOptions } from '@koles/client';
 
 type Screen = { kind: 'idle' } | { kind: 'thinking'; text: string } | { kind: 'plan'; plan: AiPlan; keep: boolean[]; applying: boolean; error: string | null } | { kind: 'error'; text: string; message: string };
 /**
@@ -130,7 +130,7 @@ function PlanScreen({ screen, setScreen, onApply, onClose }: { screen: Exclude<S
     <div className="fixed inset-0 z-50 flex items-start justify-center bg-zinc-900/20 px-4 pt-[14vh]" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
       <div ref={box} role="dialog" aria-modal="true" aria-labelledby="ai-plan-title" tabIndex={-1} data-testid="ai-plan" data-state={screen.kind} onKeyDown={onKeyDown} className="w-full max-w-xl overflow-hidden rounded-xl border border-zinc-200 bg-white text-sm shadow-2xl outline-none">
         <div className="flex items-baseline gap-2 border-b border-zinc-100 px-4 py-3">
-          <span className="text-copper-500">✦</span>
+          <Icon name="ai" size={16} className="self-center text-copper-500" />
           <h2 id="ai-plan-title" className="font-medium">
             {screen.kind === 'thinking' ? 'Thinking…' : screen.kind === 'error' ? 'AI could not make a plan' : plan!.plan.steps.length ? 'Review the plan' : 'Nothing to apply'}
           </h2>
@@ -214,7 +214,7 @@ export function AiBar() {
   if (!ai) return <div className="h-full border-b border-zinc-200 bg-white" />; // the top controls keep their line
   return (
     <div className="flex items-center gap-2 border-b border-zinc-200 bg-white px-4 py-2">
-      <span className="text-sm text-copper-500">✦</span>
+      <Icon name="ai" size={16} className="text-copper-500" />
       <input
         data-testid="ai-input"
         value={prompt}

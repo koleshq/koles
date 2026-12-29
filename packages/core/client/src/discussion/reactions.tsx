@@ -3,6 +3,7 @@
  * back my reaction (`core.message.react` / `unreact`, optimistic); the quick picker offers the prototype's set.
  */
 import { useEffect, useRef, useState } from 'react';
+import { Icon } from '../icons.tsx';
 import { QUICK_REACTIONS } from './model.ts';
 
 /** The chips under a message; `onToggle(emoji, on)`. */
@@ -85,7 +86,7 @@ export function ReactionPicker({ onPick, compact, onOpenChange }: { onPick: (emo
         onClick={() => setOpen(!open)}
         className={compact ? 'inline-flex h-[22px] items-center rounded-full border border-zinc-200 px-1.5 text-[12px] text-zinc-400 hover:text-zinc-700' : 'flex size-7 items-center justify-center rounded text-zinc-500 hover:bg-zinc-100 hover:text-zinc-900'}
       >
-        {compact ? '+' : '☺'}
+        {compact ? <Icon name="plus" size={12} /> : <Icon name="react" size={16} />}
       </button>
       {open && (
         <span className={`absolute z-30 flex gap-0.5 rounded-lg border border-zinc-200 bg-white p-1 shadow-lg ${compact ? 'bottom-full left-0 mb-1' : 'top-full right-0 mt-1'}`} data-testid="reaction-picker">

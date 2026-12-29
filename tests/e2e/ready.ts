@@ -11,8 +11,8 @@ const PARTS = ['/acme/m/tasks', '/acme/m/messenger', '/acme/dev', '/acme/inbox',
 const COLD_MS = 60_000;
 
 export default async function ready(config: FullConfig) {
-  const { baseURL, channel, headless } = config.projects[0]!.use;
-  const browser = await chromium.launch({ channel, headless });
+  const { baseURL, headless } = config.projects[0]!.use;
+  const browser = await chromium.launch({ channel: 'chrome', headless }); // whichever engine the tests are for
   try {
     const page = await browser.newPage({ baseURL });
     await page.goto('/login', { timeout: COLD_MS });

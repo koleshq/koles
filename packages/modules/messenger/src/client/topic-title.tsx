@@ -1,12 +1,12 @@
 /**
  * A topic's title (mod-messenger-ux «Заголовок темы необязателен — AI предлагает его»; prototype `components/TopicTitle.tsx`,
  * `store.acceptTitle`): a topic without one shows the AI's suggestion from its first message (`domain/suggest.ts` — local,
- * deterministic, nothing leaves the browser) in italics with “✦ AI title · Accept · Edit”. Accept writes it by
+ * deterministic, nothing leaves the browser) in italics with “AI title · Accept · Edit”. Accept writes it by
  * `messenger.topic.setTitle` with the AI mark; Edit opens it for a person's change (saved unchanged — still the AI's).
  * A titled topic shows its title (an AI one with a quiet ✦). Every write has the shared Undo toast.
  */
 import { useMemo, useState, type MouseEvent } from 'react';
-import { useAiEnabled, useModulePath, type MessageEntity } from '@koles/client';
+import { Icon, useAiEnabled, useModulePath, type MessageEntity } from '@koles/client';
 import { suggestTitle } from '../domain/suggest.ts';
 import { topicPath, type Channel } from './model.ts';
 import { useCommand } from './command.ts';
@@ -35,13 +35,11 @@ function useSetTitle(channel: Channel, root: MessageEntity) {
     command('messenger.topic.setTitle', { id: crypto.randomUUID(), channelId: channel.id, messageId: root.id, title, ai }, title ? `Titled “${title}”${ai ? ' (AI)' : ''}` : 'Title cleared');
 }
 
-/** “✦ AI title · Accept · Edit” next to a suggested title. */
+/** “AI title · Accept · Edit” next to a suggested title. */
 export function AiTitleChip({ onAccept, onEdit }: { onAccept: () => void; onEdit: () => void }) {
   return (
     <span className="inline-flex h-[22px] shrink-0 items-center gap-1 rounded-full border border-copper-200 bg-copper-50/70 pr-0.5 pl-1.5 text-[11px] text-zinc-500" data-testid="topic-ai-title">
-      <span aria-hidden="true" className="text-copper-500">
-        ✦
-      </span>
+      <Icon name="ai" size={12} className="text-copper-500" />
       AI title
       <button type="button" onClick={onAccept} className="rounded-full px-1.5 font-medium text-copper-700 hover:bg-copper-100" data-testid="topic-ai-accept">
         Accept
@@ -79,7 +77,7 @@ export function RowTitle({ channel, root, topic, unread, link }: { channel: Chan
         </a>
         {topic.ai && (
           <span className="shrink-0 text-[11px] text-copper-400" title="Titled by AI, accepted by a person" aria-label="AI title">
-            ✦
+            <Icon name="ai" size={12} />
           </span>
         )}
       </span>
@@ -152,7 +150,7 @@ export function HeaderTitle({ channel, root, topic, startEditing }: { channel: C
       </button>
       {title && topic?.ai && (
         <span className="shrink-0 text-[11px] text-copper-400" title="Titled by AI, accepted by a person" aria-label="AI title">
-          ✦
+          <Icon name="ai" size={12} />
         </span>
       )}
       {!title && can && suggestion && <AiTitleChip onAccept={() => set(suggestion, true)} onEdit={() => setEdit(suggestion)} />}

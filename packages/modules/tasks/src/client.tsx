@@ -27,17 +27,10 @@ const taskKeys: LinkifyRule = {
   resolve: (key, ctx) => ctx.entities(TASK).find((e) => (e.data as unknown as TaskData).key === key || (e.data as unknown as TaskData).aliases?.includes(key))?.id ?? null,
 };
 
-const TASKS_ICON = (
-  <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-    <rect x="3" y="3" width="18" height="18" rx="3" />
-    <path d="m8 12 3 3 5-6" />
-  </svg>
-);
-
 export default defineClientModule({
   name: 'tasks',
   title: 'Tasks',
-  icon: '☑',
+  icon: 'tasks',
   View: TasksApp,
   predictors,
   palette,
@@ -58,7 +51,7 @@ export default defineClientModule({
     // MB1/MB2: the phone's Tasks tab (after Chats in a team space, second in a personal one — D37, D47); a project on the
     // stack is a list by status (the board, calendar and Gantt stay on the desktop); a task is the module's screen at `t/KEY`
     mobile: {
-      tab: { title: 'Tasks', icon: TASKS_ICON, View: MobileTasksTab, order: 20, useBadge: useTodayCount },
+      tab: { title: 'Tasks', icon: 'tasks', View: MobileTasksTab, order: 20, useBadge: useTodayCount },
       screens: mobileScreen,
     },
   },

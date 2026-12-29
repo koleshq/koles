@@ -13,6 +13,7 @@
  * where its messages go (the discussion, or the thread).
  */
 import { useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type ComponentType, type DragEvent, type KeyboardEvent, type ReactNode, type Ref } from 'react';
+import { Icon } from '../icons.tsx';
 import { useMe, useStore } from '../react.tsx';
 import { useToasts } from '../toasts.tsx';
 import { formatBytes, uploadFile } from '../attachments.tsx';
@@ -219,7 +220,7 @@ export function Composer({ target, parentId, draftKey, placeholder, audience, au
       (e: unknown) => {
         // refused: the prediction is gone — give the text back unless something new was typed meanwhile
         setDraft((d) => (d.text || d.quote ? d : { text, quote }));
-        toasts?.show({ id: `post:${id}`, text: `Not sent: ${(e as Error).message}`, icon: '⚠', testId: 'post-failed' });
+        toasts?.show({ id: `post:${id}`, text: `Not sent: ${(e as Error).message}`, icon: 'warning', testId: 'post-failed' });
       },
     );
   };
@@ -304,13 +305,13 @@ export function Composer({ target, parentId, draftKey, placeholder, audience, au
         {mention && <MentionPicker matches={matches} index={mention.index} onPick={(p) => pick(p.name)} />}
         {holding === null && draft.quote && (
           <div className="mx-2 mt-2 flex items-start gap-2 rounded-md border-l-2 border-copper-400 bg-copper-50/60 py-1.5 pr-1 pl-2 text-[12.5px]" data-testid={`${testId}-quote`}>
-            <span aria-hidden className="text-copper-500">❝</span>
+            <Icon name="quote" size={14} className="mt-0.5 text-copper-500" />
             <span className="min-w-0 flex-1">
               <span className="font-semibold">{people.author(draft.quote)}</span>
               <span className="line-clamp-2 text-zinc-500">{excerpt(draft.quote.body, 200) || 'Attachment'}</span>
             </span>
             <button type="button" aria-label="Remove quote" onClick={() => setDraft((d) => ({ ...d, quote: null }))} className="rounded px-1 text-zinc-400 hover:bg-zinc-100 hover:text-zinc-700">
-              ✕
+              <Icon name="x" size={12} />
             </button>
           </div>
         )}
@@ -326,13 +327,13 @@ export function Composer({ target, parentId, draftKey, placeholder, audience, au
               <s>S</s>
             </FmtButton>
             <FmtButton title="Code" onClick={() => wrap('`')}>
-              <code>{'<>'}</code>
+              <Icon name="code" size={14} />
             </FmtButton>
             <FmtButton title="List" onClick={() => setDraft((d) => ({ ...d, text: d.text ? `${d.text}\n- ` : '- ' }))}>
-              •
+              <Icon name="list" size={14} />
             </FmtButton>
             <FmtButton title="Link" onClick={() => wrap('[', '](https://)', 'link')}>
-              🔗
+              <Icon name="link" size={14} />
             </FmtButton>
           </div>
         )}
@@ -343,7 +344,7 @@ export function Composer({ target, parentId, draftKey, placeholder, audience, au
                 <span className="max-w-40 truncate font-medium">{f.name}</span>
                 <span className="text-zinc-400">{formatBytes(f.size)}</span>
                 <button type="button" aria-label={`Remove ${f.name}`} onClick={() => setFiles((xs) => xs.filter((_, j) => j !== i))} className="rounded px-1 text-zinc-400 hover:bg-zinc-100">
-                  ✕
+                  <Icon name="x" size={12} />
                 </button>
               </span>
             ))}
@@ -354,7 +355,7 @@ export function Composer({ target, parentId, draftKey, placeholder, audience, au
                   <>
                     <span>{u.error}</span>
                     <button type="button" aria-label="dismiss" onClick={() => setUploads((xs) => xs.filter((x) => x.key !== u.key))}>
-                      ✕
+                      <Icon name="x" size={12} />
                     </button>
                   </>
                 ) : (
@@ -397,10 +398,10 @@ export function Composer({ target, parentId, draftKey, placeholder, audience, au
                   ta.current?.focus();
                 }}
               >
-                @
+                <Icon name="at" size={15} />
               </FmtButton>
               <FmtButton title="Attach files" onClick={() => picker.current?.click()}>
-                📎
+                <Icon name="file" size={15} />
               </FmtButton>
               <input
                 ref={picker}

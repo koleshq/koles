@@ -2,28 +2,43 @@
 import { navCount } from './nav-count.ts';
 
 const LOOK = {
-  rail: 'top-0 ring-rail bg-accent text-on-accent',
+  rail: '-top-2 ring-rail bg-accent text-on-accent',
   // the phone's tabs: a little lower, clear of the line over the open tab
-  tab: 'top-1 ring-bg bg-accent text-on-accent',
+  tab: '-top-1 ring-bg bg-accent text-on-accent',
   // quiet: the tint is translucent, so it lies on the bar's own colour and the icon does not show through
-  tabQuiet: 'top-1 ring-bg bg-bg bg-linear-to-r from-active to-active text-fg',
+  tabQuiet: '-top-1 ring-bg bg-bg bg-linear-to-r from-active to-active text-fg',
 };
 
 /**
+ * A count in the middle of its pill, whatever the font: 11 px digits in a pill 16 px high. `line-height` centres the font's
+ * own box, and digits are not in the middle of that box: in Segoe UI and San Francisco they sit low. Here the line is an
+ * empty strut of 8 px standing on the baseline (the text itself takes no height), and a digit of 11 px is 7.7–8 px tall. So
+ * the baseline is always 4 px from the bottom, a whole pixel: browsers round it, and a half would go up in one font and
+ * down in another. The parent centres the line: `inline-flex h-4 items-center justify-center text-[11px]`, side padding equal.
+ */
+export function CountText({ children }: { children: string }) {
+  // the flag of a "1" puts its ink left of the middle of its cell; in most fonts by half a pixel
+  const nudge = children === '1' ? 'pl-[0.4px]' : '';
+  return <span className={`block leading-[0] whitespace-nowrap tabular-nums before:inline-block before:h-2 before:w-0 before:content-[''] ${nudge}`}>{children}</span>;
+}
+
+/**
  * Its centre is on the top-right corner of the nearest positioned parent, which has to be the icon's tile, not the whole
- * item with its name. It takes no room. The ring has the colour of the bar behind.
+ * item with its name. It takes no room. Placed by whole pixels (half of 16 or 22),
+ * not by a `translate` of its own size: a browser rounds the pill and the text apart there. The ring has the colour of the bar behind.
  */
 export function NavBadge({ n, label, look = 'rail', testId, tab }: { n: number; label: string; look?: keyof typeof LOOK; testId: string; tab?: string }) {
   if (n <= 0) return null;
+  const text = navCount(n);
   return (
     <span
-      className={`pointer-events-none absolute right-0 h-4 min-w-4 translate-x-1/2 -translate-y-1/2 rounded-full px-1 text-center text-[10px] leading-4 font-semibold whitespace-nowrap tabular-nums ring-2 ${LOOK[look]}`}
+      className={`pointer-events-none absolute inline-flex h-4 ${text.length > 1 ? '-right-[11px] min-w-[22px]' : '-right-2 min-w-4'} items-center justify-center rounded-full px-[3px] text-[11px] font-semibold ring-2 ${LOOK[look]}`}
       data-testid={testId}
       data-tab={tab}
       role="img"
       aria-label={label}
     >
-      {navCount(n)}
+      <CountText>{text}</CountText>
     </span>
   );
 }

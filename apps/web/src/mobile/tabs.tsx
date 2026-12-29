@@ -10,6 +10,7 @@
 import { useCallback, useRef, type ReactNode } from 'react';
 import {
   Avatar,
+  Icon,
   LATER_OPTIONS,
   SlotBoundary,
   SwipeRow,
@@ -29,7 +30,6 @@ import {
   type MobileTabDef,
 } from '@koles/client';
 import { NavBadge } from '../nav-badge.tsx';
-import { RailIcon } from '../ui.tsx';
 import { ownerModuleOf } from '../owner.ts';
 import { Eyebrow, MobileHeader, ModuleAt, useMobileNav } from './stack.tsx';
 import { MobileSearch } from './search.tsx';
@@ -39,9 +39,9 @@ import { YouScreen } from './you.tsx';
 const LONG_PRESS_MS = 450;
 
 const SHELL_TABS: Record<string, { title: string; icon: ReactNode }> = {
-  inbox: { title: 'Inbox', icon: RailIcon.inbox(22) },
-  search: { title: 'Search', icon: RailIcon.search(22) },
-  you: { title: 'You', icon: RailIcon.user(22) },
+  inbox: { title: 'Inbox', icon: <Icon name="inbox" size={22} /> },
+  search: { title: 'Search', icon: <Icon name="search" size={22} /> },
+  you: { title: 'You', icon: <Icon name="user" size={22} /> },
 };
 
 /** A tab's title and icon: the shell's, or the module's `mobile.tab`. */
@@ -53,7 +53,8 @@ export function useTabLook(): (t: MobileTabDef) => { title: string; icon: ReactN
       if (!t.module) return SHELL_TABS[t.key] ?? { title: t.key, icon: null };
       const tab = slots.mobile.find((x) => x.module === t.module)?.slot.tab;
       const m = modules.find((x) => x.name === t.module);
-      return { title: tab?.title ?? m?.title ?? t.key, icon: tab?.icon ?? m?.icon, useBadge: tab?.useBadge ?? m?.useBadge };
+      const name = tab?.icon ?? m?.icon;
+      return { title: tab?.title ?? m?.title ?? t.key, icon: name && <Icon name={name} size={22} />, useBadge: tab?.useBadge ?? m?.useBadge };
     },
     [slots.mobile, modules],
   );
@@ -102,13 +103,11 @@ export function BottomTabs() {
             className={`relative flex h-[54px] min-w-0 flex-1 flex-col items-center justify-center gap-[3px] text-[10.5px] font-medium select-none [-webkit-touch-callout:none] ${on ? 'text-fg' : 'text-muted'}`}
           >
             <span className={`absolute top-[-1px] left-1/2 h-[2px] w-7 -translate-x-1/2 ${on ? 'bg-accent' : 'bg-transparent'}`} aria-hidden="true" />
-            <span className="relative flex h-[22px] items-center text-[19px] leading-none" data-nav-tile>
-              <span className="contents" aria-hidden="true">
-                {icon}
-              </span>
+            <span className={`relative flex h-[22px] items-center ${on ? 'text-accent' : ''}`} data-nav-tile>
+              {icon}
               {useBadge && <TabBadge tab={t.key} useBadge={useBadge} strong={t.key === 'inbox'} />}
             </span>
-            <span className="max-w-full truncate px-0.5">{title}</span>
+            <span className="max-w-full truncate px-0.5" data-nav-label>{title}</span>
           </button>
         );
       })}
@@ -179,7 +178,7 @@ function MobileInbox() {
       <div className="min-h-0 flex-1 overflow-y-auto pb-6">
         {empty ? (
           <div className="flex h-full flex-col items-center justify-center px-8 text-center" data-testid="mobile-inbox-empty">
-            <span className="flex h-12 w-12 items-center justify-center rounded-full bg-accent-soft text-xl text-accent-ink">✓</span>
+            <span className="flex h-12 w-12 items-center justify-center rounded-full bg-accent-soft text-accent-ink"><Icon name="check" size={22} /></span>
             <div className="mt-4 text-[17px] font-semibold">You’re all caught up</div>
             <p className="mt-1 text-[13.5px] text-muted">New mentions and anything that needs you land here.</p>
           </div>
@@ -238,22 +237,30 @@ function InboxRow({ item, onOpen, onDone, onLater }: { item: InboxEntity; onOpen
   const who = asker ?? (d.actorId ? people.name(d.actorId) : 'Koles');
   return (
     <SwipeRow
-      left={{ label: 'Done', icon: <span aria-hidden="true">✓</span>, tone: 'done', run: onDone }}
-      right={onLater ? { label: TOMORROW.label, icon: <span aria-hidden="true">⏰</span>, tone: 'later', run: onLater } : undefined}
+      left={{ label: 'Done', icon: <Icon name="check" size={18} />, tone: 'done', run: onDone }}
+      right={onLater ? { label: TOMORROW.label, icon: <Icon name="alarm" size={18} />, tone: 'later', run: onLater } : undefined}
       attrs={{ 'data-testid': 'mobile-inbox-row', 'data-inbox-id': item.id, 'data-state': d.state }}
     >
       <div className="flex gap-3 px-4 pt-3">
         {d.actorId ? (
           <Avatar id={d.actorId} name={who} size={34} />
         ) : (
-          <span className="flex h-[34px] w-[34px] shrink-0 items-center justify-center rounded-full bg-accent-soft text-accent-ink">⏰</span>
+          <span className="flex h-[34px] w-[34px] shrink-0 items-center justify-center rounded-full bg-accent-soft text-accent-ink"><Icon name="alarm" size={18} /></span>
         )}
         <div className="min-w-0 flex-1 border-b border-line pb-3">
           <button type="button" onClick={onOpen} className="block w-full text-left" data-testid="mobile-inbox-open">
             <span className="flex items-baseline gap-2">
               <span className="shrink-0 text-[14.5px] font-semibold">{who}</span>
               <span className="min-w-0 flex-1 truncate text-[12px] text-muted">{d.context}</span>
-              <span className="shrink-0 text-[11.5px] text-muted tabular-nums">{d.state === 'later' && d.laterUntil ? `⏰ ${untilLabel(d.laterUntil)}` : ageLabel(d.updatedAt)}</span>
+              <span className="inline-flex shrink-0 items-center gap-1 text-[11.5px] text-muted tabular-nums">
+                {d.state === 'later' && d.laterUntil ? (
+                  <>
+                    <Icon name="alarm" size={12} /> {untilLabel(d.laterUntil)}
+                  </>
+                ) : (
+                  ageLabel(d.updatedAt)
+                )}
+              </span>
             </span>
             <span className="mt-0.5 block text-[12.5px] text-muted">
               {d.title}
@@ -264,11 +271,11 @@ function InboxRow({ item, onOpen, onDone, onLater }: { item: InboxEntity; onOpen
           <InboxCard item={item} />
           <div className="mt-2.5 flex gap-2">
             <button type="button" onClick={onDone} className="inline-flex h-8 items-center gap-1.5 rounded-md border border-line-strong px-3 text-[13px] font-medium active:bg-hover" data-testid="mobile-inbox-done">
-              ✓ Done
+              <Icon name="check" size={15} /> Done
             </button>
             {onLater && (
               <button type="button" onClick={onLater} className="inline-flex h-8 items-center gap-1.5 rounded-md border border-line px-3 text-[13px] font-medium text-muted active:bg-hover" data-testid="mobile-inbox-later">
-                ⏰ Later
+                <Icon name="alarm" size={15} /> Later
               </button>
             )}
           </div>

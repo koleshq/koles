@@ -3,7 +3,7 @@
  * the floating popover + keyboard-first pick list every picker is built from. Dense and calm (zinc, like the shell).
  */
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
-import { personColours, personHue, useShortcut } from '@koles/client';
+import { Icon as Glyph, personColours, personHue, useShortcut, type IconName } from '@koles/client';
 import { deadlineTone, relativeDay, shortDay } from '../domain/screens.ts';
 import { describeRecurrence, parseRRule } from '../domain/recurrence.ts';
 import type { Priority, StatusCategory, StatusDef } from '../shared.ts';
@@ -11,59 +11,63 @@ import type { Label, Project, Task } from './model.ts';
 
 export const cx = (...xs: Array<string | false | null | undefined>) => xs.filter(Boolean).join(' ');
 
-/* ------------------------------------------------------------------ icons (inline SVG, 1.6 stroke) */
+/* ------------------------------------------------------------------ icons */
 
 type IconProps = { size?: number; className?: string };
-const svg = (size: number, className: string | undefined, children: ReactNode, fill = 'none') => (
-  <svg width={size} height={size} viewBox="0 0 16 16" fill={fill} stroke="currentColor" strokeWidth={1.6} strokeLinecap="round" strokeLinejoin="round" className={cx('shrink-0', className)} aria-hidden>
+/** The marks that show data — a status, a priority — are the module's own drawing. */
+const svg = (size: number, className: string | undefined, children: ReactNode) => (
+  <svg width={size} height={size} viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth={1.6} strokeLinecap="round" strokeLinejoin="round" className={cx('shrink-0', className)} aria-hidden>
     {children}
   </svg>
 );
 
+/** The module's names for the shared set (`Icon` of the core) with the sizes its rows were drawn for. */
+const glyph = (name: IconName, size0: number) => ({ size = size0, className }: IconProps) => <Glyph name={name} size={size} className={className} />;
+
 export const Icon = {
-  calendar: ({ size = 12, className }: IconProps) => svg(size, className, <><rect x="2.5" y="3.5" width="11" height="10" rx="1.5" /><path d="M2.5 6.5h11M5.5 2v3M10.5 2v3" /></>),
-  flag: ({ size = 12, className }: IconProps) => svg(size, className, <path d="M3.5 14V2.5h8l-1.5 3 1.5 3h-8" />),
-  repeat: ({ size = 12, className }: IconProps) => svg(size, className, <path d="M2.5 7V6a2 2 0 0 1 2-2h8.5l-2-2M13.5 9v1a2 2 0 0 1-2 2H3l2 2" />),
-  ban: ({ size = 11, className }: IconProps) => svg(size, className, <><circle cx="8" cy="8" r="5.5" /><path d="M4.2 11.8l7.6-7.6" /></>),
-  tree: ({ size = 11, className }: IconProps) => svg(size, className, <path d="M3 2.5v9a1.5 1.5 0 0 0 1.5 1.5H8M3 6.5h5M10 6.5h3.5M10 13h3.5" />),
-  chevron: ({ size = 12, className, open }: IconProps & { open?: boolean }) => svg(size, cx('transition-transform', open && 'rotate-90', className), <path d="M6 4l4 4-4 4" />),
-  check: ({ size = 11, className }: IconProps) => svg(size, className, <path d="M3.5 8.5l3 3 6-7" />),
-  plus: ({ size = 12, className }: IconProps) => svg(size, className, <path d="M8 3v10M3 8h10" />),
-  bell: ({ size = 12, className }: IconProps) => svg(size, className, <path d="M4 11V7a4 4 0 0 1 8 0v4l1 1.5H3zM6.5 14h3" />),
-  lock: ({ size = 11, className }: IconProps) => svg(size, className, <><rect x="3.5" y="7" width="9" height="6.5" rx="1" /><path d="M5.5 7V5a2.5 2.5 0 0 1 5 0v2" /></>),
-  search: ({ size = 12, className }: IconProps) => svg(size, className, <><circle cx="7" cy="7" r="4.5" /><path d="M10.5 10.5L14 14" /></>),
-  x: ({ size = 12, className }: IconProps) => svg(size, className, <path d="M4 4l8 8M12 4l-8 8" />),
-  sun: ({ size = 14, className }: IconProps) => svg(size, className, <><circle cx="8" cy="8" r="3" /><path d="M8 1.5v1.5M8 13v1.5M1.5 8H3M13 8h1.5M3.4 3.4l1 1M11.6 11.6l1 1M3.4 12.6l1-1M11.6 4.4l1-1" /></>),
-  upcoming: ({ size = 14, className }: IconProps) => svg(size, className, <><rect x="2.5" y="3.5" width="11" height="10" rx="1.5" /><path d="M2.5 6.5h11M5 9h2M9 9h2M5 11.5h2" /></>),
-  user: ({ size = 14, className }: IconProps) => svg(size, className, <><circle cx="8" cy="5.5" r="2.5" /><path d="M3 14c.5-2.8 2.6-4.5 5-4.5s4.5 1.7 5 4.5" /></>),
-  trash: ({ size = 14, className }: IconProps) => svg(size, className, <path d="M3 4.5h10M6.5 4.5V3h3v1.5M4.5 4.5l.7 9h5.6l.7-9" />),
-  stack: ({ size = 14, className }: IconProps) => svg(size, className, <><rect x="3" y="5" width="10" height="8.5" rx="1" /><path d="M5 3h6M4.5 5V4M11.5 5V4" /></>),
-  bookmark: ({ size = 14, className }: IconProps) => svg(size, className, <path d="M4.5 2.5h7v11L8 11l-3.5 2.5z" />),
-  paperclip: ({ size = 12, className }: IconProps) => svg(size, className, <path d="M10.5 5L6 9.5a1.4 1.4 0 0 0 2 2l5-5a2.8 2.8 0 0 0-4-4l-5 5a4.2 4.2 0 0 0 6 6L14 9.5" />),
-  sparkles: ({ size = 12, className }: IconProps) => svg(size, className, <path d="M7 2.5l1.2 3.3 3.3 1.2-3.3 1.2L7 11.5 5.8 8.2 2.5 7l3.3-1.2zM12 10l.6 1.4 1.4.6-1.4.6L12 14l-.6-1.4L10 12l1.4-.6z" />),
-  folder: ({ size = 12, className }: IconProps) => svg(size, className, <path d="M2.5 4.5a1 1 0 0 1 1-1h3l1.5 1.5h4.5a1 1 0 0 1 1 1v6a1 1 0 0 1-1 1h-9a1 1 0 0 1-1-1z" />),
-  tag: ({ size = 12, className }: IconProps) => svg(size, className, <><path d="M2.5 8.5V3.5a1 1 0 0 1 1-1h5l5 5-6 6z" /><circle cx="5.5" cy="5.5" r="1" /></>),
-  clock: ({ size = 12, className }: IconProps) => svg(size, className, <><circle cx="8" cy="8" r="5.5" /><path d="M8 5v3l2 1.5" /></>),
-  hash: ({ size = 12, className }: IconProps) => svg(size, className, <path d="M6 2.5l-1.5 11M11.5 2.5L10 13.5M3 6h10.5M2.5 10H13" />),
-  more: ({ size = 14, className }: IconProps) => svg(size, className, <><circle cx="3.5" cy="8" r="0.9" fill="currentColor" /><circle cx="8" cy="8" r="0.9" fill="currentColor" /><circle cx="12.5" cy="8" r="0.9" fill="currentColor" /></>),
-  copy: ({ size = 12, className }: IconProps) => svg(size, className, <><rect x="5.5" y="5.5" width="8" height="8" rx="1.2" /><path d="M10.5 5.5v-2a1 1 0 0 0-1-1h-6a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2" /></>),
-  link: ({ size = 12, className }: IconProps) => svg(size, className, <path d="M7 9a2.5 2.5 0 0 0 3.5 0l2.3-2.3a2.5 2.5 0 0 0-3.5-3.5L8.5 4M9 7a2.5 2.5 0 0 0-3.5 0L3.2 9.3a2.5 2.5 0 0 0 3.5 3.5l.8-.8" />),
-  merge: ({ size = 12, className }: IconProps) => svg(size, className, <><circle cx="4.5" cy="3.5" r="1.5" /><circle cx="4.5" cy="12.5" r="1.5" /><circle cx="11.5" cy="9" r="1.5" /><path d="M4.5 5v6M4.5 5c0 3 3 4 5.5 4" /></>),
-  diamond: ({ size = 12, className }: IconProps) => svg(size, className, <path d="M8 2l6 6-6 6-6-6z" />),
-  skip: ({ size = 12, className }: IconProps) => svg(size, className, <path d="M3.5 3.5l6 4.5-6 4.5zM12.5 3.5v9" />),
-  users: ({ size = 12, className }: IconProps) => svg(size, className, <><circle cx="6" cy="5.5" r="2.2" /><path d="M2 13.5c.4-2.4 2-3.8 4-3.8s3.6 1.4 4 3.8M10.5 3.5a2.2 2.2 0 0 1 0 4.2M12 9.9c1 .5 1.8 1.8 2 3.6" /></>),
-  up: ({ size = 12, className }: IconProps) => svg(size, className, <path d="M8 13V3M4 7l4-4 4 4" />),
-  down: ({ size = 12, className }: IconProps) => svg(size, className, <path d="M8 3v10M4 9l4 4 4-4" />),
-  grip: ({ size = 12, className }: IconProps) => svg(size, className, <><circle cx="6" cy="4" r="0.8" fill="currentColor" /><circle cx="10" cy="4" r="0.8" fill="currentColor" /><circle cx="6" cy="8" r="0.8" fill="currentColor" /><circle cx="10" cy="8" r="0.8" fill="currentColor" /><circle cx="6" cy="12" r="0.8" fill="currentColor" /><circle cx="10" cy="12" r="0.8" fill="currentColor" /></>),
-  archive: ({ size = 12, className }: IconProps) => svg(size, className, <><rect x="2.5" y="3" width="11" height="3" rx="0.8" /><path d="M3.5 6v6.5a1 1 0 0 0 1 1h7a1 1 0 0 0 1-1V6M6.5 8.5h3" /></>),
-  gear: ({ size = 12, className }: IconProps) => svg(size, className, <><circle cx="8" cy="8" r="2" /><path d="M8 1.8v1.7M8 12.5v1.7M1.8 8h1.7M12.5 8h1.7M3.6 3.6l1.2 1.2M11.2 11.2l1.2 1.2M3.6 12.4l1.2-1.2M11.2 4.8l1.2-1.2" /></>),
-  caret: ({ size = 10, className }: IconProps) => svg(size, className, <path d="M4 6l4 4 4-4" />),
-  history: ({ size = 12, className }: IconProps) => svg(size, className, <><path d="M2.5 8a5.5 5.5 0 1 0 1.6-3.9L2.5 5.7" /><path d="M2.5 2.5v3.2h3.2M8 5v3l2 1.2" /></>),
-  restore: ({ size = 12, className }: IconProps) => svg(size, className, <path d="M3 8a5 5 0 1 0 1.5-3.5L3 6M3 3v3h3" />),
-  bellOff: ({ size = 12, className }: IconProps) => svg(size, className, <path d="M4 11V7a4 4 0 0 1 6.5-3.1M12 7v4l1 1.5H6M6.5 14h3M2.5 2.5l11 11" />),
-  arrowOut: ({ size = 12, className }: IconProps) => svg(size, className, <path d="M5.5 10.5l5-5M6.5 5.5h4v4" />),
-  chat: ({ size = 12, className }: IconProps) => svg(size, className, <path d="M2.5 4a1.5 1.5 0 0 1 1.5-1.5h8A1.5 1.5 0 0 1 13.5 4v5.5A1.5 1.5 0 0 1 12 11H7l-3 2.5V11a1.5 1.5 0 0 1-1.5-1.5z" />),
-  info: ({ size = 12, className }: IconProps) => svg(size, className, <><circle cx="8" cy="8" r="5.5" /><path d="M8 7.5v3.5M8 5v.5" /></>),
+  calendar: glyph('calendar', 12),
+  flag: glyph('flag', 12),
+  repeat: glyph('repeat', 12),
+  ban: glyph('ban', 11),
+  tree: glyph('tree', 11),
+  chevron: ({ size = 12, className, open }: IconProps & { open?: boolean }) => <Glyph name="chevronRight" size={size} className={cx('transition-transform', open && 'rotate-90', className)} />,
+  check: glyph('check', 11),
+  plus: glyph('plus', 12),
+  bell: glyph('bell', 12),
+  lock: glyph('lock', 11),
+  search: glyph('search', 12),
+  x: glyph('x', 12),
+  sun: glyph('sun', 14),
+  upcoming: glyph('calendarDays', 14),
+  user: glyph('user', 14),
+  trash: glyph('trash', 14),
+  stack: glyph('template', 14),
+  bookmark: glyph('bookmark', 14),
+  paperclip: glyph('file', 12),
+  sparkles: glyph('ai', 12),
+  folder: glyph('folder', 12),
+  tag: glyph('tag', 12),
+  clock: glyph('clock', 12),
+  hash: glyph('hash', 12),
+  more: glyph('more', 14),
+  copy: glyph('copy', 12),
+  link: glyph('link', 12),
+  merge: glyph('merge', 12),
+  diamond: glyph('diamond', 12),
+  skip: glyph('skip', 12),
+  users: glyph('users', 12),
+  up: glyph('arrowUp', 12),
+  down: glyph('arrowDown', 12),
+  grip: glyph('drag', 12),
+  archive: glyph('archive', 12),
+  gear: glyph('settings', 12),
+  caret: glyph('chevronDown', 10),
+  history: glyph('history', 12),
+  restore: glyph('restore', 12),
+  bellOff: glyph('bellOff', 12),
+  arrowOut: glyph('arrowOut', 12),
+  chat: glyph('chat', 12),
+  info: glyph('info', 12),
 };
 
 /* ------------------------------------------------------------------ status */
@@ -185,9 +189,7 @@ export function Avatar({ id, name, size = 20 }: { id: string | null; name: strin
   if (!id)
     return (
       <span className="inline-flex shrink-0 items-center justify-center rounded-full border border-dashed border-zinc-300 text-zinc-300" style={{ width: size, height: size }} title="No assignee" aria-label="No assignee">
-        <svg width={size / 2} height={size / 2} viewBox="0 0 8 8" aria-hidden>
-          <path d="M1 4h6" stroke="currentColor" strokeWidth="1.2" />
-        </svg>
+        <Glyph name="minus" size={size / 2} />
       </span>
     );
   return (

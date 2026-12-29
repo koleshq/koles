@@ -10,7 +10,7 @@
  */
 import { useCallback, useEffect, useState } from 'react';
 import { useNavigate } from '@tanstack/react-router';
-import { hrefOf, useMe, useStore, useUndoToast, type FieldClass } from '@koles/client';
+import { Icon, hrefOf, useMe, useStore, useUndoToast, type FieldClass } from '@koles/client';
 import { inputCls } from './login.tsx';
 import { personPath } from './person.tsx';
 import { usePaneAddress } from './workspace.tsx';
@@ -249,7 +249,7 @@ function GroupsSection() {
                         aria-label={`Remove ${nameOf(id)} from ${g.name}`}
                         data-testid="group-member-remove"
                       >
-                        ×
+                        <Icon name="x" size={12} />
                       </button>
                     )}
                   </li>

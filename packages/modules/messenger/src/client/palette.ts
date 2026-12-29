@@ -12,13 +12,13 @@ import { dataOf } from './snapshot.ts';
 
 export const palette: PaletteSource = (ctx) => {
   const items: PaletteItem[] = [
-    { id: 'messenger.decisions', title: 'Decisions', group: 'navigation', icon: '⚖', hint: 'Messages', keywords: ['decision log', 'decided', 'journal'], run: (c) => c.navigate('/m/messenger/decisions') },
-    { id: 'messenger.browse', title: 'Browse channels', group: 'navigation', icon: '#', hint: 'Messages', keywords: ['channels', 'join', 'messages'], run: (c) => c.navigate('/m/messenger/browse') },
+    { id: 'messenger.decisions', title: 'Decisions', group: 'navigation', icon: 'decision', hint: 'Messages', keywords: ['decision log', 'decided', 'journal'], run: (c) => c.navigate('/m/messenger/decisions') },
+    { id: 'messenger.browse', title: 'Browse channels', group: 'navigation', icon: 'hash', hint: 'Messages', keywords: ['channels', 'join', 'messages'], run: (c) => c.navigate('/m/messenger/browse') },
     {
       id: 'messenger.new.channel',
       title: 'New channel',
       group: 'commands',
-      icon: '#',
+      icon: 'hash',
       hint: 'Messages',
       command: 'messenger.channel.create',
       keywords: ['create channel', 'messages'],
@@ -31,7 +31,7 @@ export const palette: PaletteSource = (ctx) => {
       id: 'messenger.new.dm',
       title: 'New message',
       group: 'commands',
-      icon: '✉',
+      icon: 'mail',
       hint: 'Messages',
       command: 'messenger.dm.open',
       keywords: ['direct message', 'dm', 'write to'],
@@ -44,7 +44,7 @@ export const palette: PaletteSource = (ctx) => {
   for (const e of ctx.entities(CHANNEL)) {
     const d = dataOf<ChannelData>(e);
     if (d.kind !== 'channel' || d.archived) continue;
-    items.push({ id: `messenger.go.${e.id}`, title: `Go to #${d.name}`, group: 'navigation', icon: d.isPrivate ? '🔒' : '#', hint: 'Messages', keywords: ['channel', d.name ?? '', d.topic], run: (c) => c.navigate(`/m/messenger/${channelPath(e.id)}`) });
+    items.push({ id: `messenger.go.${e.id}`, title: `Go to #${d.name}`, group: 'navigation', icon: d.isPrivate ? 'lock' : 'hash', hint: 'Messages', keywords: ['channel', d.name ?? '', d.topic], run: (c) => c.navigate(`/m/messenger/${channelPath(e.id)}`) });
   }
   return items;
 };

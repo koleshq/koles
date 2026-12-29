@@ -3,7 +3,7 @@
  * and “Message” — the DM with them, opened (or started) at once. On your own profile: set or clear your status line (M4:
  * presets, out of office, when it clears — `status.tsx`); the profile menu's “Your profile” leads here.
  */
-import { useMe, useSlots, useStore } from '@koles/client';
+import { Icon, useMe, useSlots, useStore } from '@koles/client';
 import { AWAY_EMOJI } from '../shared.ts';
 import { useChannels, useStatuses } from './model.ts';
 import { StatusEditor, useStatusLine } from './status.tsx';
@@ -39,7 +39,7 @@ export function PersonMessenger({ accountId }: { accountId: string }) {
       ) : (
         canDm && (
           <button type="button" onClick={message} className="rounded-md bg-primary px-3 py-1.5 text-[13px] font-medium text-on-primary hover:bg-primary-hover" data-testid="person-message">
-            ✉ Message
+            <Icon name="mail" size={14} /> Message
           </button>
         )
       )}

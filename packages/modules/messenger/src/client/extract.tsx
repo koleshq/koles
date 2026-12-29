@@ -14,6 +14,7 @@
  */
 import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import {
+  Icon,
   AUDIENCE_MEMBERS,
   AiSourceBadge,
   aiApply,
@@ -127,7 +128,7 @@ function MadeOne({ id }: { id: string }) {
   if (!e) return null;
   return (
     <button type="button" onClick={() => host.open(id)} className="inline-flex items-center gap-1.5 text-[12px] text-zinc-500 hover:text-zinc-900" data-testid="extract-made-item" data-kind={e.type === DECISION ? 'decision' : 'task'}>
-      <span className="text-emerald-600">✓</span>
+      <Icon name="check" size={13} className="text-emerald-600" />
       {e.type === DECISION ? 'Recorded decision' : 'Created task'} · <span className="font-mono text-[11px]">{e.data.key}</span>
     </button>
   );
@@ -150,16 +151,14 @@ function Chip({ m, guess, words, onDismiss }: { m: MessageEntity; guess: LooksLi
   return (
     <div className="relative px-4 pt-0.5 pb-1 pl-[56px]" data-testid="extract-chip" data-kind={guess.kind} data-message={m.id}>
       <span className="group/chip inline-flex h-6 items-center gap-1 rounded-full border border-dashed border-zinc-300 pr-1 pl-2 text-[12px] text-zinc-500 hover:border-copper-300 hover:bg-copper-50/60">
-        <span aria-hidden="true" className="text-copper-500">
-          ✦
-        </span>
+        <Icon name="ai" size={13} className="text-copper-500" />
         <span>{isTask ? 'Looks like a task' : 'Looks like a decision'}</span>
-        <span className="text-zinc-300">→</span>
+        <Icon name="arrowRight" size={12} className="text-zinc-300" />
         <button type="button" onClick={() => setOpen(true)} className="rounded-full px-1.5 font-medium text-copper-700 hover:bg-copper-100" data-testid="extract-chip-open">
           {isTask ? 'Create' : 'Record'}
         </button>
         <button type="button" onClick={onDismiss} title="Not now" aria-label="Dismiss the suggestion" className="rounded-full px-1 text-zinc-400 opacity-60 group-hover/chip:opacity-100 hover:text-zinc-800" data-testid="extract-chip-dismiss">
-          ✕
+          <Icon name="x" size={12} />
         </button>
       </span>
       {open && <ExtractForm m={m} guess={guess} words={words} onClose={() => setOpen(false)} />}
@@ -245,15 +244,13 @@ function ExtractForm({ m, guess, words, onClose }: { m: MessageEntity; guess: Lo
   return (
     <form ref={box} onSubmit={(e) => void submit(e)} onKeyDown={(e) => e.key === 'Escape' && onClose()} className="absolute top-8 left-[56px] z-30 w-[360px] rounded-lg border border-zinc-200 bg-white p-3 text-[13px] shadow-xl" data-testid="extract-form" data-kind={guess.kind}>
       <div className="flex items-center gap-2 text-[13px] font-semibold">
-        <span aria-hidden="true" className="text-copper-600">
-          {isTask ? '☑' : '⚖'}
-        </span>
+        <Icon name={isTask ? 'tasks' : 'decision'} size={16} className="text-copper-600" />
         {isTask ? 'Create a task from this message' : 'Record the decision'}
         <span className="flex-1" />
         {form.state === 'ready' && form.plan && <AiSourceBadge source={form.plan.provider} model={form.plan.model} />}
       </div>
       <div className="mt-0.5 text-[11.5px] text-zinc-400" data-testid="extract-form-status">
-        {form.state === 'loading' ? '✦ Reading the message…' : form.plan ? '✦ Prefilled by AI — check it before you confirm' : 'Fill it in'}
+        {(form.state === 'loading' || form.plan) && <Icon name="ai" size={12} />} {form.state === 'loading' ? 'Reading the message…' : form.plan ? 'Prefilled by AI — check it before you confirm' : 'Fill it in'}
       </div>
       <div className="mt-3">
         {isTask ? (

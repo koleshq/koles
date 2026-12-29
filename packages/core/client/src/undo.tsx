@@ -7,6 +7,7 @@
  * changes, then “Undone N”, or “Undone N, not undone M: …” with each object and why (changed by someone since, …).
  */
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { Icon } from './icons.tsx';
 import { useStore } from './react.tsx';
 import type { UndoResult } from './store.ts';
 
@@ -133,7 +134,7 @@ export function UndoToast({ toast, onUndo, onClose }: { toast: UndoToastState; o
         </button>
       )}
       <button type="button" aria-label="dismiss" onClick={onClose} className="text-zinc-500 hover:text-zinc-300">
-        ✕
+        <Icon name="x" size={14} />
       </button>
     </div>
   );

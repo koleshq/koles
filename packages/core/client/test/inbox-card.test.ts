@@ -33,7 +33,7 @@ const probe = (card: ComponentType<{ id: string }>): ClientModule =>
   defineClientModule({
     name: 'probe',
     title: 'Probe',
-    icon: '•',
+    icon: 'info',
     View: () => null,
     predictors: {},
     slots: { inboxSections: [{ id: 'people', title: 'People', kinds: ['probe.approval', 'probe.note'], cardKinds: ['probe.approval'] }], cards: { 'probe.request': card } },

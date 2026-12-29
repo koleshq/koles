@@ -10,7 +10,7 @@
  */
 import { useRef, useState, type ReactNode, type Ref } from 'react';
 import { useLocation, useNavigate } from '@tanstack/react-router';
-import { addressOf, useAddressDrag, useInboxCount, useMe, useSyncState, useWorkspaceState, type ClientModule } from '@koles/client';
+import { Icon, addressOf, useAddressDrag, useInboxCount, useMe, useSyncState, useWorkspaceState, type ClientModule } from '@koles/client';
 import { AccountSpaces, SpaceIcon } from './spaces.tsx';
 import { LayoutsMenu, useWorkspace } from './workspace.tsx';
 import { NavBadge } from './nav-badge.tsx';
@@ -18,7 +18,7 @@ import { ProfileMenu, RequestsBadge } from './profile-menu.tsx';
 import { SETTINGS_PATH, useJoinRequests } from './space-settings.tsx';
 import { Avatar } from './person.tsx';
 import { useUi } from './theme.tsx';
-import { Popover, RailIcon } from './ui.tsx';
+import { Popover } from './ui.tsx';
 import type { ShellApi } from './shell.tsx';
 
 /* ------------------------------------------------------------------ items */
@@ -54,11 +54,11 @@ function RailLink({ base, to, label, icon, testId, badge, exact }: { base: strin
       className={`group relative flex w-12 flex-col items-center gap-0.5 rounded-lg py-1 text-[10px] leading-3 font-medium outline-none focus-visible:ring-2 focus-visible:ring-accent/50 ${active ? 'active text-fg' : 'text-muted hover:text-fg'}`}
       data-testid={testId}
     >
-      <span className={`relative flex h-8 w-8 items-center justify-center rounded-lg text-[16px] ${active ? 'bg-active' : 'group-hover:bg-hover'}`} data-nav-tile>
+      <span className={`relative flex h-8 w-8 items-center justify-center rounded-lg ${active ? 'bg-active text-accent' : 'group-hover:bg-hover'}`} data-nav-tile>
         {icon}
         {badge}
       </span>
-      <span className="max-w-full truncate">{label}</span>
+      <span className="max-w-full truncate" data-nav-label>{label}</span>
     </a>
   );
 }
@@ -72,7 +72,7 @@ function InboxLink({ base }: { base: string }) {
       to={`${base}/inbox`}
       label="Inbox"
       testId="nav-inbox"
-      icon={RailIcon.inbox()}
+      icon={<Icon name="inbox" size={20} />}
       badge={<NavBadge n={n} label={inboxBadgeLabel(n)} testId="inbox-badge" />}
     />
   );
@@ -89,7 +89,7 @@ function BadgedModuleLink({ base, m, useBadge }: { base: string; m: ClientModule
       to={`${base}/m/${m.name}`}
       label={m.title}
       testId={`nav-${m.name}`}
-      icon={<span aria-hidden="true">{m.icon}</span>}
+      icon={<Icon name={m.icon} size={20} />}
       badge={<NavBadge n={n} label={`${n} unread`} testId={`nav-${m.name}-badge`} />}
     />
   );
@@ -196,10 +196,10 @@ export function SpaceMenu({ shell, onDone }: { shell: ShellApi; onDone: () => vo
       />
       <div className="mt-1.5 flex flex-col border-t border-line pt-1.5">
         <button className="rounded px-2 py-1.5 text-left hover:bg-hover" onClick={() => void nav({ href: `/new?account=${me.account.id}` })} data-testid="space-new">
-          + Create a space
+          <Icon name="plus" size={14} /> Create a space
         </button>
         <button className="rounded px-2 py-1.5 text-left hover:bg-hover" onClick={() => void nav({ href: '/login?add=1' })} data-testid="account-add">
-          + Add an account
+          <Icon name="plus" size={14} /> Add an account
         </button>
         <button className="rounded px-2 py-1.5 text-left text-muted hover:bg-hover" onClick={() => void signOutAll()} data-testid="logout">
           {several ? 'Sign out of all accounts' : 'Sign out'}
@@ -223,8 +223,9 @@ export function Rail({ shell, modules }: { shell: ShellApi; modules: Record<stri
   const profileBtn = useRef<HTMLButtonElement>(null);
   const activeLayout = state.layouts.find((l) => l.id === state.activeLayoutId)?.name;
   const dark = ui.prefs.theme === 'dark';
+  // pl-px: the room of the line on the right, so the tiles and their counters stand on whole pixels
   return (
-    <nav className="flex h-full w-(--rail-w) shrink-0 flex-col items-center gap-1 border-r border-line bg-rail py-2" aria-label="Space" data-testid="rail">
+    <nav className="flex h-full w-(--rail-w) shrink-0 flex-col items-center gap-1 border-r border-line bg-rail py-2 pl-px" aria-label="Space" data-testid="rail">
       <SpaceSwitcher shell={shell} />
       <InboxLink base={base} />
       <span className="my-1 h-px w-6 bg-line" aria-hidden="true" />
@@ -232,24 +233,24 @@ export function Rail({ shell, modules }: { shell: ShellApi; modules: Record<stri
         m.useBadge ? (
           <BadgedModuleLink key={m.name} base={base} m={m} useBadge={m.useBadge} />
         ) : (
-          <RailLink key={m.name} base={base} to={`${base}/m/${m.name}`} label={m.title} testId={`nav-${m.name}`} icon={<span aria-hidden="true">{m.icon}</span>} />
+          <RailLink key={m.name} base={base} to={`${base}/m/${m.name}`} label={m.title} testId={`nav-${m.name}`} icon={<Icon name={m.icon} size={20} />} />
         ),
       )}
       <span className="flex-1" />
-      {me.tenant.kind === 'team' && <RailLink base={base} to={`${base}/settings/members`} label="Members" testId="nav-members" icon={RailIcon.users(16)} />}
+      {me.tenant.kind === 'team' && <RailLink base={base} to={`${base}/settings/members`} label="Members" testId="nav-members" icon={<Icon name="users" size={20} />} />}
       <div className="relative">
         <RailButton btnRef={layoutsBtn} title={activeLayout ? `Layouts · ${activeLayout}` : 'Layouts'} onClick={() => setLayouts((o) => !o)} testId="nav-layouts" pressed={layouts}>
-          {RailIcon.layouts(16)}
+          <Icon name="layouts" size={20} />
         </RailButton>
         <Popover open={layouts} onClose={() => setLayouts(false)} anchor={layoutsBtn} label="Layouts" className="bottom-0 left-full ml-4 w-72 p-0!">
           <LayoutsMenu onClose={() => setLayouts(false)} />
         </Popover>
       </div>
       <RailButton title="Keyboard shortcuts (?)" onClick={() => ui.setShortcutsOpen(true)} testId="rail-shortcuts">
-        {RailIcon.keyboard(16)}
+        <Icon name="keyboard" size={20} />
       </RailButton>
       <RailButton title={dark ? 'Light theme' : 'Dark theme'} onClick={ui.toggleTheme} testId="rail-theme">
-        {dark ? RailIcon.sun(16) : RailIcon.moon(16)}
+        {dark ? <Icon name="sun" size={20} /> : <Icon name="moon" size={20} />}
       </RailButton>
       <SyncDot />
       <div className="relative">

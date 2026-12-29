@@ -32,6 +32,7 @@ export { useModulePath, moduleHref, parseModulePath, ModuleLocationProvider, Mod
 export { UndoToastProvider, UndoToast, useUndoToast, undoSummary, UNDO_TOAST_MS, type UndoToastApi, type UndoToastState } from './undo.tsx';
 export { ToastsProvider, useToasts, TOAST_MS, type ToastItem, type ToastsApi } from './toasts.tsx';
 export { connect } from './socket.ts';
+export { Icon, type IconName, type IconProps } from './icons.tsx';
 export { KolesProvider, useStore, useMe, useEntities, useEntity, usePage, useRelations, useRun, useSyncState, defineClientModule, createOpenSignal, type ClientModule, type FieldClass, type LicenseInfo, type Me, type OpenRequest, type OpenEntityNav, type PageView } from './react.tsx';
 export {
   PALETTE_GROUPS,

@@ -26,8 +26,8 @@ import {
 } from '../src/mobile.ts';
 
 const View = () => null;
-const messenger = { name: 'messenger', slots: { mobile: { tab: { title: 'Chats', icon: '💬', View, order: 10 } } } };
-const tasks = { name: 'tasks', slots: { mobile: { tab: { title: 'Tasks', icon: '☑', View, order: 20 } } } };
+const messenger = { name: 'messenger', slots: { mobile: { tab: { title: 'Chats', icon: 'chat' as const, View, order: 10 } } } };
+const tasks = { name: 'tasks', slots: { mobile: { tab: { title: 'Tasks', icon: 'tasks' as const, View, order: 20 } } } };
 const wiki = { name: 'wiki', slots: {} };
 
 describe('tabs (D47, D37)', () => {

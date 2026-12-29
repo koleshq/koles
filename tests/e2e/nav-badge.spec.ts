@@ -3,8 +3,8 @@
  * unread ("9+", the exact count in the label), light and dark, and moves nothing around it; the phone's safe areas too.
  *
  * The positions are measured, and compared with pictures (`nav-badge.spec.ts-snapshots/`, made on Linux as CI is; after a
- * wanted change: `--update-snapshots`). In the pictures the icons and names are hidden, since their fonts differ between
- * machines. KOLES_E2E_SHOTS=<folder> saves the real look at 3× instead of comparing.
+ * wanted change: `--update-snapshots`). In the pictures the names are hidden, since their fonts differ between machines; the
+ * icons are the app's own SVG. Where the digit is in its circle: `nav-badge-center.spec.ts`. KOLES_E2E_SHOTS=<folder> saves the real look at 3× instead of comparing.
  */
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { login, waitForLetter } from './auth.ts';
@@ -92,7 +92,7 @@ async function picture(name: string, area: () => Promise<{ x: number; y: number;
   }
   if (process.platform !== 'linux') return; // letters are drawn differently elsewhere: only the positions are checked
   const style = await nora.addStyleTag({
-    content: `[data-testid=rail] a, [data-testid=mobile-tab] { color: transparent !important }
+    content: `[data-nav-label] { color: transparent !important }
       [data-testid$=-badge] { font-family: 'Liberation Sans', Arial, sans-serif !important }`,
   });
   // room for the edges of a few digits, far less than a counter that moved by two pixels
@@ -160,6 +160,32 @@ test('on the tile of the open item the ring parts the counter from the tile', as
     await setTheme(theme);
     await picture(`rail-open-${theme}`, railItems);
   }
+});
+
+test('the whole rail: every icon from one set, the open item in copper', async () => {
+  await unread(12);
+  await nora.goto(`/${slug}/inbox`);
+  await expect(nora.getByTestId('conn')).toHaveText('online');
+  await expect(nora.getByTestId('nav-messenger-badge')).toHaveText('9+');
+  const rail = nora.getByTestId('rail');
+  await expect(rail.locator('svg:not([data-icon])')).toHaveCount(0);
+  await expect(rail.locator('svg:not([aria-hidden=true])')).toHaveCount(0);
+  for (const id of ['nav-inbox', 'nav-tasks', 'nav-messenger', 'nav-members']) expect.soft((await nora.getByTestId(id).locator('svg').boundingBox())!.width).toBe(20);
+  // letters: the space and the person
+  const letters = await nora.addStyleTag({ content: '[data-testid=space-switcher], [data-testid=profile-button] { visibility: hidden }' });
+  for (const theme of ['light', 'dark'] as const) {
+    await setTheme(theme);
+    const accent = await nora.evaluate(() => {
+      const probe = document.body.appendChild(Object.assign(document.createElement('i'), { className: 'text-accent' }));
+      const c = getComputedStyle(probe).color;
+      probe.remove();
+      return c;
+    });
+    await expect.soft(nora.getByTestId('nav-inbox').locator('svg')).toHaveCSS('color', accent);
+    await expect.soft(nora.getByTestId('nav-messenger').locator('svg')).not.toHaveCSS('color', accent);
+    await picture(`rail-icons-${theme}`, async () => (await rail.boundingBox())!);
+  }
+  await letters.evaluate((el) => (el as Element).remove());
 });
 
 test('an installed app on a phone with a notch and a home bar: the tabs stay above the bar, the counters on their icons', async () => {
