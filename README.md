@@ -6,6 +6,7 @@ An alternative to running Slack or Teams next to Linear or Jira: one app, one Po
 A message can become a task, and both live under the same spaces and permissions.
 
 [![Listed on mcpservers.org](https://mcpservers.org/badge.svg)](https://mcpservers.org/servers/koleshq/koles)
+[![koleshq/koles MCP server](https://glama.ai/mcp/servers/koleshq/koles/badges/score.svg)](https://glama.ai/mcp/servers/koleshq/koles)
 
 ![A message in chat, its task dragged to In review on the board, the task page and the timeline](docs/screenshots/demo.gif)
 
@@ -72,8 +73,8 @@ Back up two volumes: `koles_db` (Postgres) and `koles_files` (uploads), and keep
 Update: `git pull && docker compose up -d --build`, or `git pull && docker compose pull && docker compose up -d --no-build` with the
 ready image; migrations run at start.
 
-Every setting is described in [`.env.example`](.env.example). For Coolify, Dokploy, Umbrel, CasaOS, Portainer, Railway, Render and Fly.io there
-are templates in [`deploy/`](deploy/README.md).
+Every setting is described in [`.env.example`](.env.example). For Coolify, Dokploy, Umbrel, CasaOS, Portainer, Railway, Render, Fly.io,
+Unraid, TrueNAS, Runtipi, CapRover, Cosmos, Cloudron, Elestio and a plain cloud server there are templates in [`deploy/`](deploy/README.md).
 
 ### kolesctl
 
