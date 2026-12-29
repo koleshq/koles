@@ -160,7 +160,7 @@ export class License {
 
   /**
    * Asks the license service whether the key was renewed (KOLES_LICENSE_REFRESH=1). The key is all that is sent. A new key
-   * goes through the same verification, belongs to the same license, was issued later and gives no less. No answer, an error or `revoked`
+   * goes through the same verification, belongs to the same license, was issued later and, while the present one still gives anything, gives no less. No answer, an error or `revoked`
    * never shorten what the present key gives: neither an outage nor a break-in there can switch Pro off.
    */
   async refresh(): Promise<RefreshOutcome> {
@@ -192,7 +192,8 @@ export class License {
     try {
       const c = verifyLicense(next, this.keys);
       if (c.licenseId !== claims.licenseId || Date.parse(c.issuedAt) <= Date.parse(claims.issuedAt)) return 'current';
-      if (graceEnd(c) < graceEnd(claims) || claims.features.some((f) => !c.features.includes(f))) {
+      // once the present key is over there is nothing to lose: a renewal with fewer features is still a renewal
+      if (licenseState(claims, this.now()) !== 'readonly' && (graceEnd(c) < graceEnd(claims) || claims.features.some((f) => !c.features.includes(f)))) {
         console.warn('[license] the license service sent a key that gives less than the present one, the present one stays');
         return 'current';
       }

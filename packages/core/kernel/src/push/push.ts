@@ -8,11 +8,13 @@
  *   deliver     a job per inbox item (`Kernel.pushAfter` → pg-boss, after the commit). Several go at the same time, one at a
  *               time per person: a push service that never answers holds up the person who named it, nobody else. The item is read again as
  *               its recipient: done, hidden or gone by now — nothing is sent
+ *               A browser whose last sign-in proof is too old to open a team space hears that something came, not what
  *   failures    404 / 410: the browser took the subscription back, the row goes. 429, 5xx or no answer: again later, that
  *               browser alone, a few times. The rest is logged
  */
 import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
+import { REAUTH_DAYS } from '../auth.ts';
 import { as, CORE_ROLE, type Tx } from '../db.ts';
 import { entityById } from '../graph.ts';
 import type { InboxItemData } from '../inbox.ts';
@@ -61,9 +63,13 @@ export interface PushMessage {
 interface Target extends BrowserKeys {
   id: string;
   endpoint: string;
+  /** The person has to confirm it is them before this browser opens the space (`reauth_required`). */
+  stale: boolean;
 }
 
 export interface PushOptions {
+  /** The server sends codes, so it asks for one every REAUTH_DAYS in a team space; without mail it cannot. */
+  mail?: boolean;
   /** KOLES_VAPID_*; absent — the pair kept in the database. */
   keys?: VapidKeys | null;
   /** Who the push service may write to about this server: its https address or a mailto. */
@@ -75,12 +81,14 @@ export class Push {
   private readonly k: Kernel;
   private readonly net: PostNet;
   private readonly subject: string;
+  private readonly mail: boolean;
   private pair: Promise<VapidKeys> | undefined;
   readonly metrics = { sent: 0, gone: 0, failed: 0 };
 
   constructor(k: Kernel, opts: PushOptions = {}) {
     this.k = k;
     this.net = opts.net ?? POST_NET;
+    this.mail = opts.mail ?? false;
     this.subject = opts.subject ?? k.publicUrl.replace(/^http:/, 'https:');
     if (opts.keys) this.pair = Promise.resolve(opts.keys);
   }
@@ -159,23 +167,25 @@ export class Push {
       return (await tx.query(`select recipient_id from core.inbox_item where id = $1 and state = 'open' and archived_at is null`, [itemId])).rows[0]?.recipient_id as string | undefined;
     });
     if (!recipient) return [];
-    const targets = await this.targets(recipient, job.to);
+    const targets = await this.targets(job.tenantId, recipient, job.to);
     if (!targets.length) return [];
     const message = await this.messageFor(job.tenantId, recipient, itemId);
     if (!message) return [];
-    const results = await Promise.all(targets.map((t) => this.send(t, message, itemId)));
+    const results = await Promise.all(targets.map((t) => this.send(t, t.stale ? { ...message, title: 'Something new in Koles', body: 'Open Koles and confirm it is you to read it.' } : message, itemId)));
     return targets.filter((_, i) => results[i] === 'again').map((t) => t.id);
   }
 
   /** The person's browsers where they are still signed in. */
-  private targets(accountId: string, only?: string[]): Promise<Target[]> {
+  private targets(tenantId: string, accountId: string, only?: string[]): Promise<Target[]> {
     return this.core(
       async (tx) =>
         (
           await tx.query(
-            `select p.id, p.endpoint, p.p256dh, p.auth from core.push_subscriptions p join core.session s on s.id = p.session_id
+            `select p.id, p.endpoint, p.p256dh, p.auth,
+                    $3 and s.verified_at < now() - make_interval(days => $4) and exists (select 1 from core.tenant t where t.id = $5 and t.kind = 'team') as stale
+             from core.push_subscriptions p join core.session s on s.id = p.session_id
              where p.account_id = $1 and s.expires_at > now() and ($2::uuid[] is null or p.id = any($2::uuid[]))`,
-            [accountId, only ?? null],
+            [accountId, only ?? null, this.mail, REAUTH_DAYS, tenantId],
           )
         ).rows as Target[],
     );

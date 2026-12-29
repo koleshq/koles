@@ -258,6 +258,27 @@ describe('install', () => {
     expect(c.commands().join()).not.toMatch(/pull|up -d/);
   });
 
+  it('a start that fails says how to go on: the files stay, and the command is not run again', async () => {
+    const c = world({ answers: (x) => (x.args.includes('pull') ? new Fail('TLS handshake timeout') : undefined) });
+    const said = await code(installArgs(), c.w);
+    expect(said).toMatch(/TLS handshake timeout[\s\S]*did not start/);
+    expect(said).toContain(`docker compose --project-directory ${at()} pull && docker compose --project-directory ${at()} up -d`);
+    expect(fs.readdirSync(at()).toSorted()).toEqual(['.env', 'docker-compose.yml']);
+  });
+
+  // Compose takes a COMPOSE_PROJECT_NAME of the shell before the one in .env
+  it('every command names the project of the folder, whatever the shell has exported', async () => {
+    const c = world();
+    expect(await code(installArgs(), c.w)).toBe(0);
+    const project = readEnv(path.join(at(), '.env')).COMPOSE_PROJECT_NAME;
+    const here = c.ran.filter((x) => x.args.includes('--project-directory'));
+    expect(here.map((x) => x.env)).toEqual(here.map(() => ({ COMPOSE_PROJECT_NAME: project })));
+    expect(here.length).toBeGreaterThan(2);
+    const b = world();
+    expect(await code(['backup', '--dir', at(), '--to', dir], b.w)).toBe(0);
+    expect(b.ran.every((x) => x.env?.COMPOSE_PROJECT_NAME === project)).toBe(true);
+  });
+
   it('--dry-run writes and runs nothing; --no-start only writes', async () => {
     const dry = world();
     expect(await code(installArgs('--dry-run'), dry.w)).toBe(0);
@@ -334,6 +355,15 @@ describe('upgrade', () => {
 
 const HERE = { DATABASE_URL: 'postgres://koles:pa%24s@db.example:6000/work', KOLES_FILES_DIR: '/srv/files' };
 
+// stands in for the container: runs its shell line here, with the environment the container would have
+const inContainer = (filesDir: string | undefined) => {
+  const c = world();
+  const fake = c.w.run;
+  c.w.run = (x) => (x.args.includes('sh') ? run({ cmd: 'sh', args: x.args.slice(x.args.indexOf('sh') + 1), env: { KOLES_FILES_DIR: filesDir ?? '' }, stdin: x.stdin, stdout: x.stdout }) : fake(x));
+  return c;
+};
+const down = (x: Cmd) => (x.args.includes('up') ? new Fail('port is already allocated') : undefined);
+
 describe('backup and restore', () => {
   it('--dry-run shows the commands, runs nothing, and keeps the password out of them', async () => {
     const c = world({ env: HERE });
@@ -388,6 +418,45 @@ describe('backup and restore', () => {
     c.w.run = (x) => (x.cmd === 'sh' ? run(x) : fake(x));
     expect(await code(['backup', '--to', path.join(dir, 'b')], c.w)).toMatch(/there is no folder of uploaded files .*nowhere/);
     expect([fs.existsSync(files), fs.readdirSync(path.join(dir, 'b'))]).toEqual([false, []]);
+  });
+
+  // the server gets every KOLES_* of .env, so its files may be elsewhere than in the image's folder
+  it('with Docker Compose the files are where KOLES_FILES_DIR of the container says; a folder that is not there is an error', async () => {
+    fs.writeFileSync(path.join(dir, '.env'), 'KOLES_VERSION=v0.4.0\nKOLES_FILES_DIR=/data/uploads\n');
+    const uploads = path.join(dir, 'uploads');
+    fs.mkdirSync(uploads);
+    fs.writeFileSync(path.join(uploads, 'photo'), 'contents');
+    for (const written of [uploads, `${uploads}/`]) {
+      const to = path.join(dir, written.endsWith('/') ? 'b' : 'a');
+      expect(await code(['backup', '--dir', dir, '--to', to], inContainer(written).w)).toBe(0);
+      const from = path.join(to, fs.readdirSync(to)[0]!);
+      expect(execFileSync('tar', ['-tzf', path.join(from, 'files.tar.gz')]).toString()).toContain('./photo');
+      fs.writeFileSync(path.join(uploads, 'photo'), 'overwritten');
+      expect(await code(['restore', from, '--dir', dir, '--yes'], inContainer(written).w)).toBe(0);
+      expect(fs.readFileSync(path.join(uploads, 'photo'), 'utf8')).toBe('contents');
+      for (const f of fs.readdirSync(dir)) if (f.startsWith('uploads.before-')) fs.rmSync(path.join(dir, f), { recursive: true });
+    }
+    expect(await code(['backup', '--dir', dir, '--to', path.join(dir, 'c')], inContainer(path.join(dir, 'gone')).w)).toMatch(/there is no folder of uploaded files .*gone/);
+  });
+
+  it('restore: a folder of files that is a mount of its own is refused before anything is loaded', async () => {
+    fs.writeFileSync(path.join(dir, '.env'), 'KOLES_VERSION=v0.4.0\n');
+    await code(['backup', '--dir', dir, '--to', dir], world().w);
+    const from = path.join(dir, fs.readdirSync(dir).find((f) => f.startsWith('koles-'))!);
+    const r = world({ answers: (x) => (x.args.some((a) => a.includes('mountinfo')) ? new Fail('/uploads is a volume of its own') : undefined) });
+    expect(await code(['restore', from, '--dir', dir, '--yes'], r.w)).toMatch(/volume of its own[\s\S]*The current data was not changed/);
+    expect(r.commands().join('\n')).not.toMatch(/create database|stop koles|rename to/);
+  });
+
+  it('restore: a Koles that does not start again does not hide what happened to the data', async () => {
+    fs.writeFileSync(path.join(dir, '.env'), 'KOLES_VERSION=v0.4.0\n');
+    await code(['backup', '--dir', dir, '--to', dir], world().w);
+    const from = path.join(dir, fs.readdirSync(dir).find((f) => f.startsWith('koles-'))!);
+    const whole = world({ answers: down });
+    expect(await code(['restore', from, '--dir', dir, '--yes'], whole.w)).toMatch(/^1: The data is restored\. Koles did not start again: port is already allocated/);
+    expect(whole.text()).toMatch(/kept: the database koles_before_/);
+    const half = world({ answers: (x) => (x.args.some((a) => a.includes('mv "$FILES"')) ? new Fail('read-only file system') : down(x)) });
+    expect(await code(['restore', from, '--dir', dir, '--yes'], half.w)).toMatch(/read-only file system[\s\S]*The database is restored, the files are not[\s\S]*koles_before_[\s\S]*did not start again: port is already allocated/);
   });
 
   it('restore: a switch that fails leaves the old data in place, takes the loaded copy away and starts Koles again', async () => {

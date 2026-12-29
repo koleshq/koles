@@ -5,6 +5,7 @@
  */
 import fs from 'node:fs';
 import path from 'node:path';
+import { parseEnv } from 'node:util';
 import { parse as toml } from 'smol-toml';
 import { describe, expect, it } from 'vitest';
 import { parse as yaml } from 'yaml';
@@ -106,6 +107,49 @@ describe('the server gets the database password from every template, and mail wo
     expect(smtp(mail)).toMatchObject({ port: 587, secure: false });
     expect(smtp({ ...mail, KOLES_SMTP_PORT: '465' })).toMatchObject({ port: 465, secure: true });
     expect(smtp({ ...mail, KOLES_SMTP_PORT: '2465', KOLES_SMTP_SECURE: '1' })).toMatchObject({ port: 2465, secure: true });
+  });
+});
+
+/** `${A:-…}`, `${A:+…}` and `${A:?…}`, one inside the other. */
+const fill = (v: string, env: Record<string, string | undefined>): string => {
+  const inner = /\$\{(\w+)(?::([-+?])([^${}]*))?\}/;
+  let out = v;
+  for (let m = inner.exec(out); m; m = inner.exec(out)) {
+    const [whole, name, op, word = ''] = m;
+    const has = env[name!];
+    if (op === '?' && !has) throw new Error(`${name}: ${word}`);
+    out = out.replace(whole, () => (op === '+' ? (has ? word : '') : has || (op === '-' ? word : '')));
+  }
+  return out;
+};
+
+describe('the Docker quick start of the website', () => {
+  const page = fs.readFileSync(path.join(root, 'site/index.html'), 'utf8');
+  const code = /id="c-docker"[\s\S]*?<pre[^>]*><code>([\s\S]*?)<\/code>/.exec(page)![1]!.replace(/<[^>]+>/g, '').replaceAll('&lt;', '<').replaceAll('&gt;', '>').replaceAll('&amp;', '&');
+  const added = /<<EOF\n([\s\S]*?)\nEOF/.exec(code)![1]!.replace(/\$\(openssl rand -hex (\d+)\)/g, (_, n: string) => 'ab'.repeat(Number(n)));
+  const example = fs.readFileSync(path.join(root, '.env.example'), 'utf8');
+  /** What the server of docker-compose.yml gets from a `.env`: all of it, and over it `environment`. */
+  const serverOf = (text: string) => {
+    const env = parseEnv(text) as Record<string, string>;
+    const compose = composeOf(fs.readFileSync(path.join(root, 'docker-compose.yml'), 'utf8'));
+    return { ...env, ...Object.fromEntries(Object.entries(envOf(compose.services.app!)).map(([k, v]) => [k, fill(v, env)])) };
+  };
+
+  it('gives settings the server starts with, and mail that goes to the trial mailbox', () => {
+    expect(code).toContain('cp .env.example .env');
+    const env = serverOf(`${example}\n${added}\n`);
+    expect(serverConfig(env)).toMatchObject({ dev: false, adminEmail: 'you@example.com', smtp: { host: 'mailpit', port: 1025, from: 'koles@example.com', auth: null } });
+    // the snippet itself is enough: it does not lean on the Compose file
+    expect(smtpFromEnv(parseEnv(added) as Record<string, string>)).toMatchObject({ host: 'mailpit', from: 'koles@example.com' });
+  });
+
+  it('a copy of it from before v0.4.0, without a sender, still starts; a real mail server without one is still refused, and none is no error', () => {
+    const old = added.replace(/^KOLES_SMTP_FROM=.*\n/m, '');
+    expect(old).not.toBe(added);
+    expect(serverConfig(serverOf(`${example}\n${old}\n`)).smtp).toMatchObject({ host: 'mailpit', from: 'Koles <koles@example.com>' });
+    const without = (re: RegExp) => old.replace(re, '');
+    expect(() => serverConfig(serverOf(`${example}\n${without(/^COMPOSE_PROFILES=.*\n/m)}\n`))).toThrow(/KOLES_SMTP_FROM is required/);
+    expect(serverConfig(serverOf(`${example}\n${without(/^KOLES_SMTP_\w+=.*\n/gm)}\n`)).smtp).toBeNull();
   });
 });
 

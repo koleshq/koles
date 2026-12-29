@@ -133,12 +133,12 @@ export async function startServer(opts: StartOptions = {}): Promise<{ kernel: Ke
   const undoMinutes = Math.max(30, Number(process.env.KOLES_UNDO_MINUTES) || 30);
   const mailer = smtp ? new SmtpMailer(smtp) : dev ? new DevMailer() : new NoMailer();
   const k = new Kernel({ db, modules, remotes, internalSecret, mailer, publicUrl, blobs, files: fileLimitsFromEnv(), undoWindowMs: undoMinutes * 60_000, inviteRate: inviteRateFromEnv(), adminEmail, edition: opts.edition, features: opts.features, license: { ...license, publicKeys: opts.licenseKeys } });
-  if (push) k.push = new Push(k, push); // before the events and the endpoints, which look for it once
+  const mail = dev || !!smtp;
+  if (push) k.push = new Push(k, { ...push, mail }); // before the events and the endpoints, which look for it once
   await k.license.fresh();
   k.license.start();
   const ai = pickProvider();
   const env = authEnv(dev);
-  const mail = dev || !!smtp;
   const { mayRegister } = opts;
   const auth = createAuth({
     kernel: k,

@@ -148,6 +148,7 @@ cat &gt;&gt; .env &lt;&lt;EOF
 <span class="k">COMPOSE_PROFILES</span>=mailpit
 <span class="k">KOLES_SMTP_HOST</span>=mailpit
 <span class="k">KOLES_SMTP_PORT</span>=1025
+<span class="k">KOLES_SMTP_FROM</span>=koles@example.com
 <span class="k">KOLES_IMAGE</span>=ghcr.io/koleshq/koles:latest
 EOF
 docker compose pull &amp;&amp; docker compose up -d --no-build</code></pre>
@@ -226,7 +227,7 @@ claude mcp add --transport http koles \
     <dl class="rows">
       <div><dt><span class="v">2</span></dt><dd><b>Docker containers</b><span>The app on Node 24 and Postgres 17. No Redis, no Elasticsearch.</span></dd></div>
       <div><dt><span class="v">~142 MB</span></dt><dd><b>App memory at idle (RSS)</b><span>Postgres runs next to it and grows with your data.</span></dd></div>
-      <div><dt><span class="v">0</span></dt><dd><b>Telemetry</b><span>By default the server talks only to its own Postgres and your SMTP server. When you connect an app by OAuth, it may read that app’s public description. AI, S3 and Google sign-in stay off until you add keys.</span></dd></div>
+      <div><dt><span class="v">0</span></dt><dd><b>Telemetry</b><span>By default the server talks only to its own Postgres and your SMTP server. When you connect an app by OAuth, it may read that app’s public description. Notifications that a person turns on go, encrypted, through the push service of their browser. AI, S3 and Google sign-in stay off until you add keys.</span></dd></div>
       <div><dt><span class="v">AGPL-3.0</span></dt><dd><b>License</b><span>The code that runs on your server is the code on GitHub. Read it, change it, keep it.</span></dd></div>
       <div><dt><span class="v">koles_pat_</span></dt><dd><b>One user, one workspace</b><span>A personal token lasts 30 days. The limit is 90 days unless an owner or admin changes it. Revoking it works at once.</span></dd></div>
       <div><dt><span class="v">KOLES_MCP=0</span></dt><dd><b>MCP off switch</b><span>One environment variable, and <code>/mcp</code> answers 404.</span></dd></div>

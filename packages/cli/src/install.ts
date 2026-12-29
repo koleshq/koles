@@ -114,14 +114,14 @@ export async function install(o: InstallOptions, io: Io, net: Net = NET): Promis
   const dir = path.resolve(o.dir);
   const [env, yml] = [path.join(dir, '.env'), path.join(dir, 'docker-compose.yml')];
   for (const f of [env, yml]) if (fs.existsSync(f)) throw new Fail(`${f} exists already. To change the version use: kolesctl upgrade --dir ${dir}`);
-  const start: Cmd[] = [{ ...compose(dir, 'pull'), show: true }, { ...compose(dir, 'up', '-d'), show: true }];
+  const start = (): Cmd[] => [{ ...compose(dir, 'pull'), show: true }, { ...compose(dir, 'up', '-d'), show: true }];
   if (o.dryRun) {
     io.say(`Would write to ${dir}:`);
     io.say('  docker-compose.yml   Koles and Postgres 17');
     io.say(`  .env                 a Docker project of its own (koles-…), KOLES_VERSION=${o.version}, KOLES_PUBLIC_URL=${o.url}, new secrets, mode 0600`);
     if (o.start) {
       io.say('and run:');
-      for (const c of start) io.say(`  ${typed(c)}`);
+      for (const c of start()) io.say(`  ${typed(c)}`);
     }
     io.say('Nothing was written.');
     return;
@@ -138,7 +138,12 @@ export async function install(o: InstallOptions, io: Io, net: Net = NET): Promis
   io.say(`Wrote ${yml} and ${env}`);
   if (!o.start) return io.say(`Look through .env, then: docker compose --project-directory ${dir} up -d`);
 
-  for (const c of start) await io.run(c);
+  try {
+    for (const c of start()) await io.run(c);
+  } catch (e) {
+    // the files stay: their secrets may be in a volume already
+    throw new Fail(`${(e as Error).message}\nKoles is installed in ${dir} but did not start. When the cause is gone, go on with:\n  ${start().map(typed).join(' && ')}\nThe setup link is then in its log: ${typed(compose(dir, 'logs', 'koles'))}`);
+  }
   const url = healthOf(readEnv(env));
   if (!(await net.healthy(url, 120_000))) throw new Fail(`Koles does not answer at ${url}. Its log: docker compose --project-directory ${dir} logs koles`);
   io.say(`Koles ${o.version} is running at ${url.replace('/v1/health', '')}`);

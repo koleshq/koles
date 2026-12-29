@@ -97,7 +97,8 @@ describe('the setup link', () => {
     const late = await web.setup(token);
     for (const r of [none, replaced, wrong, late]) expect([r.status, r.text]).toEqual([403, none.text]);
     expect(await hasPeople(k)).toBe(false);
-    expect((await web.call('GET', '/v1/auth-config')).body.setup).toBeUndefined();
+    // the sign-in screen goes on sending people to the log: a form for a code would help nobody
+    expect((await web.call('GET', '/v1/auth-config')).body.setup).toEqual({ email: 'ask', expired: true });
   });
 
   it('a mistake in the form does not use the link up', async () => {

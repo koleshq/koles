@@ -231,6 +231,21 @@ describe('delivery', () => {
     expect((await rows()).find((r) => r.account_id === DEV.maria)!.last_used_at).toBeInstanceOf(Date);
   });
 
+  it('a browser that has to confirm who it is hears that something came, not what; without a mail server nobody is asked', async () => {
+    const [old, fresh] = [browser(), browser()];
+    await subscribe(await web.signIn(DEV_EMAIL.maria), old.subscription);
+    await sys.admin.query(`update core.session set verified_at = now() - interval '8 days' where account_id = $1`, [DEV.maria]);
+    await subscribe(await web.signIn(DEV_EMAIL.maria), fresh.subscription);
+    const { jobs } = await mention();
+    const read = (b: typeof old) => b.read(sent.find((s) => s.url === b.endpoint)!.body);
+    await new Push(sys.k, { net, mail: true }).deliver(jobs[0]!);
+    expect(read(fresh).body).toContain('can you look at this today?');
+    expect(read(old)).toEqual({ title: 'Something new in Koles', body: 'Open Koles and confirm it is you to read it.', tag: jobs[0]!.items[0], url: '/acme/inbox' });
+    sent.length = 0;
+    await push.deliver(jobs[0]!);
+    expect(read(old).body).toContain('can you look at this today?');
+  });
+
   it('nothing is sent about an item that is handled, or whose message is gone', async () => {
     await subscribe(await web.signIn(DEV_EMAIL.maria), browser().subscription);
     const handled = await mention();

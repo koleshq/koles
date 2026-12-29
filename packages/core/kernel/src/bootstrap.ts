@@ -76,7 +76,7 @@ export const setupNotice = (publicUrl: string, token: string, mail = false) =>
     '',
     `  ${publicUrl}/setup#token=${token}`,
     '',
-    'It works once, for one hour. Restart the server for a new one.',
+    'It works once, for one hour, and only the newest link does. Restart the server for a new one.',
     '────────────────────────────────────────────────────────────',
     '',
   ].join('\n');
