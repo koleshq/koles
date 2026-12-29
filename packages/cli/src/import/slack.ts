@@ -213,18 +213,21 @@ export class SlackImport {
       report.change(kind, c.id, 'joined with the public channel of the same name that is here');
       return { discussionId: same.discussionId, sees };
     }
-    let name = base;
-    for (let n = 1; await this.#named(name); n++) name = `${base}-slack${n > 1 ? n : ''}`;
-    if (name !== str(c.raw.name)) report.change(kind, c.id, 'has another name here: the old one is taken or cannot be used');
     const creator = this.#users.get(str(c.raw.creator))?.accountId;
     const may = (p: string | null | undefined): p is string => !!p && people.includes(p) && s.members.get(p)?.role !== 'guest';
     const owner = may(creator) ? creator : people.find(may);
-    if (!owner && isPrivate) report.change(kind, c.id, 'nobody in it has a full account here: the one who runs the import is its member');
+    // whoever runs the import never becomes a member of what they were not in
+    if (!owner && isPrivate) return no('a private channel in which nobody has a full account here: there is nobody to show it to');
+    let name = base;
+    for (let n = 1; await this.#named(name); n++) name = `${base}-slack${n > 1 ? n : ''}`;
+    if (name !== str(c.raw.name)) report.change(kind, c.id, 'has another name here: the old one is taken or cannot be used');
     const topic = mrkdwn(str(obj(c.raw.topic).value) || str(obj(c.raw.purpose).value), this.#refs()).replace(/\s+/g, ' ').trim();
     if (topic.length > 250) report.change(kind, c.id, 'its topic is cut to 250 characters');
     let at = { id, discussionId };
-    if (people.length > 500) report.change(kind, c.id, 'more than 500 members: the rest join by themselves');
+    if (people.length > 500 && !isPrivate) report.change(kind, c.id, 'more than 500 members: the rest join by themselves');
     if (!s.dry) at = await s.run('messenger.channel.create', { id, discussionId, name, topic: topic.slice(0, 250), isPrivate, mode: 'chat', memberIds: people.slice(0, 500) }, { as: owner ?? s.actorId, key: what });
+    // nobody joins a private channel by themselves
+    if (!s.dry && isPrivate) for (const p of people.slice(500)) await s.run('messenger.member.add', { id: at.id, accountId: p }, { as: owner!, key: `${what}:member:${p}` });
     this.#made.set(name, { id: at.id, discussionId: at.discussionId, isPrivate, memberIds: people });
     await s.remember(what, at.id);
     report.done(kind, 'imported');
@@ -245,7 +248,11 @@ export class SlackImport {
 
   async #archive(c: Conversation) {
     const id = this.#s.map.get(`channel:${c.id}`)!;
-    if (!this.#s.dry) await this.#s.run('messenger.channel.archive', { id }, { key: `channel:${c.id}:archive` });
+    const s = this.#s;
+    if (s.dry) return;
+    // a private channel is not seen by the one who runs the import: its creator archives it
+    const by = str((await s.entity(id))?.data.createdBy);
+    await s.run('messenger.channel.archive', { id }, { as: s.members.has(by) ? by : s.actorId, key: `channel:${c.id}:archive` });
   }
 
   /* ---------------------------------------------------------------- messages */

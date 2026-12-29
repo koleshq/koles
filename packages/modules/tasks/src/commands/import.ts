@@ -31,6 +31,8 @@ const importedTask = z.object({
   estimate: z.literal(POINTS).nullable().default(null),
   assigneeId: z.uuid().nullable().default(null),
   createdBy: z.uuid(),
+  /** Its creator has no account here and `createdBy` stands in for them: they are not made a watcher. */
+  unknownCreator: z.boolean().default(false),
   labels: z.array(z.string().trim().min(1).max(40)).max(50).default([]),
   dueOn: z.iso.date().nullable().default(null),
   parentId: z.uuid().nullable().default(null),
@@ -112,7 +114,7 @@ export const importCommands = {
         for (const a of aliases) taken.add(a);
         if (aliases.length) await ctx.db.insert(taskKeyAlias).values(aliases.map((a) => ({ tenantId: ctx.tenantId, key: a, taskId: t.id })));
         await setLabels(ctx, t.id, await ensureLabels(ctx, pub, t.labels));
-        await addWatchers(ctx, t.id, [t.createdBy, t.assigneeId]);
+        await addWatchers(ctx, t.id, [t.unknownCreator ? null : t.createdBy, t.assigneeId]);
         await ctx.db.insert(activity).values({ id: randomUUID(), tenantId: ctx.tenantId, taskId: t.id, actorId: t.createdBy, via: 'system', kind: 'created', payload: { imported: true }, at: t.createdAt });
         pub.task(t.id);
         imported.push({ id: t.id, key });

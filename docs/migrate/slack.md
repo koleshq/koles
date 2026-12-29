@@ -49,7 +49,7 @@ On a developer's machine 8000 messages without files took about 20 seconds. File
 |---|---|
 | Active people | by email. Someone without an account gets one and becomes a member of the space; **no letter is sent**. They sign in with a code to that address. Guests become guests |
 | Public channel | a channel; one with the same name is joined |
-| Private channel | a private channel with the same people; if the name is taken, `-slack` is added |
+| Private channel | a private channel with the same people. Whoever runs the import is not added unless they were in it. If the name is taken, `-slack` is added |
 | Direct and group messages | the same, when everyone in them has an account (9 people at most) |
 | Archived channel | an archived one |
 | Threads, message times, edited marks | kept |
@@ -65,7 +65,8 @@ Nobody gets a notification about imported messages.
 Each one is listed in the report with its id and the reason, never with the text.
 
 - **Accounts** of deactivated people, bots, people of other companies (Slack Connect) and people without an email. Their messages stay under their name.
-- **Direct messages** in which somebody has no account: there would be nobody to show them to.
+- **Direct messages** in which somebody has no account.
+- **Private channels** in which nobody has a full account (only guests, or people without one): there would be nobody to show them to.
 - Reactions of people without an account, and mentions of people who have none or are not in the conversation (the name stays in the text)
 - Slack's own lines ("joined the channel"), and empty messages
 - Pins, canvases, lists, cards of link previews

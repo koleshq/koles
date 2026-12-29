@@ -62,7 +62,7 @@ const go = async (o: Partial<ImportOptions>, w: ImportWorld['web'] = web({})) =>
 const sql = async <T = Record<string, any>>(q: string, params: unknown[] = []) => (await sys.admin.query(q, params)).rows as T[];
 const count = async (what: string) => Number((await sql(`select count(*) as n from ${what}`))[0]!.n);
 /** Everything there is, to compare before and after. */
-const TABLES = ['core.account', 'core.membership', 'core.message', 'core.message_reaction', 'core.file', 'core.entity', 'core.relation', 'core.import_map', 'core.inbox_item', 'mod_messenger.channel', 'mod_tasks.task', 'mod_tasks.project', 'mod_tasks.label', 'mod_tasks.task_label', 'mod_tasks.dependency', 'mod_tasks.activity'];
+const TABLES = ['core.account', 'core.membership', 'core.message', 'core.message_reaction', 'core.file', 'core.entity', 'core.relation', 'core.import_map', 'core.inbox_item', 'core.outbox', 'mod_messenger.channel', 'mod_tasks.task', 'mod_tasks.project', 'mod_tasks.label', 'mod_tasks.task_label', 'mod_tasks.dependency', 'mod_tasks.activity'];
 const world = async () => Object.fromEntries((await sql<{ t: string; n: number }>(TABLES.map((t) => `select '${t}' as t, count(*)::int as n from ${t}`).join(' union all '))).map((r) => [r.t, r.n]));
 /** found = imported + already + lost, for each kind; and each lost one is on the list. */
 const whole = (r: Report) => {
@@ -161,6 +161,7 @@ describe('slack', () => {
     expect(grew('core.file')).toBe(c.files!.imported);
     expect(grew('core.account')).toBe(c.people!.imported - 1); // Alex has an account
     expect(grew('core.inbox_item')).toBe(0); // and nobody is told
+    expect(grew('core.outbox')).toBe(0); // no event, so no push and no webhook
     const bodies = await sql<{ body: string; mentions: string[] }>(`select body, mentions from core.message where source = 'import'`);
     expect(bodies.reduce((s, m) => s + (m.body.match(/https?:\/\//g)?.length ?? 0), 0)).toBe(c.links!.imported);
     expect(bodies.reduce((s, m) => s + m.mentions.length, 0)).toBe(c.mentions!.imported);
@@ -260,6 +261,42 @@ describe('slack', () => {
     expect((await sql(`select data->>'name' as name from core.entity where type = 'messenger.channel' and data->>'name' like 'board%' order by 1`)).map((x) => x.name)).toEqual(['board', 'board-slack']);
   });
 
+  it('private stays private: only the people who were in it, archived or not; the one who runs the import is not added', async () => {
+    const files = slackFiles();
+    files['users.json'] = JSON.parse(JSON.stringify(files['users.json']).replaceAll('T0ACME', 'T0PRIV')) as object;
+    files['channels.json'] = [{ id: 'C1', name: 'general', creator: 'U1', members: ['U1'] }];
+    files['groups.json'] = [
+      { id: 'G7', name: 'vault', creator: 'U2', members: ['U2', 'U3'], is_archived: true },
+      { id: 'G8', name: 'lobby', creator: 'U4', members: ['U4', 'U5'] },
+    ];
+    files['mpims.json'] = [];
+    files['dms.json'] = [{ id: 'D7', members: ['U2', 'U3'] }];
+    files['vault/2023-11-14.json'] = [{ type: 'message', user: 'U4', text: 'the code is 1234', ts: ts(1) }];
+    files['lobby/2023-11-14.json'] = [{ type: 'message', user: 'U5', text: 'anybody?', ts: ts(1) }];
+    files['D7/2023-11-14.json'] = [{ type: 'message', user: 'U2', text: 'between us', ts: ts(1) }];
+    const file = put('private.zip', zipOf(files));
+    const before = await world();
+    const { r } = await go({ file });
+    whole(r);
+    const two = (await sql(`select id from core.account where email in ('nina@acme.test', 'omar@acme.test') order by id`)).map((x) => x.id as string);
+    for (const text of ['the code is 1234', 'between us']) {
+      const [m] = await sql(`select m.id, m.created_at, c.id as channel, c.archived_at, e.data, e.audience from core.message m join mod_messenger.channel c on c.discussion_id = m.discussion_id join core.entity e on e.id = c.id where m.body = $1`, [text]);
+      expect((await sql(`select account_id from mod_messenger.channel_member where channel_id = $1 order by account_id`, [m!.channel])).map((x) => x.account_id), text).toEqual(two);
+      expect([m!.data.memberIds, m!.audience], text).toEqual([two, two]);
+      expect(await entityById(sys.k, DEV.acme, DEV.alex, m!.id)).toBeNull();
+      expect(new Date(m!.created_at).getTime()).toBe(1_700_000_060_000);
+      expect(!!m!.archived_at).toBe(text.startsWith('the code'));
+    }
+    // nobody could read it, so it does not come, and is not given to the admin instead
+    expect(r.losses).toContainEqual({ kind: 'channels', id: 'G8', reason: expect.stringContaining('nobody to show it to') });
+    expect(await count(`core.message where body = 'anybody?'`)).toBe(0);
+    const after = await world();
+    for (const t of ['core.inbox_item', 'core.outbox']) expect(after[t], t).toBe(before[t]);
+    const again = (await go({ file })).r;
+    expect(await world()).toEqual(after);
+    expect(again.counts).toEqual(turned(r.counts));
+  });
+
   it('--people match makes no accounts', async () => {
     const files = slackFiles();
     files['users.json'] = [{ id: 'U7', team_id: 'T0ACME', name: 'new', profile: { real_name: 'New One', email: 'new@acme.test' } }];
@@ -297,6 +334,7 @@ describe('linear', () => {
     expect(after['mod_tasks.task']! - before['mod_tasks.task']!).toBe(6);
     expect(after['mod_tasks.task_label']! - before['mod_tasks.task_label']!).toBe(3);
     expect(after['core.inbox_item']).toBe(before['core.inbox_item']);
+    expect(after['core.outbox']).toBe(before['core.outbox']);
 
     const one = (await key('ENG-1'))!;
     expect(one).toMatchObject({ title: 'Sign-in, "magic" links', category: 'done', priority: 'high', estimate: 3, source: 'import', description: 'Steps:\n\n1. open\n2. click, wait' });
@@ -347,6 +385,7 @@ describe('linear', () => {
     });
     const after = await world();
     expect(after['core.message']! - before['core.message']!).toBe(3);
+    for (const t of ['core.inbox_item', 'core.outbox']) expect(after[t], t).toBe(before[t]);
     expect(after['mod_tasks.dependency']! - before['mod_tasks.dependency']!).toBe(3);
     expect(after['core.file']! - before['core.file']!).toBe(1);
     // the key went to Linear's two addresses and nowhere else
@@ -363,14 +402,42 @@ describe('linear', () => {
     expect(signIn!.data.deps.map((d: { type: string }) => d.type)).toEqual(['blocks', 'relates']);
     const talk = await sql(`select m.body, m.author_name, m.parent_id is not null as reply from core.message m join core.discussion d on d.id = m.discussion_id where d.subject_id = $1 order by m.parent_id nulls first`, [signIn!.id]);
     expect(talk).toEqual([{ body: 'Looks **good**', author_name: null, reply: false }, { body: 'a reply', author_name: 'Lena Gone', reply: true }]);
-    // a private team is a private project
+    // a private team is a private project of its own people: not of the one who runs the import
     const [hole] = await sql(`select audience from core.entity where type = 'tasks.task' and data->>'title' = 'A hole'`);
-    expect(hole!.audience).toHaveLength(2);
+    const [nina] = await sql(`select id from core.account where email = 'nina@acme.test'`);
+    expect(hole!.audience).toEqual([nina!.id]);
 
     const again = (await go({ from: 'linear', tokenEnv: 'LINEAR_KEY', workspace: 'other' }, { ...net, fetch: linearApi(TOKEN).fetch })).r;
     expect(await world()).toEqual(after);
     expect(again.counts).toEqual(turned(r.counts));
     expect(net.asked).toHaveLength(1);
+  });
+
+  it('a private team whole, run by an admin outside it: tasks, comments and relations come, and the admin sees none of it', async () => {
+    const api = linearApi(TOKEN);
+    const [sec] = api.data.issues!.filter((i) => (i as { identifier: string }).identifier === 'SEC-1') as object[];
+    api.data.issues!.push({ ...sec, id: 'i6', identifier: 'SEC-2', title: 'Another hole', creator: null, botActor: { name: 'Scanner' } });
+    api.data.issueRelations = [{ id: 'r9', type: 'blocks', issue: { id: 'i5' }, relatedIssue: { id: 'i6' } }];
+    api.data.comments = [{ id: 'c9', body: 'keep it quiet', createdAt: '2024-03-07T10:00:00.000Z', editedAt: null, issueId: 'i6', parentId: null, user: { id: 'u4' }, botActor: null, externalUser: null, reactions: [] }];
+    const o = { from: 'linear', tokenEnv: 'LINEAR_KEY', workspace: 'third' } as const;
+    const w = { ...web({ 'shot.png': () => ({ status: 200, body: PNG }) }), fetch: api.fetch };
+    const { r } = await go(o, w);
+    whole(r);
+    expect(r.counts).toMatchObject({ teams: { imported: 2 }, relations: { imported: 1 }, comments: { imported: 1 } });
+    const [nina] = await sql(`select id from core.account where email = 'nina@acme.test'`);
+    const [t] = await sql(`select id, audience, data from core.entity where type = 'tasks.task' and data->>'title' = 'Another hole'`);
+    expect(t!.audience).toEqual([nina!.id]);
+    expect((await sql(`select person_id from mod_tasks.project_member where project_id = $1`, [t!.data.projectId])).map((x) => x.person_id)).toEqual([nina!.id]);
+    expect(await entityById(sys.k, DEV.acme, DEV.alex, t!.id)).toBeNull();
+    // its creator has no account: named in the text, and nobody is made to follow it in their place
+    expect(t!.data.description).toContain('Created in Linear by Scanner');
+    expect(await sql(`select person_id from mod_tasks.task_watcher where task_id = $1`, [t!.id])).toEqual([]);
+    const [c] = await sql(`select author_name, created_at from core.message where body = 'keep it quiet'`);
+    expect([c!.author_name, new Date(c!.created_at).toISOString()]).toEqual(['Lena Gone', '2024-03-07T10:00:00.000Z']);
+    const still = await world();
+    const again = (await go(o, w)).r;
+    expect(await world()).toEqual(still);
+    expect(again.counts).toEqual(turned(r.counts));
   });
 
   it('a key that is not accepted', async () => {

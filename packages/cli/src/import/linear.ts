@@ -100,6 +100,13 @@ export class LinearImport {
       return { id: known, key: d.key, statuses: d.statuses, development: d.development, members: d.isPrivate ? new Set(d.memberIds) : null };
     }
     const used = new Set(issues.map((i) => i.state.toLowerCase()));
+    const members = t.members.flatMap((m) => this.#people.get(m) ?? []).slice(0, 200);
+    // whoever runs the import never becomes a member of a team they were not in: one of its people makes the project
+    const owner = t.isPrivate ? members.find((m) => s.members.get(m)?.role !== 'guest') : s.actorId;
+    if (!owner) {
+      report.lost('teams', t.key, 'a private team in which nobody has a full account here: there is nobody to show it to');
+      return null;
+    }
     const states = this.#states(t, used);
     const statuses = states.map((x) => ({ id: s.id(`${what}:state:${x.name.toLowerCase()}`), name: x.name, category: x.category }));
     const development = issues.some((i) => i.estimate !== null);
@@ -107,17 +114,15 @@ export class LinearImport {
     const taken = (await s.rows(`select 1 from core.entity where type = 'tasks.project' and data->>'key' = $1`, [t.key])).length > 0;
     const own = PROJECT_KEY.test(t.key) && t.key !== 'T' && !taken;
     if (!own) report.change('teams', t.key, taken ? 'another project here has this key: tasks get a new one, the old key still finds them' : 'its key cannot be used here: tasks get a new one, the old key still finds them');
-    const members = t.members.flatMap((m) => this.#people.get(m) ?? []);
-    if (t.isPrivate) report.change('teams', t.key, 'a private team: its members and the one who runs the import see the project');
     let key = own ? t.key : null;
     if (!s.dry) {
-      const r = await s.run<{ id: string; key: string }>('tasks.project.create', { id, name: t.name.trim().slice(0, 80) || t.key, ...(own && { key: t.key }), preset: development ? 'development' : 'simple', isPrivate: t.isPrivate, ...(t.isPrivate && { memberIds: members.slice(0, 200) }) }, { key: what });
+      const r = await s.run<{ id: string; key: string }>('tasks.project.create', { id, name: t.name.trim().slice(0, 80) || t.key, ...(own && { key: t.key }), preset: development ? 'development' : 'simple', isPrivate: t.isPrivate, ...(t.isPrivate && { memberIds: members }) }, { as: owner, key: what });
       key = r.key;
-      await s.run('tasks.project.setWorkflow', { id, statuses }, { key: `${what}:workflow` });
+      await s.run('tasks.project.setWorkflow', { id, statuses }, { as: owner, key: `${what}:workflow` });
     }
     await s.remember(what, id);
     report.done('teams', 'imported');
-    return { id, key, statuses, development, members: t.isPrivate ? new Set([...members.slice(0, 200), s.actorId]) : null };
+    return { id, key, statuses, development, members: t.isPrivate ? new Set(members) : null };
   }
 
   /** The statuses of a project: one of each name, at most twenty, with something to do and something done among them. */
@@ -244,6 +249,7 @@ export class LinearImport {
     const status = state ?? p.statuses.find((x) => x.category === CATEGORY[type]) ?? p.statuses.find((x) => x.category === 'todo')!;
     if (!state) report.change('issues', i.key, `there is no status ${JSON.stringify(i.state)} in the project: it is in ${JSON.stringify(status.name)}`);
     const creator = this.#account(i.creator);
+    if (!creator) report.change('issues', i.key, 'its creator has no account here: the one who runs the import stands in for them');
     const points = POINTS.find((x) => x === i.estimate) ?? null;
     const links = this.#attachments(i).map((a) => `- [${a.title.replace(/[[\]]/g, '').replace(/\s+/g, ' ').trim() || a.url}](${a.url.replace(/[\s()<>]/g, encodeURIComponent)})`);
     let description = [i.description.trim(), links.length ? `**Links**\n${links.join('\n')}` : '', creator || !i.creatorName ? '' : `_Created in Linear by ${i.creatorName}_`].filter(Boolean).join('\n\n');
@@ -264,6 +270,7 @@ export class LinearImport {
       estimate: p.development ? points : null,
       assigneeId: this.#assignee(p, i),
       createdBy: creator ?? s.actorId,
+      unknownCreator: !creator,
       labels: this.#labels(i),
       dueOn: i.dueOn,
       parentId: parent ? this.#tasks.get(parent)! : null,

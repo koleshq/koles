@@ -48,7 +48,7 @@ workspaces into one space, and the same name each time you repeat it.
 |---|---|
 | Active people | by email. Someone without an account gets one, without a letter |
 | Team | a project with the same key. If the key is taken it gets another, and issues are still found by their old ID |
-| Private team | a private project with the same people and whoever runs the import |
+| Private team | a private project with the same people. Whoever runs the import is not added unless they are in the team |
 | State | a status of the same name; triage, backlog and unstarted count as to do |
 | Issue | a task: title, description, priority, due date, assignee, creator, times |
 | Label | a label |
@@ -62,6 +62,9 @@ workspaces into one space, and the same name each time you repeat it.
 
 Nobody gets a notification about imported tasks.
 
+A task always has a creator. When the one in Linear has no account here, whoever runs the import stands in for them, does not follow the task, and
+the description ends with *Created in Linear by* and the name.
+
 ## Known losses
 
 Each one is listed in the report with its id and the reason.
@@ -71,6 +74,7 @@ Each one is listed in the report with its id and the reason.
 - A parent in another team, or too deep: the task stays, one level up or on its own
 - "Similar" relations, and those that would make tasks block each other in a circle
 - Accounts of deactivated people and applications; what they wrote stays under their name
+- Private teams in which nobody has a full account: there would be nobody to show them to
 - Issues in the trash
 - Initiatives, documents, the description and dates of a Linear project, and comments on them
 - Files when only the CSV is given
