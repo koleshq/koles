@@ -149,7 +149,11 @@ export async function restore(place: Place, opts: { from: string; yes: boolean; 
   if (hasFiles && place.filesUnknown) throw new Fail(`the backup holds uploaded files: ${place.filesUnknown}`, 2);
   const psql = (sql: string[], io2?: Pick<Cmd, 'stdin'>) => place.pg('psql', ['--no-psqlrc', '--quiet', '--set=ON_ERROR_STOP=1', '--dbname=postgres', ...sql.flatMap((s) => ['--command', s])], io2);
 
+  // The old files are moved aside and the new ones into their place: a folder that is a mount of its own cannot be moved, and
+  // what is unpacked beside it would be outside the volume. Asked before anything is loaded.
+  const canMove = place.files('if grep -qsF " $FILES " /proc/self/mountinfo; then echo "$FILES is a volume of its own and cannot be replaced as a whole: mount the folder above it, or unpack files.tar.gz into it by hand" >&2; exit 3; fi');
   const prepare: Cmd[] = [
+    ...(hasFiles ? [canMove] : []),
     { ...place.pg('psql', ['--no-psqlrc', '--quiet', '--set=ON_ERROR_STOP=1', '--dbname=postgres', '--file=-']), stdin: path.join(from, ROLES) },
     psql([`create database ${sqlIdent(fresh)}`]),
     place.pg('pg_restore', ['--exit-on-error', `--dbname=${fresh}`], { stdin: path.join(from, DUMP) }),
@@ -187,19 +191,28 @@ export async function restore(place: Place, opts: { from: string; yes: boolean; 
   }
   io.say('Switching over…');
   let switched = false;
+  // said together with what happened to the data, never instead of it
+  let notStarted = '';
+  const startAgain = async () => {
+    if (place.start) await io.run(place.start).catch((e: Error) => void (notStarted = `Koles did not start again: ${e.message}`));
+  };
+  const failed = async (e: unknown, what: string) => {
+    await startAgain();
+    return new Fail([(e as Error).message, what, notStarted].filter(Boolean).join('\n'));
+  };
   try {
     if (place.stop) await io.run(place.stop);
     await io.run(swapDb);
     switched = true;
     if (swapFiles) await io.run(swapFiles);
   } catch (e) {
-    if (switched) throw new Fail(`${(e as Error).message}\nThe database is restored, the files are not: the unpacked copy is in the folder of the files under .restore-${at}.`);
+    if (switched) throw await failed(e, `The database is restored, the files are not: the unpacked copy is beside the folder of the files under .restore-${at}. The database from before is kept as ${old}.`);
     // one statement renames both or none: the old data is in its place, and what this run loaded goes
     await undo();
-    throw new Fail(`${(e as Error).message}\nThe switch did not happen: the current data was not changed.`);
-  } finally {
-    if (place.start) await io.run(place.start);
+    throw await failed(e, 'The switch did not happen: the current data was not changed.');
   }
+  await startAgain();
   io.say(`Restored.${place.start ? '' : ' Start Koles now.'}`);
   io.say(`What was there before is kept: the database ${old}${hasFiles ? ` and the files under .before-${at}` : ''}. Delete it when you are sure.`);
+  if (notStarted) throw new Fail(`The data is restored. ${notStarted}`);
 }

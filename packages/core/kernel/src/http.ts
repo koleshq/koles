@@ -80,7 +80,7 @@ import { ticketKeyFrom, Tickets } from './mcp/tickets.ts';
 import { authenticateAccess, isSecret } from './oauth/grants.ts';
 import { mountOAuth, oauthPossible, type OAuthOptions } from './oauth/http.ts';
 import { hasControls, NAME_MAX, plainName } from './spaces.ts';
-import { hasAccount } from './registration.ts';
+import { hasAccount, hasPeople } from './registration.ts';
 import { claimSetup, releaseSetup, setupOpen, setupValid } from './bootstrap.ts';
 import { PushSubscriptionInput } from './push/push.ts';
 import { HOOK_BODY_MAX } from './webhooks/incoming.ts';
@@ -406,17 +406,25 @@ export function createHttp(k: Kernel, hub: RealtimeHub | null, opts: HttpOptions
   };
   app.on(['GET', 'POST'], '/api/auth/*', (c) => auth().handler(c.req.raw, clientIp(c)));
   const { demo, setup } = opts;
-  app.get('/v1/auth-config', async (c) =>
-    c.json({
+  /** Nobody is here yet: how the first administrator comes in. After an hour the link is dead, and a sign-in form would still help nobody. */
+  const waiting = async (): Promise<{ email: 'fixed' | 'ask'; expired?: true } | null> => {
+    if (!setup) return null;
+    const open = await setupOpen(k, now());
+    if (!open && (await hasPeople(k))) return null;
+    return { email: setup.adminEmail ? 'fixed' : 'ask', ...(!open && { expired: true }) };
+  };
+  app.get('/v1/auth-config', async (c) => {
+    const first = await waiting();
+    return c.json({
       google: auth().google,
       emailCode: auth().mail,
       dev: !!opts.dev,
       registration: auth().registration.mode,
       ...(demo && { demo: true }),
       // says that a link waits and whether the address is set already — not which one
-      ...(setup && (await setupOpen(k, now())) && { setup: { email: setup.adminEmail ? 'fixed' : 'ask' } }),
-    }),
-  );
+      ...(first && { setup: first }),
+    });
+  });
 
   if (setup) {
     const wrong = new RateLimit(10, 15 * 60_000, now);

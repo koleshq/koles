@@ -13,7 +13,7 @@ export interface AuthConfig {
   /** `invite_only`: a code is sent only to people with an account or an invite. */
   registration?: 'open' | 'invite_only';
   /** Nobody has an account yet, and the server has no mail or no administrator's address: the link it printed makes the first administrator (`/setup`). */
-  setup?: { /** `fixed`: the address is the server's setting; `ask`: the form asks for it. */ email: 'fixed' | 'ask' };
+  setup?: { /** `fixed`: the address is the server's setting; `ask`: the form asks for it. */ email: 'fixed' | 'ask'; /** The link is older than an hour: a restart prints a new one. */ expired?: true };
   /** A public stand: its demo account signs in by a password (ADR 0024). */
   demo?: true;
 }

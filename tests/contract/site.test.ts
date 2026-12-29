@@ -44,6 +44,15 @@ describe('the site', () => {
     expect([...map.matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => fileOf('index.html', m[1]!) ?? m[1]!).toSorted()).toEqual(wanted);
   });
 
+  // web push is there since v0.4.0; what is missing is native apps
+  it.each(pages)('%s: does not deny notifications, nor ask for a mail server as a required value', (page) => {
+    const text = html(page).replace(/<[^>]+>/g, '');
+    const denied = (text.match(/[^.\n]*\b(?:notifications?|push)\b[^.\n]*/gi) ?? []).filter((s) => /\bKoles\b[^,;]*\b(?:does not have|has no|have no|without|lacks|not yet)\b(?! native)|\bnot have them\b/i.test(s));
+    expect(denied).toEqual([]);
+    const required = /fill in the required values:([\s\S]*?)\n\n/.exec(text)?.[1]?.split('# Optional')[0] ?? '';
+    expect(required).not.toContain('SMTP');
+  });
+
   it.each(pages.filter((p) => /^vs\/.+\//.test(p)))('%s: says whose text it is, and names its sources', (page) => {
     const text = html(page);
     expect(text).toMatch(/We are not affiliated with [^<]+ is a trademark of /);

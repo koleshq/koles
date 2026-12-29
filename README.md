@@ -141,7 +141,7 @@ Koles is an MCP server at `<KOLES_PUBLIC_URL>/mcp`: an agent can read, create an
 key on the server. There are two ways in.
 
 **By address (OAuth).** Give your client `https://koles.example.com/mcp`. It opens Koles, where you sign in, choose one space and what the
-application may do. The server needs an https address that the application can reach. In Claude Code:
+application may do. The server needs an https address that the application can reach (or `localhost`, for one on the same machine). In Claude Code:
 
 ```sh
 claude mcp add --transport http koles https://koles.example.com/mcp
