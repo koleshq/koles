@@ -3,11 +3,13 @@
  * server what it needs under the same names everywhere, and never reach for the Docker socket. Not that a platform accepts
  * them: that takes the platform.
  */
+import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { parseEnv } from 'node:util';
 import { parse as toml } from 'smol-toml';
-import { describe, expect, it } from 'vitest';
+import { afterAll, describe, expect, it } from 'vitest';
 import { parse as yaml } from 'yaml';
 import { serverConfig } from '@koles/core/config';
 import { dbConfigFromEnv } from '@koles/core/db';
@@ -147,14 +149,15 @@ describe('the Docker quick start of the website', () => {
   it('a copy of it from before v0.4.0, without a sender, still starts; a real mail server without one is still refused, and none is no error', () => {
     const old = added.replace(/^KOLES_SMTP_FROM=.*\n/m, '');
     expect(old).not.toBe(added);
-    expect(serverConfig(serverOf(`${example}\n${old}\n`)).smtp).toMatchObject({ host: 'mailpit', from: 'Koles <koles@example.com>' });
+    // from the Compose file: the released images it runs, v0.5.0 and older, refuse the mailbox without a sender
+    expect(serverOf(`${example}\n${old}\n`).KOLES_SMTP_FROM).toBe('Koles <koles@example.com>');
+    // and from the server itself, so that the line can go after the next release
+    expect(smtpFromEnv(parseEnv(old) as Record<string, string>)).toMatchObject({ host: 'mailpit', from: 'Koles <koles@example.com>' });
     const without = (re: RegExp) => old.replace(re, '');
-    // the profile of the mailbox may still be on when the mail goes to a real server
-    for (const text of [old, without(/^COMPOSE_PROFILES=.*\n/m)]) {
-      const real = text.replace('KOLES_SMTP_HOST=mailpit', 'KOLES_SMTP_HOST=smtp.corp.test');
-      expect(real).not.toBe(text);
-      expect(() => serverConfig(serverOf(`${example}\n${real}\n`))).toThrow(/KOLES_SMTP_FROM is required/);
-    }
+    // with the profile of the mailbox still on, the Compose file fills a sender in for a real server too, until its line goes
+    const real = without(/^COMPOSE_PROFILES=.*\n/m).replace('KOLES_SMTP_HOST=mailpit', 'KOLES_SMTP_HOST=smtp.corp.test');
+    expect(real).toContain('smtp.corp.test');
+    expect(() => serverConfig(serverOf(`${example}\n${real}\n`))).toThrow(/KOLES_SMTP_FROM is required/);
     expect(serverConfig(serverOf(`${example}\n${without(/^KOLES_SMTP_\w+=.*\n/gm)}\n`)).smtp).toBeNull();
   });
 });
@@ -260,8 +263,11 @@ describe('what each platform asks for', () => {
     expect(app.xml).toContain(`<Repository>ghcr.io/koleshq/koles:${VERSION}</Repository>`);
     expect(db.xml).toMatch(/<Repository>postgres:17\.\d+<\/Repository>/);
     for (const c of [app.of('KOLES_AUTH_SECRET'), app.of('KOLES_PG_PASSWORD'), db.of('POSTGRES_PASSWORD')]) expect(c).toMatchObject({ Default: '', Required: 'true', Mask: 'true' });
-    expect(app.of('KOLES_PG_PORT').Default).toBe(db.of('5432').Default);
-    starts({ ...app.env, KOLES_PUBLIC_URL: 'http://192.168.1.20:8247', KOLES_PG_HOST: '192.168.1.20' }, '192.168.1.20:5447');
+    // the superuser of the database is not offered to the whole network: the two meet by name on a network of their own
+    expect(db.xml).not.toContain('Type="Port"');
+    for (const t of [app, db]) expect(t.xml).toMatch(/<Network>koles<\/Network>[\s\S]*<Requires>[^<]*docker network create koles/);
+    expect(db.xml).toContain(`<Name>${app.of('KOLES_PG_HOST').Default}</Name>`);
+    starts({ ...app.env, KOLES_PUBLIC_URL: 'http://192.168.1.20:8247' }, 'koles-postgres:5432');
     for (const [, icon] of `${app.xml}${db.xml}${read('unraid/ca_profile.xml')}`.matchAll(/<(?:Icon|Screenshot)>([^<]*)</g)) {
       expect(icon).toMatch(/^https:\/\/raw\.githubusercontent\.com\/koleshq\/koles\/main\//); // other hosts are blocked
       expect(fs.existsSync(path.join(root, icon!.split('/main/')[1]!)), icon).toBe(true);
@@ -304,6 +310,9 @@ describe('what each platform asks for', () => {
 
   it('Cloudron, YunoHost: the version of the release', () => {
     expect(JSON.parse(read('cloudron/CloudronManifest.json'))).toMatchObject({ manifestVersion: 2, version: VERSION.slice(1), upstreamVersion: VERSION.slice(1), healthCheckPath: '/v1/health', httpPort: 8080 });
+    // both are pinned after a release, to the same index
+    const digest = (f: string) => /koleshq\/koles:v[\d.]+(?:@(sha256:[0-9a-f]{64}))?\s/.exec(read(f))![1];
+    expect(digest('cloudron/Dockerfile')).toBe(digest('umbrel/docker-compose.yml'));
     const y = toml(read('yunohost/manifest.toml')) as { version: string; resources: { sources: { main: { url: string; sha256: string } } } };
     expect(y.version).toMatch(new RegExp(`^${VERSION.slice(1).replaceAll('.', '\\.')}~ynh\\d+$`));
     expect(y.resources.sources.main).toMatchObject({ url: expect.stringContaining(`/${VERSION}.tar.gz`), sha256: expect.stringMatching(/^[0-9a-f]{64}$/) });
@@ -313,5 +322,78 @@ describe('what each platform asks for', () => {
     expect(read('cloud/cloud-init.yaml')).toBe(cloudInit());
     const c = yaml(read('cloud/cloud-init.yaml')) as { write_files: Array<{ path: string; content: string }> };
     expect(c.write_files.map((f) => f.content)).toEqual([read('cloud/docker-compose.yml'), read('cloud/koles-setup')]);
+  });
+});
+
+/** A folder with a `docker` that writes down its arguments and does what `script` says. */
+const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'koles-deploy-'));
+afterAll(() => fs.rmSync(tmp, { recursive: true, force: true }));
+const withDocker = (script: string) => {
+  const dir = fs.mkdtempSync(path.join(tmp, 't-'));
+  fs.mkdirSync(path.join(dir, 'bin'));
+  fs.writeFileSync(path.join(dir, 'bin/docker'), `#!/bin/sh\necho "$*" >> "${dir}/ran"\n${script}\n`, { mode: 0o755 });
+  const sh = (cmd: string, args: string[], env: Record<string, string>) => {
+    const r = spawnSync(cmd, args, { cwd: dir, encoding: 'utf8', env: { ...env, PATH: `${dir}/bin:${process.env.PATH}` } });
+    return { code: r.status, out: r.stdout + r.stderr };
+  };
+  const text = (f: string) => (fs.existsSync(path.join(dir, f)) ? fs.readFileSync(path.join(dir, f), 'utf8') : '');
+  return { dir, sh, text };
+};
+
+const server = () => {
+  const d = withDocker('');
+  return { ...d, setup: (...args: string[]) => d.sh('sh', [path.join(deploy, 'cloud/koles-setup'), ...args], { KOLES_HOME: d.dir }) };
+};
+
+describe('koles-setup on a cloud server', () => {
+  it('refuses the example and a missing name before anything is written, then takes the right one', () => {
+    const s = server();
+    for (const args of [['koles.example.com'], [], ['https://chat.corp.test']]) expect(s.setup(...args).code).toBe(2);
+    expect([s.text('.env'), s.text('ran')]).toEqual(['', '']);
+    expect(s.setup('chat.corp.test')).toMatchObject({ code: 0, out: expect.stringContaining('running at https://chat.corp.test') });
+  });
+
+  it('keeps the settings when run again, and says so instead of ignoring another domain', () => {
+    const s = server();
+    s.setup('chat.corp.tset');
+    const [env, ran] = [s.text('.env'), s.text('ran')];
+    expect(s.setup('chat.corp.test')).toMatchObject({ code: 2, out: expect.stringMatching(/is chat\.corp\.tset\. .*KOLES_DOMAIN=chat\.corp\.test in .*\/\.env/) });
+    expect([s.text('.env'), s.text('ran')]).toEqual([env, ran]);
+    for (const args of [[], ['chat.corp.tset']]) expect(s.setup(...args).code).toBe(0);
+    expect(s.text('.env')).toBe(env);
+  });
+
+  it('leaves single quotes for the mail password: without them Compose replaces a $ in it', () => {
+    const s = server();
+    s.setup('chat.corp.test');
+    expect(s.text('.env')).toMatch(/single quotes.*\nKOLES_SMTP_PASS=''\n/);
+  });
+});
+
+describe('the Docker image workflow does not replace a published version', () => {
+  type Step = { id?: string; name?: string; if?: string; run?: string };
+  const { steps } = (yaml(fs.readFileSync(path.join(root, '.github/workflows/docker-publish.yml'), 'utf8')) as { jobs: { publish: { steps: Step[] } } }).jobs.publish;
+  const IMAGE = 'ghcr.io/koleshq/koles';
+  const DIGEST = `sha256:${'a'.repeat(64)}`;
+  const step = (find: (s: Step) => boolean, docker: string, env: Record<string, string>) => {
+    const d = withDocker(docker);
+    const r = d.sh('bash', ['-e', '-o', 'pipefail', '-c', steps.find(find)!.run!], { IMAGE, TAG: 'v1.2.3', GITHUB_OUTPUT: path.join(d.dir, 'output'), ...env });
+    return { ...r, output: d.text('output'), ran: d.text('ran') };
+  };
+  const published = (docker: string, REBUILD = '') => step((s) => s.id === 'published', docker, { REBUILD });
+
+  it('finds it, and builds only what is certainly not there, or on request', () => {
+    expect(published(`echo ${DIGEST}`)).toMatchObject({ code: 0, output: `digest=${DIGEST}\n` });
+    expect(published(`echo ${DIGEST}`, 'false').output).toBe(`digest=${DIGEST}\n`);
+    expect(published(`echo ${DIGEST}`, 'true')).toMatchObject({ code: 0, output: '' });
+    expect(published(`echo 'ERROR: ${IMAGE}:v1.2.3: not found' >&2; exit 1`)).toMatchObject({ code: 0, output: '' });
+    for (const other of ["echo 'ERROR: 503 Service Unavailable' >&2; exit 1", "echo 'ERROR: host not found' >&2; exit 1", 'echo']) expect(published(other)).toMatchObject({ code: 1, output: '' });
+    expect(steps.find((s) => s.id === 'build')!.if).toBe("steps.published.outputs.digest == ''");
+  });
+
+  it('copies its index to every other name', () => {
+    const copy = step((s) => s.name === 'Copy the published version', '', { DIGEST, TAGS: `${IMAGE}:v1.2.3\n${IMAGE}:latest\ndocker.io/koleshq/koles:v1.2.3` });
+    expect(copy.code).toBe(0);
+    expect(copy.ran).toBe([`${IMAGE}:latest`, 'docker.io/koleshq/koles:v1.2.3'].map((t) => `buildx imagetools create --tag ${t} ${IMAGE}@${DIGEST}\n`).join(''));
   });
 });

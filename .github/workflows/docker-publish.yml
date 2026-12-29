@@ -2,6 +2,8 @@
 # linux/amd64 and linux/arm64 under one name: Docker takes the one of the machine.
 #   a tag vX.Y.Z      → vX.Y.Z and latest (a pre-release such as v1.0.0-rc.1 gets only its own tag)
 #   run by hand       → the same for a tag that already exists; "latest" is a choice
+# A version that is on GHCR already is not built again, by hand or in a re-run: its index is copied to the names that lack it, and the
+# digest that people and templates have pinned stays. Only "rebuild" replaces it.
 #
 # Docker Hub is a mirror and needs the secret DOCKERHUB_TOKEN: without it those steps are skipped and the run stays green.
 # With it a failed login or push to Docker Hub fails the run, and then the MCP registry workflow does not start by itself either.
@@ -21,6 +23,11 @@ on:
         type: string
       latest:
         description: Also move "latest" to it
+        required: true
+        default: false
+        type: boolean
+      rebuild:
+        description: Build again even if the version is published. Its digest changes, and pinned copies no longer match the tag
         required: true
         default: false
         type: boolean
@@ -88,6 +95,27 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
+      # only a clear "not found" means that it is not there: after any other error a build could replace a published version
+      - name: Is this version published already
+        id: published
+        env:
+          TAG: ${{ steps.version.outputs.tag }}
+          REBUILD: ${{ inputs.rebuild }}
+        run: |
+          if digest="$(docker buildx imagetools inspect "$IMAGE:$TAG" --format '{{.Manifest.Digest}}' 2> error.txt)"; then
+            [[ "$digest" =~ ^sha256:[0-9a-f]{64}$ ]] || { echo "::error::no digest of $IMAGE:$TAG: '$digest'"; exit 1; }
+            if [[ "$REBUILD" == true ]]; then
+              echo "::warning::$IMAGE:$TAG is $digest and will be replaced"
+            else
+              echo "::notice::$IMAGE:$TAG is published as $digest: it is copied, not built again"
+              echo "digest=$digest" >> "$GITHUB_OUTPUT"
+            fi
+          elif grep -qF "$IMAGE:$TAG: not found" error.txt; then
+            echo "$IMAGE:$TAG is not published yet"
+          else
+            cat error.txt; echo "::error::cannot tell whether $IMAGE:$TAG is published"; exit 1
+          fi
+
       - name: Log in to Docker Hub
         if: env.DOCKERHUB == 'true'
         uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4
@@ -130,6 +158,7 @@ jobs:
 
       # one build, one index: both registries get the same digest
       - id: build
+        if: steps.published.outputs.digest == ''
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7
         with:
           context: .
@@ -141,6 +170,17 @@ jobs:
           cache-from: type=gha
           cache-to: type=gha,mode=max
 
+      - name: Copy the published version
+        if: steps.published.outputs.digest != ''
+        env:
+          TAG: ${{ steps.version.outputs.tag }}
+          TAGS: ${{ steps.meta.outputs.tags }}
+          DIGEST: ${{ steps.published.outputs.digest }}
+        run: |
+          while read -r ref; do
+            [[ "$ref" == "$IMAGE:$TAG" ]] || docker buildx imagetools create --tag "$ref" "$IMAGE@$DIGEST"
+          done <<< "$TAGS"
+
       - name: Both platforms are there
         env:
           TAG: ${{ steps.version.outputs.tag }}
@@ -148,15 +188,15 @@ jobs:
           docker buildx imagetools inspect "$IMAGE:$TAG" | tee manifest.txt
           for p in linux/amd64 linux/arm64; do grep -q "Platform: *$p" manifest.txt || { echo "::error::$p is missing"; exit 1; }; done
 
-      - name: Every tag is the index of this build
+      - name: Every tag is the same index
         env:
           TAGS: ${{ steps.meta.outputs.tags }}
-          DIGEST: ${{ steps.build.outputs.digest }}
+          DIGEST: ${{ steps.published.outputs.digest || steps.build.outputs.digest }}
         run: |
           while read -r ref; do
             digest="$(docker buildx imagetools inspect "$ref" --format '{{.Manifest.Digest}}')"
             echo "$ref $digest"
-            [[ "$digest" == "$DIGEST" ]] || { echo "::error::$ref is '$digest', the build is '$DIGEST'"; exit 1; }
+            [[ "$digest" == "$DIGEST" ]] || { echo "::error::$ref is '$digest', expected '$DIGEST'"; exit 1; }
           done <<< "$TAGS"
 
       # the page shows the README of the newest release, so only together with "latest". The image is out by now: a failure here

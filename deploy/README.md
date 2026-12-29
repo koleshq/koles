@@ -101,8 +101,10 @@ again. So the platforms without `depends_on` (Railway, Render, Fly.io) need no w
 
 **Is `KOLES_TRUST_PROXY=1` right for my platform?** Koles takes the last address in `X-Forwarded-For`, which is right behind exactly one proxy
 that adds it. Coolify, Dokploy, CapRover, Cloudron and the Caddy of `cloud/` put one in front. Fly.io lets clients add entries, so its template uses `KOLES_CLIENT_IP_HEADER`. For Railway
-and Render `1` is our reading of their documentation, not tested there. Umbrel, Cosmos and Elestio leave it off until their proxies are checked, and Portainer, Unraid and TrueNAS until you say so:
-the variable is empty by default, because with `KOLES_BIND=0.0.0.0` a `1` would let clients choose their own address.
+and Render `1` is our reading of their documentation, not tested there. Umbrel, Cosmos, Runtipi and Elestio leave it off until their proxies are checked, and Portainer, Unraid and TrueNAS until you say so:
+the variable is empty by default, because with `KOLES_BIND=0.0.0.0` a `1` would let clients choose their own address. While it is off behind a proxy, everybody shares one sign-in limit, and one
+outsider can use it up for all. The Runtipi form has no field for it: if you expose the app through Runtipi's Traefik and nobody can reach
+its port past that proxy, add `KOLES_TRUST_PROXY` with the value `1` to the environment of `koles` in the app's `docker-compose.json`.
 
 **Where are the files?** The Portainer stack is `deploy/portainer/docker-compose.yml`. The Render Blueprint is `deploy/render/render.yaml`, not in the
 root: give that path in **New → Blueprint**. Whether a deploy button accepts such a path has not been tested.
@@ -124,6 +126,13 @@ GitHub repository, **Secrets and variables → Actions**, it needs:
 - [ ] `DOCKERHUB_USERNAME`, a secret or a variable, if the token is a person's: the Docker ID it belongs to. Without it the workflow signs in as `koleshq`.
 - [ ] For the description on Docker Hub more than Read & Write: the action that sends it asks for a personal token with **Read, Write & Delete**, of
       a user with Admin permission on the repository. With less the image is still pushed, and the run only warns that the page was not updated.
+      There is one `DOCKERHUB_TOKEN` for both: such a token also pushes the image, and the workflow hands it to a third-party action,
+      `peter-evans/dockerhub-description`, pinned to a commit. It can delete whatever its owner can on Docker Hub. We advise to keep the token at
+      Read & Write and to edit the page by hand; a separate secret for the description would need a change of the workflow.
+
+A version that is on GHCR is not built again. Running the workflow by hand or once more copies the published index to Docker Hub, and to `latest` if you
+ask for it, with the digest unchanged. Only the input **rebuild** builds it anew: the tag then gets another digest, so pin the new one in
+the files named below.
 
 ## After a release
 
@@ -136,16 +145,19 @@ For the maintainers, once the tag `vX.Y.Z` is pushed and the **Docker image** wo
       the ordinary login of `mcp-publisher` does not reach the organization's name.
 - [ ] Read the digest of the multi-platform index, the first `Digest:` line, not the one of a single platform:
       `docker buildx imagetools inspect ghcr.io/koleshq/koles:vX.Y.Z`
-- [ ] Pin it in `deploy/umbrel/docker-compose.yml`: `server.image` becomes `ghcr.io/koleshq/koles:vX.Y.Z@sha256:<digest>`.
-      Do it in a commit after the tag: the digest does not exist before.
+- [ ] Pin it in `deploy/umbrel/docker-compose.yml`, where `server.image` becomes `ghcr.io/koleshq/koles:vX.Y.Z@sha256:<digest>`, and in the first
+      `FROM` of `deploy/cloudron/Dockerfile`. Do it in a commit after the tag: the digest does not exist before.
 - [ ] Put the SHA-256 of the source archive into `deploy/yunohost/manifest.toml`:
       `curl -sL https://github.com/koleshq/koles/archive/refs/tags/vX.Y.Z.tar.gz | sha256sum`
 - [ ] If `DOCKERHUB_TOKEN` is set, check that `docker buildx imagetools inspect docker.io/koleshq/koles:vX.Y.Z` prints the same first `Digest:`, and that
       <https://hub.docker.com/r/koleshq/koles> shows the README of the release. A token that has expired fails the run at the login, before anything is pushed: renew
-      it and run the workflow again.
+      it and run the workflow again. If the image was on GHCR by then, it is copied and keeps its digest.
 - [ ] Read the description on the package page of GitHub: it comes from the annotations of the index, first in the release after v0.5.0.
 - [ ] Check that the pinned name pulls: `docker pull ghcr.io/koleshq/koles:vX.Y.Z@sha256:<digest>`
 - [ ] At the next version bump take the old digest off together with the old tag: Docker follows the digest and ignores the tag.
+- [ ] Once, after the first release newer than v0.5.0: remove the `KOLES_SMTP_FROM` line from the repository's `docker-compose.yml`. That release
+      gives the trial mailbox a sender itself; v0.5.0 and older do not, and without the line an old trial install with one of them does not start.
+      In `packages/cli/test/deploy.test.ts` a real mail server without a sender is then refused with the mailbox profile on, too.
 - [ ] Update the copies in marketplaces; Umbrel has its own list in [`umbrel/README.md`](umbrel/README.md).
 
 ## Where each one is submitted

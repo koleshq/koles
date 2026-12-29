@@ -175,7 +175,7 @@ export async function upgrade(o: UpgradeOptions, io: Io, net: Net = NET): Promis
   const up = compose(dir, 'up', '-d');
   if (o.dryRun) {
     io.say(`Would upgrade ${dir} from ${now} to ${o.version}:`);
-    if (o.backup) await backup(await composePlace(dir, io.run), { to: backups, files: true, dryRun: true }, io);
+    if (o.backup) await backup(await composePlace(dir, io.run), { to: backups, files: true, dryRun: true, forUpgrade: true }, io);
     io.say(`  KOLES_VERSION=${o.version} in .env`);
     for (const c of [image, up]) io.say(`  ${typed(c)}`);
     io.say('Nothing was changed.');
@@ -183,7 +183,7 @@ export async function upgrade(o: UpgradeOptions, io: Io, net: Net = NET): Promis
   }
   await appService(dir, io.run);
   const before = fs.readFileSync(file, 'utf8');
-  const saved = o.backup ? await backup(await composePlace(dir, io.run), { to: backups, files: true, dryRun: false }, io) : null;
+  const saved = o.backup ? await backup(await composePlace(dir, io.run), { to: backups, files: true, dryRun: false, forUpgrade: true }, io) : null;
   writeSecret(file, withValue(before, 'KOLES_VERSION', o.version));
   try {
     await io.run({ ...image, show: true });

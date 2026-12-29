@@ -73,7 +73,7 @@ async function checkTools(place: Place, io: Io, program: 'pg_dump' | 'pg_restore
   if (!(major >= PG_MAJOR)) throw new Fail(`${program} is version ${major || '?'}, Koles runs on Postgres ${PG_MAJOR}: install postgresql-client-${PG_MAJOR}, or set PG_BIN to its folder`);
 }
 
-export async function backup(place: Place, opts: { to: string; files: boolean; dryRun: boolean }, io: Io): Promise<string | null> {
+export async function backup(place: Place, opts: { to: string; files: boolean; dryRun: boolean; forUpgrade?: boolean }, io: Io): Promise<string | null> {
   const at = io.now ?? new Date();
   const target = path.join(path.resolve(opts.to), `koles-${stamp(at)}`);
   const work = `${target}.partial`;
@@ -81,8 +81,10 @@ export async function backup(place: Place, opts: { to: string; files: boolean; d
   if (!withoutFiles && place.filesUnknown) throw new Fail(`${place.filesUnknown}, or leave the files out with --no-files`, 2);
   const dump = place.pg('pg_dump', ['--format=custom', `--dbname=${place.database}`], { stdout: path.join(work, DUMP) });
   const roles = place.pg('pg_dumpall', ['--roles-only', '--no-role-passwords']);
+  // `upgrade` has no --no-files, and with its --no-backup files in no volume would go with the old container
+  const [orSkip, otherwise] = opts.forUpgrade ? ['', ', then run the upgrade again'] : [', or use --no-files', '; or use --no-files'];
   // GNU tar ends with 1 when an upload came or went meanwhile: the archive is whole, that file is not in the dump either
-  const files = place.files('[ -d "$FILES" ] || { echo "there is no folder of uploaded files $FILES: check KOLES_FILES_DIR, or use --no-files" >&2; exit 3; }; ' + mustBeKept(place, '; or use --no-files') + '{ tar -C "$FILES" -czf - . || { [ $? = 1 ] && tar --version | grep -q GNU; }; }', { stdout: path.join(work, FILES) });
+  const files = place.files(`[ -d "$FILES" ] || { echo "there is no folder of uploaded files $FILES: check KOLES_FILES_DIR${orSkip}" >&2; exit 3; }; ` + mustBeKept(place, otherwise) + '{ tar -C "$FILES" -czf - . || { [ $? = 1 ] && tar --version | grep -q GNU; }; }', { stdout: path.join(work, FILES) });
 
   if (opts.dryRun) {
     io.say(`Would back up ${place.title} to ${target}:`);

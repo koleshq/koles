@@ -73,13 +73,21 @@ write_files:
     content: |
       #!/bin/sh
       # koles-setup <domain>    makes the secrets of this server, starts Koles behind HTTPS and shows the setup link.
-      # Run again it keeps every setting and secret, and shows the link that is valid now.
+      # Run again it keeps every setting and secret, and shows the link that is valid now. Another domain than the one in .env is refused.
       set -eu
       cd "${KOLES_HOME:-/opt/koles}"
-      if [ ! -s .env ]; then
-        domain="${1:-}"
+      domain="${1:-}"
+      if [ "$domain" = koles.example.com ]; then
+        echo "koles.example.com is only an example: run koles-setup with the name that points to this server" >&2; exit 2
+      fi
+      if [ -s .env ]; then
+        now="$(sed -n 's/^KOLES_DOMAIN=//p' .env)"
+        if [ -n "$domain" ] && [ "$domain" != "$now" ]; then
+          echo "The domain of this server is $now. To change it, set KOLES_DOMAIN=$domain in $PWD/.env, then run koles-setup again" >&2; exit 2
+        fi
+      else
         case "$domain" in
-          '' | *[!a-z0-9.-]* | .* | -* | *.) echo "usage: koles-setup <domain>, the name that points to this server, such as koles.example.com" >&2; exit 2 ;;
+          '' | *[!a-z0-9.-]* | .* | -* | *.) echo "usage: koles-setup <domain>, the name that points to this server, such as chat.your-company.com" >&2; exit 2 ;;
         esac
         umask 077
         cat > .env.new <<EOF
@@ -95,7 +103,8 @@ write_files:
       KOLES_SMTP_FROM=
       KOLES_SMTP_PORT=587
       KOLES_SMTP_USER=
-      KOLES_SMTP_PASS=
+      # the password goes between the single quotes: without them a $ in it cuts it short
+      KOLES_SMTP_PASS=''
       EOF
         mv .env.new .env
       fi

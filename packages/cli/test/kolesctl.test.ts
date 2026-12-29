@@ -467,6 +467,14 @@ describe('backup and restore', () => {
       expect(await tryIt(mounts)).toMatch(/my uploads \(KOLES_FILES_DIR\) is in no volume[\s\S]*under \/data; or use --no-files/);
       expect(fs.readdirSync(to)).toEqual([]);
     }
+    // the backup of an upgrade names no flag that would lose them, and the upgrade stops there
+    const u = inContainer(uploads, []);
+    const said = await code(up('--version', 'v0.5.0'), u.w);
+    expect(said).toMatch(/is in no volume[\s\S]*under \/data, then run the upgrade again/);
+    expect(await code(up('--version', 'v0.5.0'), inContainer(path.join(dir, 'gone')).w)).toMatch(/there is no folder of uploaded files .*check KOLES_FILES_DIR$/m);
+    expect(said).not.toContain('--no-');
+    expect(u.commands().join('\n')).not.toMatch(/pull koles|up -d/);
+    expect(readEnv(file()).KOLES_VERSION).toBe('v0.4.0');
     expect(await tryIt([], '--no-files')).toBe(0);
     fs.rmSync(to, { recursive: true });
     // a volume over the folder, and one mounted as the folder itself
