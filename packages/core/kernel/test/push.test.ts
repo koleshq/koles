@@ -284,6 +284,29 @@ describe('delivery', () => {
     expect(sent).toHaveLength(0);
   });
 
+  it('what waited while nothing ran is sent at once, not one per poll', async () => {
+    const [alex, maria] = [browser(), browser()];
+    await subscribe(await web.signIn(DEV_EMAIL.alex), alex.subscription);
+    await subscribe(await web.signIn(DEV_EMAIL.maria), maria.subscription);
+    const queue = new EventBus(sys.k, sys.cfg.queueUrl);
+    await queue.start({ consume: false });
+    const d = await run(DEV.alex, 'core.discussion.create', { title: 'Backlog' });
+    for (let i = 0; i < 12; i++) await run(DEV.maria, 'core.message.post', { discussionId: d.id, body: `@[Alex](${DEV.alex}) ${i}`, mentions: [DEV.alex] });
+    await run(DEV.alex, 'core.message.post', { discussionId: d.id, body: `@[Maria](${DEV.maria}) last in line`, mentions: [DEV.maria] });
+    await queue.stop();
+    expect(sent).toHaveLength(0);
+    const bus = new EventBus(sys.k, sys.cfg.queueUrl);
+    await bus.start();
+    try {
+      const at = Date.now();
+      await until(async () => sent.length === 13, 15_000);
+      expect(Date.now() - at).toBeLessThan(4500);
+      expect(sent.filter((s) => s.url === maria.endpoint)).toHaveLength(1);
+    } finally {
+      await bus.stop();
+    }
+  });
+
   it('a push service that never answers holds up its own person only', async () => {
     const [slow, b] = [browser('slow.example.net'), browser()];
     await subscribe(await web.signIn(DEV_EMAIL.alex), slow.subscription);
