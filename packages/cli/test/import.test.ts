@@ -384,6 +384,23 @@ describe('slack', () => {
     expect(c.data).toMatchObject({ isPrivate: true, memberIds: [(await sql(`select id from core.account where email = 'nina@acme.test'`))[0]!.id] });
   });
 
+  it('the name of a private channel is not told in another conversation; one listed twice, once as private, is private', async () => {
+    const files = slackFiles();
+    files['users.json'] = JSON.parse(JSON.stringify(files['users.json']).replaceAll('T0ACME', 'T0NAME')) as object;
+    files['channels.json'] = [{ id: 'C1', name: 'general', creator: 'U1', members: ['U1'] }, { id: 'G9', name: 'merger', creator: 'U2', members: ['U2'] }];
+    files['groups.json'] = [{ id: 'G9', name: 'merger', creator: 'U2', members: ['U2'] }];
+    files['mpims.json'] = [];
+    files['dms.json'] = [];
+    files['general/2023-11-14.json'] = [{ type: 'message', user: 'U1', text: 'names: <#G9> <#G9|merger> <#G404|takeover> <#C1|general>', ts: ts(1) }];
+    files['merger/2023-11-14.json'] = [{ type: 'message', user: 'U2', text: 'inside <#G9|merger>', ts: ts(1) }];
+    const { r } = await go({ file: put('names.zip', zipOf(files)) });
+    whole(r);
+    expect(await count(`core.message where body = 'names: #private-channel #private-channel #private-channel #general'`)).toBe(1);
+    expect(await count(`core.message where body = 'inside #merger'`)).toBe(1);
+    const [c] = await sql(`select audience from core.entity where type = 'messenger.channel' and data->>'name' like 'merger%'`);
+    expect(c!.audience).toHaveLength(1);
+  });
+
   it('a private channel: who left it in Slack does not read what came since; taken out here, it goes on; who joined it is reported', async () => {
     await go({ file: payroll('T0LEFT', 'groups.json', ['U2', 'U3'], [1]) });
     const c = (await channelOf('payroll-t0left'))!;
@@ -570,6 +587,68 @@ describe('linear', () => {
     expect(r.counts.relations).toMatchObject({ imported: 0, already: 3 });
     for (const [kind, id] of [['issues', 'ENG-8'], ['comments', 'c8'], ['relations', 'r8']]) expect(r.losses).toContainEqual({ kind, id, reason: expect.stringContaining('private there now') });
     expect(r.losses).toContainEqual({ kind: 'comments', id: 'c10', reason: 'its issue is not imported' });
+  });
+
+  /** What a second run finds: ENG-1 went to the private team, or ENG itself became one, under another key; both with something new. */
+  const since = (how: 'moved' | 'renamed') => {
+    const api = linearApi(TOKEN);
+    const issues = api.data.issues as Array<Record<string, any>>;
+    if (how === 'moved') Object.assign(issues[0]!, { identifier: 'SEC-9', previousIdentifiers: ['ENG-1'], team: { id: 't2' } });
+    else {
+      Object.assign(api.data.teams![0] as object, { key: 'CORE', visibility: 'private' });
+      for (const i of issues) if (i.identifier.startsWith('ENG-')) Object.assign(i, { previousIdentifiers: [i.identifier, ...i.previousIdentifiers], identifier: i.identifier.replace('ENG', 'CORE') });
+    }
+    issues.push({ ...issues[0]!, id: 'i8', identifier: how === 'moved' ? 'SEC-10' : 'CORE-8', previousIdentifiers: [], title: 'A hidden subtask', description: null, parent: { identifier: issues[0]!.identifier } });
+    api.data.comments!.push({ ...(api.data.comments![1] as object), id: 'c8', body: 'a word for the team ![s](https://uploads.linear.app/w/f8/shot.png)', reactions: [] });
+    api.data.issueRelations!.push({ id: 'r8', type: 'related', issue: { id: 'i1' }, relatedIssue: { id: 'i8' } });
+    return { ...web({ 'shot.png': () => ({ status: 200, body: PNG }) }), fetch: api.fetch };
+  };
+  it.each(['moved', 'renamed'] as const)('an issue whose team is private now, %s: its public task here gets nothing new, and a new subtask does not hang under it', async (how) => {
+    const o = { from: 'linear', tokenEnv: 'LINEAR_KEY', workspace: `since-${how}` } as const;
+    await go(o, engOf('public'));
+    const [nina] = await sql(`select id from core.account where email = 'nina@acme.test'`);
+    const files = await count('core.file');
+    const messages = await count('core.message');
+    const { r } = await go(o, since(how));
+    whole(r);
+    const old = how === 'moved' ? 'SEC-9' : 'CORE-1';
+    for (const [kind, id] of [['comments', 'c8'], ['relations', 'r8']]) expect(r.losses).toContainEqual({ kind, id, reason: expect.stringContaining('private there now') });
+    expect(r.counts.files).toMatchObject({ imported: 0, already: 1 }); // the one of ENG-1 is known by its old key
+    expect(r.changed).toContainEqual({ kind: 'issues', id: old, reason: expect.stringContaining('private there now') });
+    expect([await count('core.file'), await count('core.message')]).toEqual([files, messages]);
+    // who reads a subtask is decided by the task at the top: this one stands by itself in the private project
+    const [t] = await sql(`select audience, data from core.entity where type = 'tasks.task' and data->>'title' = 'A hidden subtask' order by created_at desc limit 1`);
+    expect([t!.audience, t!.data.parentId]).toEqual([[nina!.id], null]);
+    expect(r.losses).toContainEqual({ kind: 'subtask links', id: how === 'moved' ? 'SEC-10' : 'CORE-8', reason: expect.stringContaining('in another project') });
+    const still = await world();
+    await go(o, since(how));
+    expect(await world()).toEqual(still);
+  });
+
+  it('labels and projects of a private team are not told to the space: only names it knows already become labels', async () => {
+    const api = linearApi(TOKEN);
+    const issues = api.data.issues as Array<Record<string, any>>;
+    api.data.issueLabels!.push({ id: 'l2', name: 'Acquisition', parent: null }, { id: 'l3', name: 'Shared by both', parent: null });
+    // the private issue comes first in the data: the order of the teams must not matter
+    api.data.teams!.reverse();
+    Object.assign(issues.find((i) => i.identifier === 'SEC-1')!, { title: 'Quiet', labelIds: ['l2', 'l3'], project: { name: 'Purchase of X' } });
+    Object.assign(issues[1]!, { labelIds: ['l3'] });
+    const o = { from: 'linear', tokenEnv: 'LINEAR_KEY', workspace: 'labels' } as const;
+    const w = { ...web({ 'shot.png': () => ({ status: 200, body: PNG }) }), fetch: api.fetch };
+    const dry = (await go({ ...o, dryRun: true }, w)).r;
+    const { r } = await go(o, w);
+    whole(r);
+    expect(dry.counts.labels).toEqual(r.counts.labels);
+    const names = (await sql(`select data->>'name' as name from core.entity where type = 'tasks.label' and audience is null`)).map((x) => x.name as string);
+    expect(names).toContain('Shared by both');
+    expect(names.filter((x) => /Acquisition|Purchase/.test(x))).toEqual([]);
+    const [t] = await sql(`select data from core.entity where type = 'tasks.task' and data->>'title' = 'Quiet'`);
+    expect(t!.data.description).toContain('**Labels in Linear:** Acquisition, Purchase of X');
+    expect(t!.data.labelIds).toHaveLength(1);
+    expect(r.changed).toContainEqual({ kind: 'issues', id: 'SEC-1', reason: expect.stringContaining('only a private team has') });
+    expect(r.changed).toContainEqual({ kind: 'projects', id: 'Purchase of X', reason: expect.stringContaining('in the descriptions') });
+    const again = (await go(o, w)).r;
+    expect(again.counts).toEqual(turned(r.counts));
   });
 
   it('the API and the CSV together: they meet by keys; a team only the CSV has comes when it is said to be public', async () => {

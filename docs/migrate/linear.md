@@ -57,6 +57,7 @@ workspaces into one space, and the same name each time you repeat it.
 | Issue | a task: title, description, priority, due date, assignee, creator, times |
 | Label | a label |
 | Linear project | a label |
+| Label or project that only a private team has | its name in the description of the task: everyone in the space sees every label |
 | Estimate | story points, on the scale 1, 2, 3, 5, 8, 13 |
 | Sub-issue | a subtask, up to three levels |
 | Comment, thread, reaction | the discussion of the task |
@@ -95,4 +96,5 @@ deleted in Koles stays deleted.
 
 **Who reads what was private stays the same.** A team that has become private in Linear gets nothing new while its project here is open to everyone: make the
 project private and run the import again. A private project gets nothing new while it has people here who are not in the team: take them out first. People who
-joined the team since are not added. The report says each of these. To take an import back, restore the backup.
+joined the team since are not added. An issue moved to a private team stays the task it was: while people outside that team read the task, no new comments or
+files go to it. The report says each of these. To take an import back, restore the backup.

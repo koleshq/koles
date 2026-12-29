@@ -4,7 +4,7 @@
  * rules of the model is not guessed: it is answered back, and the importer puts it into its report.
  */
 import { randomUUID } from 'node:crypto';
-import { inArray, sql } from 'drizzle-orm';
+import { and, eq, inArray, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { defineCommand } from '@koles/core';
 import { activity, dependency, task, taskKeyAlias } from '../schema.ts';
@@ -43,7 +43,7 @@ export type ImportedTask = z.input<typeof importedTask>;
 
 export const importCommands = {
   'tasks.task.import': defineCommand({
-    input: z.object({ projectId: z.uuid(), tasks: z.array(importedTask).min(1).max(IMPORT_BATCH).describe('A parent comes before its subtasks') }),
+    input: z.object({ projectId: z.uuid(), tasks: z.array(importedTask).min(1).max(IMPORT_BATCH).describe('A parent comes before its subtasks, and is in the same project') }),
     description: 'Tasks of another product into a project, with their numbers, authors and times',
     action: 'task.create',
     effect: 'write',
@@ -58,6 +58,8 @@ export const importCommands = {
       const members = new Set((await ctx.members()).map((m) => m.id));
       const nodes = await treesOf(ctx.db, [...new Set(fresh.flatMap((t) => (t.parentId ? [t.parentId] : [])))]);
       const byId = new Map<string, TreeNode>(nodes.map((n) => [n.id, n]));
+      // who reads a subtask is decided by the project of the task at the top: under a parent elsewhere it would be read by others
+      const inside = new Set(byId.size ? (await ctx.db.select({ id: task.id }).from(task).where(and(inArray(task.id, [...byId.keys()]), eq(task.projectId, p.id)))).map((r) => r.id) : []);
       const wanted = [...new Set(fresh.flatMap((t) => [...(t.number ? [formatKey(p.key, t.number)] : []), ...t.aliases]))];
       const taken = new Set(
         (await rows<{ key: string }>(ctx.db, sql`select key from mod_tasks.task where key = any(${sql.param(wanted)}::text[]) union select key from mod_tasks.task_key_alias where key = any(${sql.param(wanted)}::text[])`)).map((r) => r.key),
@@ -71,11 +73,12 @@ export const importCommands = {
         if (!st) throw badInput('the status is not in this workflow');
         if (!members.has(t.createdBy) || (t.assigneeId && !members.has(t.assigneeId))) throw badInput('people of a task are members of this space');
         let parentId = t.parentId;
-        if (parentId && placementError(byId, childrenMap(byId.values()), { id: t.id, type: null }, parentId)) {
+        if (parentId && (!inside.has(parentId) || placementError(byId, childrenMap(byId.values()), { id: t.id, type: null }, parentId))) {
           parentId = null;
           detached.push(t.id);
         }
         byId.set(t.id, { id: t.id, parentId, type: null });
+        inside.add(t.id);
         const own = t.number ? formatKey(p.key, t.number) : null;
         let key: string;
         if (own && !taken.has(own)) {

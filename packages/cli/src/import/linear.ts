@@ -1,8 +1,8 @@
 /**
  * Linear → tasks (ADR 0027, docs/migrate/linear.md). A team becomes a project with the same key, so ENG-123 stays ENG-123;
- * a Linear project becomes a label; comments go to the discussion of the task; links and files of an issue stay with it.
+ * a Linear project becomes a label (labels are everybody's, so a private team makes no new ones); comments go to the discussion of the task; links and files of an issue stay with it.
  */
-import { EMOJI_KINDS_MAX, emojiOf, FetchRefused, openGet, plainName, type GetNet } from '@koles/core';
+import { EMOJI_KINDS_MAX, emojiOf, FetchRefused, linkAddress, openGet, plainName, type GetNet } from '@koles/core';
 import { POINTS, type Priority, type StatusCategory } from '@koles/mod-tasks/shared';
 import type { LinearData, LinearIssue, StateType } from './linear-data.ts';
 import { chunks, pieces, Space, type Message } from './space.ts';
@@ -32,6 +32,8 @@ interface Project {
   members: Set<string> | null;
   /** Why nothing new may go there. */
   closed: string | null;
+  /** Of the team in Linear: only these people read what is in it; null — everyone. */
+  readers: readonly string[] | null;
 }
 const UNSEEN = 'the key does not see this team, so it may be a private one: if everyone may read it, name it in --public-teams';
 /** As many as a project takes at once. */
@@ -58,6 +60,8 @@ export class LinearImport {
   /** Tasks of a project nothing new may go to: why. */
   readonly #closed = new Map<string, string>();
   #anyNew = false;
+  /** Names of labels everyone in the space may know: they are here, or an issue of a public team has them. In lower case. */
+  readonly #common = new Set<string>();
 
   constructor(data: LinearData, space: Space, o: { files: boolean; token: string | null; net?: GetNet; say: (line: string) => void }) {
     this.#d = data;
@@ -73,7 +77,9 @@ export class LinearImport {
         report.lost('issues', i.key, 'it is in the trash of Linear');
       } else for (const k of [i.key, ...i.was]) this.#issues.set(k, i);
     }
-    for (const t of this.#d.teams) {
+    for (const l of await this.#s.rows<{ name: string }>(`select data->>'name' as name from core.entity where type = 'tasks.label' and deleted_at is null`)) this.#common.add(l.name.toLowerCase());
+    // public teams first: a label they share with a private one is then known
+    for (const t of this.#d.teams.toSorted((a, b) => Number(a.isPrivate) - Number(b.isPrivate))) {
       const mine = this.#d.issues.filter((i) => i.team === t.key && !i.trashed);
       const p = await this.#project(t, mine);
       if (!p) {
@@ -120,7 +126,7 @@ export class LinearImport {
       const joined = t.isPrivate && !closed ? people.filter((p) => !d.memberIds.includes(p)).length : 0;
       if (closed) report.change('teams', t.key, closed);
       else if (joined) report.change('teams', t.key, `${joined} of its people are not in the project here: a second import adds nobody to a private project, do it by hand`);
-      return { id: known, key: d.key, statuses: d.statuses, development: d.development, members: d.isPrivate ? new Set(d.memberIds) : null, closed };
+      return { id: known, key: d.key, statuses: d.statuses, development: d.development, members: d.isPrivate ? new Set(d.memberIds) : null, closed, readers: t.isPrivate ? people : null };
     }
     if (t.unseen) {
       report.lost('teams', t.key, UNSEEN);
@@ -150,7 +156,7 @@ export class LinearImport {
     if (t.isPrivate && people.length > members.length) report.change('teams', t.key, `a private team of more than ${MEMBERS_MAX} people: ${people.length - members.length} of them are not in the project, add them by hand`);
     await s.remember(what, id);
     report.done('teams', 'imported');
-    return { id, key, statuses, development, members: t.isPrivate ? new Set(members) : null, closed: null };
+    return { id, key, statuses, development, members: t.isPrivate ? new Set(members) : null, closed: null, readers: t.isPrivate ? people : null };
   }
 
   /** The statuses of a project: one of each name, at most twenty, with something to do and something done among them. */
@@ -188,6 +194,11 @@ export class LinearImport {
       taskOf.set(i.key, id);
       for (const k of [i.key, ...i.was]) this.#tasks.set(k, id);
     }
+    // A task stays where it was first put, whatever team its issue is in now: who reads it is asked of the task and not of the project
+    if (!p.closed && p.readers) for (const [i, why] of await this.#open(issues, taskOf, p.readers)) {
+      this.#closed.set(taskOf.get(i.key)!, why);
+      report.change('issues', i.key, why);
+    }
     const parents = this.#parents(issues);
     // a parent before its subtasks, and by number: a new number is then given in the same order
     const depth = (i: LinearIssue): number => (parents.get(i.key) ? 1 + depth(this.#issues.get(parents.get(i.key)!)!) : 0);
@@ -219,13 +230,28 @@ export class LinearImport {
       const key = renamed.get(id);
       if (p.key === i.team && key && key !== i.key) report.change('issues', i.key, 'its number is taken by a task made here: it got a new one');
       if (parents.get(i.key)) {
-        if (detached.has(id)) report.lost('subtask links', i.key, 'its parent is gone here, or deeper than three levels');
+        if (detached.has(id)) report.lost('subtask links', i.key, 'its parent is gone here, in another project, or deeper than three levels');
         else report.done('subtask links', as);
       }
-      report.done('labels', as, this.#labels(i).length);
+      const labels = this.#labels(p, i);
+      report.done('labels', as, labels.on.length);
+      if (labels.kept.length) report.change('issues', i.key, 'labels or a project that only a private team has: everyone would see a label, so the names are in its description');
+      if (labels.cut) report.change('issues', i.key, 'a label is cut to 40 characters, or it had more than 50');
       for (const a of this.#attachments(i)) if (!isUpload(a.url)) report.done('links', as);
-      await this.#files(id, i.description, i.key, id, this.#account(i.creator), i.createdAt, this.#attachments(i).filter((a) => isUpload(a.url)));
+      await this.#files(id, i.description, i.key, id, this.#account(i.creator), i.createdAt, this.#attachments(i).filter((a) => isUpload(a.url)), i.was);
     }
+  }
+
+  /** Issues of a private team whose task is read here by people who are not in it: why nothing new goes to each. */
+  async #open(issues: readonly LinearIssue[], taskOf: ReadonlyMap<string, string>, readers: readonly string[]): Promise<Array<[LinearIssue, string]>> {
+    const sees = new Map<string, string[] | null>();
+    for (const part of chunks([...taskOf.values()], 5000)) for (const r of await this.#s.rows<{ id: string; audience: string[] | null }>(`select id, audience from core.entity where id = any($1::uuid[])`, [part])) sees.set(r.id, r.audience);
+    return issues.flatMap((i): Array<[LinearIssue, string]> => {
+      const audience = sees.get(taskOf.get(i.key)!);
+      if (audience === undefined) return []; // not here yet
+      const why = Space.closed({ isPrivate: true, people: readers }, { isPrivate: audience !== null, memberIds: audience ?? [] });
+      return why ? [[i, why]] : [];
+    });
   }
 
   readonly #byIssue = new Map<string, LinearData['attachments']>();
@@ -271,9 +297,13 @@ export class LinearImport {
     return (person && this.#people.get(person)) || null;
   }
 
-  #labels(i: LinearIssue): string[] {
-    const all = [...i.labels, ...(i.project ? [i.project] : [])].map((l) => l.trim().slice(0, 40).trim()).filter(Boolean);
-    return [...new Map(all.map((l) => [l.toLowerCase(), l])).values()].slice(0, 50);
+  /** `on` — the labels of the task; `kept` — those a private team keeps to itself: a label is seen by the whole space. */
+  #labels(p: Project, i: LinearIssue): { on: string[]; kept: string[]; cut: boolean } {
+    const names = [...i.labels, ...(i.project ? [i.project] : [])].map((l) => l.trim()).filter(Boolean);
+    const all = [...new Map(names.map((l) => l.slice(0, 40).trim()).map((l) => [l.toLowerCase(), l])).values()];
+    if (!p.readers) for (const l of all.slice(0, 50)) this.#common.add(l.toLowerCase());
+    const mine = (l: string) => !!p.readers && !this.#common.has(l.slice(0, 40).trim().toLowerCase());
+    return { on: all.filter((l) => !mine(l)).slice(0, 50), kept: [...new Set(names.filter(mine))], cut: all.length > 50 || names.some((l) => l.length > 40 && !mine(l)) };
   }
 
   #task(p: Project, i: LinearIssue, id: string, parent: string | null) {
@@ -287,8 +317,9 @@ export class LinearImport {
     const creator = this.#account(i.creator);
     if (!creator) report.change('issues', i.key, 'its creator has no account here: the one who runs the import stands in for them');
     const points = POINTS.find((x) => x === i.estimate) ?? null;
-    const links = this.#attachments(i).map((a) => `- [${a.title.replace(/[[\]]/g, '').replace(/\s+/g, ' ').trim() || a.url}](${a.url.replace(/[\s()<>]/g, encodeURIComponent)})`);
-    let description = [i.description.trim(), links.length ? `**Links**\n${links.join('\n')}` : '', creator || !i.creatorName ? '' : `_Created in Linear by ${i.creatorName}_`].filter(Boolean).join('\n\n');
+    const links = this.#attachments(i).map((a) => `- [${a.title.replace(/[[\]]/g, '').replace(/\s+/g, ' ').trim() || a.url}](${linkAddress(a.url)})`);
+    const { on, kept } = this.#labels(p, i);
+    let description = [i.description.trim(), kept.length ? `**Labels in Linear:** ${kept.join(', ')}` : '', links.length ? `**Links**\n${links.join('\n')}` : '', creator || !i.creatorName ? '' : `_Created in Linear by ${i.creatorName}_`].filter(Boolean).join('\n\n');
     if (description.length > 100_000) {
       description = `${description.slice(0, 99_999)}…`;
       report.change('issues', i.key, 'its description is cut to 100 000 characters');
@@ -307,7 +338,7 @@ export class LinearImport {
       assigneeId: this.#assignee(p, i),
       createdBy: creator ?? s.actorId,
       unknownCreator: !creator,
-      labels: this.#labels(i),
+      labels: on,
       dueOn: i.dueOn,
       parentId: parent ? this.#tasks.get(parent)! : null,
       createdAt: new Date(i.createdAt).toISOString(),
@@ -323,7 +354,8 @@ export class LinearImport {
   /** What an issue has and a task does not: the same answer in every run, so the report of a second run is as full. */
   #fields() {
     const { report } = this.#s;
-    const projects = new Map<string, string[]>();
+    // in how many it became a label, and whether any keeps it in its description
+    const projects = new Map<string, boolean>();
     for (const i of new Set(this.#issues.values())) {
       if (i.estimate !== null && !(POINTS as readonly number[]).includes(i.estimate)) report.lost('estimates', i.key, `${i.estimate} is not on the scale ${POINTS.join(', ')}`);
       if (i.cycle) report.lost('cycles', i.key, 'cycles are planned anew here: which one it was in is not kept');
@@ -333,11 +365,11 @@ export class LinearImport {
       if (i.assignee && !to) report.lost('assignees', i.key, 'the person has no account here');
       else if (to && p?.members && !p.members.has(to)) report.lost('assignees', i.key, 'the person is not in the private project');
       if (p && !p.development && (POINTS as readonly (number | null)[]).includes(i.estimate)) report.lost('estimates', i.key, 'the project was made without estimates');
-      if (i.project) projects.set(i.project, [...(projects.get(i.project) ?? []), i.key]);
+      if (i.project) projects.set(i.project, !!projects.get(i.project) || !p || this.#labels(p, i).on.some((l) => l.toLowerCase() === i.project!.trim().slice(0, 40).trim().toLowerCase()));
     }
-    for (const name of projects.keys()) {
+    for (const [name, label] of projects) {
       report.done('projects', this.#anyNew ? 'imported' : 'already');
-      report.change('projects', name, 'it is a label here; its description, dates, members and updates are not imported');
+      report.change('projects', name, `${label ? 'it is a label here' : 'only a private team has it: its name is in the descriptions of its tasks'}; its description, dates, members and updates are not imported`);
     }
   }
 
@@ -427,12 +459,17 @@ export class LinearImport {
     return { reactions: [...out].map(([emoji, accountIds]) => ({ emoji, accountIds })), n };
   }
 
-  async #files(taskId: string, text: string, ref: string, parentId: string, ownerId: string | null, createdAt: string, more: LinearData['attachments']) {
+  async #files(taskId: string, text: string, ref: string, parentId: string, ownerId: string | null, createdAt: string, more: LinearData['attachments'], was: readonly string[] = []) {
     const { report } = this.#s;
     const urls = new Map<string, string>(more.map((a) => [a.url, a.title]));
     for (const m of text.matchAll(UPLOAD)) if (!urls.has(m[0])) urls.set(m[0], /\[([^\]\n]{1,200})\]\($/.exec(text.slice(Math.max(0, m.index - 210), m.index))?.[1] ?? '');
     for (const [url, title] of urls) {
-      const id = `${new URL(url).pathname.slice(1)}@${ref}`;
+      // it may have come under a key the issue had before
+      const [id, ...before] = [ref, ...was].map((r) => `${new URL(url).pathname.slice(1)}@${r}`) as [string, ...string[]];
+      if (before.some((b) => this.#s.map.has(`file:${b}`))) {
+        report.done('files', 'already');
+        continue;
+      }
       if (!this.#o.files) report.lost('files', id, 'left out (--no-files)');
       else if (!this.#o.token) report.lost('files', id, 'it is on Linear’s server and needs a key: run again with --token-env');
       else {
