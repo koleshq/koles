@@ -5,14 +5,14 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://static.cloudflareinsights.com; connect-src 'self' https://cloudflareinsights.com; style-src 'self'; img-src 'self'; font-src 'self'; base-uri 'none'; form-action 'none'">
 <title>Moving from Slack to Koles: what works today</title>
-<meta name="description" content="Koles has no Slack importer yet. See how a manual move works today, what stays behind, what the planned importer is meant to do, and when to wait.">
+<meta name="description" content="Import a Slack export into Koles with one command: channels, threads, messages, reactions and files. What comes over, what is lost, and how to check it first.">
 <meta name="color-scheme" content="light">
 <meta name="theme-color" content="#FFFFFF">
 <link rel="canonical" href="https://koles.app/migrate/slack/">
 <meta property="og:type" content="article">
 <meta property="og:url" content="https://koles.app/migrate/slack/">
 <meta property="og:title" content="Moving from Slack to Koles: what works today">
-<meta property="og:description" content="Koles has no Slack importer yet. See how a manual move works today, what stays behind, what the planned importer is meant to do, and when to wait.">
+<meta property="og:description" content="Import a Slack export into Koles with one command: channels, threads, messages, reactions and files. What comes over, what is lost, and how to check it first.">
 <meta property="og:image" content="https://koles.app/assets/og-task.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
@@ -60,29 +60,29 @@
 <article class="wrap cmp">
 <header class="cmp-h">
 <h1 id="moving-from-slack-to-koles-what-it-looks-like-today">Moving from Slack to Koles: what it looks like today</h1>
-<p><strong>Koles has no Slack importer today.</strong> You can move a team by hand: set up Koles, recreate your channels, invite people and carry over open work. Your message history stays in Slack or in your export file. An importer is planned, and this page keeps what exists apart from what does not.</p>
+<p><strong>Since v0.5.0 Koles imports a Slack export.</strong> The command <code>kolesctl import slack</code> brings people, channels, threads, messages, reactions, mentions and files, with their authors and times. A dry run counts everything first, and a report names every loss. This page says what comes over and what does not.</p>
 <p class="cta"><a class="btn lg pri" href="#steps">See the steps</a><a class="btn lg" href="#stays-behind">Check what stays behind</a><a class="btn lg" href="/vs/slack/">Compare Koles and Slack</a></p>
 </header>
 <section>
 <h2 id="who-this-page-is-for">Who this page is for</h2>
-<p><strong>A manual move can work if:</strong></p>
+<p><strong>A move can work if:</strong></p>
 <ul>
 <li>You are a small team, and someone can run a server with Docker Compose.</li>
-<li>You mostly need open requests and current decisions, and old messages can live in an archive.</li>
+<li>You want the history of your channels searchable on your own server.</li>
 <li>You want chat and tasks together on your own machine.</li>
 <li>You can work without calls and native apps for now.</li>
 </ul>
 <p><strong>Wait, or stay on Slack, if:</strong></p>
 <ul>
-<li>You need years of history searchable inside the new tool.</li>
-<li>You have to keep records with original authors and times in the live system.</li>
+<li>You have to keep complete records: some things are lost, and the list is below.</li>
+<li>You cannot test the import on a copy first. The importer is new.</li>
 <li>Your day depends on huddles, Slack Connect or a long list of Slack apps.</li>
 <li>Nobody wants to look after updates, backups and email delivery.</li>
 </ul>
 </section>
 <section>
 <h2 id="before-you-start-export-your-slack-data">Before you start: export your Slack data</h2>
-<p>Do this first, even if you are only testing. The export is your archive, and Koles cannot replace it.</p>
+<p>Do this first, even if you are only testing. The export is what the import reads, and it stays your archive.</p>
 <div class="cmp-t" role="region" aria-label="Table" tabindex="0"><table>
 <thead><tr><th scope="col">Slack plan</th><th scope="col">What can be exported</th><th scope="col">Who can do it</th></tr></thead>
 <tbody>
@@ -98,8 +98,8 @@
 <p>Exports can hold personal and confidential messages. Store the file somewhere private, limit who can open it, and tell your team that you made it.</p>
 </section>
 <section>
-<h2 id="steps">What moving looks like today, step by step</h2>
-<p>Everything in this section works by hand with the current release.</p>
+<h2 id="steps">Moving step by step</h2>
+<p><strong>Tested on synthetic data only.</strong> The importer has run on exports we made in Slack&#39;s format, not on a large real workspace. Back up first, start with a dry run and read its report.</p>
 <h3 id="1-set-up-koles">1. Set up Koles</h3>
 <p>You need a machine with Docker Compose. Koles starts without a mail server and prints a link for its first administrator in the log. To invite people you need an SMTP server, because sign-in codes go by email.</p>
 <div class="island cmp-code"><pre tabindex="0"><code>git clone https://github.com/koleshq/koles.git &amp;&amp; cd koles
@@ -116,80 +116,63 @@ cp .env.example .env
 docker compose up -d</code></pre></div>
 <p>The app listens on <code>127.0.0.1:8080</code> by default. For a team, put a reverse proxy with HTTPS in front, let WebSocket upgrades through, set <code>KOLES_PUBLIC_URL</code> to the https address and set <code>KOLES_TRUST_PROXY=1</code>.</p>
 <p>Set up backups before people arrive: the <code>koles_db</code> and <code>koles_files</code> volumes, plus your <code>.env</code> file.</p>
-<h3 id="2-recreate-spaces-and-channels">2. Recreate spaces and channels</h3>
-<p>List the Slack channels that were active recently and create only those. A move is a good time to leave dead channels behind. Create your spaces first, then the channels inside them.</p>
-<h3 id="3-invite-people">3. Invite people</h3>
-<p>Registration is invite-only by default. Invite one small team first and check that sign-in codes arrive. Give people outside the team the guest role where it fits.</p>
-<h3 id="4-carry-over-open-work">4. Carry over open work</h3>
-<p>Go through each active channel and ask one question: what is still open?</p>
+<h3 id="2-count-first">2. Count first</h3>
+<p>Create a team space with Messages switched on. The import needs Node and pnpm on the machine where you run it. In the folder of Koles:</p>
+<div class="island cmp-code"><pre tabindex="0"><code>pnpm install
+pnpm kolesctl import slack export.zip --dir . --dry-run</code></pre></div>
+<p>Nothing is written. You get the number of people, channels, messages and files that would come, those that would be lost, and why.</p>
+<h3 id="3-back-up-and-import">3. Back up and import</h3>
+<div class="island cmp-code"><pre tabindex="0"><code>pnpm kolesctl backup --dir .
+pnpm kolesctl import slack export.zip --dir .</code></pre></div>
+<p>If it stops, run it again: what is here is skipped, the rest is added. Do it soon after the export, because the links to files in it stop working after a while. No letters and no notifications are sent.</p>
+<h3 id="4-check-and-let-people-in">4. Check and let people in</h3>
 <ul>
-<li>Turn each open request into a task with an owner and a date.</li>
-<li>Write a short summary of any thread that is still being discussed, and post it in the new channel.</li>
-<li>Record current decisions, so people do not have to search the archive for them.</li>
-<li>Upload the files people still use.</li>
+<li>Read the report. It lists every lost thing by its id and reason, without its text.</li>
+<li>Open a private channel and look at its members before you announce the move.</li>
+<li>People with an email in the export get an account, and sign in with a code sent to that address.</li>
+<li>Turn what is still open into tasks. A task keeps a link to its message.</li>
 </ul>
-<p>From here on, a new message in Koles can become a task directly, and the task keeps a link to that message.</p>
-<p><strong>If you use an AI agent:</strong> connected through MCP, it can help create tasks from a list you paste. The Koles MCP server has up to 11 tools and takes about 1,500 context tokens. The agent can preview a command before running it, and its own changes can be undone for 30 minutes. A person should review every task. This is help with typing: it is not an importer, and it does not bring over history. The text you paste also goes to the model provider you chose, so leave out anything confidential.</p>
 <figure class="cmp-fig"><img src="/assets/task-detail.webp" width="1600" height="1000" alt="A Koles task with subtasks, relations and a link to its source message" loading="lazy"></figure>
 <h3 id="5-set-a-cut-over-day">5. Set a cut-over day</h3>
 <p>Koles does not sync with Slack. Choose a day, post it in both places, and stop starting new conversations in Slack after it. Before you cancel or downgrade a Slack plan, check with Slack what you will still be able to open.</p>
 </section>
 <section>
-<h2 id="stays-behind">What does not carry over today</h2>
-<p>A manual move carries over what you retype, repost or upload. Everything else stays in Slack or in your export.</p>
+<h2 id="comes-over">What comes over</h2>
+<div class="cmp-t" role="region" aria-label="Table" tabindex="0"><table>
+<thead><tr><th scope="col">Data</th><th scope="col">What becomes of it</th></tr></thead>
+<tbody>
+<tr><th scope="row">People</th><td>Matched by email. An account is made for those who have none; guests stay guests</td></tr>
+<tr><th scope="row">Public channels</th><td>Channels. One with the same name is joined</td></tr>
+<tr><th scope="row">Private channels</th><td>Private channels with the same people, when the export has them</td></tr>
+<tr><th scope="row">Direct messages</th><td>The same, up to 9 people, when everyone in them has an account</td></tr>
+<tr><th scope="row">Threads, times, authors</th><td>Kept. Somebody without an account keeps their name on what they wrote</td></tr>
+<tr><th scope="row">Reactions, mentions, links</th><td>Kept for people who have an account</td></tr>
+<tr><th scope="row">Files stored in Slack</th><td>Downloaded while the links of the export work, up to the size limit of your server</td></tr>
+<tr><th scope="row">Archived channels</th><td>Archived channels</td></tr>
+</tbody></table></div>
+<p>The full list is in the <a href="https://github.com/koleshq/koles/blob/main/docs/migrate/slack.md">guide in the repository</a>.</p>
+</section>
+<section>
+<h2 id="stays-behind">What does not come over</h2>
 <ul>
-<li><strong>Authors.</strong> A reposted message belongs to the person who reposts it.</li>
-<li><strong>Timestamps.</strong> It gets the time of reposting. You can write the original date in the text.</li>
-<li><strong>Threads as history.</strong> You can start a new thread with a summary. The old replies do not come across as separate messages.</li>
-<li><strong>Direct messages and private channels.</strong> People carry over what they need themselves.</li>
-<li><strong>Files.</strong> The Slack export has links. Each file you want has to be downloaded and uploaded again.</li>
-<li><strong>Reactions, pins and bookmarks.</strong> These are not carried over.</li>
-<li><strong>Mentions and links between messages.</strong> Links in old text still point to Slack.</li>
+<li><strong>What the export does not have.</strong> A standard export has public channels only.</li>
+<li><strong>Accounts of people who left, of bots and of other companies.</strong> Their messages stay under their name.</li>
+<li><strong>Direct messages with somebody who has no account here.</strong></li>
+<li><strong>Pins, bookmarks, saved items and reminders.</strong></li>
 <li><strong>Canvases, Lists and workflows.</strong> Recreate open list items as tasks. Koles has no docs or wiki yet, so keep documents elsewhere.</li>
-<li><strong>Slack apps and bots.</strong> Koles has a built-in MCP server and no comparable app directory.</li>
+<li><strong>Slack apps and bots.</strong> A tool that posts through Slack&#39;s incoming webhooks can post to Koles once you change its address. There is no app directory.</li>
 <li><strong>Channels shared with other companies.</strong> Koles has guests inside your own space, and no equivalent of Slack Connect.</li>
 </ul>
 </section>
 <section>
-<h2 id="today-and-planned-side-by-side">Today and planned, side by side</h2>
-<div class="cmp-gaps">
-<p><strong>Planned, not available yet.</strong> The last column describes an importer that is pending for a future release. You cannot use it today. Its exact coverage is not final, and we give no date.</p>
-</div>
-<div class="cmp-t" role="region" aria-label="Table" tabindex="0"><table>
-<thead><tr><th scope="col">Data</th><th scope="col">Today</th><th scope="col">Planned importer (pending)</th></tr></thead>
-<tbody>
-<tr><th scope="row">Channels</th><td>Create by hand</td><td>Planned, coverage not final</td></tr>
-<tr><th scope="row">People</th><td>Invite by email</td><td>Planned, coverage not final</td></tr>
-<tr><th scope="row">Public channel messages</th><td>Stay in your export, repost what you need</td><td>Planned, coverage not final</td></tr>
-<tr><th scope="row">Authors and timestamps</th><td>Not carried over</td><td>Planned, coverage not final</td></tr>
-<tr><th scope="row">Threads</th><td>Summarize by hand</td><td>Planned, coverage not final</td></tr>
-<tr><th scope="row">Files</th><td>Download and upload by hand</td><td>Planned, coverage not final</td></tr>
-<tr><th scope="row">Reactions</th><td>Not carried over</td><td>Planned, coverage not final</td></tr>
-<tr><th scope="row">Private channels and DMs</th><td>Not carried over</td><td>Planned, coverage not final, and limited by what Slack lets you export</td></tr>
-<tr><th scope="row">Check before importing</th><td>Not available</td><td>Planned: dry run</td></tr>
-<tr><th scope="row">List of what was lost</th><td>Keep your own notes</td><td>Planned: loss report</td></tr>
-<tr><th scope="row">Running it again</th><td>Not available</td><td>Planned: repeat without duplicates</td></tr>
-</tbody></table></div>
-<p>&quot;Coverage not final&quot; means exactly that. A row in this table is not a promise that this data will be imported.</p>
-</section>
-<section>
-<h2 id="what-the-planned-importer-is-meant-to-do">What the planned importer is meant to do</h2>
-<div class="cmp-gaps">
-<p><strong>Planned, not available yet</strong></p>
-</div>
-<p>The command-line tool <code>kolesctl</code> exists since v0.4.0 and installs, upgrades and backs up a server. The roadmap gives it an <code>import</code> command, with Slack and Linear as its first two sources. That command does not exist yet. The plan has three parts we consider essential:</p>
-<ul>
-<li><strong>Dry run.</strong> See what an import would do before anything is written.</li>
-<li><strong>Loss report.</strong> Get a list of what could not be carried over, so gaps are visible.</li>
-<li><strong>Repeat without duplicates.</strong> Run the import again without creating the same items twice.</li>
-</ul>
-<p>This page will change when the importer ships. Until it does, treat this section as intent.</p>
+<h2 id="running-it-again">Running it again later</h2>
+<p>A later export of the same workspace adds what is new. Edits made in Slack since are not carried over, and what you deleted in Koles stays deleted.</p>
+<p>A channel that became private in Slack since the first import gets nothing new while everyone reads it here. A private channel gets nothing new while somebody reads it here who has left it in Slack. The report says so, and you decide.</p>
 </section>
 <section>
 <h2 id="what-koles-does-not-have-yet">What Koles does not have yet</h2>
 <div class="cmp-gaps">
 <ul>
-<li>Importers from Slack or any other tool</li>
 <li>Voice and video calls</li>
 <li>Collaborative docs or a wiki</li>
 <li>Native mobile and desktop apps (the web app installs as a PWA)</li>
@@ -204,10 +187,10 @@ docker compose up -d</code></pre></div>
 <h2 id="checklist-before-you-switch">Checklist before you switch</h2>
 <ul>
 <li>The Slack export is downloaded, opened once to check it, and stored privately.</li>
-<li>Files you still need are downloaded separately.</li>
+<li>The dry run was read, and its losses are acceptable.</li>
 <li>Koles runs behind HTTPS, and sign-in codes reach every email domain you use.</li>
 <li>Backups of <code>koles_db</code>, <code>koles_files</code> and <code>.env</code> run, and you have tested a restore.</li>
-<li>Active channels exist in Koles, and dead ones are left behind.</li>
+<li>The import report was read, and private channels have the right members.</li>
 <li>Every open request is a task with an owner.</li>
 <li>You have a separate tool for calls.</li>
 <li>Someone checked each Slack app you rely on and decided what replaces it.</li>
@@ -221,13 +204,13 @@ docker compose up -d</code></pre></div>
 <div class="cmp-q" itemscope itemprop="mainEntity" itemtype="https://schema.org/Question">
 <h3 itemprop="name">Can I import a Slack export into Koles?</h3>
 <div itemscope itemprop="acceptedAnswer" itemtype="https://schema.org/Answer"><div itemprop="text">
-<p>Not today. Koles has no importer, so it cannot read a Slack export file. A Slack importer is planned for a future release. Until then, a move means setting up Koles fresh and carrying over open work by hand.</p>
+<p>Yes, since v0.5.0, with <code>kolesctl import slack export.zip</code>. It has been tested on synthetic exports, not on a large real one, so make a backup and start with <code>--dry-run</code>.</p>
 </div></div>
 </div>
 <div class="cmp-q" itemscope itemprop="mainEntity" itemtype="https://schema.org/Question">
 <h3 itemprop="name">Will my Slack message history move to Koles?</h3>
 <div itemscope itemprop="acceptedAnswer" itemtype="https://schema.org/Answer"><div itemprop="text">
-<p>No, not with a manual move. You can repost a message or summarize a thread, but it appears under the name of the person who posts it, with the time they posted it. Keep your Slack export for looking up old conversations.</p>
+<p>What your export holds does, with authors, times and threads. A standard Slack export has public channels only. Every loss is listed in a report.</p>
 </div></div>
 </div>
 <div class="cmp-q" itemscope itemprop="mainEntity" itemtype="https://schema.org/Question">
@@ -237,15 +220,15 @@ docker compose up -d</code></pre></div>
 </div></div>
 </div>
 <div class="cmp-q" itemscope itemprop="mainEntity" itemtype="https://schema.org/Question">
-<h3 itemprop="name">Should I move now or wait for the importer?</h3>
+<h3 itemprop="name">What does the import cost?</h3>
 <div itemscope itemprop="acceptedAnswer" itemtype="https://schema.org/Answer"><div itemprop="text">
-<p>Wait if you need old messages inside the new tool. Move now if a fresh start is fine and your team can accept the gaps listed on this page. We do not give a date for the importer, so do not plan a deadline around it.</p>
+<p>Nothing. It is part of the free Community edition. You provide the server and the time to check the result.</p>
 </div></div>
 </div>
 <div class="cmp-q" itemscope itemprop="mainEntity" itemtype="https://schema.org/Question">
-<h3 itemprop="name">If I move by hand now, can I import the history later?</h3>
+<h3 itemprop="name">If I already use Koles, can I import the history later?</h3>
 <div itemscope itemprop="acceptedAnswer" itemtype="https://schema.org/Answer"><div itemprop="text">
-<p>We cannot promise that. The importer does not exist yet, and how it will treat a space that is already in use is not settled. Keep your Slack export in a safe place so the option stays open.</p>
+<p>Yes. An import adds to a space that is in use, and joins a public channel that has the same name. To take an import back, restore the backup you made before it.</p>
 </div></div>
 </div>
 <div class="cmp-q" itemscope itemprop="mainEntity" itemtype="https://schema.org/Question">
@@ -257,9 +240,8 @@ docker compose up -d</code></pre></div>
 </section>
 <section>
 <h2 id="try-it-with-one-team-first">Try it with one team first</h2>
-<p>Export your Slack data, set up Koles and move one small team&#39;s open work. Koles Community is free under AGPL-3.0 for unlimited users. You provide the server and the time to run it.</p>
+<p>Export your Slack data, set up Koles on a test machine and import it there first. Koles Community is free under AGPL-3.0 for unlimited users. You provide the server and the time to run it.</p>
 <p class="cta"><a class="btn lg pri" href="https://github.com/koleshq/koles">Get Koles on GitHub</a><a class="btn lg" href="/vs/slack/">Read Koles vs Slack</a></p>
-<p>If you need your history in the new tool, wait for the importer. You can watch releases on GitHub to see when it ships.</p>
 <p>Written by the Koles team, who make Koles. We are not affiliated with Slack. Slack is a trademark of its owner. Slack export facts checked on 2026-12-29 at <a href="https://slack.com/help/articles/201658943">https://slack.com/help/articles/201658943</a>. Tell us about mistakes at <a href="mailto:hello@koles.app">hello@koles.app</a>.</p>
 <p>Related: <a href="/vs/slack/">Koles vs Slack</a> · <a href="/migrate/linear/">Moving from Linear</a> · <a href="/">Home</a></p>
 </section>

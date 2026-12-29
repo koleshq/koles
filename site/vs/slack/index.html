@@ -158,14 +158,8 @@
 </section>
 <section>
 <h2 id="moving-from-slack">Moving from Slack</h2>
-<p><strong>Koles has no importer today.</strong> A manual move looks like this:</p>
-<ol>
-<li>Set up Koles, then create your spaces and channels by hand.</li>
-<li>Invite people by email. Registration is invite-only by default.</li>
-<li>Repost the messages and files you still need, and turn open requests into tasks.</li>
-<li>Agree on a cut-over day, and keep the Slack workspace for looking things up. On Slack Free, export it first: what is older than a year is deleted.</li>
-</ol>
-<p>Old messages do not come across with their authors and dates. Importers are planned, Slack and Linear first, then Notion, Plane and Mattermost. We give no dates. If history matters to you, wait for the importer.</p>
+<p><strong>Since v0.5.0 Koles imports from Slack.</strong> One command, <code>kolesctl import slack</code>, brings people, channels, threads, messages, reactions and files of your export. A dry run counts everything first, and a report names every loss.</p>
+<p>It has been tested on synthetic data, not on a large real workspace, so back up first and try it on a copy. <a href="/migrate/slack/">Moving from Slack</a> has the steps and the list of what does not come over.</p>
 </section>
 <section>
 <h2 id="what-koles-does-not-have-yet">What Koles does not have yet</h2>
@@ -174,7 +168,7 @@
 <li>Voice and video calls</li>
 <li>Collaborative docs or a wiki</li>
 <li>Native mobile and desktop apps</li>
-<li>Importers from other tools</li>
+<li>Importers from tools other than Slack and Linear</li>
 <li>A public demo to click through</li>
 <li>Sign-in without email: inviting people and signing in on another device need an SMTP server</li>
 </ul>
@@ -198,7 +192,7 @@
 <div class="cmp-q" itemscope itemprop="mainEntity" itemtype="https://schema.org/Question">
 <h3 itemprop="name">Can I import my Slack history into Koles?</h3>
 <div itemscope itemprop="acceptedAnswer" itemtype="https://schema.org/Answer"><div itemprop="text">
-<p>Not today. Koles has no importer yet. A Slack importer is planned and is one of the first two we intend to build. For now a move means starting with fresh channels and keeping the old workspace for reference.</p>
+<p>Yes, since v0.5.0, with <code>kolesctl import slack</code>. It has been tested on synthetic data, so make a backup and start with a dry run. A report lists what could not come over.</p>
 </div></div>
 </div>
 <div class="cmp-q" itemscope itemprop="mainEntity" itemtype="https://schema.org/Question">
@@ -216,7 +210,7 @@
 <div class="cmp-q" itemscope itemprop="mainEntity" itemtype="https://schema.org/Question">
 <h3 itemprop="name">Is Koles ready to replace Slack for a large company?</h3>
 <div itemscope itemprop="acceptedAnswer" itemtype="https://schema.org/Answer"><div itemprop="text">
-<p>We would not recommend that today. Koles is an early 0.x project without SSO, calls, native apps or importers. It suits small teams that want to self-host and can accept those gaps.</p>
+<p>We would not recommend that today. Koles is an early 0.x project without SSO, calls or native apps. It suits small teams that want to self-host and can accept those gaps.</p>
 </div></div>
 </div>
 </section>
