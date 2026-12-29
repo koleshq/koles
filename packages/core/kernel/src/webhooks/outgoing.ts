@@ -9,7 +9,8 @@
  *   when     the dispatcher puts a wanted event into the queue `core.webhook.event`; it becomes one `core.webhook_delivery` per
  *            webhook, and each is sent through `core.webhook.send`. Anything but 2xx is tried again by `RETRY_S`, then given
  *            up. The job `webhook.sweep` takes what a restart lost and erases the log after `KEEP_DAYS`.
- *   the log  keeps the attempt's outcome and a preview of the body in which every text is replaced with its length.
+ *   the log  keeps no text: of the event only its ids and facts (`factsOf`), the attempt's outcome, and a preview of the body in
+ *            which every text is replaced with its length. A title is read from the object when the request is made.
  */
 import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
@@ -107,9 +108,28 @@ async function openSubject(k: Kernel, tx: Tx, event: string, payload: unknown): 
 /** Values a preview keeps as they are: they say what happened, not what was written. */
 const PLAIN = new Set(['type', 'state', 'module', 'source', 'slug', 'key', 'category', 'priority', 'parentType', 'parentModule', 'ownerModule', 'subjectType']);
 
+/** An id, a date, or one word of a field that says what happened: anything else is somebody's text. */
+const isFact = (v: string, key: string) => uuidRe.test(v) || /^\d{4}-\d\d-\d\d(?:T[\d:.]+(?:Z|[+-]\d\d:\d\d))?$/.test(v) || (PLAIN.has(key) && /^[\w.:-]{1,80}$/.test(v));
+
+const keepFacts = (v: unknown, key: string): unknown => {
+  if (typeof v === 'string') return isFact(v, key) ? v : undefined;
+  if (Array.isArray(v)) return v.map((x) => keepFacts(x, key)).filter((x) => x !== undefined);
+  if (v && typeof v === 'object') return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, keepFacts(x, k)] as const).filter(([, x]) => x !== undefined));
+  return v;
+};
+
+/**
+ * The event's own fields without its texts (`title` of `tasks.task.created`): what is queued, kept with the delivery and sent as
+ * `data`. A receiver finds the title in `object`.
+ */
+export function factsOf(payload: unknown): Record<string, unknown> {
+  if (!payload || typeof payload !== 'object') return {};
+  return keepFacts(payload, '') as Record<string, unknown>;
+}
+
 /** The body with every text replaced by its length. */
 export function redact(v: unknown, key = ''): unknown {
-  if (typeof v === 'string') return uuidRe.test(v) || /^\d{4}-\d\d-\d\d(?:T[\d:.]+(?:Z|[+-]\d\d:\d\d))?$/.test(v) || PLAIN.has(key) ? v : `[${v.length} characters]`;
+  if (typeof v === 'string') return isFact(v, key) ? v : `[${v.length} characters]`;
   if (Array.isArray(v)) return v.map((x) => redact(x, key));
   if (v && typeof v === 'object') return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, redact(x, k)]));
   return v;
@@ -159,11 +179,11 @@ export class Webhooks {
     }
   }
 
-  /** Which of these events some webhook of their space wants (the dispatcher's transaction, system role). */
+  /** Which of these events some webhook of their space wants, without their texts (the dispatcher's transaction, system role). */
   async wanted(tx: Tx, events: readonly DomainEvent[]): Promise<DomainEvent[]> {
     if (!events.length) return [];
     const rows = (await tx.query(`select tenant_id, events from core.webhook where enabled and tenant_id = any($1::uuid[])`, [[...new Set(events.map((e) => e.tenantId))]])).rows as Array<{ tenant_id: string; events: string[] }>;
-    return events.filter((e) => rows.some((r) => r.tenant_id === e.tenantId && (r.events.includes('*') || r.events.includes(e.name))));
+    return events.filter((e) => rows.some((r) => r.tenant_id === e.tenantId && (r.events.includes('*') || r.events.includes(e.name)))).map((e) => ({ ...e, payload: factsOf(e.payload) }));
   }
 
   /** An event → a delivery for each webhook that wants it. The same event again adds none. */
@@ -268,7 +288,7 @@ async function insertDelivery(tx: Tx, tenantId: string, webhookId: string, e: Pi
   const r = await tx.query(
     `insert into core.webhook_delivery (id, tenant_id, webhook_id, event_id, event, actor_id, payload, event_at) values ($1, $2, $3, $4, $5, $6, $7, $8)
      on conflict (webhook_id, event_id) do nothing returning id`,
-    [randomUUID(), tenantId, webhookId, e.id, e.name, e.actorId, JSON.stringify(e.payload), e.at],
+    [randomUUID(), tenantId, webhookId, e.id, e.name, e.actorId, JSON.stringify(factsOf(e.payload)), e.at],
   );
   return (r.rows[0]?.id as string | undefined) ?? null;
 }

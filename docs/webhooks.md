@@ -27,7 +27,7 @@ A `POST` with JSON:
 }
 ```
 
-`data` holds the event's own fields. `object` is what the event is about, as it is when the request is made, without fields marked
+`data` holds the event's ids and facts, never a text: the title of a task is in `object`. `object` is what the event is about, as it is when the request is made, without fields marked
 restricted; it is `null` when there is no such object. The list of events is on the screen.
 
 | Header | |
@@ -68,8 +68,8 @@ Anything but `2xx`, a redirect included, is tried again after 10 s, 1 min, 5 min
 `Retry-After` is respected up to an hour. Koles switches a webhook off after 10 deliveries given up on in a row, after `410 Gone`, or when its
 address stops being public.
 
-**Deliveries** shows the last 14 days: the outcome, the status and the contents with every text replaced by its length. The receiver's answer is
-not read. **Send again** repeats a finished delivery under the same `webhook-id`, with the object as it is now.
+**Deliveries** shows the last 14 days: the outcome, the status and the contents with every text replaced by its length. No title or message
+is kept with a delivery, waiting ones included. The receiver's answer is not read. **Send again** repeats a finished delivery under the same `webhook-id`, with the object as it is now.
 
 ### Where it may connect
 

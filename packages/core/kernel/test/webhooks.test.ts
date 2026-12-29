@@ -1,6 +1,8 @@
 /** Webhooks (ADR 0027): what is sent and signed, what is not, retries, the log, limits, incoming messages, who may manage them. */
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { DEV, DEV_EMAIL, FAILURES_MAX, RETRY_S, verifyWebhook, Webhooks, type ModuleManifest, type PostNet } from '../src/index.ts';
+import { catchupOf, DEV, DEV_EMAIL, FAILURES_MAX, FakeProvider, RETRY_S, verifyWebhook, Webhooks, type ModuleManifest, type PostNet } from '../src/index.ts';
+import { loadSources } from '../src/ai/extract.ts';
+import { factsOf, redact } from '../src/webhooks/outgoing.ts';
 import { boot, client, profileModules, until, type Jar } from './harness.ts';
 
 let sys: Awaited<ReturnType<typeof boot>>;
@@ -76,6 +78,36 @@ describe('outgoing', () => {
     expect(d!.preview).toMatchObject({ data: { messageId: id }, object: { data: { body: '[13 characters]' } } });
     expect(await log(w.id)).toHaveLength(1);
     await remove(w.id);
+  });
+
+  it('the title of a task is sent with its object and kept nowhere: not in the log, not with the delivery, not in the queue', async (ctx) => {
+    ctx.skip(!modules.some((m) => m.name === 'tasks'));
+    const w = await hook(['tasks.task.created', 'tasks.task.completed']);
+    sent.length = 0;
+    const { id: projectId } = (await api('POST', '/v1/commands/tasks.project.create', { input: { name: 'Open work' } })).body.result as { id: string };
+    const title = 'Buy the Zanzibar office';
+    answer = () => ({ status: 503, retryAfter: null });
+    const { id } = (await api('POST', '/v1/commands/tasks.task.create', { input: { title, projectId } })).body.result as { id: string };
+    const [d] = await settled(w.id);
+    answer = ok;
+    const body = JSON.parse(sent[0]!.body);
+    expect(body).toMatchObject({ type: 'tasks.task.created', data: { taskId: id, private: false }, object: { id, title } });
+    expect(body.data).not.toHaveProperty('title');
+    expect(d!.preview).toMatchObject({ data: { taskId: id }, object: { title: `[${title.length} characters]` } });
+    const kept = JSON.stringify([
+      (await sys.admin.query(`select * from core.webhook_delivery where webhook_id = $1`, [w.id])).rows,
+      (await sys.admin.query(`select data from pgboss.job where name like 'core.webhook.%'`)).rows,
+    ]);
+    expect(kept).toContain(id);
+    expect(kept).not.toContain('Zanzibar');
+    await remove(w.id);
+  });
+
+  it('what is a fact and what is a text', () => {
+    const id = DEV.alex;
+    expect(factsOf({ taskId: id, title: 'A plan', state: 'open', type: 'two words', private: true, dueOn: '2026-01-02', people: [id, 'Bob'], deep: { note: 'x', n: 1 } })).toEqual({ taskId: id, state: 'open', private: true, dueOn: '2026-01-02', people: [id], deep: { n: 1 } });
+    expect(factsOf(null)).toEqual({});
+    expect(redact({ type: 'two words', key: 'ENG-1' })).toEqual({ type: '[9 characters]', key: 'ENG-1' });
   });
 
   it('tries again with backoff, then gives up; redelivery keeps the id; ten failures in a row switch it off', async () => {
@@ -210,6 +242,12 @@ describe('incoming', () => {
     const rows = (await sys.admin.query(`select e.data from core.message m join core.entity e on e.id = m.id where m.discussion_id = $1 order by m.created_at`, [discussionId])).rows.map((x) => x.data);
     expect(rows[0]).toMatchObject({ body: '**Done**: [build 1](https://ci.example/1) @channel', authorName: 'Deploy bot', source: 'webhook', mentions: [] });
     expect(rows[1].body).toBe('from a form');
+    // the AI names it as the screen does
+    const told = await catchupOf(sys.k, new FakeProvider(), { tenantId: DEV.acme, actorId: DEV.alex, discussionId });
+    expect(told.summary).toContain('Deploy');
+    expect(told.summary).not.toContain('Someone');
+    const [{ id: said }] = (await sys.admin.query(`select id from core.message where discussion_id = $1 limit 1`, [discussionId])).rows as [{ id: string }];
+    expect(await loadSources(sys.k, DEV.acme, DEV.alex, [said])).toMatchObject([{ authorName: 'Deploy bot' }]);
     const all = JSON.stringify([(await sys.admin.query(`select * from core.incoming_hook`)).rows, (await sys.admin.query(`select input, command from core.audit_log`)).rows, (await sys.admin.query(`select result from core.command_log`)).rows]);
     expect(all).not.toContain(token);
 
