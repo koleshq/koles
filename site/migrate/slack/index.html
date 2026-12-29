@@ -118,24 +118,27 @@ docker compose up -d</code></pre></div>
 <p>The app listens on <code>127.0.0.1:8080</code> by default. For a team, put a reverse proxy with HTTPS in front, let WebSocket upgrades through, set <code>KOLES_PUBLIC_URL</code> to the https address and set <code>KOLES_TRUST_PROXY=1</code>.</p>
 <p>Set up backups before people arrive: the <code>koles_db</code> and <code>koles_files</code> volumes, plus your <code>.env</code> file.</p>
 <h3 id="2-count-first">2. Count first</h3>
-<p>Create a team space with Messages switched on. The import needs Node and pnpm on the machine where you run it. In the folder of Koles:</p>
+<p>Create a team space with Messages switched on. The import needs Node 22.18 or later and pnpm on the machine where you run it. In the folder of Koles:</p>
 <div class="island cmp-code"><pre tabindex="0"><code>pnpm install
 pnpm kolesctl import slack export.zip --dir . --dry-run</code></pre></div>
-<p>Nothing is written. You get the number of people, channels, messages and files that would come, those that would be lost, and why.</p>
+<p>Nothing is written. You get the number of people, channels, messages and files that would come, those that would be lost, and why. Files are counted and not downloaded, so some may still turn out to be gone.</p>
+<p>By default a server takes files up to 100 MiB each (<code>KOLES_FILE_MAX_BYTES</code>) and 1 GiB in one space (<code>KOLES_FILE_QUOTA_BYTES</code>). Files above a limit are lost, and the report lists them. The dry run checks the size of each file, but not the total. To raise a limit, set it in bytes in <code>.env</code> and run <code>docker compose up -d</code> before the import.</p>
+<p>If the server has several team spaces, add <code>--space</code> and the address of one. An account is made for every active person with an email who has none. To make no accounts and match only people who are already in the space, add <code>--people match</code>.</p>
 <h3 id="3-back-up-and-import">3. Back up and import</h3>
 <div class="island cmp-code"><pre tabindex="0"><code>pnpm kolesctl backup --dir .
 pnpm kolesctl import slack export.zip --dir .</code></pre></div>
-<p>If it stops, run it again: what is here is skipped, the rest is added. Do it soon after the export, because the links to files in it stop working after a while. No letters and no notifications are sent.</p>
+<p>The backup is your way back. It does not contain <code>.env</code>, so keep a copy of that file apart. If your server keeps files in a bucket (<code>KOLES_BLOB=s3</code>), they are not in the backup either.</p>
+<p>If it stops, run it again: what is here is skipped, the rest is added. Do it soon after the export, because the links to files in it stop working after a while. No letters, notifications or outgoing webhooks are sent.</p>
 <h3 id="4-check-and-let-people-in">4. Check and let people in</h3>
 <ul>
-<li>Read the report. It lists every lost thing by its id and reason, without its text.</li>
-<li>Open a private channel and look at its members before you announce the move.</li>
+<li>Read the report. It lists every lost thing by its id and reason, without its text. It is a file in the folder where you ran the command, <code>koles-import-slack-&lt;time&gt;.json</code>. Keep it private.</li>
+<li>Look at the members of the private channels before you announce the move. If you are not in one, ask a member to check it.</li>
 <li>People with an email in the export get an account, and sign in with a code sent to that address.</li>
 <li>Turn what is still open into tasks. A task keeps a link to its message.</li>
 </ul>
 <figure class="cmp-fig"><img src="/assets/task-detail.webp" width="1600" height="1000" alt="A Koles task with subtasks, relations and a link to its source message" loading="lazy"></figure>
 <h3 id="5-set-a-cut-over-day">5. Set a cut-over day</h3>
-<p>Koles does not sync with Slack. Choose a day, post it in both places, and stop starting new conversations in Slack after it. Before you cancel or downgrade a Slack plan, check with Slack what you will still be able to open.</p>
+<p>Koles does not sync with Slack. Choose a day, post it in both places, and stop starting new conversations in Slack after it. Then make a last export of the same workspace and import it the same way: only what is new is added. Before you cancel or downgrade a Slack plan, check with Slack what you will still be able to open.</p>
 </section>
 <section>
 <h2 id="comes-over">What comes over</h2>
@@ -143,14 +146,15 @@ pnpm kolesctl import slack export.zip --dir .</code></pre></div>
 <thead><tr><th scope="col">Data</th><th scope="col">What becomes of it</th></tr></thead>
 <tbody>
 <tr><th scope="row">People</th><td>Matched by email. An account is made for those who have none; guests stay guests</td></tr>
-<tr><th scope="row">Public channels</th><td>Channels. One with the same name is joined</td></tr>
-<tr><th scope="row">Private channels</th><td>Private channels with the same people, when the export has them</td></tr>
+<tr><th scope="row">Public channels</th><td>Channels. A live one is joined with a live public channel of the same name. If an archived or private channel has the name, <code>-slack</code> is added</td></tr>
+<tr><th scope="row">Private channels</th><td>Private channels with the same people, when the export has them. If the name is taken, <code>-slack</code> is added</td></tr>
 <tr><th scope="row">Direct messages</th><td>The same, up to 9 people, when everyone in them has an account</td></tr>
 <tr><th scope="row">Threads, times, authors</th><td>Kept. Somebody without an account keeps their name on what they wrote</td></tr>
 <tr><th scope="row">Reactions, mentions, links</th><td>Kept for people who have an account</td></tr>
 <tr><th scope="row">Files stored in Slack</th><td>Downloaded while the links of the export work, up to the size limit of your server</td></tr>
-<tr><th scope="row">Archived channels</th><td>Archived channels</td></tr>
+<tr><th scope="row">Archived channels</th><td>Archived channels, never joined with one that is here. If the name is taken, <code>-archived</code> is added</td></tr>
 </tbody></table></div>
+<p><strong>The import cannot separate joined channels later.</strong> The dry run lists them. To keep two apart, rename one before the import. If you rename the one in Slack, make a new export.</p>
 <p>The full list is in the <a href="https://github.com/koleshq/koles/blob/main/docs/migrate/slack.md">guide in the repository</a>.</p>
 </section>
 <section>
@@ -159,6 +163,7 @@ pnpm kolesctl import slack export.zip --dir .</code></pre></div>
 <li><strong>What the export does not have.</strong> A standard export has public channels only.</li>
 <li><strong>Accounts of people who left, of bots and of other companies.</strong> Their messages stay under their name.</li>
 <li><strong>Direct messages with somebody who has no account here.</strong></li>
+<li><strong>Private channels in which nobody has a full account here,</strong> for example only guests. The person who runs the import is not added to a private channel they were not in.</li>
 <li><strong>Pins, bookmarks, saved items and reminders.</strong></li>
 <li><strong>Canvases, Lists and workflows.</strong> Recreate open list items as tasks. Koles has no docs or wiki yet, so keep documents elsewhere.</li>
 <li><strong>Slack apps and bots.</strong> A tool that posts through Slack&#39;s incoming webhooks can post to Koles once you change its address. There is no app directory.</li>
@@ -168,7 +173,19 @@ pnpm kolesctl import slack export.zip --dir .</code></pre></div>
 <section>
 <h2 id="running-it-again">Running it again later</h2>
 <p>A later export of the same workspace adds what is new. Edits made in Slack since are not carried over, and what you deleted in Koles stays deleted.</p>
-<p>A channel that became private in Slack since the first import gets nothing new while everyone reads it here. A private channel gets nothing new while somebody reads it here who has left it in Slack. The report says so, and you decide.</p>
+<p>A channel that became private in Slack since the first import gets nothing new while everyone reads it here. A private channel gets nothing new while somebody reads it here who has left it in Slack. The report names each case.</p>
+<ul>
+<li><strong>The channel became private:</strong> go on in a new private channel. A public channel in Koles cannot be made private.</li>
+<li><strong>Somebody has left it in Slack:</strong> take them out of the channel in Koles and run the import again.</li>
+<li><strong>Somebody joined it in Slack since the first import:</strong> new messages come, but the person is not added. Add them by hand.</li>
+</ul>
+</section>
+<section>
+<h2 id="going-back">Going back</h2>
+<p><strong>No command removes only what was imported.</strong> To take an import back, restore the backup from step 3. Look at the plan first:</p>
+<div class="island cmp-code"><pre tabindex="0"><code>pnpm kolesctl restore backups/koles-TIME --dir . --dry-run
+pnpm kolesctl restore backups/koles-TIME --dir . --yes</code></pre></div>
+<p>Replace <code>koles-TIME</code> with the name of the folder that <code>backup</code> made. A restore replaces the data of the whole server, including everything people added after the backup. The replaced data is kept under another name. The import changes nothing in Slack.</p>
 </section>
 <section>
 <h2 id="what-koles-does-not-have-yet">What Koles does not have yet</h2>
@@ -229,7 +246,7 @@ pnpm kolesctl import slack export.zip --dir .</code></pre></div>
 <div class="cmp-q" itemscope itemprop="mainEntity" itemtype="https://schema.org/Question">
 <h3 itemprop="name">If I already use Koles, can I import the history later?</h3>
 <div itemscope itemprop="acceptedAnswer" itemtype="https://schema.org/Answer"><div itemprop="text">
-<p>Yes. An import adds to a space that is in use, and joins a public channel that has the same name. To take an import back, restore the backup you made before it.</p>
+<p>Yes. An import adds to a space that is in use, and joins a live public channel with a live one of the same name here. To take an import back, restore the backup you made before it. That replaces the data of the whole server, including what people added since.</p>
 </div></div>
 </div>
 <div class="cmp-q" itemscope itemprop="mainEntity" itemtype="https://schema.org/Question">
