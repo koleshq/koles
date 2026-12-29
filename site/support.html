@@ -86,8 +86,8 @@
   <p>If the connection fails, check these first:</p>
   <ul>
     <li>The address ends in <code>/mcp</code>, and the client can reach it.</li>
-    <li>For OAuth, <code>KOLES_PUBLIC_URL</code> is an <code>https</code> address and <code>KOLES_OAUTH=0</code> is not set. Without OAuth, personal tokens still work.</li>
-    <li>The connection or token has not expired or been revoked. By default a token lasts 30 days. A connection ends after 90 days, or after 30 days without use. Guests can use neither.</li>
+    <li>For OAuth, <code>KOLES_PUBLIC_URL</code> is an <code>https</code> address (or <code>localhost</code> for a client on the same machine) and <code>KOLES_OAUTH=0</code> is not set. Without OAuth, personal tokens still work.</li>
+    <li>The connection or token has not expired or been revoked. By default a token lasts 30 days. A connection ends after 90 days, or after 30 days without use. An owner or admin of the space can change the 90-day limit. Guests can use neither.</li>
     <li>The server does not have <code>KOLES_MCP=0</code> set. That turns MCP off, and <code>/mcp</code> answers 404.</li>
     <li>A command that answers “not found” may be closed to your role, or to the connection or token.</li>
   </ul>

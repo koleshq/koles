@@ -25,7 +25,8 @@ AGPL-3.0, Docker Compose, one app and one Postgres.
 - **MCP server**: built in and free, see below
 - **BYOK AI**: optional, with your own provider key; everything else works without it
 - **No telemetry**: by default the server talks only to its own Postgres and your SMTP server. AI, S3 storage, Google sign-in and
-  modules hosted by another process (`KOLES_REMOTE`) add connections only when you set them up.
+  modules hosted by another process (`KOLES_REMOTE`) add connections only when you set them up. When you connect an app by OAuth, the
+  server may read that app's public description.
 
 Support is community-driven and as is: no SLA, no guaranteed answer or fix, and no free help with installation, servers or migrations.
 Security fixes go into the latest release and `main`, without backports.

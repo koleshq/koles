@@ -228,7 +228,7 @@ claude mcp add --transport http koles \
       <div><dt><span class="v">~142 MB</span></dt><dd><b>App memory at idle (RSS)</b><span>Postgres runs next to it and grows with your data.</span></dd></div>
       <div><dt><span class="v">0</span></dt><dd><b>Telemetry</b><span>By default the server talks only to its own Postgres and your SMTP server. When you connect an app by OAuth, it may read that app’s public description. AI, S3 and Google sign-in stay off until you add keys.</span></dd></div>
       <div><dt><span class="v">AGPL-3.0</span></dt><dd><b>License</b><span>The code that runs on your server is the code on GitHub. Read it, change it, keep it.</span></dd></div>
-      <div><dt><span class="v">koles_pat_</span></dt><dd><b>One user, one workspace</b><span>A personal token lasts 30 days by default, 90 at most. Revoking it works at once.</span></dd></div>
+      <div><dt><span class="v">koles_pat_</span></dt><dd><b>One user, one workspace</b><span>A personal token lasts 30 days. The limit is 90 days unless an owner or admin changes it. Revoking it works at once.</span></dd></div>
       <div><dt><span class="v">KOLES_MCP=0</span></dt><dd><b>MCP off switch</b><span>One environment variable, and <code>/mcp</code> answers 404.</span></dd></div>
     </dl>
   </div>
@@ -252,7 +252,7 @@ claude mcp add --transport http koles \
         <h3>Self-Hosted Pro <span class="tag">Not on sale yet</span></h3>
         <p class="price">License key</p>
         <p class="terms">Commercial license, on your own servers</p>
-        <ul><li>Everything in Community</li><li>Audit Log: screen, export and retention rules</li><li>SSO through OIDC (SAML 2.0 planned for Pro 1.0)</li><li>Key checked on your server, with no call to us</li></ul>
+        <ul><li>Everything in Community</li><li>Audit Log: screen, export and retention rules</li><li>SSO through OIDC (SAML 2.0 planned for Pro 1.0)</li><li>Key checked on your server, with no call to us unless you turn on renewal checks</li></ul>
         <a class="btn lg" href="mailto:hello@koles.app?subject=Self-Hosted%20Pro">Ask about Pro</a>
       </div>
     </div>
