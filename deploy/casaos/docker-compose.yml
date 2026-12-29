@@ -4,7 +4,7 @@ name: koles
 
 services:
   koles:
-    image: ghcr.io/koleshq/koles:v0.5.0
+    image: ghcr.io/koleshq/koles:v0.5.1
     restart: unless-stopped
     init: true
     depends_on:
@@ -86,7 +86,7 @@ x-casaos:
   port_map: "8247"
   scheme: http
   architectures: [amd64, arm64]
-  version: v0.5.0
+  version: v0.5.1
   category: Productivity
   author: Koles
   developer: Koles
@@ -102,7 +102,7 @@ x-casaos:
 
       The built-in MCP server lets AI clients such as Claude and Cursor work with your chat and tasks, with your rights at most. There is no telemetry and no user limit.
 
-      Memory: the app of v0.5.0 used about 158 MiB idle and up to 313 MiB in a short load test, Postgres about 60 MiB with an empty database, and more as the data grows. No minimum has been tested.
+      Memory: when we measured it, the app used about 158 MiB idle and up to 313 MiB in a short load test, Postgres about 60 MiB with an empty database, and more as the data grows. No minimum has been tested.
 
       Koles is early software and has no calls and no native mobile apps yet.
   tips:

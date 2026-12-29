@@ -1,6 +1,6 @@
 services:
   koles:
-    image: ghcr.io/koleshq/koles:${KOLES_VERSION:-v0.5.0}
+    image: ghcr.io/koleshq/koles:${KOLES_VERSION:-v0.5.1}
     restart: unless-stopped
     init: true
     depends_on:

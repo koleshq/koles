@@ -4,7 +4,7 @@ Railway sets services up in its dashboard or from a template made there. `railwa
 `Dockerfile`. Railway is retiring such files: its end date for them is **2027-01-01**, and before it only services that already used
 them are served. Do not start with the file, whatever the date; use the values below.
 
-**Service `koles`** — Docker image `ghcr.io/koleshq/koles:v0.5.0`, public networking on port 8080, volume at `/data`, health check
+**Service `koles`** — Docker image `ghcr.io/koleshq/koles:v0.5.1`, public networking on port 8080, volume at `/data`, health check
 `/v1/health`, one replica.
 
 | Variable | Value |

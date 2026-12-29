@@ -6,7 +6,7 @@ services:
     name: koles
     runtime: image
     image:
-      url: ghcr.io/koleshq/koles:v0.5.0
+      url: ghcr.io/koleshq/koles:v0.5.1
     plan: 0.5c-512mb
     # No dockerCommand, on purpose. Render documents it as replacing the image's CMD and does not say what happens to its
     # ENTRYPOINT, which gives /data to the user `node` and leaves root. Without the field the image starts as it was built.

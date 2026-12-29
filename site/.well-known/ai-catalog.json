@@ -12,7 +12,7 @@
       "type": "application/mcp-server-card+json",
       "displayName": "Koles",
       "description": "Self-hosted team chat and task tracker with a built-in MCP server. Agents read, create and change tasks and messages with the rights of the person who connected them, and no more.",
-      "version": "0.5.0",
+      "version": "0.5.1",
       "tags": ["mcp", "self-hosted", "open-source", "team-chat", "task-tracker", "project-management"],
       "publisher": {
         "identifier": "https://koles.app",
@@ -23,7 +23,7 @@
         "name": "io.github.koleshq/koles",
         "title": "Koles",
         "description": "Self-hosted team chat and task tracker: agents read and change both, within your own rights.",
-        "version": "0.5.0",
+        "version": "0.5.1",
         "websiteUrl": "https://koles.app",
         "repository": {
           "url": "https://github.com/koleshq/koles",
