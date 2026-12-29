@@ -135,7 +135,30 @@ describe('doctor', () => {
     const used = await look(env);
     expect(used.of('Mail')).toMatchObject({ status: 'warn', detail: expect.stringContaining('nobody can sign in with a code') });
     expect([fresh.ok, used.ok]).toEqual([true, true]);
-    expect((await look({ ...ENV, KOLES_ADMIN_EMAIL: undefined }, { db: () => Promise.resolve({ major: 17, superuser: true, people: 0 }) })).of('First administrator').status).toBe('warn');
+  });
+
+  it('a mail server but no KOLES_ADMIN_EMAIL: the setup link, until somebody has an account', async () => {
+    const env = { ...ENV, KOLES_ADMIN_EMAIL: undefined };
+    for (const people of [0, null]) {
+      const r = await look(env, { db: () => Promise.resolve({ major: 17, superuser: true, people }) });
+      expect([r.ok, r.of('First administrator')]).toEqual([true, { name: 'First administrator', status: 'warn', detail: expect.stringContaining('only the setup link'), fix: expect.stringContaining('/setup link') }]);
+    }
+    expect((await look(env)).of('First administrator')).toBeUndefined();
+  });
+
+  it('the database: an address without a password takes KOLES_PG_PASSWORD, and without one doctor names the variable', async () => {
+    const asked: string[] = [];
+    const db = (url: string) => {
+      asked.push(url);
+      return Promise.reject(new Error('password authentication failed'));
+    };
+    const with_ = await look({ ...ENV, KOLES_PG_PASSWORD: 'p@ss/%x' }, { db });
+    expect(new URL(asked[0]!).password).toBe('p%40ss%2F%25x');
+    expect(with_.of('Postgres').fix).toContain('the login and password');
+    expect(report(with_.checks)).not.toMatch(/p@ss|p%40ss/);
+    expect((await look({ ...ENV, KOLES_PG_PASSWORD: undefined }, { db })).of('Postgres').fix).toContain('set KOLES_PG_PASSWORD');
+    const parts = { ...ENV, DATABASE_URL: undefined, KOLES_PG_HOST: 'pg', KOLES_PG_PORT: '5432', KOLES_PG_USER: 'koles' };
+    expect((await look(parts)).of('Postgres')).toMatchObject({ status: 'ok', detail: 'pg:5432/koles, version 17' });
   });
 
   it('little space is a note; --skip-health and a bucket leave their checks out', async () => {

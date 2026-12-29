@@ -11,17 +11,20 @@ services:
     environment:
       KOLES_PUBLIC_URL: ${KOLES_PUBLIC_URL:?}
       KOLES_AUTH_SECRET: ${KOLES_AUTH_SECRET:?}
-      # With a mail server set this too: otherwise the first person to sign in is the administrator.
+      # May stay empty, with a mail server too: the setup link in the log of this service then asks for the address.
       KOLES_ADMIN_EMAIL: ${KOLES_ADMIN_EMAIL:-}
       # Optional. Without a mail server the log of this service shows a one-time setup link for the administrator.
       KOLES_SMTP_HOST: ${KOLES_SMTP_HOST:-}
       KOLES_SMTP_FROM: ${KOLES_SMTP_FROM:-}
+      # 465 means TLS from the first byte, any other port STARTTLS; KOLES_SMTP_SECURE=1 asks for TLS on another port
       KOLES_SMTP_PORT: ${KOLES_SMTP_PORT:-587}
+      KOLES_SMTP_SECURE: ${KOLES_SMTP_SECURE:-}
       KOLES_SMTP_USER: ${KOLES_SMTP_USER:-}
       KOLES_SMTP_PASS: ${KOLES_SMTP_PASS:-}
       KOLES_TRUST_PROXY: "1"
       KOLES_MCP: ${KOLES_MCP:-1}
       KOLES_OAUTH: ${KOLES_OAUTH:-1}
+      # the password is not in the address: the server adds KOLES_PG_PASSWORD to it, whatever characters it has
       DATABASE_URL: postgres://koles@db:5432/koles
       KOLES_PG_PASSWORD: ${POSTGRES_PASSWORD:?}
     volumes:

@@ -17,9 +17,12 @@ KOLES_VERSION = "v0.4.0"
 KOLES_PUBLIC_URL = "http://${main_domain}"
 KOLES_AUTH_SECRET = "${auth_secret}"
 POSTGRES_PASSWORD = "${postgres_password}"
+# Empty: open the one-time setup link in the log of koles; it asks for your address.
 KOLES_ADMIN_EMAIL = ""
 KOLES_SMTP_HOST = ""
 KOLES_SMTP_FROM = ""
+# 465 means TLS from the first byte, any other port STARTTLS.
 KOLES_SMTP_PORT = "587"
+KOLES_SMTP_SECURE = ""
 KOLES_SMTP_USER = ""
 KOLES_SMTP_PASS = ""

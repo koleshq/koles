@@ -69,13 +69,15 @@ KOLES_AUTH_SECRET=${secret()}
 # Of the bundled Postgres, set when its volume was created: changing it here alone locks Koles out.
 POSTGRES_PASSWORD=${secret()}
 
-# The first administrator. Without a mail server the setup link asks for the address if this is empty.
+# The first administrator. Empty: the setup link in the log asks for the address, with a mail server or without.
 KOLES_ADMIN_EMAIL=${o.adminEmail ?? ''}
 
 # The mail server: sign-in codes and invites. Koles starts without it, for the one person who opens the setup link.
 KOLES_SMTP_HOST=
 KOLES_SMTP_FROM=
+# 465: TLS from the first byte. Any other port: STARTTLS, unless KOLES_SMTP_SECURE=1.
 #KOLES_SMTP_PORT=587
+#KOLES_SMTP_SECURE=
 #KOLES_SMTP_USER=
 #KOLES_SMTP_PASS=
 

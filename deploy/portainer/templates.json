@@ -25,7 +25,8 @@
         { "name": "KOLES_TRUST_PROXY", "label": "Behind one reverse proxy: 1", "description": "1 only when people reach Koles through exactly one proxy that sets X-Forwarded-For; empty when they reach the port directly" },
         { "name": "KOLES_SMTP_HOST", "label": "SMTP host (optional)" },
         { "name": "KOLES_SMTP_FROM", "label": "SMTP sender (optional)", "description": "Example: Koles <koles@example.com>" },
-        { "name": "KOLES_SMTP_PORT", "label": "SMTP port", "default": "587" },
+        { "name": "KOLES_SMTP_PORT", "label": "SMTP port", "description": "465 means TLS from the first byte, any other port STARTTLS", "default": "587" },
+        { "name": "KOLES_SMTP_SECURE", "label": "SMTP: TLS from the first byte", "description": "Empty: decided by the port. 1 asks for it on a port other than 465" },
         { "name": "KOLES_SMTP_USER", "label": "SMTP user (optional)" },
         { "name": "KOLES_SMTP_PASS", "label": "SMTP password (optional)" }
       ]

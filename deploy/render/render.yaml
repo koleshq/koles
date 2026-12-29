@@ -27,13 +27,17 @@ services:
         sync: false
       - key: KOLES_SMTP_FROM
         sync: false
+      # 465 means TLS from the first byte, any other port STARTTLS; KOLES_SMTP_SECURE=1 asks for TLS on another port
+      - key: KOLES_SMTP_PORT
+        value: "587"
       - key: KOLES_SMTP_USER
         sync: false
       - key: KOLES_SMTP_PASS
         sync: false
       - key: KOLES_TRUST_PROXY
         value: "1"
-      # A Blueprint cannot put a host name into DATABASE_URL, so its parts are given one by one.
+      # A Blueprint cannot put a host name into DATABASE_URL, so its parts are given one by one
+      # and the server builds the address.
       - key: KOLES_PG_HOST
         fromService:
           type: pserv

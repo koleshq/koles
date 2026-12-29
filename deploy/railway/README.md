@@ -13,9 +13,10 @@ Railway sets services up in its dashboard or from a template made there. `railwa
 | `KOLES_AUTH_SECRET` | `${{secret(64, "abcdef0123456789")}}` |
 | `KOLES_ADMIN_EMAIL` | asked |
 | `DATABASE_URL` | `postgres://koles@${{db.RAILWAY_PRIVATE_DOMAIN}}:5432/koles` |
-| `KOLES_PG_PASSWORD` | `${{db.POSTGRES_PASSWORD}}` |
+| `KOLES_PG_PASSWORD` | `${{db.POSTGRES_PASSWORD}}`: the server adds it to the address above |
 | `KOLES_TRUST_PROXY` | `1` |
 | `KOLES_SMTP_HOST`, `KOLES_SMTP_FROM`, `KOLES_SMTP_USER`, `KOLES_SMTP_PASS` | optional |
+| `KOLES_SMTP_PORT` | optional: 587 with STARTTLS by default, 465 means TLS from the first byte |
 
 **Service `db`** — Docker image `postgres:17.12`, no public networking, volume at `/var/lib/postgresql/data`.
 

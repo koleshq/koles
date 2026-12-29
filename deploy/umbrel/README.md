@@ -14,5 +14,6 @@ cannot send one.
 Known limits: the setup link is only in the app's log, which falls short of Umbrel's "no log files" standard. Sign-in works at
 `http://<device>.local:8247` only, not by IP address.
 
-Open: whether Umbrel's proxy sets `X-Forwarded-For` as its last entry. Until that is checked `KOLES_TRUST_PROXY` stays unset: the sign-in
+Open: whether Umbrel's proxy sets `X-Forwarded-For` as its last entry. Until that is checked `KOLES_TRUST_PROXY` and `KOLES_CLIENT_IP_HEADER`
+stay commented out in `docker-compose.yml`: the sign-in
 limit then counts everybody as one client, which is strict but safe. If the header arrives, Koles says so in its log.

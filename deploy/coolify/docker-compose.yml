@@ -20,12 +20,15 @@ services:
       # Optional. Without a mail server the log of this service shows a one-time setup link for the administrator above.
       - KOLES_SMTP_HOST=${KOLES_SMTP_HOST:-}
       - KOLES_SMTP_FROM=${KOLES_SMTP_FROM:-}
+      # 465 means TLS from the first byte, any other port STARTTLS; KOLES_SMTP_SECURE=1 asks for TLS on another port
       - KOLES_SMTP_PORT=${KOLES_SMTP_PORT:-587}
+      - KOLES_SMTP_SECURE=${KOLES_SMTP_SECURE:-}
       - KOLES_SMTP_USER=${KOLES_SMTP_USER:-}
       - KOLES_SMTP_PASS=${KOLES_SMTP_PASS:-}
       - KOLES_TRUST_PROXY=1
       - KOLES_MCP=${KOLES_MCP:-1}
       - KOLES_OAUTH=${KOLES_OAUTH:-1}
+      # the password is not in the address: the server adds KOLES_PG_PASSWORD to it, whatever characters it has
       - DATABASE_URL=postgres://koles@db:5432/koles
       - KOLES_PG_PASSWORD=${SERVICE_PASSWORD_64_POSTGRES}
     volumes:

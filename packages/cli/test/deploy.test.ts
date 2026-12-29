@@ -8,6 +8,8 @@ import path from 'node:path';
 import { parse as toml } from 'smol-toml';
 import { describe, expect, it } from 'vitest';
 import { parse as yaml } from 'yaml';
+import { dbConfigFromEnv } from '@koles/core/db';
+import { smtpFromEnv } from '@koles/core/mailer';
 import { VERSION } from '../src/version.ts';
 
 const root = path.resolve(import.meta.dirname, '../../..');
@@ -64,9 +66,40 @@ describe.each(COMPOSE)('Compose: %s', (name, text, app) => {
   it('gives the server the common settings, and no secret of its own', () => {
     expect(env.DATABASE_URL).toMatch(/^postgres:\/\/koles@\w+:5432\/koles$/);
     for (const k of ['KOLES_AUTH_SECRET', 'KOLES_PUBLIC_URL']) expect(env, k).toHaveProperty(k);
-    if (name !== 'kolesctl') for (const k of ['KOLES_ADMIN_EMAIL', 'KOLES_SMTP_HOST', 'KOLES_SMTP_FROM', 'KOLES_SMTP_PORT', 'KOLES_SMTP_USER', 'KOLES_SMTP_PASS']) expect(env, k).toHaveProperty(k);
+    if (name !== 'kolesctl') for (const k of ['KOLES_ADMIN_EMAIL', 'KOLES_SMTP_HOST', 'KOLES_SMTP_FROM', 'KOLES_SMTP_PORT', 'KOLES_SMTP_SECURE', 'KOLES_SMTP_USER', 'KOLES_SMTP_PASS']) expect(env, k).toHaveProperty(k);
     for (const k of ['KOLES_SMTP_HOST', 'KOLES_SMTP_FROM']) expect(env[k] ?? '', `${k} is optional`).not.toContain('?');
     for (const [k, v] of [...Object.entries(env), ...Object.entries(envOf(services.db!))]) if (/SECRET|PASS/.test(k)) expect([k, v]).toEqual([k, expect.stringMatching(/^$|^\$\{\w+(:[?-][^}]*)?\}$/)]);
+  });
+});
+
+/** What a platform makes of `${NAME:-default}`, with the values a person gave. */
+const filled = (env: Record<string, string>, given: Record<string, string> = {}) =>
+  Object.fromEntries(Object.entries(env).map(([k, v]) => [k, v.replace(/\$\{(\w+)(?::([-?])([^}]*))?\}/g, (_, n: string, op?: string, d?: string) => given[n] ?? (op === '-' ? d! : ''))]));
+
+describe('the server gets the database password from every template, and mail works on port 465', () => {
+  const HARD = 'p@ss/w0rd:%x#?&';
+  const fly = (toml(read('fly/fly.toml')) as { env: Record<string, string> }).env;
+  const render = (yaml(read('render/render.yaml')) as { services: Array<{ envVars: Array<{ key: string; value?: string }> }> }).services[0]!.envVars;
+  const railway = Object.fromEntries([...read('railway/README.md').matchAll(/^\| `(\w+)` \| `([^`]+)`/gm)].map((m) => [m[1]!, m[2]!]));
+  const servers: Array<[string, Record<string, string>, string]> = [
+    ...COMPOSE.map(([name, text, app]): [string, Record<string, string>, string] => [name, filled(envOf(composeOf(text).services[app]!)), name === 'umbrel' ? 'koles_db_1' : 'db']),
+    ['fly', fly, 'koles-db.internal'],
+    ['render', { ...Object.fromEntries(render.map((v) => [v.key, v.value ?? ''])), KOLES_PG_HOST: 'koles-db' }, 'koles-db'],
+    ['railway', { ...railway, DATABASE_URL: railway.DATABASE_URL!.replace('${{db.RAILWAY_PRIVATE_DOMAIN}}', 'db.railway.internal') }, 'db.railway.internal'],
+  ];
+  it.each(servers)('%s', (_name, env, host) => {
+    const url = new URL(dbConfigFromEnv(undefined, { ...env, KOLES_PG_PASSWORD: HARD }).adminUrl);
+    expect([url.username, decodeURIComponent(url.password), url.host, url.pathname]).toEqual(['koles', HARD, `${host}:5432`, '/koles']);
+  });
+
+  it.each(COMPOSE.filter(([name]) => name !== 'kolesctl'))('%s: no mail server is no error, 465 is TLS from the first byte, another port can ask for it', (_name, text, app) => {
+    const env = envOf(composeOf(text).services[app]!);
+    const smtp = (over: Record<string, string>) => smtpFromEnv({ ...filled(env, over), ...(_name === 'casaos' && over) });
+    const mail = { KOLES_SMTP_HOST: 'mail', KOLES_SMTP_FROM: 'k@example.com' };
+    expect(smtp({})).toBeNull();
+    expect(smtp(mail)).toMatchObject({ port: 587, secure: false });
+    expect(smtp({ ...mail, KOLES_SMTP_PORT: '465' })).toMatchObject({ port: 465, secure: true });
+    expect(smtp({ ...mail, KOLES_SMTP_PORT: '2465', KOLES_SMTP_SECURE: '1' })).toMatchObject({ port: 2465, secure: true });
   });
 });
 
@@ -95,6 +128,17 @@ describe('what each platform asks for', () => {
     const { services } = composeOf(read('umbrel/docker-compose.yml'));
     expect(services.app_proxy!.environment).toMatchObject({ APP_HOST: 'koles_server_1', APP_PORT: 8080 });
     for (const v of ['APP_KOLES_AUTH_SECRET', 'APP_KOLES_POSTGRES_PASSWORD']) expect(read('umbrel/exports.sh')).toContain(`export ${v}="$(derive_entropy`);
+  });
+
+  it('Dokploy, Umbrel, CasaOS start without an administrator’s address; Umbrel and Portainer trust no proxy until told to', () => {
+    for (const [name, text, app] of COMPOSE) {
+      const env = filled(envOf(composeOf(text).services[app]!));
+      if (['dokploy', 'umbrel', 'casaos'].includes(name)) expect([name, env.KOLES_ADMIN_EMAIL]).toEqual([name, '']);
+      if (['umbrel', 'portainer', 'casaos'].includes(name)) expect([name, env.KOLES_TRUST_PROXY ?? '', env.KOLES_CLIENT_IP_HEADER ?? '']).toEqual([name, '', '']);
+    }
+    expect(read('umbrel/docker-compose.yml')).toMatch(/# KOLES_TRUST_PROXY: "1"[\s\S]*# KOLES_CLIENT_IP_HEADER:/);
+    const { templates } = JSON.parse(read('portainer/templates.json')) as { templates: Array<{ env: Array<{ name: string; default?: string }> }> };
+    expect(templates[0]!.env.find((e) => e.name === 'KOLES_TRUST_PROXY')!.default).toBeUndefined();
   });
 
   it('CasaOS: the metadata points at the service and its port', () => {

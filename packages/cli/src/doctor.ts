@@ -117,10 +117,11 @@ export async function doctor(env: Env, opts: { health?: string | false } = {}, p
         else if (!db.superuser) add('Postgres', 'fail', `the login of ${host} is not a superuser`, 'Koles creates its own roles: give it a superuser (the POSTGRES_USER of the official image is one; managed databases often have none)');
         else add('Postgres', 'ok', `${host}${pathname}, version ${db.major}`);
       } catch (e) {
-        add('Postgres', 'fail', `${host}${pathname}: ${said(e)}`, 'check that Postgres is running and reachable from here, and the login and password');
+        const bare = !new URL(adminUrl).password;
+        add('Postgres', 'fail', `${host}${pathname}: ${said(e)}`, bare ? 'the address has no password: set KOLES_PG_PASSWORD (as it is, without percent-encoding), or check that Postgres is running and reachable from here' : 'check that Postgres is running and reachable from here, and the login and password');
       }
     } catch (e) {
-      add('Postgres', 'fail', said(e), 'correct DATABASE_URL');
+      add('Postgres', 'fail', said(e), 'correct DATABASE_URL, or leave it out and set KOLES_PG_HOST, _PORT, _USER, _PASSWORD and KOLES_DB_NAME');
     }
   }
 
@@ -163,7 +164,7 @@ export async function doctor(env: Env, opts: { health?: string | false } = {}, p
   } else if (db?.people) add('Mail', 'warn', 'no mail server: people who are signed in stay so, nobody can sign in with a code or be invited', 'set KOLES_SMTP_HOST and KOLES_SMTP_FROM, then restart');
   else add('Mail', 'warn', 'no mail server; the first administrator comes in by the setup link', 'open the /setup link from the log of the server; a restart prints a new one');
 
-  if (cfg?.smtp && db?.people === 0 && !seen(env.KOLES_ADMIN_EMAIL) && !cfg.dev) add('First administrator', 'warn', 'nobody has registered and KOLES_ADMIN_EMAIL is not set: the first person to sign in gets the first account', 'set KOLES_ADMIN_EMAIL and restart');
+  if (cfg?.smtp && db && !db.people && !seen(env.KOLES_ADMIN_EMAIL)) add('First administrator', 'warn', 'nobody has an account and KOLES_ADMIN_EMAIL is not set: only the setup link makes the first one', 'open the /setup link from the log of the server (a restart prints a new one), or set KOLES_ADMIN_EMAIL and restart');
   return out;
 }
 

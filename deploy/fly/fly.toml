@@ -10,6 +10,7 @@ primary_region = "fra"
   KOLES_PUBLIC_URL = "https://koles.fly.dev"
   # Fly puts the client first in X-Forwarded-For and lets it add its own entries: only this header is Fly's alone.
   KOLES_CLIENT_IP_HEADER = "fly-client-ip"
+  # the password is not in the address: the server adds KOLES_PG_PASSWORD to it, whatever characters it has
   DATABASE_URL = "postgres://koles@koles-db.internal:5432/koles"
   # secrets, not here: KOLES_AUTH_SECRET, KOLES_PG_PASSWORD, KOLES_ADMIN_EMAIL, and KOLES_SMTP_* if you have a mail server
 
