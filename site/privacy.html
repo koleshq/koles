@@ -72,13 +72,14 @@
 
   <h2>Self-hosted Koles</h2>
   <p>Koles runs on your own server. Messages, tasks, files and accounts stay in your database and storage. The software sends us no telemetry, and we have no access to your server or its data.</p>
-  <p>This applies to Self-Hosted Community and to the planned Self-Hosted Pro. Pro is designed to check its license key on your server, without a call to us.</p>
+  <p>This applies to Self-Hosted Community and to the planned Self-Hosted Pro. Pro is designed to check its license key on your server, without a call to us. Whoever runs a Pro server may turn on a daily renewal check (<code>KOLES_LICENSE_REFRESH=1</code>, off by default). It sends the license key, which contains the name of the licensed organisation, to <code>license.koles.app</code>, and that service sees the IP address of the server.</p>
   <p>Whoever runs the server decides what else it connects to:</p>
   <ul>
     <li>a mail server, to send sign-in codes and invites;</li>
     <li>Google, if sign-in with Google is turned on;</li>
     <li>the Anthropic API, if an AI key is added: the text of a request and the objects it is about are sent there;</li>
-    <li>S3-compatible storage, if files are kept there.</li>
+    <li>S3-compatible storage, if files are kept there;</li>
+    <li>the push service of a person’s browser, if that person turns on notifications: the text goes there encrypted for the browser.</li>
   </ul>
   <p>If you use a Koles server run by your company or someone else, they are responsible for your data on it. Please send questions and requests about it to them.</p>
 
@@ -114,6 +115,7 @@
       <a href="https://github.com/koleshq/koles">GitHub</a>
       <a href="https://github.com/koleshq/koles/releases">Releases</a>
       <a href="https://github.com/koleshq/koles/blob/main/docs/open-core-model.md">Open-core model</a>
+      <a href="/vs/">Comparisons</a>
     </nav>
     <nav aria-label="Site">
       <h2>Site</h2>
@@ -127,7 +129,7 @@
       <a href="mailto:security@koles.app">security@koles.app</a>
     </div>
   </div>
-  <div class="wrap foot-b"><p>This site sets no cookies and runs no trackers.</p></div>
+  <div class="wrap foot-b"><p>This site sets no cookies.</p></div>
 </footer>
 </body>
 </html>

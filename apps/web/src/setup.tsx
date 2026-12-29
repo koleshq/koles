@@ -1,5 +1,5 @@
 /**
- * The first administrator of a server without a mail server or without KOLES_ADMIN_EMAIL (ADR 0026): the server prints `/setup?token=…` once in its log
+ * The first administrator of a server without a mail server or without KOLES_ADMIN_EMAIL (ADR 0026): the server prints `/setup#token=…` once in its log
  * while nobody has an account. The person says who they are and names the first space; the answer signs them in.
  *
  * The token leaves the address bar at once (history, screenshots, a shared screen) and is sent only in the request. A wrong,
@@ -15,7 +15,7 @@ const field = `${inputCls} !border-line-strong !bg-surface !text-fg`;
 
 export function Setup() {
   const nav = useNavigate();
-  const [token] = useState(() => new URLSearchParams(location.search).get('token') ?? '');
+  const [token] = useState(() => new URLSearchParams(location.hash.slice(1)).get('token') ?? '');
   const [cfg, setCfg] = useState<AuthConfig | null>(null);
   const [failed, setFailed] = useState(false);
   const [name, setName] = useState('');
@@ -25,7 +25,7 @@ export function Setup() {
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    if (location.search) history.replaceState(history.state, '', '/setup');
+    if (location.hash) history.replaceState(history.state, '', '/setup');
     void authConfig().then(setCfg, () => setFailed(true));
   }, []);
 

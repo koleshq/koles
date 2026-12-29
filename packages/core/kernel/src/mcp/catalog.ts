@@ -83,6 +83,7 @@ const NOTHING: ReadonlySet<string> = new Set();
 /** `token` null — the person themself (the OpenAPI document): every scope, and the queries that do not say who may ask. */
 export async function catalogFor(k: Kernel, who: { tenantId: string; actorId: string }, token: { scopes: readonly Scope[]; modules: readonly string[] | null } | null): Promise<Catalog> {
   const has = (s: Scope) => !token || token.scopes.includes(s);
+  await k.licenseFor(k.moduleNames);
   return k.db.tx(
     who.tenantId,
     who.actorId,
@@ -101,7 +102,7 @@ export async function catalogFor(k: Kernel, who: { tenantId: string; actorId: st
       for (const m of k.manifests()) {
         if (!enabled.has(m.name)) continue;
         const actions = new Set([...actionsOf(m.permissions.roles, role), ...(await groupActions(k, tx, m.name, who.actorId, role))]);
-        const callable = Object.entries(m.commands).filter(([, c]) => !c.system && actions.has(c.action) && (!c.sources || c.sources.includes('api')));
+        const callable = Object.entries(m.commands).filter(([name, c]) => !c.system && k.writable(m.name, name) && actions.has(c.action) && (!c.sources || c.sources.includes('api')));
         const askable = Object.entries(m.queries).filter(([, q]) => (q.action === undefined ? !token : q.action === '*' || actions.has(q.action)));
         // Nothing to do there: the module is not mentioned at all. A query that does not say who may ask is no reason to.
         if (!callable.length && !askable.some(([, q]) => q.action !== undefined)) continue;

@@ -81,11 +81,12 @@ import { authenticateAccess, isSecret } from './oauth/grants.ts';
 import { mountOAuth, oauthPossible, type OAuthOptions } from './oauth/http.ts';
 import { hasControls, NAME_MAX, plainName } from './spaces.ts';
 import { hasAccount } from './registration.ts';
-import { claimSetup, releaseSetup, setupOpen } from './bootstrap.ts';
+import { claimSetup, releaseSetup, setupOpen, setupValid } from './bootstrap.ts';
 import { PushSubscriptionInput } from './push/push.ts';
 import { HOOK_BODY_MAX } from './webhooks/incoming.ts';
 import { mountWebhooks } from './webhooks/http.ts';
 import { isSystemEmail } from './system.ts';
+import { licenseView } from './license-store.ts';
 import { z } from 'zod';
 
 export interface Account {
@@ -111,10 +112,11 @@ export const SPACE_HEADER = 'x-koles-space';
 /** Optional: which of the device's signed-in accounts a tab works as (ADR 0012 §6 — a tab lives in one space). */
 export const ACCOUNT_HEADER = 'x-koles-account';
 
-const STATUS: Record<KolesError['code'], 400 | 401 | 403 | 404 | 409 | 410 | 413 | 429 | 502> = {
+const STATUS: Record<KolesError['code'], 400 | 401 | 402 | 403 | 404 | 409 | 410 | 413 | 429 | 502> = {
   bad_input: 400,
   unauthenticated: 401,
   reauth_required: 401,
+  license_required: 402,
   forbidden: 403,
   not_a_member: 403,
   invite_email_mismatch: 403,
@@ -419,17 +421,20 @@ export function createHttp(k: Kernel, hub: RealtimeHub | null, opts: HttpOptions
   if (setup) {
     const wrong = new RateLimit(10, 15 * 60_000, now);
     app.post('/v1/auth/bootstrap', async (c) => {
-      const ip = clientIp(c) ?? 'unknown';
-      if (wrong.full(ip)) throw new KolesError('rate_limited', 'too many attempts: try again in 15 min', { retryAfter: 900 });
       const b = parseBody(SetupBody, await c.req.json().catch(() => ({})));
-      const email = setup.adminEmail ?? b.email;
-      if (!email) throw new KolesError('bad_input', 'enter your email address');
-      if (isSystemEmail(email) || (b.email && b.email !== email)) throw new KolesError('bad_input', 'the first administrator is the address in KOLES_ADMIN_EMAIL');
-      if (!(await claimSetup(k, b.token, now()))) {
+      const refuse = () => {
+        const ip = clientIp(c) ?? 'unknown';
+        if (wrong.full(ip)) throw new KolesError('rate_limited', 'too many attempts: try again in 15 min', { retryAfter: 900 });
         wrong.take(ip);
         // one answer for wrong, used, too late and "somebody is here already"
         throw new KolesError('forbidden', 'This setup link does not work: it is wrong, was used or is older than an hour. While the server has no accounts, restarting it prints a new one.');
-      }
+      };
+      // The link first: whoever does not have it learns nothing about KOLES_ADMIN_EMAIL and cannot shut out the one who has.
+      if (!(await setupValid(k, b.token, now()))) refuse();
+      const email = setup.adminEmail ?? b.email;
+      if (!email) throw new KolesError('bad_input', 'enter your email address');
+      if (isSystemEmail(email) || (b.email && b.email !== email)) throw new KolesError('bad_input', 'the first administrator is the address in KOLES_ADMIN_EMAIL');
+      if (!(await claimSetup(k, b.token, now()))) refuse();
       let entered: Response;
       let user: { id: string; email: string };
       try {
@@ -534,6 +539,9 @@ export function createHttp(k: Kernel, hub: RealtimeHub | null, opts: HttpOptions
       return { tenant, members, domains, enabled, inGroups, acting, overrides };
     });
     const view = await accountView(acc.id, acc.email, acc.emailVerified);
+    // ADR 0025: what a paid module without a license would refuse is not offered. A Community build says nothing of licenses.
+    await k.licenseFor(data.enabled);
+    const license = await licenseView(k, { tenantId: s.tenantId, actorId: s.accountId, role: s.role });
     // Commands of the enabled modules this role (or one of the caller's groups, ADR 0018 §6) may run — what the palette
     // offers (ADR 0016 §3); the bus re-checks on every call.
     const { inGroups, acting, overrides, ...rest } = data;
@@ -542,7 +550,7 @@ export function createHttp(k: Kernel, hub: RealtimeHub | null, opts: HttpOptions
       .filter((m) => data.enabled.includes(m.name))
       .flatMap((m) =>
         Object.entries(m.commands)
-          .filter(([, cmd]) => !cmd.system && (actionsOf(m.permissions.roles, s.role).includes(cmd.action) || (acting.get(m.name) ?? []).includes(cmd.action)))
+          .filter(([name, cmd]) => !cmd.system && k.writable(m.name, name) && (actionsOf(m.permissions.roles, s.role).includes(cmd.action) || (acting.get(m.name) ?? []).includes(cmd.action)))
           .map(([name, cmd]) => ({ name, module: m.name, description: cmd.description, needsInput: ((cmd.input as { required?: unknown[] }).required?.length ?? 0) > 0 })),
       );
     const groups = [...declaredGroups(k)]
@@ -556,7 +564,7 @@ export function createHttp(k: Kernel, hub: RealtimeHub | null, opts: HttpOptions
         .flatMap((m) => Object.entries(m.entities).map(([t, d]) => ({ type: `${m.name}.${t}`, title: d.title, declared: d.fields ?? {} }))),
       overrides: overrides.filter((o) => typeDef(k, o.type)),
     };
-    return c.json({ ...view, ...rest, role: s.role, ai: { enabled: !!provider, transcripts: !!k.transcriber }, commands, groups, ...(fields ? { fields } : {}), ...(s.role === 'owner' || s.role === 'admin' ? { installed: k.manifests().map((m) => ({ name: m.name, title: m.title })) } : {}) });
+    return c.json({ ...view, ...rest, role: s.role, ai: { enabled: !!provider, transcripts: !!k.transcriber }, commands, groups, ...(fields ? { fields } : {}), ...(license ? { license } : {}), ...(s.role === 'owner' || s.role === 'admin' ? { installed: k.manifests().map((m) => ({ name: m.name, title: m.title })) } : {}) });
   });
 
   // The account's time zone (ADR 0017 §2): an account-level core command — there is no space, so it is journalled under

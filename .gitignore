@@ -25,3 +25,8 @@ playwright-report/
 
 # local Postgres and files for dev/tests
 .local/
+
+# kolesctl: an installation and its backups hold the database, the uploads and the secrets
+/backups/
+/koles/
+koles-*/

@@ -20,14 +20,15 @@
  * Webhooks (ADR 0027): an event some webhook wants goes to `core.webhook.event`, which makes the deliveries; each is sent through
  * `core.webhook.send` and queued there again until it arrives or is given up.
  *
- * Web push (ADR 0026) is a queue too, `core.push.send`: one job per written inbox items, sent after their commit; what a push
- * service did not take is queued again for those browsers alone.
+ * Web push (ADR 0026) is a queue too, `core.push.send`: one job per inbox item, sent after its commit; what a push service did
+ * not take is queued again for those browsers alone. Jobs of different people run side by side, those of one person in turn;
+ * a job cut short by a crash runs again (the browser shows one notification per item).
  */
 import { PgBoss } from 'pg-boss';
 import { CORE_JOBS, type Kernel } from './kernel.ts';
 import type { DomainEvent } from './manifest.ts';
 import { JOB_PREFIX, jobQueue, tickOf } from './jobs.ts';
-import { PUSH_QUEUE, type PushJob } from './push/push.ts';
+import { PUSH_QUEUE, PUSH_WORKERS, type PushJob } from './push/push.ts';
 import { WEBHOOK_EVENT_QUEUE, WEBHOOK_SEND_QUEUE, type EventJob, type SendJob } from './webhooks/outgoing.ts';
 import { TRANSCRIBE_QUEUE, transcribePending, type TranscribeJob } from './ai/transcribe.ts';
 
@@ -60,11 +61,11 @@ export class EventBus {
       void this.boss.send(TRANSCRIBE_QUEUE, job, { singletonKey: job.fileId }).catch((e: unknown) => console.error(`[transcribe] not queued ${job.fileId} (the sweep takes it):`, e));
     const { push } = this.k;
     if (push) {
-      if (!(await this.boss.getQueue(PUSH_QUEUE))) await this.boss.createQueue(PUSH_QUEUE, { notify: true, retryLimit: 0 });
-      const send = (job: PushJob, startAfter = 0) => this.boss.send(PUSH_QUEUE, job, { startAfter }).catch((e: unknown) => console.error('[push] not queued:', e));
+      if (!(await this.boss.getQueue(PUSH_QUEUE))) await this.boss.createQueue(PUSH_QUEUE, { notify: true, retryLimit: 2, expireInSeconds: 60 });
+      const send = (job: PushJob, startAfter = 0) => this.boss.send(PUSH_QUEUE, job, { startAfter, group: { id: job.recipient } }).catch((e: unknown) => console.error('[push] not queued:', e));
       this.k.onPush = (job) => void send(job);
       if (consume)
-        await this.boss.work<PushJob>(PUSH_QUEUE, { batchSize: 10, notifyPollingIntervalSeconds: 5 }, async (jobs) => {
+        await this.boss.work<PushJob>(PUSH_QUEUE, { localConcurrency: PUSH_WORKERS, localGroupConcurrency: 1, burstWhenBatchFull: true, notifyPollingIntervalSeconds: 5 }, async (jobs) => {
           for (const job of jobs) for (const again of await push.deliver(job.data)) await send(again, 30 * again.attempt! ** 2);
         });
     }

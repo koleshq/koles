@@ -34,7 +34,7 @@ docker top "$(dc ps -q koles)" -eo pid,user:20,args | tee "$WORK/top"
 # by the init process (root, it only passes signals on) and by the server itself
 grep 'src/main.ts' "$WORK/top" | grep -v docker-init | awk '$2 == "root" { bad = 1 } END { exit bad || !NR }'
 echo "ok: the server is not root"
-LINK="$(dc logs --no-log-prefix koles | grep -o 'http://localhost:8080/setup?token=[A-Za-z0-9_-]*')"
+LINK="$(dc logs --no-log-prefix koles | grep -o 'http://localhost:8080/setup#token=[A-Za-z0-9_-]*')"
 TOKEN="${LINK#*token=}"
 curl -fsS "$LINK" | grep '<div id="root"' >/dev/null
 claim() { curl -sS -o "$WORK/answer" -w '%{http_code}' -H 'origin: http://localhost:8080' -H 'content-type: application/json' -d "{\"token\":\"$TOKEN\",\"name\":\"Ada\",\"email\":\"ada@example.com\",\"space\":\"Lab\"}" http://localhost:8080/v1/auth/bootstrap; }
@@ -91,7 +91,7 @@ echo "ok: umbrel"
 say "CasaOS: secrets of its own, folders of root"
 docker compose -p koles-casaos -f deploy/casaos/docker-compose.yml up -d --wait --wait-timeout 120
 curl -fsS http://localhost:8247/v1/health
-docker compose -p koles-casaos -f deploy/casaos/docker-compose.yml logs koles | grep '/setup?token=' >/dev/null
+docker compose -p koles-casaos -f deploy/casaos/docker-compose.yml logs koles | grep '/setup#token=' >/dev/null
 sudo sh -c 'cat /DATA/AppData/koles/secrets/auth /DATA/AppData/koles/secrets/postgres | wc -c' | grep -qx 128
 # a second start keeps them
 docker compose -p koles-casaos -f deploy/casaos/docker-compose.yml restart

@@ -24,6 +24,8 @@ export interface Registration {
   adminEmail: string | null;
   /** Development only: whoever is first may register without the setup link. */
   freeFirst?: boolean;
+  /** One more reason to let an address in, of a Pro build (ADR 0025): its company's sign-in vouches for it. It never refuses. */
+  also?: (email: string) => Promise<boolean>;
 }
 
 const NOBODY = '00000000-0000-0000-0000-000000000000';
@@ -32,9 +34,11 @@ export async function mayRegister(k: Kernel, reg: Registration, address: string)
   const email = address.trim().toLowerCase();
   if (isSystemEmail(email)) return false;
   if (email === reg.adminEmail) return true;
+  // an empty server is nobody's yet: only its setup link makes the first account, and no other reason below comes before that
   if (!reg.adminEmail && !(await hasPeople(k))) return !!reg.freeFirst;
   if (reg.mode === 'open') return true;
-  return !!(await pendingInvitesFor(k, email)).length || !!(await domainSpacesFor(k, NOBODY, email)).length;
+  if ((await pendingInvitesFor(k, email)).length || (await domainSpacesFor(k, NOBODY, email)).length) return true;
+  return !!(await reg.also?.(email));
 }
 
 export function hasAccount(k: Kernel, address: string): Promise<boolean> {

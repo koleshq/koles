@@ -1,0 +1,279 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://static.cloudflareinsights.com; connect-src 'self' https://cloudflareinsights.com; style-src 'self'; img-src 'self'; font-src 'self'; base-uri 'none'; form-action 'none'">
+<title>Koles vs Jira: self-hosted tasks with team chat built in</title>
+<meta name="description" content="Compare Koles and Jira on tasks, chat, hosting, price and MCP. Koles is free and self-hosted, Jira is mature and hosted. See which one fits.">
+<meta name="color-scheme" content="light">
+<meta name="theme-color" content="#FFFFFF">
+<link rel="canonical" href="https://koles.app/vs/jira/">
+<meta property="og:type" content="article">
+<meta property="og:url" content="https://koles.app/vs/jira/">
+<meta property="og:title" content="Koles vs Jira: self-hosted tasks with team chat built in">
+<meta property="og:description" content="Compare Koles and Jira on tasks, chat, hosting, price and MCP. Koles is free and self-hosted, Jira is mature and hosted. See which one fits.">
+<meta property="og:image" content="https://koles.app/assets/og-board.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="A Koles project board with four status columns">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="/assets/icon.svg" type="image/svg+xml">
+<link rel="icon" href="/assets/koles-logo-32.png" type="image/png" sizes="32x32">
+<link rel="apple-touch-icon" href="/assets/koles-logo-180.png" sizes="180x180">
+<link rel="stylesheet" href="/assets/site.css">
+<link rel="stylesheet" href="/assets/compare.css">
+<script src="/assets/site.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<div class="progress" aria-hidden="true"></div>
+<header class="top">
+  <div class="wrap">
+    <a class="brand" href="/"><img src="/assets/icon.svg" alt="" width="24" height="24">Koles</a>
+    <a class="ver" href="https://github.com/koleshq/koles">Open source</a>
+    <nav class="nav" aria-label="Main">
+      <a href="/#product">Product</a>
+      <a href="/#self-host">Self-host</a>
+      <a href="/#mcp">AI agents</a>
+      <a href="/#spec">Specs</a>
+      <a href="/#pricing">Pricing</a>
+      <a href="/support">Support</a>
+    </nav>
+    <a class="gh" href="https://github.com/koleshq/koles"><svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 0a8 8 0 0 0-2.53 15.59c.4.07.55-.17.55-.38l-.01-1.49c-2.23.48-2.7-.95-2.7-.95-.36-.92-.89-1.17-.89-1.17-.73-.5.05-.49.05-.49.8.06 1.23.83 1.23.83.71 1.22 1.87.87 2.33.66.07-.52.28-.87.5-1.07-1.77-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.6 7.6 0 0 1 4 0c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48l-.01 2.2c0 .21.15.46.55.38A8 8 0 0 0 8 0Z"/></svg><span>GitHub</span></a>
+    <a class="btn pri" href="/#self-host" data-tab="t-docker">Get started</a>
+    <details class="menu">
+      <summary aria-label="Menu"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 5.5h12M2 10.5h12"/></svg></summary>
+      <nav aria-label="Mobile">
+      <a href="/#product">Product</a>
+      <a href="/#self-host">Self-host</a>
+      <a href="/#mcp">AI agents</a>
+      <a href="/#spec">Specs</a>
+      <a href="/#pricing">Pricing</a>
+      <a href="/support">Support</a>
+      <a href="https://github.com/koleshq/koles">GitHub</a>
+      </nav>
+    </details>
+  </div>
+</header>
+<main id="main">
+<article class="wrap cmp">
+<header class="cmp-h">
+<h1 id="koles-vs-jira-a-mature-tracker-or-tasks-and-chat-on-your-own-server">Koles vs Jira: a mature tracker, or tasks and chat on your own server</h1>
+<p>Jira is a mature work tracker that new customers get in Atlassian&#39;s cloud, with several planning views, mobile apps and AI on paid plans. Koles is an early open-source workspace where a simpler task tracker and the team chat share one server that you run. If you need depth in the tracker, choose Jira. If you want work and the conversation about it in one place, read on.</p>
+<p class="cta"><a class="btn lg pri" href="#install">Run Koles on your server</a><a class="btn lg" href="https://github.com/koleshq/koles">View the source</a></p>
+</header>
+<figure class="cmp-fig"><img src="/assets/tasks-board.webp" width="1600" height="1000" alt="A Koles project board with four status columns"></figure>
+<section>
+<h2 id="the-short-version">The short version</h2>
+<div class="cmp-t" role="region" aria-label="Table" tabindex="0"><table>
+<thead><tr><td></td><th scope="col" class="k">Koles</th><th scope="col">Jira</th></tr></thead>
+<tbody>
+<tr><th scope="row">Hosting</th><td class="k">Your own server, two containers</td><td>Atlassian&#39;s cloud. Self-managed Data Center is closed to new customers and ends on March 28, 2029</td></tr>
+<tr><th scope="row">License</th><td class="k">AGPL-3.0, open source</td><td>Proprietary service</td></tr>
+<tr><th scope="row">Tasks</th><td class="k">Projects, cycles, list, board, calendar, timeline</td><td>Mature work tracker: backlog, list, board, timeline, calendar, summary</td></tr>
+<tr><th scope="row">Chat</th><td class="k">Built in: channels, DMs, threads, voice messages</td><td>None of its own that we could verify</td></tr>
+<tr><th scope="row">Mobile apps</th><td class="k">Not yet, installable web app (PWA)</td><td>Jira mobile apps</td></tr>
+<tr><th scope="row">AI and MCP</th><td class="k">Free built-in MCP server, optional AI with your own key</td><td>Rovo AI on paid plans, official hosted MCP server</td></tr>
+<tr><th scope="row">Price model</th><td class="k">Free, unlimited users, you run the server</td><td>Free for up to 10 users, then per user per month</td></tr>
+<tr><th scope="row">Maturity</th><td class="k">Early software, 0.x</td><td>Mature product</td></tr>
+</tbody></table></div>
+</section>
+<section>
+<h2 id="when-jira-is-better">When Jira is better</h2>
+<ul>
+<li><strong>Tracking work is your main job.</strong> Jira is a mature product focused on it. Koles is young, and its tracker is simpler.</li>
+<li><strong>You plan from a backlog in every project.</strong> Jira lists a backlog view and a summary view next to its board, timeline and calendar. Koles has a backlog panel only in the Cycle view of development projects.</li>
+<li><strong>You already use Confluence or other Atlassian tools.</strong> One MCP server covers Jira, Confluence and more. Koles has no docs product yet.</li>
+<li><strong>You are 10 people or fewer and do not want a server.</strong> Jira Free costs $0 for up to 10 users, with 2 GB of storage.</li>
+<li><strong>You want AI from the vendor.</strong> Rovo is included on paid plans. In Koles, built-in AI is optional and needs your own Anthropic key.</li>
+<li><strong>You need a native mobile app.</strong> Jira has mobile apps. Koles installs on a phone as a PWA.</li>
+<li><strong>You are a large organization.</strong> Atlassian sells an Enterprise plan. Koles Community has no SSO and comes with community support, as is.</li>
+</ul>
+</section>
+<section>
+<h2 id="when-koles-is-better">When Koles is better</h2>
+<ul>
+<li><strong>Work starts in conversation.</strong> A message becomes a task, the task links back to the message, and its card stays in the thread.</li>
+<li><strong>You want one tool for chat and tasks.</strong> They share the same people, permissions, search and inbox.</li>
+<li><strong>You want the tracker on your own server.</strong> The Jira plans on this page run in Atlassian&#39;s cloud, and its self-managed Data Center edition has not been sold to new customers since March 30, 2026. Koles runs on your machine, with no telemetry.</li>
+<li><strong>You have more than 10 people and no budget.</strong> Jira Free stops at 10 users. Koles Community has no user limit.</li>
+<li><strong>You want a small set of concepts.</strong> Koles has projects, cycles, tasks and subtasks. That is a limit if you need more, and a relief if you do not.</li>
+<li><strong>You want the source code.</strong> Koles is AGPL-3.0, and the repository is public.</li>
+</ul>
+<figure class="cmp-fig"><img src="/assets/task-detail.webp" width="1600" height="1000" alt="A Koles task with subtasks, relations and a link to its source message" loading="lazy"></figure>
+</section>
+<section>
+<h2 id="feature-comparison">Feature comparison</h2>
+<div class="cmp-t" role="region" aria-label="Table" tabindex="0"><table>
+<thead><tr><th scope="col">Feature</th><th scope="col" class="k">Koles status</th><th scope="col" class="k">Koles detail</th><th scope="col">Jira</th></tr></thead>
+<tbody>
+<tr><th scope="row">List and board</th><td class="k">Shipped</td><td class="k">Saved views included</td><td>Yes</td></tr>
+<tr><th scope="row">Calendar</th><td class="k">Shipped</td><td class="k">Tasks by date</td><td>Yes</td></tr>
+<tr><th scope="row">Timeline</th><td class="k">Shipped</td><td class="k">With dependencies between tasks</td><td>Yes</td></tr>
+<tr><th scope="row">Team chat</th><td class="k">Shipped</td><td class="k">Channels, DMs, threads, voice messages</td><td>None that we could verify</td></tr>
+<tr><th scope="row">Message to task with a link back</th><td class="k">Shipped</td><td class="k">Inside the same app</td><td>No chat to start from</td></tr>
+<tr><th scope="row">User limit</th><td class="k">Shipped</td><td class="k">No limit</td><td>10 on Free</td></tr>
+<tr><th scope="row">Storage</th><td class="k">Shipped</td><td class="k">1 GiB per space and 100 MiB per file by default. The administrator can change both (<code>KOLES_FILE_QUOTA_BYTES</code>, <code>KOLES_FILE_MAX_BYTES</code>); files are on your disk or in S3</td><td>2 GB on Free</td></tr>
+<tr><th scope="row">MCP</th><td class="k">Shipped</td><td class="k">Runs on your server, chat and tasks</td><td>Hosted by Atlassian, covers Jira, Confluence and more</td></tr>
+<tr><th scope="row">Backlog view</th><td class="k">Shipped</td><td class="k">A panel in the Cycle view of development projects; elsewhere a list and saved views</td><td>Yes</td></tr>
+<tr><th scope="row">Summary view</th><td class="k">No</td><td class="k">No equivalent</td><td>Yes</td></tr>
+<tr><th scope="row">Native mobile apps</th><td class="k"><b class="ny">Not yet</b></td><td class="k">Installable PWA</td><td>Yes</td></tr>
+</tbody></table></div>
+</section>
+<section>
+<h2 id="deployment-and-total-cost">Deployment and total cost</h2>
+<p>Jira charges per person on paid plans. These are list prices in USD with <strong>monthly</strong> billing, before tax. The yearly figure is twelve monthly payments.</p>
+<div class="cmp-t" role="region" aria-label="Table" tabindex="0"><table>
+<thead><tr><th scope="col">Team size</th><th scope="col">Jira Standard ($8.48 per user/month)</th><th scope="col">Jira Premium ($15.56 per user/month)</th><th scope="col" class="k">Koles Community</th></tr></thead>
+<tbody>
+<tr><th scope="row">10 people</th><td>$84.80/month, $1,017.60/year</td><td>$155.60/month, $1,867.20/year</td><td class="k">$0 license + your server + your time</td></tr>
+<tr><th scope="row">25 people</th><td>$212/month, $2,544/year</td><td>$389/month, $4,668/year</td><td class="k">$0 license + your server + your time</td></tr>
+<tr><th scope="row">50 people</th><td>$424/month, $5,088/year</td><td>$778/month, $9,336/year</td><td class="k">$0 license + your server + your time</td></tr>
+</tbody></table></div>
+<p><strong>At 10 people, Jira can also cost $0.</strong> The Free plan covers up to 10 users with 2 GB of storage. If you fit in it, Koles does not save you any license money.</p>
+<p>Atlassian also offers annual billing. We did not capture the annual prices, so check them on the pricing page before you compare yearly budgets. Enterprise is billed annually through sales.</p>
+<p>Prices checked on 2026-12-29 at <a href="https://www.atlassian.com/software/jira/pricing">atlassian.com/software/jira/pricing</a>.</p>
+<p>If you pay for a chat tool next to Jira, add it to get a fair total.</p>
+<p><strong>What Koles costs.</strong> There is no license fee. The server cost depends on the machine you already run or rent, so we do not quote a number. You also spend time on setup, HTTPS, a mail server for sign-in codes, updates and backups. If that time costs more than the Jira bill, Jira is the cheaper choice.</p>
+<p><strong>What you run.</strong> Two containers: the app and Postgres 17. Back up both volumes (<code>koles_db</code> and <code>koles_files</code>) and your <code>.env</code> file. Database migrations run when the app starts.</p>
+</section>
+<section>
+<h2 id="ai-agents-and-mcp">AI agents and MCP</h2>
+<p>Both products work with agents, and both support OAuth 2.1. The difference is hosting and scope.</p>
+<div class="cmp-t" role="region" aria-label="Table" tabindex="0"><table>
+<thead><tr><td></td><th scope="col" class="k">Koles</th><th scope="col">Jira</th></tr></thead>
+<tbody>
+<tr><th scope="row">Where the workspace lives</th><td class="k">Your server</td><td>Atlassian&#39;s cloud</td></tr>
+<tr><th scope="row">Self-hosted MCP endpoint</th><td class="k">Yes, at <code>/mcp</code> on your own address</td><td>No, hosted at <code>mcp.atlassian.com/v2/mcp</code></td></tr>
+<tr><th scope="row">What agents can reach</th><td class="k">Tasks and team chat</td><td>Jira, Confluence and more Atlassian products</td></tr>
+<tr><th scope="row">Price of MCP access</th><td class="k">Free, in the Community edition</td><td>Listed on Standard, Premium and Enterprise</td></tr>
+<tr><th scope="row">Sign-in for agents</th><td class="k">OAuth 2.1 or personal tokens that expire and can be revoked</td><td>OAuth 2.1 or an API token</td></tr>
+</tbody></table></div>
+<p>If your knowledge lives in Confluence, Atlassian&#39;s server reaches it and Koles cannot replace that. If your decisions happen in chat, Koles gives an agent both the conversation and the task.</p>
+<p>The Koles server exposes up to 11 tools, about 1,500 context tokens, covering 109 operations. Commands can be previewed before they run, and an agent can undo its own changes for 30 minutes. Clients that support MCP Apps can show boards, tasks, threads and digests as cards. These are facts about Koles only: we have not checked how Atlassian&#39;s server handles the same points.</p>
+<p>When you connect an outside agent, the content it reads goes to the model provider you chose. That is true for both products.</p>
+<figure class="cmp-fig"><img src="/assets/widget-task.webp" width="1440" height="974" alt="The Koles task card as an AI client shows it" loading="lazy"></figure>
+</section>
+<section>
+<h2 id="moving-from-jira">Moving from Jira</h2>
+<p><strong>Koles has no importer today.</strong> A manual move looks like this:</p>
+<ol>
+<li>Set up Koles, then create a space and one project per active Jira project.</li>
+<li>Recreate open work only. Leave closed issues in Jira.</li>
+<li>Set assignees, dates and dependencies by hand, or let an agent do it through MCP and check the preview first.</li>
+<li>Finish the current sprint in Jira, then start the next one as a cycle in Koles.</li>
+</ol>
+<p>Comments, history, issue keys and custom setups do not come across. Importers are planned for Slack, Linear, Notion, Plane and Mattermost. We give no dates, and Jira is not on that list. If you depend on years of issue history, stay where you are.</p>
+</section>
+<section>
+<h2 id="what-koles-does-not-have-yet">What Koles does not have yet</h2>
+<div class="cmp-gaps">
+<ul>
+<li>Voice and video calls</li>
+<li>Collaborative docs or a wiki</li>
+<li>SSO (SAML or OIDC)</li>
+<li>Native mobile and desktop apps</li>
+<li>Importers from other tools</li>
+<li>A public demo to click through</li>
+<li>Sign-in without email: inviting people and signing in on another device need an SMTP server</li>
+</ul>
+<p>Koles is an early 0.x project. Read this list before you move a team.</p>
+</div>
+</section>
+<section itemscope itemtype="https://schema.org/FAQPage">
+<h2 id="questions">Questions</h2>
+<div class="cmp-q" itemscope itemprop="mainEntity" itemtype="https://schema.org/Question">
+<h3 itemprop="name">Is Koles a free alternative to Jira?</h3>
+<div itemscope itemprop="acceptedAnswer" itemtype="https://schema.org/Answer"><div itemprop="text">
+<p>For small teams with simple needs, it can be. The Self-Hosted Community edition is free under AGPL-3.0, with unlimited users and tasks. You run the server yourself. Jira also has a Free plan for up to 10 users, so compare both if your team is that small.</p>
+</div></div>
+</div>
+<div class="cmp-q" itemscope itemprop="mainEntity" itemtype="https://schema.org/Question">
+<h3 itemprop="name">Can I import Jira issues into Koles?</h3>
+<div itemscope itemprop="acceptedAnswer" itemtype="https://schema.org/Answer"><div itemprop="text">
+<p>No. Koles has no importer yet, and Jira is not on the list of importers we have planned. For now you recreate open work by hand or have an agent create tasks through MCP.</p>
+</div></div>
+</div>
+<div class="cmp-q" itemscope itemprop="mainEntity" itemtype="https://schema.org/Question">
+<h3 itemprop="name">Does Koles have boards, sprints and a timeline?</h3>
+<div itemscope itemprop="acceptedAnswer" itemtype="https://schema.org/Answer"><div itemprop="text">
+<p>Koles has list, board, calendar and timeline views, with dependencies, subtasks, recurring tasks and saved views. Time-boxed work is organized in cycles, which play the role of sprints.</p>
+</div></div>
+</div>
+<div class="cmp-q" itemscope itemprop="mainEntity" itemtype="https://schema.org/Question">
+<h3 itemprop="name">Does Jira include team chat?</h3>
+<div itemscope itemprop="acceptedAnswer" itemtype="https://schema.org/Answer"><div itemprop="text">
+<p>We found no team chat of its own in Jira. It is a work tracker, and teams usually keep a separate chat tool next to it. Koles has channels, direct messages and threads in the same app as the tasks.</p>
+</div></div>
+</div>
+<div class="cmp-q" itemscope itemprop="mainEntity" itemtype="https://schema.org/Question">
+<h3 itemprop="name">Do both Koles and Jira support MCP?</h3>
+<div itemscope itemprop="acceptedAnswer" itemtype="https://schema.org/Answer"><div itemprop="text">
+<p>Yes. Atlassian hosts the Rovo MCP Server, which covers Jira, Confluence and more. Koles includes a free MCP server that runs on your own server and covers team chat as well as tasks.</p>
+</div></div>
+</div>
+<div class="cmp-q" itemscope itemprop="mainEntity" itemtype="https://schema.org/Question">
+<h3 itemprop="name">Is Koles ready to replace Jira for a large company?</h3>
+<div itemscope itemprop="acceptedAnswer" itemtype="https://schema.org/Answer"><div itemprop="text">
+<p>We would not recommend that today. Koles is an early 0.x project without SSO, docs, native apps or importers. It suits small teams that want tasks and chat on their own server and can accept those gaps.</p>
+</div></div>
+</div>
+</section>
+<section>
+<h2 id="sources">Sources</h2>
+<p>What this page says about the other product was read on its maker&#39;s own pages on 2026-12-29: <a href="https://www.atlassian.com/software/jira/pricing">Plans and prices</a> · <a href="https://www.atlassian.com/licensing/data-center-end-of-life">End of Data Center</a> · <a href="https://support.atlassian.com/atlassian-ai-gateway/docs/get-started-with-the-atlassian-remote-mcp-server/">MCP server</a>. &quot;Not found&quot; means that we did not find it there, not that it does not exist.</p>
+</section>
+<section>
+<h2 id="install">Try Koles on one project first</h2>
+<p>You need a machine with Docker Compose. To invite people you also need an SMTP server, because sign-in codes go by email.</p>
+<div class="island cmp-code"><pre tabindex="0"><code>git clone https://github.com/koleshq/koles.git &amp;&amp; cd koles
+cp .env.example .env
+
+<span class="c"># Open .env and fill in the required values:</span>
+<span class="c">#   KOLES_PUBLIC_URL     the address people open</span>
+<span class="c">#   KOLES_AUTH_SECRET    openssl rand -hex 32</span>
+<span class="c">#   POSTGRES_PASSWORD    openssl rand -hex 24</span>
+<span class="c">#   KOLES_ADMIN_EMAIL    the first administrator</span>
+<span class="c">#   KOLES_SMTP_HOST      your mail server, sign-in codes go through it</span>
+<span class="c">#   KOLES_SMTP_FROM      the sender address</span>
+
+docker compose up -d</code></pre></div>
+<p>The app listens on <code>127.0.0.1:8080</code> by default. For a team, put a reverse proxy with HTTPS in front, let WebSocket upgrades through, and set <code>KOLES_TRUST_PROXY=1</code>.</p>
+<p class="cta"><a class="btn lg pri" href="https://github.com/koleshq/koles">Get Koles on GitHub</a><a class="btn lg" href="https://koles.app">koles.app</a></p>
+<p>Koles is early software. Start with one project and keep backups.</p>
+<p>Comparison written by the Koles team, who make Koles. We are not affiliated with Atlassian. Jira is a trademark of Atlassian. Prices checked on 2026-12-29 at <a href="https://www.atlassian.com/software/jira/pricing">https://www.atlassian.com/software/jira/pricing</a>. Tell us about mistakes at <a href="mailto:hello@koles.app">hello@koles.app</a>.</p>
+<p>More comparisons: <a href="/vs/linear/">Koles vs Linear</a> · <a href="/vs/clickup/">Koles vs ClickUp</a> · <a href="/vs/plane/">Koles vs Plane</a> · <a href="/vs/notion/">Koles vs Notion</a> · <a href="/vs/slack/">Koles vs Slack</a> · <a href="/vs/mattermost/">Koles vs Mattermost</a> · <a href="/vs/rocket-chat/">Koles vs Rocket.Chat</a> · <a href="/vs/zulip/">Koles vs Zulip</a> · <a href="/vs/element/">Koles vs Element</a> · <a href="/">Home</a></p>
+</section>
+</article>
+</main>
+
+<footer class="foot">
+  <div class="wrap">
+    <div class="foot-a">
+      <a class="brand" href="/"><img src="/assets/icon.svg" alt="" width="24" height="24">Koles</a>
+      <p>Team chat, tasks and AI agents in one workspace, on your own server. Open source under AGPL-3.0.</p>
+    </div>
+    <nav aria-label="Project">
+      <h2>Project</h2>
+      <a href="https://github.com/koleshq/koles">GitHub</a>
+      <a href="https://github.com/koleshq/koles/releases">Releases</a>
+      <a href="https://github.com/koleshq/koles/blob/main/docs/open-core-model.md">Open-core model</a>
+      <a href="/vs/">Comparisons</a>
+    </nav>
+    <nav aria-label="Site">
+      <h2>Site</h2>
+      <a href="/privacy">Privacy</a>
+      <a href="/terms">Terms</a>
+      <a href="/support">Support</a>
+    </nav>
+    <div>
+      <h2>Contact</h2>
+      <a href="mailto:hello@koles.app">hello@koles.app</a>
+      <a href="mailto:security@koles.app">security@koles.app</a>
+    </div>
+  </div>
+  <div class="wrap foot-b"><p>This site sets no cookies.</p></div>
+</footer>
+</body>
+</html>

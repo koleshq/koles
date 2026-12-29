@@ -34,6 +34,8 @@ jobs:
       - run: pnpm typecheck
       - run: pnpm lint
       - run: pnpm lint:boundaries
+      # the schema, the migrations and their snapshots say the same (no database needed)
+      - run: pnpm migrations check
       - run: pnpm build
 
   test:
@@ -79,6 +81,10 @@ jobs:
           echo "PG_BIN=/usr/lib/postgresql/17/bin" >> "$GITHUB_ENV"
       - run: pnpm install --frozen-lockfile
       - run: pnpm test
+      # Community must work the same when a Pro license is over (ADR 0025)
+      - run: pnpm exec vitest run packages tests/contract
+        env:
+          KOLES_TEST_LICENSE: readonly
 
   e2e:
     name: Browser tests (${{ matrix.shard }}/4)

@@ -246,6 +246,7 @@ export async function notify(w: GraphWriter, group: string, raw: NotifyInput): P
   const actor = w.actorId === SYSTEM_ACTOR_ID ? null : w.actorId;
   const rootId = subject.acl_ref ?? subject.id;
   const out: EntityChange[] = [];
+  const pushes: Array<{ id: string; recipient: string }> = [];
   await as(tx, CORE_ROLE);
   for (const r of to) {
     const again = n.dedupKey
@@ -259,6 +260,7 @@ export async function notify(w: GraphWriter, group: string, raw: NotifyInput): P
     if (again) {
       kernel.inboxMetrics.repeated++;
       out.push(snapshotOf(again, base));
+      pushes.push({ id: again.id, recipient: r });
       continue;
     }
     const row = (
@@ -269,10 +271,11 @@ export async function notify(w: GraphWriter, group: string, raw: NotifyInput): P
     ).rows[0] as ItemRow;
     kernel.inboxMetrics.created++;
     out.push(snapshotOf(row, base));
+    pushes.push({ id: row.id, recipient: r });
   }
   // Derived: the producer's undo does not take a notification back — the subject leaving it does.
   await kernel.writeCore(w, out, { derived: true });
-  kernel.pushAfter(tx, w.tenantId, out.map((e) => e.id));
+  kernel.pushAfter(tx, w.tenantId, pushes);
   return { ids: out.map((e) => e.id), skipped };
 }
 
@@ -624,7 +627,7 @@ export async function wakeInbox(k: Kernel, tenantId: string, now = new Date()): 
       w,
       rows.flatMap((r) => (data.has(r.id) ? [snapshotOf(r, baseOf(data.get(r.id)!))] : [])),
     );
-    k.pushAfter(tx, tenantId, woken.map((r) => r.id));
+    k.pushAfter(tx, tenantId, woken.map((r) => ({ id: r.id, recipient: r.recipient_id })));
     if (w.lastSeq !== null) await tx.query(`select pg_notify('koles_sync', $1)`, [tenantId]);
     return { woken: woken.length, archived: archived.length };
   });

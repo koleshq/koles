@@ -104,6 +104,18 @@ describe('doctor', () => {
     expect(report(checks)).toMatch(/Koles is healthy\.$/);
   });
 
+  it('KOLES_MIGRATE=0 with logins of its own: no administrator’s address and no superuser are asked for', async () => {
+    const { DATABASE_URL: _, ...rest } = ENV;
+    const asked: string[] = [];
+    const db = (url: string) => {
+      asked.push(url);
+      return Promise.resolve({ major: 17, superuser: false, people: 3 });
+    };
+    const r = await look({ ...rest, KOLES_MIGRATE: '0', KOLES_DB_URL: 'postgres://koles_app:x@pg:5432/koles', KOLES_QUEUE_URL: 'postgres://koles_queue:x@pg:5432/koles' }, { db });
+    expect([r.ok, r.of('Postgres').status, new URL(asked[0]!).username]).toEqual([true, 'ok', 'koles_app']);
+    expect((await look({ ...rest, KOLES_MIGRATE: '0' })).ok).toBe(false);
+  });
+
   it('every failure is found and comes with what to do; passwords are never shown', async () => {
     const cases: Array<[string, Record<string, string | undefined>, Partial<Probes>, RegExp]> = [
       ['Node', ENV, { node: '22.17.0' }, /install Node 22\.18/],
@@ -203,7 +215,7 @@ describe('doctor', () => {
 describe('install', () => {
 
   it('writes a private .env with secrets of its own and the pinned release, starts it and shows the setup link', async () => {
-    const link = 'https://koles.example.com/setup?token=abc_DEF-1';
+    const link = 'https://koles.example.com/setup#token=abc_DEF-1';
     const c = world({ answers: (x) => (x.args.includes('logs') ? `…\n  ${link}\n` : undefined) });
     expect(await code(installArgs(), c.w)).toBe(0);
     const env = readEnv(path.join(at(), '.env'));
@@ -212,7 +224,7 @@ describe('install', () => {
     expect(env.POSTGRES_PASSWORD).toMatch(/^[0-9a-f]{64}$/);
     expect(env.POSTGRES_PASSWORD).not.toBe(env.KOLES_AUTH_SECRET);
     expect(fs.statSync(path.join(at(), '.env')).mode & 0o777).toBe(0o600);
-    expect(c.commands().slice(1, 3)).toEqual([`docker compose --project-directory ${at()} pull`, `docker compose --project-directory ${at()} up -d`]);
+    expect(c.commands().slice(3, 5)).toEqual([`docker compose --project-directory ${at()} pull`, `docker compose --project-directory ${at()} up -d`]);
     expect(c.text()).toContain(link);
     expect(c.text()).not.toContain(env.KOLES_AUTH_SECRET);
   });
@@ -223,6 +235,27 @@ describe('install', () => {
     const { serverConfig } = await import('@koles/core/config');
     fs.writeFileSync(path.join(dir, '.env'), envFile(o));
     expect(serverConfig(readEnv(path.join(dir, '.env')))).toMatchObject({ dev: false, smtp: null, publicUrl: 'http://localhost:8080' });
+  });
+
+  // the project name decides whose containers and volumes `up` and `down -v` reach
+  it('each installation is a Docker project of its own, apart from the repository’s Compose file and from another folder', async () => {
+    const project = async (folder: string, w: World) => {
+      expect(await code(['install', '--dir', path.join(dir, folder), '--url', 'http://localhost:8080'], w)).toBe(0);
+      return readEnv(path.join(dir, folder, '.env')).COMPOSE_PROJECT_NAME!;
+    };
+    const [a, b] = [await project('koles', world().w), await project('other', world().w)];
+    for (const p of [a, b]) expect(p).toMatch(/^koles-[0-9a-f]{8}$/);
+    expect(a).not.toBe(b);
+    // a name in the file would be shared by all of them; the repository's own is `koles`
+    expect(fs.readFileSync(path.join(dir, 'koles', 'docker-compose.yml'), 'utf8')).not.toMatch(/^name:/m);
+    expect(fs.readFileSync(path.resolve(import.meta.dirname, '../../../docker-compose.yml'), 'utf8')).toMatch(/^name: koles$/m);
+  });
+
+  it.each(['ps', 'volume'])('a project that Docker knows already (%s) is refused before anything is written', async (what) => {
+    const c = world({ answers: (x) => (x.args[0] === what ? 'c0ffee\n' : undefined) });
+    expect(await code(installArgs(), c.w)).toMatch(/^1: Docker has containers or volumes of a project koles-[0-9a-f]{8} already\. Nothing was written/);
+    expect(fs.existsSync(at())).toBe(false);
+    expect(c.commands().join()).not.toMatch(/pull|up -d/);
   });
 
   it('--dry-run writes and runs nothing; --no-start only writes', async () => {
@@ -273,6 +306,11 @@ describe('upgrade', () => {
     expect(c.commands().join()).not.toMatch(/pg_dump|up -d/);
     const silent = world({ net: { healthy: () => Promise.resolve(false) } });
     expect(await code(up('--version', 'v0.5.0'), silent.w)).toMatch(/set KOLES_VERSION=v0\.4\.0[\s\S]*kolesctl restore .*backups\/koles-/);
+  });
+
+  it('a release whose containers do not start says how to go back too', async () => {
+    const c = world({ answers: (x) => (x.args.includes('up') ? new Fail('port is already allocated') : undefined) });
+    expect(await code(up('--version', 'v0.5.0'), c.w)).toMatch(/port is already allocated[\s\S]*did not start[\s\S]*set KOLES_VERSION=v0\.4\.0[\s\S]*kolesctl restore .*backups\/koles-/);
   });
 
   it('--dry-run changes nothing; an installation of another kind is told what to do', async () => {
@@ -329,6 +367,37 @@ describe('backup and restore', () => {
     const old = world({ env: HERE, answers: (x) => (x.args.includes('--version') ? 'pg_dump (PostgreSQL) 16.4' : undefined) });
     expect(await code(['backup', '--to', path.join(dir, 'x')], old.w)).toMatch(/version 16, Koles runs on Postgres 17/);
     expect(fs.existsSync(path.join(dir, 'x'))).toBe(false);
+  });
+
+  // a server started by systemd has KOLES_FILES_DIR, the shell of its operator does not
+  it('without KOLES_FILES_DIR nothing is guessed: not in a backup, not in a restore', async () => {
+    const { KOLES_FILES_DIR: _, ...bare } = HERE;
+    const c = world({ env: bare });
+    expect(await code(['backup', '--to', dir], c.w)).toMatch(/^2: set KOLES_FILES_DIR .*--no-files/);
+    expect([c.ran, fs.readdirSync(dir)]).toEqual([[], []]);
+    expect(await code(['backup', '--to', dir, '--no-files'], c.w)).toBe(0);
+    const whole = path.join(dir, 'whole');
+    await code(['backup', '--to', whole], world({ env: HERE }).w);
+    expect(await code(['restore', path.join(whole, fs.readdirSync(whole)[0]!), '--yes'], world({ env: bare }).w)).toMatch(/^2: the backup holds uploaded files: set KOLES_FILES_DIR/);
+  });
+
+  it('a folder of files that is not there fails the backup, and is not made', async () => {
+    const files = path.join(dir, 'nowhere');
+    const c = world({ env: { ...HERE, KOLES_FILES_DIR: files } });
+    const fake = c.w.run;
+    c.w.run = (x) => (x.cmd === 'sh' ? run(x) : fake(x));
+    expect(await code(['backup', '--to', path.join(dir, 'b')], c.w)).toMatch(/there is no folder of uploaded files .*nowhere/);
+    expect([fs.existsSync(files), fs.readdirSync(path.join(dir, 'b'))]).toEqual([false, []]);
+  });
+
+  it('restore: a switch that fails leaves the old data in place, takes the loaded copy away and starts Koles again', async () => {
+    fs.writeFileSync(path.join(dir, '.env'), 'KOLES_VERSION=v0.4.0\n');
+    await code(['backup', '--dir', dir, '--to', dir], world().w);
+    const from = path.join(dir, fs.readdirSync(dir).find((f) => f.startsWith('koles-'))!);
+    const r = world({ answers: (x) => (x.args.some((a) => a.includes('rename to')) ? new Fail('database is being accessed by other users') : undefined) });
+    expect(await code(['restore', from, '--dir', dir, '--yes'], r.w)).toMatch(/being accessed[\s\S]*The switch did not happen: the current data was not changed/);
+    const order = r.commands().map((x) => /stop koles|rename to|drop database|rm -rf|mv "\$FILES"|up -d/.exec(x)?.[0]).filter(Boolean);
+    expect(order).toEqual(['stop koles', 'rename to', 'drop database', 'rm -rf', 'up -d']);
   });
 
   it('restore: a damaged or foreign folder stops it before anything runs; without --yes only --dry-run', async () => {

@@ -193,6 +193,11 @@ export interface CommandContext {
   members(): Promise<MemberInfo[]>;
   /** One member of this space from the directory; null — not a member here. */
   member(accountId: string): Promise<MemberInfo | null>;
+  /**
+   * Whether the license lets this module write now (ADR 0025); a module without `license` — always. The bus asks it for a
+   * person's command. The system's own commands run in any state, so a job that destroys (a retention rule) asks here first.
+   */
+  licensed(): boolean;
 }
 
 /** A member of the current space as a module reads it (`ctx.members()`, ADR 0020 §2). */
@@ -372,6 +377,11 @@ export interface CommandDef<I extends z.ZodType = z.ZodType, O = unknown> {
    * whose input must never sit next to its actor (an anonymous answer) keeps only what identifies the act.
    */
   audit?: (input: z.infer<I>) => unknown;
+  /**
+   * In a paid module (`ModuleManifest.license`): runs without a license too. For erasing a person's data and for exports —
+   * a license that ended must not hold them.
+   */
+  unlicensed?: true;
   handler: (ctx: CommandContext, input: z.infer<I>) => Promise<O>;
 }
 
@@ -481,6 +491,11 @@ export interface ModuleManifest {
   spaces?: ReadonlyArray<'personal' | 'team'>;
   /** Ready-made views for agents (ADR 0024). */
   agent?: AgentViews;
+  /**
+   * A paid module (ADR 0025): the feature of the license key that opens it. Without it people read the module and do not
+   * write; it is not switched on in a new space. No module of this repository has one.
+   */
+  license?: { feature: string };
   /** Tenant enable hook: seed data through the module's own commands. No DDL here (ADR 0004). */
   onEnable?: (run: (command: string, input: unknown) => Promise<unknown>) => Promise<void>;
 }
@@ -498,6 +513,8 @@ export function defineModule<const M extends ModuleManifest>(m: M): M {
   for (const name of Object.keys(m.queries ?? {})) {
     if (!name.startsWith(`${m.name}.`)) throw new Error(`query ${name} must be prefixed with ${m.name}.`);
   }
+  if (m.license && !/^[a-z][a-z0-9_]*(?:\.[a-z][a-z0-9_]*)*$/.test(m.license.feature)) throw new Error(`module ${m.name}: a license feature is a name such as audit or sso.oidc`);
+  for (const [name, c] of Object.entries(m.commands)) if ((c as CommandDef).unlicensed && !m.license) throw new Error(`command ${name} is \`unlicensed\`, but ${m.name} needs no license`);
   const { work, decision, unread } = m.agent ?? {};
   for (const t of [work?.type, work?.container, decision?.type, unread?.type]) if (t !== undefined && !Object.hasOwn(m.entities, t)) throw new Error(`agent view of ${m.name}: no entity type ${t}`);
   for (const c of work ? [work.create, work.update] : []) if (!Object.hasOwn(m.commands, c)) throw new Error(`agent view of ${m.name}: no command ${c}`);

@@ -1,0 +1,271 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://static.cloudflareinsights.com; connect-src 'self' https://cloudflareinsights.com; style-src 'self'; img-src 'self'; font-src 'self'; base-uri 'none'; form-action 'none'">
+<title>Koles vs Plane: open-source tasks with team chat</title>
+<meta name="description" content="Two open-source tools you can self-host. Plane has a wiki, intake and importers. Koles adds team chat and message-to-task. Prices and gaps included.">
+<meta name="color-scheme" content="light">
+<meta name="theme-color" content="#FFFFFF">
+<link rel="canonical" href="https://koles.app/vs/plane/">
+<meta property="og:type" content="article">
+<meta property="og:url" content="https://koles.app/vs/plane/">
+<meta property="og:title" content="Koles vs Plane: open-source tasks with team chat">
+<meta property="og:description" content="Two open-source tools you can self-host. Plane has a wiki, intake and importers. Koles adds team chat and message-to-task. Prices and gaps included.">
+<meta property="og:image" content="https://koles.app/assets/og-timeline.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="A Koles timeline with task dependencies and a launch milestone">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="/assets/icon.svg" type="image/svg+xml">
+<link rel="icon" href="/assets/koles-logo-32.png" type="image/png" sizes="32x32">
+<link rel="apple-touch-icon" href="/assets/koles-logo-180.png" sizes="180x180">
+<link rel="stylesheet" href="/assets/site.css">
+<link rel="stylesheet" href="/assets/compare.css">
+<script src="/assets/site.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<div class="progress" aria-hidden="true"></div>
+<header class="top">
+  <div class="wrap">
+    <a class="brand" href="/"><img src="/assets/icon.svg" alt="" width="24" height="24">Koles</a>
+    <a class="ver" href="https://github.com/koleshq/koles">Open source</a>
+    <nav class="nav" aria-label="Main">
+      <a href="/#product">Product</a>
+      <a href="/#self-host">Self-host</a>
+      <a href="/#mcp">AI agents</a>
+      <a href="/#spec">Specs</a>
+      <a href="/#pricing">Pricing</a>
+      <a href="/support">Support</a>
+    </nav>
+    <a class="gh" href="https://github.com/koleshq/koles"><svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 0a8 8 0 0 0-2.53 15.59c.4.07.55-.17.55-.38l-.01-1.49c-2.23.48-2.7-.95-2.7-.95-.36-.92-.89-1.17-.89-1.17-.73-.5.05-.49.05-.49.8.06 1.23.83 1.23.83.71 1.22 1.87.87 2.33.66.07-.52.28-.87.5-1.07-1.77-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.6 7.6 0 0 1 4 0c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48l-.01 2.2c0 .21.15.46.55.38A8 8 0 0 0 8 0Z"/></svg><span>GitHub</span></a>
+    <a class="btn pri" href="/#self-host" data-tab="t-docker">Get started</a>
+    <details class="menu">
+      <summary aria-label="Menu"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 5.5h12M2 10.5h12"/></svg></summary>
+      <nav aria-label="Mobile">
+      <a href="/#product">Product</a>
+      <a href="/#self-host">Self-host</a>
+      <a href="/#mcp">AI agents</a>
+      <a href="/#spec">Specs</a>
+      <a href="/#pricing">Pricing</a>
+      <a href="/support">Support</a>
+      <a href="https://github.com/koleshq/koles">GitHub</a>
+      </nav>
+    </details>
+  </div>
+</header>
+<main id="main">
+<article class="wrap cmp">
+<header class="cmp-h">
+<h1 id="koles-vs-plane-open-source-project-work-with-or-without-team-chat">Koles vs Plane: open-source project work, with or without team chat</h1>
+<p>Plane is a mature open-source project management tool with a wiki, intake and a large community. Koles is an early open-source workspace that joins a task tracker with team chat. Both can run on your own server, so the main question is whether you need pages or conversations next to your tasks.</p>
+<p class="cta"><a class="btn lg pri" href="#install">Run Koles on your server</a><a class="btn lg" href="https://github.com/koleshq/koles">View the source</a></p>
+</header>
+<figure class="cmp-fig"><img src="/assets/timeline.webp" width="1600" height="1000" alt="A Koles timeline with task dependencies and a launch milestone"></figure>
+<section>
+<h2 id="the-short-version">The short version</h2>
+<div class="cmp-t" role="region" aria-label="Table" tabindex="0"><table>
+<thead><tr><td></td><th scope="col" class="k">Koles</th><th scope="col">Plane</th></tr></thead>
+<tbody>
+<tr><th scope="row">Hosting</th><td class="k">Your own server, two containers</td><td>Plane Cloud or your own server</td></tr>
+<tr><th scope="row">License</th><td class="k">AGPL-3.0</td><td>AGPL-3.0 for Community Edition, plus a Commercial Edition</td></tr>
+<tr><th scope="row">Chat</th><td class="k">Built in: channels, DMs, threads</td><td>Not a team chat</td></tr>
+<tr><th scope="row">Tasks</th><td class="k">Projects, cycles, list, board, calendar, timeline</td><td>Projects, cycles, modules, intake</td></tr>
+<tr><th scope="row">Docs and wiki</th><td class="k">Not yet</td><td>Project pages, and a wiki from Pro</td></tr>
+<tr><th scope="row">Mobile and desktop apps</th><td class="k">Not yet, installable web app (PWA)</td><td>Desktop for macOS, Windows and Linux, mobile for iOS and Android. Not for Community Edition</td></tr>
+<tr><th scope="row">AI and MCP</th><td class="k">Free built-in MCP server, optional AI with your own key</td><td>Own MCP server, open source (MIT), hosted or self-hosted</td></tr>
+<tr><th scope="row">Price model</th><td class="k">Free, unlimited users, you run the server</td><td>Free tier, then per seat per month</td></tr>
+<tr><th scope="row">Maturity</th><td class="k">Early software, 0.x</td><td>Mature, large community</td></tr>
+</tbody></table></div>
+</section>
+<section>
+<h2 id="when-plane-is-better">When Plane is better</h2>
+<ul>
+<li><strong>You need a wiki.</strong> Plane has pages next to projects on every plan and a wiki from Pro. Koles has no collaborative docs yet.</li>
+<li><strong>Requests come from outside the team.</strong> Plane has intake for incoming work. Koles has no equivalent.</li>
+<li><strong>You are moving from another tracker.</strong> Plane has importers for Jira, Linear, Asana, ClickUp and CSV on every Cloud and Commercial plan, the free ones included, and none in Community Edition. Koles has none.</li>
+<li><strong>You want a hosted option.</strong> Plane Cloud exists, and its Free plan covers up to 12 users. Koles is self-hosted only.</li>
+<li><strong>You need native apps.</strong> Plane has desktop and mobile apps for Cloud and its Commercial Edition (not for Community Edition). Koles has only an installable web app.</li>
+<li><strong>You want a larger community.</strong> Plane has one. Koles is a new project with very few users so far.</li>
+<li><strong>You need an air-gapped commercial offer.</strong> Plane sells one through Enterprise Grid, from 100 seats.</li>
+<li><strong>You are happy with your current chat.</strong> Then the main advantage of Koles does not apply to you.</li>
+</ul>
+</section>
+<section>
+<h2 id="when-koles-is-better">When Koles is better</h2>
+<ul>
+<li><strong>You want chat and tasks in one app.</strong> Koles has channels, direct messages, threads, reactions, files and voice messages.</li>
+<li><strong>Your tasks start as messages.</strong> A message becomes a task, the task links back to the message, and its card stays in the conversation.</li>
+<li><strong>You want one search and one inbox.</strong> Both cover chat and tasks together.</li>
+<li><strong>You want agents to see the discussion too.</strong> Koles MCP reaches threads as well as tasks, and it can show boards, tasks, threads and digests as cards in clients that support MCP Apps.</li>
+<li><strong>You want no seat count at all.</strong> Everything Koles ships today is in the free edition, for unlimited users.</li>
+<li><strong>You want a small footprint.</strong> Koles runs as two containers, the app and Postgres, with no Redis and no Elasticsearch.</li>
+</ul>
+<figure class="cmp-fig"><img src="/assets/messenger.webp" width="1600" height="1000" alt="A Koles channel with a thread and a task card created from a message" loading="lazy"></figure>
+</section>
+<section>
+<h2 id="feature-comparison">Feature comparison</h2>
+<div class="cmp-t" role="region" aria-label="Table" tabindex="0"><table>
+<thead><tr><th scope="col">Feature</th><th scope="col" class="k">Koles status</th><th scope="col" class="k">Koles detail</th><th scope="col">Plane</th></tr></thead>
+<tbody>
+<tr><th scope="row">Projects and cycles</th><td class="k">Shipped</td><td class="k">Both included</td><td>Yes</td></tr>
+<tr><th scope="row">Modules</th><td class="k">No</td><td class="k">No equivalent</td><td>Yes</td></tr>
+<tr><th scope="row">Team chat</th><td class="k">Shipped</td><td class="k">Channels, DMs, threads</td><td>Not a team chat</td></tr>
+<tr><th scope="row">Wiki and pages</th><td class="k"><b class="ny">Not yet</b></td><td class="k">Planned</td><td>Project pages on every plan, wiki from Pro</td></tr>
+<tr><th scope="row">Intake</th><td class="k">No</td><td class="k">No equivalent</td><td>Yes</td></tr>
+<tr><th scope="row">Importers</th><td class="k"><b class="ny">Not yet</b></td><td class="k">Planned</td><td>Jira, Linear, Asana, ClickUp, CSV on every Cloud and Commercial plan, none in Community</td></tr>
+<tr><th scope="row">Hosted cloud</th><td class="k">No</td><td class="k">Self-hosted only</td><td>Plane Cloud</td></tr>
+<tr><th scope="row">MCP</th><td class="k">Shipped</td><td class="k">Free, chat and tasks</td><td>Open source (MIT), hosted or self-hosted</td></tr>
+<tr><th scope="row">Push notifications</th><td class="k">Shipped</td><td class="k">Web push for inbox items, turned on per browser; no native apps</td><td>Mobile push on Cloud accounts only, no OS-level push on desktop</td></tr>
+</tbody></table></div>
+</section>
+<section>
+<h2 id="deployment-and-total-cost">Deployment and total cost</h2>
+<p>Plane charges per seat on paid plans. These are list prices in USD with yearly billing, before tax. Plane states the same per-seat price for Cloud and for a self-hosted Commercial license.</p>
+<div class="cmp-t" role="region" aria-label="Table" tabindex="0"><table>
+<thead><tr><th scope="col">Team size</th><th scope="col">Plane free options</th><th scope="col">Plane Pro ($6 per seat/month)</th><th scope="col">Plane Business ($13 per seat/month)</th><th scope="col" class="k">Koles Community</th></tr></thead>
+<tbody>
+<tr><th scope="row">10 people</th><td>$0 on Cloud Free, Commercial or Community</td><td>$60/month, $720/year</td><td>$130/month, $1,560/year</td><td class="k">$0 license + your server + your time</td></tr>
+<tr><th scope="row">25 people</th><td>$0 license for Community Edition</td><td>$150/month, $1,800/year</td><td>$325/month, $3,900/year</td><td class="k">$0 license + your server + your time</td></tr>
+<tr><th scope="row">50 people</th><td>$0 license for Community Edition</td><td>$300/month, $3,600/year</td><td>$650/month, $7,800/year</td><td class="k">$0 license + your server + your time</td></tr>
+</tbody></table></div>
+<p>Cloud Free covers up to 12 users. The self-hosted Commercial Edition is free up to 12 seats per workspace, and licenses start at 10 seats. Enterprise Grid is by quote.</p>
+<p>Prices checked on 2026-12-29 at <a href="https://plane.so/pricing">plane.so/pricing</a>.</p>
+<p><strong>For a small team, price does not decide this.</strong> Ten people can use Plane for $0, hosted or self-hosted. If you self-host either product, add your server and your time. We do not quote a server price, because it depends on the machine you already run or rent. If you pay for a separate chat tool next to Plane, include that in your total.</p>
+<p><strong>What Koles needs from you.</strong> A mail server for sign-in codes, HTTPS through a reverse proxy, updates, and backups of two volumes (<code>koles_db</code>, <code>koles_files</code>) plus <code>.env</code>.</p>
+</section>
+<section>
+<h2 id="ai-agents-and-mcp">AI agents and MCP</h2>
+<p>Plane has its own open-source MCP server, hosted by Plane or self-hosted, and you can self-host Plane too. So neither MCP nor data location separates the two by itself. The scope does: Koles gives an agent the conversation and the task in one place.</p>
+<div class="cmp-t" role="region" aria-label="Table" tabindex="0"><table>
+<thead><tr><td></td><th scope="col" class="k">Koles</th><th scope="col">Plane</th></tr></thead>
+<tbody>
+<tr><th scope="row">Where the workspace lives</th><td class="k">Your server</td><td>Plane Cloud or your server</td></tr>
+<tr><th scope="row">What agents can reach</th><td class="k">Team chat and tasks</td><td>Plane&#39;s project data, not a team chat</td></tr>
+<tr><th scope="row">Price of MCP access</th><td class="k">Free, in the Community edition</td><td>The server is open source (MIT). The hosted one is free to use, with the features of your plan</td></tr>
+<tr><th scope="row">Where the MCP server runs</th><td class="k">Built into the app, at <code>/mcp</code> on your own address</td><td>Hosted at <code>mcp.plane.so</code>, or self-hosted</td></tr>
+<tr><th scope="row">Sign-in for agents</th><td class="k">OAuth 2.1 or personal tokens that expire and can be revoked</td><td>OAuth, or a personal access token in headers</td></tr>
+</tbody></table></div>
+<p>The Koles server exposes up to 11 tools, about 1,500 context tokens, covering 109 operations. Commands can be previewed before they run, and an agent can undo its own changes for 30 minutes. Clients that support MCP Apps can show boards, tasks, threads and digests as cards. These are facts about Koles only: we have not checked how Plane handles the same points.</p>
+<p>The small tool count matters because tool definitions take up context before the agent does any work. Koles agents look up a command when they need it, so all 109 operations stay available without listing each one.</p>
+<p>When you connect an outside agent, the content it reads goes to the model provider you chose. That is true wherever the server runs.</p>
+<figure class="cmp-fig"><img src="/assets/widget-thread.webp" width="1440" height="878" alt="The Koles thread card as an AI client shows it" loading="lazy"></figure>
+</section>
+<section>
+<h2 id="moving-from-plane">Moving from Plane</h2>
+<p><strong>Koles has no importer today.</strong> A manual move looks like this:</p>
+<ol>
+<li>Set up Koles, then create a space and one project per active Plane project.</li>
+<li>Recreate open work items only, with assignees, dates and dependencies.</li>
+<li>Decide where your pages will live. Koles has no wiki, so they need another home.</li>
+<li>Finish the current cycle in Plane, then start the next one in Koles.</li>
+</ol>
+<p>Modules and intake have no direct match in Koles. Comments and history do not come across.</p>
+<p>Importers are planned, Slack and Linear first, then Notion, Plane and Mattermost. We give no dates. If you rely on Plane pages, wait until Koles has docs.</p>
+</section>
+<section>
+<h2 id="what-koles-does-not-have-yet">What Koles does not have yet</h2>
+<div class="cmp-gaps">
+<ul>
+<li>Voice and video calls</li>
+<li>Collaborative docs or a wiki</li>
+<li>Native mobile and desktop apps</li>
+<li>Importers from other tools</li>
+<li>A public demo to click through</li>
+<li>Sign-in without email: inviting people and signing in on another device need an SMTP server</li>
+</ul>
+<p>Koles is an early 0.x project. Read this list before you move a team.</p>
+</div>
+</section>
+<section itemscope itemtype="https://schema.org/FAQPage">
+<h2 id="questions">Questions</h2>
+<div class="cmp-q" itemscope itemprop="mainEntity" itemtype="https://schema.org/Question">
+<h3 itemprop="name">Are Koles and Plane both open source?</h3>
+<div itemscope itemprop="acceptedAnswer" itemtype="https://schema.org/Answer"><div itemprop="text">
+<p>Yes. Plane Community Edition and Koles Community are both licensed under AGPL-3.0 and can run on your own server. Plane also has a Commercial Edition with paid plans.</p>
+</div></div>
+</div>
+<div class="cmp-q" itemscope itemprop="mainEntity" itemtype="https://schema.org/Question">
+<h3 itemprop="name">What does Koles have that Plane does not focus on?</h3>
+<div itemscope itemprop="acceptedAnswer" itemtype="https://schema.org/Answer"><div itemprop="text">
+<p>Team chat. Koles has channels, direct messages and threads in the same app as tasks, and a message can become a task that links back to it. Plane is a project management tool, not a team chat.</p>
+</div></div>
+</div>
+<div class="cmp-q" itemscope itemprop="mainEntity" itemtype="https://schema.org/Question">
+<h3 itemprop="name">Does Koles have a wiki like Plane?</h3>
+<div itemscope itemprop="acceptedAnswer" itemtype="https://schema.org/Answer"><div itemprop="text">
+<p>No. Koles has no collaborative docs or wiki yet. They are planned. If you need pages next to your projects today, Plane is the better choice.</p>
+</div></div>
+</div>
+<div class="cmp-q" itemscope itemprop="mainEntity" itemtype="https://schema.org/Question">
+<h3 itemprop="name">Can I import a Plane workspace into Koles?</h3>
+<div itemscope itemprop="acceptedAnswer" itemtype="https://schema.org/Answer"><div itemprop="text">
+<p>Not today. Koles has no importer yet. A Plane importer is planned, after the ones for Slack and Linear. For now you recreate open work by hand.</p>
+</div></div>
+</div>
+<div class="cmp-q" itemscope itemprop="mainEntity" itemtype="https://schema.org/Question">
+<h3 itemprop="name">Is Plane free to self-host?</h3>
+<div itemscope itemprop="acceptedAnswer" itemtype="https://schema.org/Answer"><div itemprop="text">
+<p>Yes. Community Edition is free with the features of the Free plan. The Commercial Edition is free for up to 12 seats per workspace, and a license adds Pro or Business features at the same per-seat price as Plane Cloud.</p>
+</div></div>
+</div>
+</section>
+<section>
+<h2 id="sources">Sources</h2>
+<p>What this page says about the other product was read on its maker&#39;s own pages on 2026-12-29: <a href="https://plane.so/pricing">Plans and prices</a> · <a href="https://developers.plane.so/self-hosting/editions-and-versions">Editions</a> · <a href="https://plane.so/download">Apps</a> · <a href="https://docs.plane.so/importers/overview">Importers</a> · <a href="https://docs.plane.so/pages/wiki">Wiki</a> · <a href="https://docs.plane.so/devices/desktop">Desktop app</a> · <a href="https://developers.plane.so/dev-tools/mcp-server">MCP server</a>. &quot;Not found&quot; means that we did not find it there, not that it does not exist.</p>
+</section>
+<section>
+<h2 id="install">Try Koles on one project first</h2>
+<p>You need a machine with Docker Compose. To invite people you also need an SMTP server, because sign-in codes go by email.</p>
+<div class="island cmp-code"><pre tabindex="0"><code>git clone https://github.com/koleshq/koles.git &amp;&amp; cd koles
+cp .env.example .env
+
+<span class="c"># Open .env and fill in the required values:</span>
+<span class="c">#   KOLES_PUBLIC_URL     the address people open</span>
+<span class="c">#   KOLES_AUTH_SECRET    openssl rand -hex 32</span>
+<span class="c">#   POSTGRES_PASSWORD    openssl rand -hex 24</span>
+<span class="c">#   KOLES_ADMIN_EMAIL    the first administrator</span>
+<span class="c">#   KOLES_SMTP_HOST      your mail server, sign-in codes go through it</span>
+<span class="c">#   KOLES_SMTP_FROM      the sender address</span>
+
+docker compose up -d</code></pre></div>
+<p>The app listens on <code>127.0.0.1:8080</code> by default. For a team, put a reverse proxy with HTTPS in front, let WebSocket upgrades through, and set <code>KOLES_TRUST_PROXY=1</code>.</p>
+<p class="cta"><a class="btn lg pri" href="https://github.com/koleshq/koles">Get Koles on GitHub</a><a class="btn lg" href="https://koles.app">koles.app</a></p>
+<p>Koles is early software. Start with one project and keep backups.</p>
+<p>Comparison written by the Koles team, who make Koles. We are not affiliated with Plane. Plane is a trademark of its owner. Prices checked on 2026-12-29 at <a href="https://plane.so/pricing">https://plane.so/pricing</a>. Tell us about mistakes at <a href="mailto:hello@koles.app">hello@koles.app</a>.</p>
+<p>More comparisons: <a href="/vs/slack/">Koles vs Slack</a> · <a href="/vs/linear/">Koles vs Linear</a> · <a href="/vs/mattermost/">Koles vs Mattermost</a> · <a href="/vs/notion/">Koles vs Notion</a> · <a href="/vs/rocket-chat/">Koles vs Rocket.Chat</a> · <a href="/vs/zulip/">Koles vs Zulip</a> · <a href="/vs/jira/">Koles vs Jira</a> · <a href="/vs/clickup/">Koles vs ClickUp</a> · <a href="/vs/element/">Koles vs Element</a> · <a href="/">Home</a></p>
+</section>
+</article>
+</main>
+
+<footer class="foot">
+  <div class="wrap">
+    <div class="foot-a">
+      <a class="brand" href="/"><img src="/assets/icon.svg" alt="" width="24" height="24">Koles</a>
+      <p>Team chat, tasks and AI agents in one workspace, on your own server. Open source under AGPL-3.0.</p>
+    </div>
+    <nav aria-label="Project">
+      <h2>Project</h2>
+      <a href="https://github.com/koleshq/koles">GitHub</a>
+      <a href="https://github.com/koleshq/koles/releases">Releases</a>
+      <a href="https://github.com/koleshq/koles/blob/main/docs/open-core-model.md">Open-core model</a>
+      <a href="/vs/">Comparisons</a>
+    </nav>
+    <nav aria-label="Site">
+      <h2>Site</h2>
+      <a href="/privacy">Privacy</a>
+      <a href="/terms">Terms</a>
+      <a href="/support">Support</a>
+    </nav>
+    <div>
+      <h2>Contact</h2>
+      <a href="mailto:hello@koles.app">hello@koles.app</a>
+      <a href="mailto:security@koles.app">security@koles.app</a>
+    </div>
+  </div>
+  <div class="wrap foot-b"><p>This site sets no cookies.</p></div>
+</footer>
+</body>
+</html>

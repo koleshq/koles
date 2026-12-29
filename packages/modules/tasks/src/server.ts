@@ -9,7 +9,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { and, eq, inArray, or, sql } from 'drizzle-orm';
 import { z } from 'zod';
-import { defineModule, defineQuery, KolesError } from '@koles/core';
+import { defineModule, defineQuery, KOLES_VERSION, KolesError } from '@koles/core';
 import { activity, task, taskKeyAlias } from './schema.ts';
 import { inputs, PRIORITIES, TRASH_DAYS, type StatusCategory } from './shared.ts';
 import { rows, taskSnapshots } from './repo.ts';
@@ -28,7 +28,7 @@ const completed = z.object({ taskId: z.uuid(), title: z.string(), projectId: z.u
 
 export default defineModule({
   name: 'tasks',
-  version: '0.3.0',
+  version: KOLES_VERSION,
   title: 'Tasks',
   migrations: path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../migrations'),
   entities: {

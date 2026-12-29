@@ -45,6 +45,7 @@ interface Sent {
 }
 const sent: Sent[] = [];
 const dns = new Map<string, string[]>();
+const SILENT = -1;
 let answer: (url: string) => number = () => 201;
 const net = {
   lookup: (host: string) => {
@@ -54,6 +55,7 @@ const net = {
   post: (url: URL, address: { address: string }, headers: Record<string, string>, body: Buffer) => {
     const status = answer(url.href);
     if (!status) return Promise.reject(new Error('connection reset'));
+    if (status === SILENT) return new Promise<never>(() => {}); // takes the connection and never answers
     sent.push({ url: url.href, address: address.address, headers, body });
     return Promise.resolve({ status, retryAfter: null });
   },
@@ -280,6 +282,27 @@ describe('delivery', () => {
     dns.set('moving.example.net', ['192.168.1.10']);
     expect(await push.deliver(jobs[0]!)).toEqual([]);
     expect(sent).toHaveLength(0);
+  });
+
+  it('a push service that never answers holds up its own person only', async () => {
+    const [slow, b] = [browser('slow.example.net'), browser()];
+    await subscribe(await web.signIn(DEV_EMAIL.alex), slow.subscription);
+    await subscribe(await web.signIn(DEV_EMAIL.maria), b.subscription);
+    answer = (url) => (url === slow.endpoint ? SILENT : 201);
+    const bus = new EventBus(sys.k, sys.cfg.queueUrl);
+    await bus.start();
+    try {
+      const d = await run(DEV.alex, 'core.discussion.create', { title: 'Side by side' });
+      // Alex is mentioned more often than there are workers, and first
+      for (let i = 0; i < 12; i++) await run(DEV.maria, 'core.message.post', { discussionId: d.id, body: `@[Alex](${DEV.alex}) ${i}`, mentions: [DEV.alex] });
+      const at = Date.now();
+      await run(DEV.alex, 'core.message.post', { discussionId: d.id, body: `@[Maria](${DEV.maria}) you are not held up`, mentions: [DEV.maria] });
+      await until(async () => sent.some((s) => s.url === b.endpoint), 15_000);
+      // twelve answers waited for in a row would be a minute; one is 5 s
+      expect(Date.now() - at).toBeLessThan(4500);
+    } finally {
+      await bus.stop();
+    }
   });
 
   it('through the queue: a mention arrives by itself', async () => {

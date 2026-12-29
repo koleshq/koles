@@ -126,6 +126,12 @@
     },
     {
       "isRlsEnabled": false,
+      "name": "license",
+      "entityType": "tables",
+      "schema": "core"
+    },
+    {
+      "isRlsEnabled": false,
       "name": "membership",
       "entityType": "tables",
       "schema": "core"
@@ -2741,6 +2747,58 @@
       "entityType": "columns",
       "schema": "core",
       "table": "join_request"
+    },
+    {
+      "type": "boolean",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": "true",
+      "generated": null,
+      "identity": null,
+      "name": "id",
+      "entityType": "columns",
+      "schema": "core",
+      "table": "license"
+    },
+    {
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "key",
+      "entityType": "columns",
+      "schema": "core",
+      "table": "license"
+    },
+    {
+      "type": "uuid",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "set_by",
+      "entityType": "columns",
+      "schema": "core",
+      "table": "license"
+    },
+    {
+      "type": "timestamp with time zone",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": "now()",
+      "generated": null,
+      "identity": null,
+      "name": "set_at",
+      "entityType": "columns",
+      "schema": "core",
+      "table": "license"
     },
     {
       "type": "uuid",
@@ -7616,6 +7674,16 @@
     },
     {
       "columns": [
+        "id"
+      ],
+      "nameExplicit": false,
+      "name": "license_pkey",
+      "schema": "core",
+      "table": "license",
+      "entityType": "pks"
+    },
+    {
+      "columns": [
         "module"
       ],
       "nameExplicit": false,
@@ -7966,6 +8034,13 @@
       "entityType": "checks",
       "schema": "core",
       "table": "join_request"
+    },
+    {
+      "value": "\"id\"",
+      "name": "license_one_row",
+      "entityType": "checks",
+      "schema": "core",
+      "table": "license"
     },
     {
       "value": "\"role\" in ('owner', 'admin', 'member', 'guest')",

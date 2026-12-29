@@ -14,6 +14,7 @@
 import { useEffect, useMemo } from 'react';
 import { mobileTabs, useKeyboardInset, useSlots, type ClientModule, type Workspace } from '@koles/client';
 import { useUi } from '../theme.tsx';
+import { LicenseBanner } from '../license.tsx';
 import type { ShellScreens } from '../workspace.tsx';
 import { MobileNavProvider, StackScreen, useMobileNav } from './stack.tsx';
 import { BottomTabs, TabRoot } from './tabs.tsx';
@@ -66,6 +67,7 @@ function MobileLayout({ modules, screens }: { modules: Record<string, ClientModu
       data-keyboard={keyboard || undefined}
     >
       <style>{TOAST_LIFT}</style>
+      <LicenseBanner />
       {/* the tab's root stays mounted under the stack: Back returns to it where it was */}
       <div className={`min-h-0 flex-1 flex-col ${stacked ? 'hidden' : 'flex'}`} data-testid="mobile-root" data-tab={tab.key}>
         <TabRoot key={tab.key} tab={tab} modules={modules} />

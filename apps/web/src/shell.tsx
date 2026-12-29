@@ -49,6 +49,8 @@ import {
   type UndoToastApi,
   type Workspace,
 } from '@koles/client';
+import { MODULES } from '#registry';
+import { LicenseBanner } from './license.tsx';
 import { CodeStep, rememberNext } from './login.tsx';
 import { ApiTokensScreen } from './api-settings.tsx';
 import { WebhooksScreen } from './webhook-settings.tsx';
@@ -70,11 +72,6 @@ import { UiProvider, useUi } from './theme.tsx';
 import { MobileShell } from './mobile/app.tsx';
 import { MobileSearch } from './mobile/search.tsx';
 import { YouScreen } from './mobile/you.tsx';
-
-const MODULES: Record<string, () => Promise<{ default: ClientModule }>> = {
-  tasks: () => import('@koles/mod-tasks/client'),
-  messenger: () => import('@koles/mod-messenger/client'),
-};
 
 export interface ShellApi {
   slug: string;
@@ -381,6 +378,7 @@ function DesktopShell({ shell, state, screens }: { shell: ShellApi; state: Extra
         <div className="flex h-screen bg-bg text-fg">
           <ShellRail shell={shell} modules={state.modules} />
           <div className="flex min-w-0 flex-1 flex-col">
+            <LicenseBanner />
             <div className="flex items-stretch">
               <div className="min-w-0 flex-1">
                 <AiBar />

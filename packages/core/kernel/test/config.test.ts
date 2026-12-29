@@ -109,6 +109,14 @@ describe('start-up configuration', () => {
     expect(() => webhooksOf({ KOLES_WEBHOOKS_ALLOW_PRIVATE: 'true' })).toThrow(/KOLES_WEBHOOKS_ALLOW_PRIVATE is 1 or 0/);
   });
 
+  it('a license is optional: none by default, a bad key does not stop the start, asking about a renewal is off', () => {
+    expect(serverConfig(PROD)).toMatchObject({ license: { key: null, refresh: false }, adminEmail: null });
+    expect(serverConfig({ ...PROD, KOLES_LICENSE_KEY: ' rubbish ', KOLES_LICENSE_REFRESH: '1', KOLES_ADMIN_EMAIL: 'Boss@Example.com' })).toMatchObject({ license: { key: 'rubbish', refresh: true }, adminEmail: 'boss@example.com' });
+    refuses({ ...PROD, KOLES_LICENSE_REFRESH: 'yes' }, /KOLES_LICENSE_REFRESH is 1 or 0/);
+    expect(serverConfig(PROD, ['audit']).modules).toEqual(['tasks', 'messenger', 'audit']);
+    expect(serverConfig({ ...PROD, KOLES_MODULES: 'tasks' }, ['audit']).modules).toEqual(['tasks']);
+  });
+
   it('registration: invite-only outside development, open in it; limits on codes outside it', () => {
     expect(authEnv(false, PROD)).toMatchObject({ registration: { mode: 'invite_only', adminEmail: null }, codeLimits: { perEmail: 5, perIp: 30 } });
     expect(authEnv(false, { ...PROD, KOLES_REGISTRATION_MODE: 'open', KOLES_ADMIN_EMAIL: 'Boss@Example.com', KOLES_LOGIN_CODES_PER_EMAIL: '2' })).toMatchObject({ registration: { mode: 'open', adminEmail: 'boss@example.com' }, codeLimits: { perEmail: 2 } });

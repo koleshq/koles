@@ -6,6 +6,7 @@
 import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import type { Widget } from './call.ts';
+import { KOLES_VERSION } from '../version.ts';
 
 /** The extension a client declares when it draws widgets. */
 export const UI_EXTENSION = 'io.modelcontextprotocol/ui';
@@ -24,7 +25,7 @@ const hash = (s: string) => `'sha256-${createHash('sha256').update(s).digest('ba
 
 function assemble(name: Widget): { html: string; uri: string } {
   const style = part('base.css');
-  const script = `(() => {\n'use strict';\n${part('bridge.js')}\n${part(`${name}.js`)}})();`;
+  const script = `(() => {\n'use strict';\n${part('bridge.js').replace('__KOLES_VERSION__', KOLES_VERSION)}\n${part(`${name}.js`)}})();`;
   const csp = `default-src 'none'; script-src ${hash(script)}; style-src ${hash(style)}; base-uri 'none'; form-action 'none'`;
   const html = `<!doctype html>
 <html lang="en">

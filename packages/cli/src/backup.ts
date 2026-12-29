@@ -74,10 +74,11 @@ export async function backup(place: Place, opts: { to: string; files: boolean; d
   const target = path.join(path.resolve(opts.to), `koles-${stamp(at)}`);
   const work = `${target}.partial`;
   const withoutFiles = place.filesInBucket ? 'KOLES_BLOB=s3: the files are in the bucket' : opts.files ? null : 'left out with --no-files';
+  if (!withoutFiles && place.filesUnknown) throw new Fail(`${place.filesUnknown}, or leave the files out with --no-files`, 2);
   const dump = place.pg('pg_dump', ['--format=custom', `--dbname=${place.database}`], { stdout: path.join(work, DUMP) });
   const roles = place.pg('pg_dumpall', ['--roles-only', '--no-role-passwords']);
   // GNU tar ends with 1 when an upload came or went meanwhile: the archive is whole, that file is not in the dump either
-  const files = place.files('mkdir -p "$FILES" && { tar -C "$FILES" -czf - . || { [ $? = 1 ] && tar --version | grep -q GNU; }; }', { stdout: path.join(work, FILES) });
+  const files = place.files('[ -d "$FILES" ] || { echo "there is no folder of uploaded files $FILES: check KOLES_FILES_DIR, or use --no-files" >&2; exit 3; }; { tar -C "$FILES" -czf - . || { [ $? = 1 ] && tar --version | grep -q GNU; }; }', { stdout: path.join(work, FILES) });
 
   if (opts.dryRun) {
     io.say(`Would back up ${place.title} to ${target}:`);
@@ -145,6 +146,7 @@ export async function restore(place: Place, opts: { from: string; yes: boolean; 
   const [db, fresh, old] = [place.database, `${place.database}_restore_${at}`, `${place.database}_before_${at}`];
   const hasFiles = FILES in m.parts;
   if (hasFiles && place.filesInBucket) throw new Fail('the backup holds files, but this server keeps them in a bucket (KOLES_BLOB=s3)');
+  if (hasFiles && place.filesUnknown) throw new Fail(`the backup holds uploaded files: ${place.filesUnknown}`, 2);
   const psql = (sql: string[], io2?: Pick<Cmd, 'stdin'>) => place.pg('psql', ['--no-psqlrc', '--quiet', '--set=ON_ERROR_STOP=1', '--dbname=postgres', ...sql.flatMap((s) => ['--command', s])], io2);
 
   const prepare: Cmd[] = [
@@ -171,22 +173,30 @@ export async function restore(place: Place, opts: { from: string; yes: boolean; 
   if (!opts.yes) throw new Fail(`this replaces the data of ${place.title} with the backup. Look at the steps with --dry-run, then repeat with --yes`, 2);
   if (!place.stop) io.say('Koles must not be running now: the restore disconnects it from the database.');
   await checkTools(place, io, 'pg_restore');
+  const undo = async () => {
+    await io.run(psql([`drop database if exists ${sqlIdent(fresh)}`])).catch(() => {});
+    if (hasFiles) await io.run(place.files(`rm -rf "$FILES.restore-${at}"`)).catch(() => {});
+  };
   try {
     io.say('Loading the backup beside the current data…');
     for (const c of prepare) await io.run(c);
   } catch (e) {
     // the current data has not been touched: take away what this run made
-    await io.run(psql([`drop database if exists ${sqlIdent(fresh)}`])).catch(() => {});
-    if (hasFiles) await io.run(place.files(`rm -rf "$FILES.restore-${at}"`)).catch(() => {});
+    await undo();
     throw new Fail(`${(e as Error).message}\nThe current data was not changed.`);
   }
   io.say('Switching over…');
-  if (place.stop) await io.run(place.stop);
-  await io.run(swapDb);
+  let switched = false;
   try {
+    if (place.stop) await io.run(place.stop);
+    await io.run(swapDb);
+    switched = true;
     if (swapFiles) await io.run(swapFiles);
   } catch (e) {
-    throw new Fail(`${(e as Error).message}\nThe database is restored, the files are not: the unpacked copy is in the folder of the files under .restore-${at}.`);
+    if (switched) throw new Fail(`${(e as Error).message}\nThe database is restored, the files are not: the unpacked copy is in the folder of the files under .restore-${at}.`);
+    // one statement renames both or none: the old data is in its place, and what this run loaded goes
+    await undo();
+    throw new Fail(`${(e as Error).message}\nThe switch did not happen: the current data was not changed.`);
   } finally {
     if (place.start) await io.run(place.start);
   }

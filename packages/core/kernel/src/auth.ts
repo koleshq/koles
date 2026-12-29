@@ -9,7 +9,7 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
 import pg from 'pg';
 import { drizzle } from 'drizzle-orm/node-postgres';
-import { betterAuth } from 'better-auth';
+import { betterAuth, type BetterAuthPlugin } from 'better-auth';
 import { drizzleAdapter } from 'better-auth/adapters/drizzle';
 import { emailOTP, multiSession } from 'better-auth/plugins';
 import { APIError, createAuthMiddleware } from 'better-auth/api';
@@ -58,6 +58,8 @@ export interface AuthOptions {
   mail?: boolean;
   /** Null: no limits (development, where every request comes from this machine). */
   codeLimits?: CodeLimits | null;
+  /** More ways to sign in, of a Pro build (ADR 0025). They come after the core's own and add; none of the guards here is theirs to lift. */
+  plugins?: readonly BetterAuthPlugin[];
 }
 
 type AuthEnv = Pick<AuthOptions, 'secret' | 'google' | 'dev' | 'registration' | 'codeLimits'>;
@@ -202,6 +204,8 @@ export function createAuth(opts: AuthOptions) {
         },
       }),
       multiSession({ maximumSessions: MAX_DEVICE_SESSIONS }),
+      // typed as nothing: the core calls only the endpoints of its own two
+      ...((opts.plugins ?? []) as []),
     ],
     databaseHooks: {
       session: { create: { before: async (s) => (s.userId === SYSTEM_ACTOR_ID ? false : undefined) } },

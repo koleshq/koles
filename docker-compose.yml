@@ -4,7 +4,7 @@ name: koles
 services:
   app:
     # Built from this checkout by default. To run the ready image of a release (amd64, arm64) instead of building it, set in .env
-    #   KOLES_IMAGE=ghcr.io/koleshq/koles:v0.4.0
+    #   KOLES_IMAGE=ghcr.io/koleshq/koles:latest    (or the tag of a release)
     # and start with: docker compose pull && docker compose up -d --no-build
     build: .
     image: ${KOLES_IMAGE:-koles:local}

@@ -1,8 +1,9 @@
 /** Release versions: only an exact one is ever installed — a moving tag cannot be rolled back to, or told apart. */
+import { KOLES_VERSION } from '@koles/core/version';
 import { Fail } from './run.ts';
 
 /** The release this kolesctl belongs to. */
-export const VERSION = 'v0.4.0';
+export const VERSION = `v${KOLES_VERSION}`;
 
 const FORM = /^v(\d+)\.(\d+)\.(\d+)(?:-([0-9A-Za-z.-]+))?$/;
 

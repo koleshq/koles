@@ -77,6 +77,7 @@ export function publicError(k: Kernel, cat: Catalog | null, e: unknown, single =
   switch (e.code) {
     case 'unknown_command':
     case 'module_disabled':
+    case 'license_required':
     case 'not_a_member':
       return { error: { code: 'not_found', message: NO_CAPABILITY, ...step }, outcome };
     case 'not_found':

@@ -1,0 +1,293 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://static.cloudflareinsights.com; connect-src 'self' https://cloudflareinsights.com; style-src 'self'; img-src 'self'; font-src 'self'; base-uri 'none'; form-action 'none'">
+<title>Koles vs Zulip: self-hosted chat, topics or built-in tasks</title>
+<meta name="description" content="Compare Koles and Zulip on threading, price, apps, tasks and MCP. Zulip is mature and open source, Koles is early with a tracker built in.">
+<meta name="color-scheme" content="light">
+<meta name="theme-color" content="#FFFFFF">
+<link rel="canonical" href="https://koles.app/vs/zulip/">
+<meta property="og:type" content="article">
+<meta property="og:url" content="https://koles.app/vs/zulip/">
+<meta property="og:title" content="Koles vs Zulip: self-hosted chat, topics or built-in tasks">
+<meta property="og:description" content="Compare Koles and Zulip on threading, price, apps, tasks and MCP. Zulip is mature and open source, Koles is early with a tracker built in.">
+<meta property="og:image" content="https://koles.app/assets/og-messenger.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="A Koles channel with a thread and a task card created from a message">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="/assets/icon.svg" type="image/svg+xml">
+<link rel="icon" href="/assets/koles-logo-32.png" type="image/png" sizes="32x32">
+<link rel="apple-touch-icon" href="/assets/koles-logo-180.png" sizes="180x180">
+<link rel="stylesheet" href="/assets/site.css">
+<link rel="stylesheet" href="/assets/compare.css">
+<script src="/assets/site.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<div class="progress" aria-hidden="true"></div>
+<header class="top">
+  <div class="wrap">
+    <a class="brand" href="/"><img src="/assets/icon.svg" alt="" width="24" height="24">Koles</a>
+    <a class="ver" href="https://github.com/koleshq/koles">Open source</a>
+    <nav class="nav" aria-label="Main">
+      <a href="/#product">Product</a>
+      <a href="/#self-host">Self-host</a>
+      <a href="/#mcp">AI agents</a>
+      <a href="/#spec">Specs</a>
+      <a href="/#pricing">Pricing</a>
+      <a href="/support">Support</a>
+    </nav>
+    <a class="gh" href="https://github.com/koleshq/koles"><svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 0a8 8 0 0 0-2.53 15.59c.4.07.55-.17.55-.38l-.01-1.49c-2.23.48-2.7-.95-2.7-.95-.36-.92-.89-1.17-.89-1.17-.73-.5.05-.49.05-.49.8.06 1.23.83 1.23.83.71 1.22 1.87.87 2.33.66.07-.52.28-.87.5-1.07-1.77-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.6 7.6 0 0 1 4 0c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48l-.01 2.2c0 .21.15.46.55.38A8 8 0 0 0 8 0Z"/></svg><span>GitHub</span></a>
+    <a class="btn pri" href="/#self-host" data-tab="t-docker">Get started</a>
+    <details class="menu">
+      <summary aria-label="Menu"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 5.5h12M2 10.5h12"/></svg></summary>
+      <nav aria-label="Mobile">
+      <a href="/#product">Product</a>
+      <a href="/#self-host">Self-host</a>
+      <a href="/#mcp">AI agents</a>
+      <a href="/#spec">Specs</a>
+      <a href="/#pricing">Pricing</a>
+      <a href="/support">Support</a>
+      <a href="https://github.com/koleshq/koles">GitHub</a>
+      </nav>
+    </details>
+  </div>
+</header>
+<main id="main">
+<article class="wrap cmp">
+<header class="cmp-h">
+<h1 id="koles-vs-zulip-organized-conversations-or-chat-with-a-task-tracker">Koles vs Zulip: organized conversations, or chat with a task tracker</h1>
+<p>Zulip is a mature open-source team chat built around topics, with native apps and both cloud and self-hosted plans. Koles is an early open-source workspace that puts chat and a task tracker on one server you run. If your main problem is keeping conversations readable, look at Zulip first. If your main problem is that work agreed in chat never reaches a tracker, read on.</p>
+<p class="cta"><a class="btn lg pri" href="#install">Run Koles on your server</a><a class="btn lg" href="https://github.com/koleshq/koles">View the source</a></p>
+</header>
+<figure class="cmp-fig"><img src="/assets/messenger.webp" width="1600" height="1000" alt="A Koles channel with a thread and a task card created from a message"></figure>
+<section>
+<h2 id="the-short-version">The short version</h2>
+<div class="cmp-t" role="region" aria-label="Table" tabindex="0"><table>
+<thead><tr><td></td><th scope="col" class="k">Koles</th><th scope="col">Zulip</th></tr></thead>
+<tbody>
+<tr><th scope="row">Hosting</th><td class="k">Your own server, two containers</td><td>Zulip Cloud or your own server</td></tr>
+<tr><th scope="row">License</th><td class="k">AGPL-3.0</td><td>Apache-2.0</td></tr>
+<tr><th scope="row">Chat</th><td class="k">Channels, DMs, threads, mentions, reactions, files, voice messages</td><td>Mature team chat with topic-based threading</td></tr>
+<tr><th scope="row">Tasks</th><td class="k">Full tracker built in</td><td>To-do lists in messages, chat is the focus</td></tr>
+<tr><th scope="row">Calls</th><td class="k">Not yet</td><td>Voice and video through a call provider</td></tr>
+<tr><th scope="row">Mobile and desktop apps</th><td class="k">Not yet, installable web app (PWA)</td><td>Desktop and mobile apps</td></tr>
+<tr><th scope="row">AI and MCP</th><td class="k">Free MCP server built into the app, optional AI with your own key</td><td>Official open-source MCP project, agents run as bots</td></tr>
+<tr><th scope="row">Price model</th><td class="k">Free, unlimited users, you run the server</td><td>Free plans, then per user per month, in the cloud or self-hosted</td></tr>
+<tr><th scope="row">Maturity</th><td class="k">Early software, 0.x</td><td>Mature</td></tr>
+</tbody></table></div>
+</section>
+<section>
+<h2 id="when-zulip-is-better">When Zulip is better</h2>
+<ul>
+<li><strong>Your team has many parallel discussions.</strong> Topic-based threading is what Zulip is built around. A Koles topic is one message with its replies, which is a simpler thing.</li>
+<li><strong>You do not want to run a server.</strong> Zulip Cloud is a hosted option with a free plan. Koles is self-hosted only.</li>
+<li><strong>You need native apps and mobile notifications.</strong> Zulip has desktop and mobile apps. Koles runs in the browser or as a PWA, with web push only.</li>
+<li><strong>You need calls today.</strong> Zulip connects to a call provider. Koles has no calls and no call integration.</li>
+<li><strong>You need SAML, SCIM or LDAP.</strong> Self-hosted Zulip includes all three on every plan, the free one too. In Zulip Cloud, SAML and SCIM are on Plus. Koles Community has none of them.</li>
+<li><strong>You want paid support for a self-hosted chat.</strong> Zulip sells self-hosted plans, with email support from Business. Koles Community comes with community support, as is.</li>
+<li><strong>You prefer a permissive license.</strong> Apache-2.0 asks less of you than AGPL-3.0 if you modify the code and offer it to others over a network.</li>
+<li><strong>You need software with a track record.</strong> Koles tagged its first release in December 2026.</li>
+</ul>
+</section>
+<section>
+<h2 id="when-koles-is-better">When Koles is better</h2>
+<ul>
+<li><strong>You want a tracker in the same app.</strong> Koles includes projects, cycles, a list, a board, a calendar and a timeline with dependencies. Look through Zulip&#39;s feature list for lighter task tools before you decide on this point.</li>
+<li><strong>You want requests to survive the scroll.</strong> A message becomes a task, keeps a link to the message, and shows its card in the conversation.</li>
+<li><strong>You want agents that work on tasks as well as chat.</strong> The Koles MCP server reaches both, and it is part of the app you already run.</li>
+<li><strong>You want agents to act as people, within their rights.</strong> A Koles token belongs to one person in one space and never exceeds what that person may do.</li>
+<li><strong>You want one free edition with no paid tier for what is shipped.</strong> Every Koles feature on this page marked &quot;Shipped&quot; is in the AGPL-3.0 edition.</li>
+</ul>
+<p>Openness is not a difference here. Self-hosted Zulip is 100% open source with all features included, single sign-on and LDAP too, and it has had far more time to mature.</p>
+<figure class="cmp-fig"><img src="/assets/tasks-board.webp" width="1600" height="1000" alt="A Koles project board with four status columns" loading="lazy"></figure>
+</section>
+<section>
+<h2 id="feature-comparison">Feature comparison</h2>
+<div class="cmp-t" role="region" aria-label="Table" tabindex="0"><table>
+<thead><tr><th scope="col">Feature</th><th scope="col" class="k">Koles status</th><th scope="col" class="k">Koles detail</th><th scope="col">Zulip</th></tr></thead>
+<tbody>
+<tr><th scope="row">Channels and DMs</th><td class="k">Shipped</td><td class="k">Mentions, reactions and files included</td><td>Yes</td></tr>
+<tr><th scope="row">Threading</th><td class="k">Shipped</td><td class="k">Two channel modes: every post starts a topic with its replies (the default), or a plain stream with threads</td><td>Named topics inside a channel; messages can be moved between them</td></tr>
+<tr><th scope="row">Search history</th><td class="k">Shipped</td><td class="k">No limit</td><td>10,000 messages on Cloud Free, unlimited on Cloud Standard</td></tr>
+<tr><th scope="row">Task tracker</th><td class="k">Shipped</td><td class="k">Projects, cycles, board, calendar, timeline, subtasks, recurring tasks</td><td>To-do lists in messages</td></tr>
+<tr><th scope="row">Guests</th><td class="k">Shipped</td><td class="k">Roles and guests per space</td><td>On every self-hosted plan, vendor support from Basic</td></tr>
+<tr><th scope="row">MCP</th><td class="k">Shipped</td><td class="k">Built into the app, chat and tasks</td><td>Official <code>zulipmcp</code> project</td></tr>
+<tr><th scope="row">Hosted cloud version</th><td class="k">No</td><td class="k">Self-hosted only</td><td>Zulip Cloud</td></tr>
+<tr><th scope="row">Voice and video calls</th><td class="k"><b class="ny">Not yet</b></td><td class="k">Planned</td><td>Through a call provider</td></tr>
+<tr><th scope="row">Native mobile and desktop apps</th><td class="k"><b class="ny">Not yet</b></td><td class="k">Installable PWA</td><td>Desktop and mobile</td></tr>
+<tr><th scope="row">Mobile notifications</th><td class="k">Shipped</td><td class="k">Web push for inbox items, turned on per browser; no native apps</td><td>Up to 10 users on self-hosted Free, unlimited on paid self-hosted plans</td></tr>
+<tr><th scope="row">SAML SSO</th><td class="k"><b class="ny">Not yet</b></td><td class="k">SSO is planned for a paid edition</td><td>Every self-hosted plan (vendor support from Business), Cloud Plus</td></tr>
+<tr><th scope="row">SCIM</th><td class="k">No</td><td class="k">No equivalent</td><td>Every self-hosted plan (vendor support on Enterprise), Cloud Plus</td></tr>
+<tr><th scope="row">LDAP</th><td class="k">No</td><td class="k">No equivalent</td><td>Every self-hosted plan (vendor support from Business)</td></tr>
+</tbody></table></div>
+</section>
+<section>
+<h2 id="deployment-and-total-cost">Deployment and total cost</h2>
+<p>Compare like with like first: both products on your own server. These are list prices in USD, before tax.</p>
+<div class="cmp-t" role="region" aria-label="Table" tabindex="0"><table>
+<thead><tr><th scope="col">Team size</th><th scope="col">Zulip self-hosted Free</th><th scope="col">Zulip self-hosted Basic ($3.50 per user/month, billed monthly)</th><th scope="col">Zulip self-hosted Business ($6.67 per user/month, billed annually)</th><th scope="col" class="k">Koles Community</th></tr></thead>
+<tbody>
+<tr><th scope="row">10 people</th><td>$0 license, mobile notifications for up to 10 users</td><td>$35/month, $420/year</td><td>25 users minimum</td><td class="k">$0 license + your server + your time</td></tr>
+<tr><th scope="row">25 people</th><td>$0 license, mobile notifications for up to 10 users</td><td>$87.50/month, $1,050/year</td><td>$166.75/month, $2,001/year</td><td class="k">$0 license + your server + your time</td></tr>
+<tr><th scope="row">50 people</th><td>$0 license, mobile notifications for up to 10 users</td><td>$175/month, $2,100/year</td><td>$333.50/month, $4,002/year</td><td class="k">$0 license + your server + your time</td></tr>
+</tbody></table></div>
+<p>You pay for a server and for your time with self-hosted Zulip as well. Eligible communities get mobile notifications on the Free plan without the 10-user limit. Business is $8 when billed monthly, and Enterprise is by quote.</p>
+<p>If you would rather not run a server, this is Zulip Cloud with annual billing:</p>
+<div class="cmp-t" role="region" aria-label="Table" tabindex="0"><table>
+<thead><tr><th scope="col">Team size</th><th scope="col">Zulip Cloud Standard ($6.67 per user/month)</th><th scope="col">Zulip Cloud Plus ($10 per user/month, 10 users minimum)</th></tr></thead>
+<tbody>
+<tr><th scope="row">10 people</th><td>$66.70/month, $800.40/year</td><td>$100/month, $1,200/year</td></tr>
+<tr><th scope="row">25 people</th><td>$166.75/month, $2,001/year</td><td>$250/month, $3,000/year</td></tr>
+<tr><th scope="row">50 people</th><td>$333.50/month, $4,002/year</td><td>$500/month, $6,000/year</td></tr>
+</tbody></table></div>
+<p>Billed monthly, Standard is $8 and Plus is $12 per user/month. Zulip Cloud Free costs $0, with 10,000 messages of search history and 5 GB of file storage in total.</p>
+<p>Prices checked on 2026-12-29 at <a href="https://zulip.com/plans/">zulip.com/plans</a>.</p>
+<p><strong>License cost can be a tie.</strong> Zulip self-hosted Free and Koles Community both cost $0, so price alone is not a reason to pick Koles. Mobile notifications are the main thing Zulip charges for at small sizes, and Koles does not have them at all yet.</p>
+<p><strong>What Koles needs from you.</strong> A mail server for sign-in codes, HTTPS through a reverse proxy, updates, and backups of two volumes (<code>koles_db</code>, <code>koles_files</code>) plus <code>.env</code>. It runs as two containers, the app and Postgres 17, with no Redis and no Elasticsearch. In our own measurement, taken before v0.3.0, the app used about 142 MB of memory idle and 173 MB under load, with Postgres separate. We have not measured Zulip.</p>
+</section>
+<section>
+<h2 id="ai-agents-and-mcp">AI agents and MCP</h2>
+<p>Both projects take agents seriously, and both offer open-source code for it. They differ in who the agent is and what it can reach.</p>
+<div class="cmp-t" role="region" aria-label="Table" tabindex="0"><table>
+<thead><tr><td></td><th scope="col" class="k">Koles</th><th scope="col">Zulip</th></tr></thead>
+<tbody>
+<tr><th scope="row">Where the workspace lives</th><td class="k">Your server</td><td>Your server or Zulip Cloud</td></tr>
+<tr><th scope="row">How MCP is delivered</th><td class="k">Built into the app, at <code>/mcp</code> on your own address</td><td>A separate official project, <a href="https://github.com/zulip/zulipmcp">zulip/zulipmcp</a>, Apache-2.0</td></tr>
+<tr><th scope="row">Who the agent acts as</th><td class="k">The person who connected it, with their rights at most</td><td>A bot that people can mention in Zulip, or a connection from an MCP client</td></tr>
+<tr><th scope="row">Sign-in for agents</th><td class="k">OAuth 2.1 or personal tokens that expire and can be revoked</td><td>A bot <code>.zuliprc</code> file</td></tr>
+<tr><th scope="row">What agents can reach</th><td class="k">Team chat and the task tracker</td><td>Zulip conversations</td></tr>
+</tbody></table></div>
+<p>If you want an agent that sits in a channel and answers when mentioned, Zulip&#39;s approach fits that directly. If you want an agent to triage your inbox, turn a thread into tasks and update a board, that is what the Koles server is for.</p>
+<p>The Koles server exposes up to 11 tools, about 1,500 context tokens, covering 109 operations. Commands can be previewed before they run, and an agent can undo its own changes for 30 minutes. Clients that support MCP Apps can show boards, tasks, threads and digests as cards. These are facts about Koles only: we have not checked how Zulip handles the same points.</p>
+<p>When you connect an outside agent, the content it reads goes to the model provider you chose. That is true for both products.</p>
+<figure class="cmp-fig tall"><img src="/assets/widget-digest.webp" width="1440" height="1340" alt="The Koles daily digest card as an AI client shows it" loading="lazy"></figure>
+</section>
+<section>
+<h2 id="moving-from-zulip">Moving from Zulip</h2>
+<p><strong>Koles has no importer today.</strong> A manual move looks like this:</p>
+<ol>
+<li>Run Koles next to Zulip, on another port or machine.</li>
+<li>Create spaces and channels by hand. Long-running Zulip topics may deserve a channel of their own: in Koles a topic is one message and its replies.</li>
+<li>Invite people by email. Registration is invite-only by default.</li>
+<li>Turn open requests into tasks, and repost the messages and files you still need.</li>
+<li>Move one team first. Keep Zulip for looking up old messages.</li>
+</ol>
+<p>Old messages do not come across with their authors and dates. Importers are planned for Slack, Linear, Notion, Plane and Mattermost. We give no dates, and Zulip is not on that list. If history matters to you, stay where you are.</p>
+</section>
+<section>
+<h2 id="what-koles-does-not-have-yet">What Koles does not have yet</h2>
+<div class="cmp-gaps">
+<ul>
+<li>Voice and video calls</li>
+<li>Topics in the Zulip sense, where any message can be filed under a topic</li>
+<li>A hosted cloud version</li>
+<li>SSO (SAML or OIDC)</li>
+<li>Collaborative docs or a wiki</li>
+<li>Native mobile and desktop apps</li>
+<li>Importers from other tools</li>
+<li>A public demo to click through</li>
+<li>Sign-in without email: inviting people and signing in on another device need an SMTP server</li>
+</ul>
+<p>Koles is an early 0.x project. Read this list before you move a team.</p>
+</div>
+</section>
+<section itemscope itemtype="https://schema.org/FAQPage">
+<h2 id="questions">Questions</h2>
+<div class="cmp-q" itemscope itemprop="mainEntity" itemtype="https://schema.org/Question">
+<h3 itemprop="name">Are Koles and Zulip both open source?</h3>
+<div itemscope itemprop="acceptedAnswer" itemtype="https://schema.org/Answer"><div itemprop="text">
+<p>Yes. Zulip is licensed under Apache-2.0 and Koles Community under AGPL-3.0. Both can run on your own server, and Zulip also offers a hosted cloud service. Koles does not.</p>
+</div></div>
+</div>
+<div class="cmp-q" itemscope itemprop="mainEntity" itemtype="https://schema.org/Question">
+<h3 itemprop="name">Is self-hosted Zulip free?</h3>
+<div itemscope itemprop="acceptedAnswer" itemtype="https://schema.org/Answer"><div itemprop="text">
+<p>Yes. The self-hosted Free plan includes all Zulip features, guests, SAML, LDAP and SCIM among them; paid plans add support. Mobile notifications are limited to 10 users, except for eligible communities, which get them without that limit. Paid self-hosted plans start at $3.50 per user per month.</p>
+</div></div>
+</div>
+<div class="cmp-q" itemscope itemprop="mainEntity" itemtype="https://schema.org/Question">
+<h3 itemprop="name">Does Koles have topics like Zulip?</h3>
+<div itemscope itemprop="acceptedAnswer" itemtype="https://schema.org/Answer"><div itemprop="text">
+<p>Partly. By default every post in a Koles channel starts a topic, with its replies inside, a title you can change and a list of topics. It is still one message plus replies. In Zulip a topic is a label that any message carries. If your team relies on that, Zulip is the better fit.</p>
+</div></div>
+</div>
+<div class="cmp-q" itemscope itemprop="mainEntity" itemtype="https://schema.org/Question">
+<h3 itemprop="name">Can I import my Zulip history into Koles?</h3>
+<div itemscope itemprop="acceptedAnswer" itemtype="https://schema.org/Answer"><div itemprop="text">
+<p>No. Koles has no importer yet, and Zulip is not on the list of importers we have planned. A move today means starting with fresh channels and keeping Zulip for reference.</p>
+</div></div>
+</div>
+<div class="cmp-q" itemscope itemprop="mainEntity" itemtype="https://schema.org/Question">
+<h3 itemprop="name">Does Koles have mobile apps and push notifications?</h3>
+<div itemscope itemprop="acceptedAnswer" itemtype="https://schema.org/Answer"><div itemprop="text">
+<p>There are no native apps yet. The web app can be installed on a phone or computer as a PWA, and it sends web push notifications to the browser where you turn them on. Zulip has desktop and mobile apps with mobile notifications.</p>
+</div></div>
+</div>
+<div class="cmp-q" itemscope itemprop="mainEntity" itemtype="https://schema.org/Question">
+<h3 itemprop="name">Can AI agents work with both?</h3>
+<div itemscope itemprop="acceptedAnswer" itemtype="https://schema.org/Answer"><div itemprop="text">
+<p>Yes. Zulip publishes zulipmcp, an open-source project that runs agents as bots people can mention or connects them to an MCP client. Koles has an MCP server built into the app, covering chat and tasks, where an agent acts with the rights of the person who connected it.</p>
+</div></div>
+</div>
+</section>
+<section>
+<h2 id="sources">Sources</h2>
+<p>What this page says about the other product was read on its maker&#39;s own pages on 2026-12-29: <a href="https://zulip.com/plans/">Plans, prices and features</a> · <a href="https://zulip.com/self-hosting/">Self-hosting</a> · <a href="https://zulip.com/help/self-hosted-billing">Self-hosted billing</a> · <a href="https://zulip.com/help/start-a-call">Calls</a> · <a href="https://github.com/zulip/zulipmcp">zulipmcp</a>. &quot;Not found&quot; means that we did not find it there, not that it does not exist.</p>
+</section>
+<section>
+<h2 id="install">Run Koles next to what you have</h2>
+<p>You need a machine with Docker Compose. To invite people you also need an SMTP server, because sign-in codes go by email.</p>
+<div class="island cmp-code"><pre tabindex="0"><code>git clone https://github.com/koleshq/koles.git &amp;&amp; cd koles
+cp .env.example .env
+
+<span class="c"># Open .env and fill in the required values:</span>
+<span class="c">#   KOLES_PUBLIC_URL     the address people open</span>
+<span class="c">#   KOLES_AUTH_SECRET    openssl rand -hex 32</span>
+<span class="c">#   POSTGRES_PASSWORD    openssl rand -hex 24</span>
+<span class="c">#   KOLES_ADMIN_EMAIL    the first administrator</span>
+<span class="c">#   KOLES_SMTP_HOST      your mail server, sign-in codes go through it</span>
+<span class="c">#   KOLES_SMTP_FROM      the sender address</span>
+
+docker compose up -d</code></pre></div>
+<p>The app listens on <code>127.0.0.1:8080</code> by default. For a team, put a reverse proxy with HTTPS in front, let WebSocket upgrades through, and set <code>KOLES_TRUST_PROXY=1</code>.</p>
+<p class="cta"><a class="btn lg pri" href="https://github.com/koleshq/koles">Get Koles on GitHub</a><a class="btn lg" href="https://koles.app">koles.app</a></p>
+<p>Koles is early software. Start with a small team and keep backups.</p>
+<p>Comparison written by the Koles team, who make Koles. We are not affiliated with Zulip. Zulip is a trademark of its owner. Prices checked on 2026-12-29 at <a href="https://zulip.com/plans/">https://zulip.com/plans/</a>. Tell us about mistakes at <a href="mailto:hello@koles.app">hello@koles.app</a>.</p>
+<p>More comparisons: <a href="/vs/mattermost/">Koles vs Mattermost</a> · <a href="/vs/rocket-chat/">Koles vs Rocket.Chat</a> · <a href="/vs/element/">Koles vs Element</a> · <a href="/vs/slack/">Koles vs Slack</a> · <a href="/vs/jira/">Koles vs Jira</a> · <a href="/vs/clickup/">Koles vs ClickUp</a> · <a href="/vs/linear/">Koles vs Linear</a> · <a href="/vs/plane/">Koles vs Plane</a> · <a href="/vs/notion/">Koles vs Notion</a> · <a href="/">Home</a></p>
+</section>
+</article>
+</main>
+
+<footer class="foot">
+  <div class="wrap">
+    <div class="foot-a">
+      <a class="brand" href="/"><img src="/assets/icon.svg" alt="" width="24" height="24">Koles</a>
+      <p>Team chat, tasks and AI agents in one workspace, on your own server. Open source under AGPL-3.0.</p>
+    </div>
+    <nav aria-label="Project">
+      <h2>Project</h2>
+      <a href="https://github.com/koleshq/koles">GitHub</a>
+      <a href="https://github.com/koleshq/koles/releases">Releases</a>
+      <a href="https://github.com/koleshq/koles/blob/main/docs/open-core-model.md">Open-core model</a>
+      <a href="/vs/">Comparisons</a>
+    </nav>
+    <nav aria-label="Site">
+      <h2>Site</h2>
+      <a href="/privacy">Privacy</a>
+      <a href="/terms">Terms</a>
+      <a href="/support">Support</a>
+    </nav>
+    <div>
+      <h2>Contact</h2>
+      <a href="mailto:hello@koles.app">hello@koles.app</a>
+      <a href="mailto:security@koles.app">security@koles.app</a>
+    </div>
+  </div>
+  <div class="wrap foot-b"><p>This site sets no cookies.</p></div>
+</footer>
+</body>
+</html>

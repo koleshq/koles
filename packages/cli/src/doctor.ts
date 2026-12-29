@@ -90,9 +90,11 @@ export async function doctor(env: Env, opts: { health?: string | false } = {}, p
   if (major > NODE_MIN[0] || (major === NODE_MIN[0] && minor >= NODE_MIN[1])) add('Node', 'ok', `v${probes.node}`);
   else add('Node', 'fail', `v${probes.node} cannot run Koles`, `install Node ${NODE_MIN.join('.')} or newer, or use the Docker image`);
 
+  // KOLES_MIGRATE=0: somebody else makes the tables, and this server has only the logins that work with them
+  const migrates = env.KOLES_MIGRATE?.trim() !== '0' || !seen(env.KOLES_DB_URL);
   // every missing one at once, before the first-problem-only check of the server
   const missing = [
-    ...(seen(env.DATABASE_URL) || seen(env.KOLES_DB_ADMIN_URL) || seen(env.KOLES_PG_HOST) ? [] : ['DATABASE_URL (postgres://user:password@host:5432/koles, or KOLES_PG_*)']),
+    ...(!migrates || seen(env.DATABASE_URL) || seen(env.KOLES_DB_ADMIN_URL) || seen(env.KOLES_PG_HOST) ? [] : ['DATABASE_URL (postgres://user:password@host:5432/koles, or KOLES_PG_*)']),
     ...(seen(env.KOLES_AUTH_SECRET) || seen(env.KOLES_AUTH_SECRET_FILE) || env.KOLES_DEV === '1' ? [] : ['KOLES_AUTH_SECRET (openssl rand -hex 32)']),
     ...(givenPublicUrl(env) || env.KOLES_DEV === '1' ? [] : ['KOLES_PUBLIC_URL (the address people open, such as https://koles.example.com)']),
   ];
@@ -109,12 +111,13 @@ export async function doctor(env: Env, opts: { health?: string | false } = {}, p
   if (missing.some((m) => m.startsWith('DATABASE_URL'))) add('Postgres', 'skip', 'no address');
   else {
     try {
-      const { adminUrl } = dbConfigFromEnv(undefined, env);
+      const urls = dbConfigFromEnv(undefined, env);
+      const adminUrl = migrates ? urls.adminUrl : urls.appUrl;
       const { host, pathname } = new URL(adminUrl);
       try {
         db = await probes.db(adminUrl);
         if (db.major < PG_MAJOR) add('Postgres', 'fail', `${host} runs version ${db.major}`, `Koles needs Postgres ${PG_MAJOR}`);
-        else if (!db.superuser) add('Postgres', 'fail', `the login of ${host} is not a superuser`, 'Koles creates its own roles: give it a superuser (the POSTGRES_USER of the official image is one; managed databases often have none)');
+        else if (migrates && !db.superuser) add('Postgres', 'fail', `the login of ${host} is not a superuser`, 'Koles creates its own roles: give it a superuser (the POSTGRES_USER of the official image is one; managed databases often have none)');
         else add('Postgres', 'ok', `${host}${pathname}, version ${db.major}`);
       } catch (e) {
         const bare = !new URL(adminUrl).password;
