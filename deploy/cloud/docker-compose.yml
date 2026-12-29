@@ -1,0 +1,63 @@
+# Koles on a cloud server of its own: Koles, Postgres 17, and Caddy, which gets the certificate and serves HTTPS.
+# koles-setup beside this file makes .env and starts it. Only Caddy is open to the network.
+services:
+  koles:
+    image: ghcr.io/koleshq/koles:v0.5.0
+    restart: unless-stopped
+    init: true
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      KOLES_PUBLIC_URL: https://${KOLES_DOMAIN:?the name that points to this server, such as koles.example.com}
+      KOLES_AUTH_SECRET: ${KOLES_AUTH_SECRET:?made by koles-setup}
+      # May stay empty: the setup link in the log then asks for the address, with a mail server or without.
+      KOLES_ADMIN_EMAIL: ${KOLES_ADMIN_EMAIL:-}
+      # Optional: without a mail server the log shows a one-time setup link for the administrator.
+      KOLES_SMTP_HOST: ${KOLES_SMTP_HOST:-}
+      KOLES_SMTP_FROM: ${KOLES_SMTP_FROM:-}
+      # 465 means TLS from the first byte, any other port STARTTLS; KOLES_SMTP_SECURE=1 asks for TLS on another port
+      KOLES_SMTP_PORT: ${KOLES_SMTP_PORT:-587}
+      KOLES_SMTP_SECURE: ${KOLES_SMTP_SECURE:-}
+      KOLES_SMTP_USER: ${KOLES_SMTP_USER:-}
+      KOLES_SMTP_PASS: ${KOLES_SMTP_PASS:-}
+      # Caddy is the only way in, and it puts the client last in X-Forwarded-For
+      KOLES_TRUST_PROXY: "1"
+      # the password is not in the address: the server adds KOLES_PG_PASSWORD to it, whatever characters it has
+      DATABASE_URL: postgres://koles@db:5432/koles
+      KOLES_PG_PASSWORD: ${POSTGRES_PASSWORD:?made by koles-setup}
+    volumes:
+      - koles-files:/data
+
+  db:
+    image: postgres:17.12
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: koles
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?made by koles-setup}
+      POSTGRES_DB: koles
+    volumes:
+      - koles-db:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U koles -d koles"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  caddy:
+    image: caddy:2.11.9
+    restart: unless-stopped
+    command: caddy reverse-proxy --from ${KOLES_DOMAIN} --to koles:8080
+    depends_on:
+      - koles
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - caddy:/data
+
+volumes:
+  koles-files: {}
+  koles-db: {}
+  caddy: {}

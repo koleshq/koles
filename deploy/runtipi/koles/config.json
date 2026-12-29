@@ -1,0 +1,83 @@
+{
+  "$schema": "https://schemas.runtipi.io/app-info.json",
+  "name": "Koles",
+  "id": "koles",
+  "available": true,
+  "short_desc": "Team chat and tasks on your own server",
+  "author": "koleshq",
+  "port": 8247,
+  "categories": [
+    "social",
+    "utilities"
+  ],
+  "description": "Koles is team chat and a task tracker in one app. A message can become a task, and the task keeps a link to the message.",
+  "tipi_version": 1,
+  "version": "v0.5.0",
+  "source": "https://github.com/koleshq/koles",
+  "website": "https://koles.app",
+  "exposable": true,
+  "dynamic_config": true,
+  "supported_architectures": [
+    "amd64",
+    "arm64"
+  ],
+  "form_fields": [
+    {
+      "type": "random",
+      "label": "Session secret",
+      "env_variable": "KOLES_AUTH_SECRET",
+      "min": 64,
+      "encoding": "hex"
+    },
+    {
+      "type": "random",
+      "label": "Database password",
+      "env_variable": "KOLES_PG_PASSWORD",
+      "min": 48,
+      "encoding": "hex"
+    },
+    {
+      "type": "email",
+      "label": "Email of the first administrator",
+      "env_variable": "KOLES_ADMIN_EMAIL",
+      "required": false,
+      "hint": "May stay empty: the setup link in the log then asks for it"
+    },
+    {
+      "type": "text",
+      "label": "SMTP host",
+      "env_variable": "KOLES_SMTP_HOST",
+      "required": false,
+      "hint": "Needed to invite people and to sign in on another device"
+    },
+    {
+      "type": "text",
+      "label": "SMTP sender",
+      "env_variable": "KOLES_SMTP_FROM",
+      "required": false,
+      "hint": "Required with an SMTP host, such as koles@example.com"
+    },
+    {
+      "type": "number",
+      "label": "SMTP port",
+      "env_variable": "KOLES_SMTP_PORT",
+      "required": false,
+      "default": 587,
+      "hint": "465 means TLS from the first byte, any other port STARTTLS"
+    },
+    {
+      "type": "text",
+      "label": "SMTP user",
+      "env_variable": "KOLES_SMTP_USER",
+      "required": false
+    },
+    {
+      "type": "password",
+      "label": "SMTP password",
+      "env_variable": "KOLES_SMTP_PASS",
+      "required": false
+    }
+  ],
+  "created_at": 1798502400000,
+  "updated_at": 1798502400000
+}

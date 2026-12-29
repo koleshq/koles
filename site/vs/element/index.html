@@ -140,7 +140,7 @@
 </ul>
 <p>Prices checked on 2026-12-29 at <a href="https://element.io/pricing">element.io/pricing</a>.</p>
 <p><strong>License cost is a tie for a small team.</strong> Both free editions cost $0, and both need a server and someone to run it. We do not quote a server price, because it depends on the machine you already run or rent.</p>
-<p><strong>What Koles needs from you.</strong> HTTPS through a reverse proxy, updates, and backups of two volumes (<code>koles_db</code>, <code>koles_files</code>) plus <code>.env</code>. A mail server is optional to start: without one, Koles prints a one-time setup link for the first administrator in its log. For a team you need one, because invites and sign-in codes go by email. It runs as two containers, the app and Postgres 17, with no Redis and no Elasticsearch. In our own measurement, taken before v0.3.0, the app used about 142 MB of memory idle and 173 MB under load, with Postgres separate. We have not measured Element.</p>
+<p><strong>What Koles needs from you.</strong> HTTPS through a reverse proxy, updates, and backups of two volumes (<code>koles_db</code>, <code>koles_files</code>) plus <code>.env</code>. A mail server is optional to start: without one, Koles prints a one-time setup link for the first administrator in its log. For a team you need one, because invites and sign-in codes go by email. It runs as two containers, the app and Postgres 17, with no Redis and no Elasticsearch. In our own measurement of v0.5.0, the app used about 158 MiB of memory idle and up to 313 MiB in a short load test, with Postgres separate. We have not measured Element.</p>
 </section>
 <section>
 <h2 id="ai-agents-and-mcp">AI agents and MCP</h2>

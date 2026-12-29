@@ -1,0 +1,72 @@
+# TrueNAS 24.10 and later: Apps → Discover Apps → ⋮ → Install via YAML. Paste this file and change one line, KOLES_PUBLIC_URL.
+# There are no secrets to fill in: the database makes both on its first start, in a volume of their own.
+#
+# The volumes are on the pool of the apps. To keep the data in datasets of yours, which can be snapshot and replicated, put their
+# paths in place of the names before the first start, for example /mnt/tank/koles/files:/data, and delete `volumes:` at the end.
+services:
+  koles:
+    image: ghcr.io/koleshq/koles:v0.5.0
+    restart: unless-stopped
+    init: true
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "8247:8080"
+    environment:
+      # The address you open Koles at, with the IP address or name of this TrueNAS. Sign-in works at this one only.
+      KOLES_PUBLIC_URL: http://truenas.local:8247
+      # Empty: the server reads /secrets/auth. Both files are made by the database on its first start.
+      KOLES_AUTH_SECRET: ""
+      KOLES_AUTH_SECRET_FILE: /secrets/auth
+      KOLES_PG_PASSWORD_FILE: /secrets/postgres
+      # May stay empty: the setup link in the log then asks for the address, with a mail server or without.
+      KOLES_ADMIN_EMAIL: ""
+      # Optional: without a mail server the log shows a one-time setup link for the administrator.
+      KOLES_SMTP_HOST: ""
+      KOLES_SMTP_FROM: ""
+      # 465 means TLS from the first byte, any other port STARTTLS; KOLES_SMTP_SECURE=1 asks for TLS on another port
+      KOLES_SMTP_PORT: "587"
+      KOLES_SMTP_SECURE: ""
+      KOLES_SMTP_USER: ""
+      KOLES_SMTP_PASS: ""
+      # 1 behind exactly one reverse proxy that sets X-Forwarded-For, and only when nobody can reach the port past it
+      KOLES_TRUST_PROXY: ""
+      # the password is not in the address: the server adds the one of KOLES_PG_PASSWORD_FILE to it, whatever characters it has
+      DATABASE_URL: postgres://koles@db:5432/koles
+    volumes:
+      - koles-files:/data
+      - koles-secrets:/secrets:ro
+
+  db:
+    image: postgres:17.12
+    restart: unless-stopped
+    # 1000 is the user of Koles in its image; Postgres reads the password here, as root, before it drops its own rights
+    command:
+      - sh
+      - -c
+      - |
+        umask 077
+        for name in auth postgres; do
+          [ -s "/secrets/$$name" ] || head -c 32 /dev/urandom | od -An -v -tx1 | tr -d ' \n' > "/secrets/$$name"
+          chown 1000:1000 "/secrets/$$name"
+        done
+        chmod 0711 /secrets
+        export POSTGRES_PASSWORD="$$(cat /secrets/postgres)"
+        exec docker-entrypoint.sh postgres
+    environment:
+      POSTGRES_USER: koles
+      POSTGRES_DB: koles
+    volumes:
+      - koles-db:/var/lib/postgresql/data
+      - koles-secrets:/secrets
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U koles -d koles"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+volumes:
+  koles-files: {}
+  koles-secrets: {}
+  koles-db: {}

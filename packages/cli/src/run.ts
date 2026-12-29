@@ -50,6 +50,6 @@ export const run: Run = (c) =>
     p.on('close', (code) => {
       done();
       if (code === 0) ok(out);
-      else no(new Fail(`${[c.cmd, ...c.args.slice(0, 6)].join(' ')}… ended with code ${code}${err.trim() ? `\n${err.trim()}` : ''}`));
+      else no(new Fail(`${[c.cmd, ...c.args.slice(0, 8)].join(' ')}… ended with code ${code}${err.trim() ? `\n${err.trim()}` : ''}`));
     });
   });

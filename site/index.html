@@ -123,7 +123,7 @@
 <section class="sec" id="self-host" aria-labelledby="h-host">
   <div class="wrap rv">
     <div class="split-h">
-      <h2 id="h-host">Running in about 60 seconds</h2>
+      <h2 id="h-host">Running in under a minute</h2>
       <p>Paste this into a machine with Docker Compose. You get the full product from the public image, with no account to create with us. Then connect Claude Code or Cursor from the next two tabs.</p>
     </div>
     <div class="island">
@@ -152,7 +152,7 @@ cat &gt;&gt; .env &lt;&lt;EOF
 <span class="k">KOLES_IMAGE</span>=ghcr.io/koleshq/koles:latest
 EOF
 docker compose pull &amp;&amp; docker compose up -d --no-build</code></pre>
-          <ul><li>Up in about 60 seconds once the images are pulled.</li><li>Open <code>localhost:8080</code>. The sign-in code arrives at <code>localhost:8025</code>, a trial mailbox that runs as a third container.</li><li>The image is for amd64 and arm64.</li><li>For a real team, <a href="https://github.com/koleshq/koles#run-it">add your mail server and HTTPS</a>.</li></ul>
+          <ul><li>With the images pulled, v0.5.0 was up and signed in about 9 seconds after <code>docker compose up</code>. With the pull it took about 15. That was an 8-core server on a fast network, without the trial mailbox, and a script filled in the setup form.</li><li>Open <code>localhost:8080</code>. The sign-in code arrives at <code>localhost:8025</code>, a trial mailbox that runs as a third container.</li><li>The image is for amd64 and arm64.</li><li>For a real team, <a href="https://github.com/koleshq/koles#run-it">add your mail server and HTTPS</a>.</li></ul>
         </div>
         <div class="code-p" id="c-claude" role="tabpanel" aria-labelledby="t-claude">
           <pre tabindex="0"><code><span class="c"># Profile menu → API tokens and MCP → create a token</span>
@@ -198,10 +198,10 @@ claude mcp add --transport http koles \
       </div>
       <div class="cost-r them">
         <p><b>One tool per operation</b><span>109 tools</span></p>
-        <p class="cost-n">~<span data-count="30000">30,000</span> tokens (est.)</p>
+        <p class="cost-n">~<span data-count="24400">24,400</span> tokens</p>
         <div class="bar"><i></i></div>
       </div>
-      <p class="cost-f">Context used by tool definitions, with every permission on. The second figure is our estimate for the same 109 operations, at 4 characters per token.</p>
+      <p class="cost-f">Context used by tool definitions in v0.5.0, with every permission on, counted at 4 characters per token. The second figure is the same 109 operations with their full schemas. Trimmed the way Koles trims them, they would still take about 13,800.</p>
     </div>
     <ul class="facts">
       <li><b>Your rights, at most</b><span>An agent acts as you, in one workspace. Narrow its token further when you create it.</span></li>
@@ -215,7 +215,7 @@ claude mcp add --transport http koles \
   <div class="wrap spec rv">
     <div class="spec-l">
       <h2 id="h-spec">What runs on your server</h2>
-      <p>Chat, tasks, search and permissions share one Postgres, so there is no sync job to break. Memory was measured before v0.3.0. You can check the rest in the source.</p>
+      <p>Chat, tasks, search and permissions share one Postgres, so there is no sync job to break. Memory was measured on the v0.5.0 image for amd64: the median of three clean installs, before anyone signed in. You can check the rest in the source.</p>
       <svg class="plan" viewBox="0 0 360 264" role="img" aria-label="Browsers and MCP clients connect to the app container. The app talks to Postgres on the same server and to your SMTP server.">
         <rect class="zone" x="120.5" y="24.5" width="239" height="160" rx="12"/>
         <text class="lbl" x="136" y="48">your server</text>
@@ -226,7 +226,7 @@ claude mcp add --transport http koles \
     </div>
     <dl class="rows">
       <div><dt><span class="v">2</span></dt><dd><b>Docker containers</b><span>The app on Node 24 and Postgres 17. No Redis, no Elasticsearch.</span></dd></div>
-      <div><dt><span class="v">~142 MB</span></dt><dd><b>App memory at idle (RSS)</b><span>Postgres runs next to it and grows with your data.</span></dd></div>
+      <div><dt><span class="v">~158 MiB</span></dt><dd><b>App memory at idle (RSS)</b><span>Postgres runs next to it and grows with your data.</span></dd></div>
       <div><dt><span class="v">0</span></dt><dd><b>Telemetry</b><span>By default the server talks only to its own Postgres and your SMTP server. When you connect an app by OAuth, it may read that app’s public description. Notifications that a person turns on go, encrypted, through the push service of their browser. AI, S3 and Google sign-in stay off until you add keys.</span></dd></div>
       <div><dt><span class="v">AGPL-3.0</span></dt><dd><b>License</b><span>The code that runs on your server is the code on GitHub. Read it, change it, keep it.</span></dd></div>
       <div><dt><span class="v">koles_pat_</span></dt><dd><b>One user, one workspace</b><span>A personal token lasts 30 days. The limit is 90 days unless an owner or admin changes it. Revoking it works at once.</span></dd></div>

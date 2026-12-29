@@ -1,0 +1,39 @@
+# Elestio, "Deploy from a Git repository": the root of the repository holds this file and docker-compose.yml.
+# Checked against a public Elestio template, not on Elestio.
+ports:
+  - protocol: "HTTPS"
+    targetProtocol: "HTTP"
+    listeningPort: "443"
+    targetPort: "28247"
+    targetIP: "172.17.0.1"
+    public: true
+    path: "/"
+    isAuth: false
+environments:
+  - key: "KOLES_PUBLIC_URL"
+    value: "https://[CI_CD_DOMAIN]"
+  # who the setup link in the log is for
+  - key: "KOLES_ADMIN_EMAIL"
+    value: "[EMAIL]"
+  # optional at first; needed to invite people and to sign in on another device
+  - key: "KOLES_SMTP_HOST"
+    value: ""
+  - key: "KOLES_SMTP_FROM"
+    value: ""
+  - key: "KOLES_SMTP_PORT"
+    value: "587"
+  - key: "KOLES_SMTP_USER"
+    value: ""
+  - key: "KOLES_SMTP_PASS"
+    value: ""
+config:
+  runTime: "dockerCompose"
+  version: ""
+  framework: ""
+  buildCommand: "docker-compose pull"
+  buildDir: "/"
+  runCommand: "docker-compose up -d"
+  icon: "https://koles.app/assets/koles-logo-512.png"
+webUI:
+  - url: "https://[CI_CD_DOMAIN]"
+    label: "Koles"

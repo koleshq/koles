@@ -102,7 +102,7 @@ x-casaos:
 
       The built-in MCP server lets AI clients such as Claude and Cursor work with your chat and tasks, with your rights at most. There is no telemetry and no user limit.
 
-      Memory: the app used about 142 MB idle and 173 MB under load in our measurements, Postgres 33 to 47 MB with an empty database, and more as the data grows. No minimum has been tested.
+      Memory: the app of v0.5.0 used about 158 MiB idle and up to 313 MiB in a short load test, Postgres about 60 MiB with an empty database, and more as the data grows. No minimum has been tested.
 
       Koles is early software and has no calls and no native mobile apps yet.
   tips:

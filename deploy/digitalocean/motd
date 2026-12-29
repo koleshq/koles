@@ -1,0 +1,6 @@
+#!/bin/sh
+if [ -s /opt/koles/.env ]; then
+  echo "Koles: settings in /opt/koles/.env. After a change, or to see the setup link: koles-setup"
+else
+  echo "Koles is not set up yet. Point a domain to this Droplet, then run: koles-setup <that domain>"
+fi

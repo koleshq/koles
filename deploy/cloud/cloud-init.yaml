@@ -1,0 +1,119 @@
+#cloud-config
+# Koles on a new Ubuntu 24.04 server. Change the name in the last line; see README.md beside this file. Written by embed.ts.
+package_update: true
+packages: [docker.io, docker-compose-v2, openssl]
+write_files:
+  - path: /opt/koles/docker-compose.yml
+    content: |
+      # Koles on a cloud server of its own: Koles, Postgres 17, and Caddy, which gets the certificate and serves HTTPS.
+      # koles-setup beside this file makes .env and starts it. Only Caddy is open to the network.
+      services:
+        koles:
+          image: ghcr.io/koleshq/koles:v0.5.0
+          restart: unless-stopped
+          init: true
+          depends_on:
+            db:
+              condition: service_healthy
+          environment:
+            KOLES_PUBLIC_URL: https://${KOLES_DOMAIN:?the name that points to this server, such as koles.example.com}
+            KOLES_AUTH_SECRET: ${KOLES_AUTH_SECRET:?made by koles-setup}
+            # May stay empty: the setup link in the log then asks for the address, with a mail server or without.
+            KOLES_ADMIN_EMAIL: ${KOLES_ADMIN_EMAIL:-}
+            # Optional: without a mail server the log shows a one-time setup link for the administrator.
+            KOLES_SMTP_HOST: ${KOLES_SMTP_HOST:-}
+            KOLES_SMTP_FROM: ${KOLES_SMTP_FROM:-}
+            # 465 means TLS from the first byte, any other port STARTTLS; KOLES_SMTP_SECURE=1 asks for TLS on another port
+            KOLES_SMTP_PORT: ${KOLES_SMTP_PORT:-587}
+            KOLES_SMTP_SECURE: ${KOLES_SMTP_SECURE:-}
+            KOLES_SMTP_USER: ${KOLES_SMTP_USER:-}
+            KOLES_SMTP_PASS: ${KOLES_SMTP_PASS:-}
+            # Caddy is the only way in, and it puts the client last in X-Forwarded-For
+            KOLES_TRUST_PROXY: "1"
+            # the password is not in the address: the server adds KOLES_PG_PASSWORD to it, whatever characters it has
+            DATABASE_URL: postgres://koles@db:5432/koles
+            KOLES_PG_PASSWORD: ${POSTGRES_PASSWORD:?made by koles-setup}
+          volumes:
+            - koles-files:/data
+
+        db:
+          image: postgres:17.12
+          restart: unless-stopped
+          environment:
+            POSTGRES_USER: koles
+            POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?made by koles-setup}
+            POSTGRES_DB: koles
+          volumes:
+            - koles-db:/var/lib/postgresql/data
+          healthcheck:
+            test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U koles -d koles"]
+            interval: 5s
+            timeout: 5s
+            retries: 20
+
+        caddy:
+          image: caddy:2.11.9
+          restart: unless-stopped
+          command: caddy reverse-proxy --from ${KOLES_DOMAIN} --to koles:8080
+          depends_on:
+            - koles
+          ports:
+            - "80:80"
+            - "443:443"
+            - "443:443/udp"
+          volumes:
+            - caddy:/data
+
+      volumes:
+        koles-files: {}
+        koles-db: {}
+        caddy: {}
+  - path: /usr/local/sbin/koles-setup
+    permissions: "0755"
+    content: |
+      #!/bin/sh
+      # koles-setup <domain>    makes the secrets of this server, starts Koles behind HTTPS and shows the setup link.
+      # Run again it keeps every setting and secret, and shows the link that is valid now. Another domain than the one in .env is refused.
+      set -eu
+      cd "${KOLES_HOME:-/opt/koles}"
+      domain="${1:-}"
+      if [ "$domain" = koles.example.com ]; then
+        echo "koles.example.com is only an example: run koles-setup with the name that points to this server" >&2; exit 2
+      fi
+      if [ -s .env ]; then
+        now="$(sed -n 's/^KOLES_DOMAIN=//p' .env)"
+        if [ -n "$domain" ] && [ "$domain" != "$now" ]; then
+          echo "The domain of this server is $now. To change it, set KOLES_DOMAIN=$domain in $PWD/.env, then run koles-setup again" >&2; exit 2
+        fi
+      else
+        case "$domain" in
+          '' | *[!a-z0-9.-]* | .* | -* | *.) echo "usage: koles-setup <domain>, the name that points to this server, such as chat.your-company.com" >&2; exit 2 ;;
+        esac
+        umask 077
+        cat > .env.new <<EOF
+      # Koles, written by koles-setup. It holds secrets: keep it private, and keep a copy apart from the backups.
+      KOLES_DOMAIN=$domain
+      KOLES_AUTH_SECRET=$(openssl rand -hex 32)
+      # set when the volume of the database was created: changing it here alone locks Koles out
+      POSTGRES_PASSWORD=$(openssl rand -hex 24)
+      # the first administrator; empty: the setup link asks for the address
+      KOLES_ADMIN_EMAIL=
+      # the mail server: sign-in codes and invites. After a change run koles-setup again
+      KOLES_SMTP_HOST=
+      KOLES_SMTP_FROM=
+      KOLES_SMTP_PORT=587
+      KOLES_SMTP_USER=
+      # the password goes between the single quotes: without them a $ in it cuts it short
+      KOLES_SMTP_PASS=''
+      EOF
+        mv .env.new .env
+      fi
+      docker compose up -d --wait --wait-timeout 300
+      address="https://$(sed -n 's/^KOLES_DOMAIN=//p' .env)"
+      link="$(docker compose logs --no-log-prefix koles | grep -o "$address/setup#token=[A-Za-z0-9_-]*" | tail -n 1 || true)"
+      echo "Koles is running at $address"
+      if [ -n "$link" ]; then
+        printf '\nIf nobody has an account yet, create the first administrator here, within an hour of the start:\n\n  %s\n\nToo late? cd %s && docker compose restart koles && koles-setup\n' "$link" "$PWD"
+      fi
+runcmd:
+  - [koles-setup, koles.example.com]

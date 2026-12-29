@@ -1,0 +1,99 @@
+{
+  "$schema": "https://schemas.runtipi.io/v2/dynamic-compose.json",
+  "schemaVersion": 2,
+  "services": [
+    {
+      "name": "koles",
+      "image": "ghcr.io/koleshq/koles:v0.5.0",
+      "isMain": true,
+      "internalPort": 8080,
+      "dependsOn": {
+        "koles-db": {
+          "condition": "service_healthy"
+        }
+      },
+      "environment": [
+        {
+          "key": "KOLES_PUBLIC_URL",
+          "value": "${APP_PROTOCOL:-http}://${APP_DOMAIN}"
+        },
+        {
+          "key": "KOLES_AUTH_SECRET",
+          "value": "${KOLES_AUTH_SECRET}"
+        },
+        {
+          "key": "KOLES_ADMIN_EMAIL",
+          "value": "${KOLES_ADMIN_EMAIL:-}"
+        },
+        {
+          "key": "KOLES_SMTP_HOST",
+          "value": "${KOLES_SMTP_HOST:-}"
+        },
+        {
+          "key": "KOLES_SMTP_FROM",
+          "value": "${KOLES_SMTP_FROM:-}"
+        },
+        {
+          "key": "KOLES_SMTP_PORT",
+          "value": "${KOLES_SMTP_PORT:-587}"
+        },
+        {
+          "key": "KOLES_SMTP_SECURE",
+          "value": "${KOLES_SMTP_SECURE:-}"
+        },
+        {
+          "key": "KOLES_SMTP_USER",
+          "value": "${KOLES_SMTP_USER:-}"
+        },
+        {
+          "key": "KOLES_SMTP_PASS",
+          "value": "${KOLES_SMTP_PASS:-}"
+        },
+        {
+          "key": "DATABASE_URL",
+          "value": "postgres://koles@koles-db:5432/koles"
+        },
+        {
+          "key": "KOLES_PG_PASSWORD",
+          "value": "${KOLES_PG_PASSWORD}"
+        }
+      ],
+      "volumes": [
+        {
+          "hostPath": "${APP_DATA_DIR}/data/koles",
+          "containerPath": "/data"
+        }
+      ]
+    },
+    {
+      "name": "koles-db",
+      "image": "postgres:17.12",
+      "environment": [
+        {
+          "key": "POSTGRES_USER",
+          "value": "koles"
+        },
+        {
+          "key": "POSTGRES_PASSWORD",
+          "value": "${KOLES_PG_PASSWORD}"
+        },
+        {
+          "key": "POSTGRES_DB",
+          "value": "koles"
+        }
+      ],
+      "volumes": [
+        {
+          "hostPath": "${APP_DATA_DIR}/data/db",
+          "containerPath": "/var/lib/postgresql/data"
+        }
+      ],
+      "healthCheck": {
+        "test": "pg_isready -h 127.0.0.1 -U koles -d koles",
+        "interval": "5s",
+        "timeout": "5s",
+        "retries": 20
+      }
+    }
+  ]
+}

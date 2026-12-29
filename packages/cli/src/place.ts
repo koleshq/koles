@@ -21,6 +21,8 @@ export interface Place {
   pg(program: 'pg_dump' | 'pg_dumpall' | 'pg_restore' | 'psql', args: string[], io?: Pick<Cmd, 'stdin' | 'stdout'>): Cmd;
   /** Why it is not known where the files are; null — it is. Guessed, a backup could be made of an empty folder. */
   filesUnknown: string | null;
+  /** A shell condition: `$FILES` outlives the container. Null — it is a folder of this machine. */
+  filesKept: string | null;
   /** A shell line where the files are; `$FILES` in it is their folder. */
   files(line: string, io?: Pick<Cmd, 'stdin' | 'stdout'>): Cmd;
   /** Before the data is replaced, and after. Null: the person does it. */
@@ -30,12 +32,13 @@ export interface Place {
 
 /**
  * The project is the one named in the `.env` of the folder: Compose prefers a COMPOSE_PROJECT_NAME exported in the shell, and
- * with it a command would reach the containers and volumes of another installation.
+ * with it a command would reach the containers and volumes of another installation. As `-p` and not as a variable, so that a
+ * command printed for a person to repeat reaches the same one.
  */
 export function compose(dir: string, ...args: string[]): Cmd {
   const file = path.join(dir, '.env');
   const project = fs.existsSync(file) ? readEnv(file).COMPOSE_PROJECT_NAME?.trim() : undefined;
-  return { cmd: 'docker', args: ['compose', '--project-directory', dir, ...args], ...(project && { env: { COMPOSE_PROJECT_NAME: project } }) };
+  return { cmd: 'docker', args: ['compose', ...(project ? ['-p', project] : []), '--project-directory', dir, ...args] };
 }
 
 /** The service of the app: `koles` in the files of kolesctl and `deploy/`, `app` in the repository's own Compose file. */
@@ -45,6 +48,15 @@ export async function appService(dir: string, run: Run): Promise<string> {
   if (!app || !services.includes('db')) throw new Fail(`the Compose project in ${dir} has no services koles (or app) and db: it is not a Koles of kolesctl or of the repository`);
   return app;
 }
+
+/**
+ * True in the shell when `$FILES` is in a volume. Outside every volume the uploads are in the app's container alone. `files()`
+ * runs in a container of its own, where the entry point has just made that folder, empty: a backup would look whole and hold
+ * no file, and restored files would go with that container. What decides is the mount nearest to the folder: the root of the
+ * container and a tmpfs keep nothing. Field 5 of mountinfo is the mount point (a space in it is written \040), and the type
+ * of the file system comes after " - ".
+ */
+const IN_A_VOLUME = `DIR="$(readlink -f "$FILES")/" awk '{ at = $5; gsub(/\\\\040/, " ", at); if (at != "/" && index(ENVIRON["DIR"], at "/") == 1 && length(at) >= n) { n = length(at); split($0, half, " - "); kept = half[2] !~ /^tmpfs / } } END { exit !kept }' /proc/self/mountinfo`;
 
 export async function composePlace(dir: string, run: Run): Promise<Place> {
   const env = readEnv(path.join(dir, '.env'));
@@ -59,6 +71,7 @@ export async function composePlace(dir: string, run: Run): Promise<Place> {
     // only as the first argument
     pg: (program, args, more) => ({ ...compose(dir, 'exec', '-T', 'db', program, ...args, '-U', 'koles'), ...more }),
     filesUnknown: null,
+    filesKept: IN_A_VOLUME,
     // a container of its own, so it works while the app is stopped; the entry point of the image gives it the right user. The folder
     // is asked of its environment, where the server finds it too: .env may name another one than the image
     files: (line, more) => ({ ...compose(dir, 'run', '--rm', '--no-deps', '-T', app, 'sh', '-c', `FILES="\${KOLES_FILES_DIR:-/data/files}"; FILES="\${FILES%/}"; ${line}`), ...more }),
@@ -89,6 +102,7 @@ export function herePlace(env: Env): Place {
     version: env.KOLES_VERSION ?? null,
     pg: (name, args, io) => ({ cmd: program(name), args, env: login, ...io }),
     filesUnknown: named ? null : 'set KOLES_FILES_DIR to the folder where the server keeps uploaded files',
+    filesKept: null,
     files: (line, io) => ({ cmd: 'sh', args: ['-c', line], env: { FILES: files }, ...io }),
     stop: null,
     start: null,
