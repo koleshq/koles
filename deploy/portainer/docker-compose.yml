@@ -1,0 +1,51 @@
+# A Portainer stack (Stacks → Add stack, or the template in templates.json). The values come from the stack's environment.
+services:
+  koles:
+    image: ghcr.io/koleshq/koles:${KOLES_VERSION:-v0.4.0}
+    restart: unless-stopped
+    init: true
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      KOLES_PUBLIC_URL: ${KOLES_PUBLIC_URL:?the address people open, such as https://koles.example.com}
+      KOLES_AUTH_SECRET: ${KOLES_AUTH_SECRET:?openssl rand -hex 32}
+      KOLES_ADMIN_EMAIL: ${KOLES_ADMIN_EMAIL:?the address of the first administrator}
+      # Optional. Without a mail server the log of this container shows a one-time setup link for the administrator above.
+      KOLES_SMTP_HOST: ${KOLES_SMTP_HOST:-}
+      KOLES_SMTP_FROM: ${KOLES_SMTP_FROM:-}
+      # 465 means TLS from the first byte, any other port STARTTLS; KOLES_SMTP_SECURE=1 asks for TLS on another port
+      KOLES_SMTP_PORT: ${KOLES_SMTP_PORT:-587}
+      KOLES_SMTP_SECURE: ${KOLES_SMTP_SECURE:-}
+      KOLES_SMTP_USER: ${KOLES_SMTP_USER:-}
+      KOLES_SMTP_PASS: ${KOLES_SMTP_PASS:-}
+      # 1 behind exactly one reverse proxy that sets X-Forwarded-For
+      KOLES_TRUST_PROXY: ${KOLES_TRUST_PROXY:-}
+      KOLES_MCP: ${KOLES_MCP:-1}
+      KOLES_OAUTH: ${KOLES_OAUTH:-1}
+      # the password is not in the address: the server adds KOLES_PG_PASSWORD to it, whatever characters it has
+      DATABASE_URL: postgres://koles@db:5432/koles
+      KOLES_PG_PASSWORD: ${POSTGRES_PASSWORD:?openssl rand -hex 24}
+    ports:
+      - "${KOLES_BIND:-127.0.0.1}:${KOLES_PORT:-8080}:8080"
+    volumes:
+      - koles-files:/data
+
+  db:
+    image: postgres:17.12
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: koles
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?openssl rand -hex 24}
+      POSTGRES_DB: koles
+    volumes:
+      - koles-db:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U koles -d koles"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+volumes:
+  koles-files: {}
+  koles-db: {}

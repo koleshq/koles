@@ -3,7 +3,7 @@
   "name": "io.github.koleshq/koles",
   "title": "Koles",
   "description": "Self-hosted team chat and task tracker: agents read and change both, within your own rights.",
-  "version": "0.3.1",
+  "version": "0.4.0",
   "websiteUrl": "https://koles.app",
   "repository": {
     "url": "https://github.com/koleshq/koles",
@@ -17,7 +17,7 @@
   "packages": [
     {
       "registryType": "oci",
-      "identifier": "ghcr.io/koleshq/koles:v0.3.1",
+      "identifier": "ghcr.io/koleshq/koles:v0.4.0",
       "runtimeHint": "docker",
       "runtimeArguments": [
         {
@@ -56,20 +56,17 @@
         },
         {
           "name": "KOLES_ADMIN_EMAIL",
-          "description": "The first administrator: this address may register without an invite and creates the first space",
-          "isRequired": true,
+          "description": "The first administrator: this address may register without an invite and creates the first space. Without it the setup link in the log makes the first account",
           "placeholder": "you@example.com"
         },
         {
           "name": "KOLES_SMTP_HOST",
-          "description": "Mail server. Sign-in codes and invites go by email, so the server does not start without it",
-          "isRequired": true,
+          "description": "Mail server for sign-in codes and invites. Without it the server prints a one-time link for its first administrator, and nobody else can sign in",
           "placeholder": "smtp.example.com"
         },
         {
           "name": "KOLES_SMTP_FROM",
-          "description": "The sender of the letters",
-          "isRequired": true,
+          "description": "The sender of the letters. Set it together with KOLES_SMTP_HOST",
           "placeholder": "Koles <koles@example.com>"
         },
         {

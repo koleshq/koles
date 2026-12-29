@@ -1,5 +1,6 @@
 /**
- * Reads a JSON document at an address a stranger named (ADR 0024: an application's metadata). The danger is this server's own
+ * Requests to an address a stranger named: reading a JSON document (ADR 0024: an application's metadata) and posting to a
+ * browser's push service (ADR 0026). The danger is this server's own
  * network, so: https on a public name only, every address the name resolves to must be public, the connection goes to exactly
  * the address that was checked (a second DNS answer cannot move it), no redirects, a time and a size limit.
  */
@@ -10,6 +11,7 @@ import type { IncomingMessage } from 'node:http';
 
 export const FETCH_TIMEOUT_MS = 5000;
 export const FETCH_MAX_BYTES = 32 * 1024;
+export const POST_TIMEOUT_MS = 10_000;
 
 const closed = new BlockList();
 for (const [net, bits] of [
@@ -62,6 +64,44 @@ export const NET: Net = {
     }),
 };
 
+/** What `post` needs of the network. */
+export interface PostNet {
+  lookup: Net['lookup'];
+  /** One POST to `address`, whatever the name says by then. */
+  post(url: URL, address: LookupAddress, headers: Record<string, string>, body: Buffer, signal: AbortSignal): Promise<{ status: number; retryAfter: string | null }>;
+}
+
+export const POST_NET: PostNet = {
+  lookup: (host) => NET.lookup(host),
+  post: (url, address, headers, body, signal) =>
+    new Promise((ok, no) => {
+      const req = httpsRequest(url, { method: 'POST', agent: false, signal, lookup: pinned(address), headers: { ...headers, 'content-length': String(body.length) } }, (res) => {
+        // only the status matters: the body is never read, so it cannot be endless
+        ok({ status: res.statusCode ?? 0, retryAfter: res.headers['retry-after'] ?? null });
+        res.destroy();
+      });
+      req.on('error', no);
+      req.end(body);
+    }),
+};
+
+/** An address of a public host to connect to; every address its name has must be public. */
+export async function publicAddress(raw: string, net: Pick<Net, 'lookup'>): Promise<LookupAddress> {
+  if (!isOpenUrl(raw)) throw new FetchRefused('the address must be a public https address');
+  const all = await net.lookup(new URL(raw).hostname).catch(() => []);
+  if (!all.length) throw new FetchRefused('its address was not found');
+  if (!all.every((a) => isPublicIp(a.address))) throw new FetchRefused('the address must be a public https address');
+  return all[0]!;
+}
+
+/** Posts to a public https address; redirects are not followed. Throws `FetchRefused` when the address may not be reached. */
+export async function postTo(raw: string, headers: Record<string, string>, body: Buffer, net: PostNet = POST_NET, timeoutMs = POST_TIMEOUT_MS) {
+  const signal = AbortSignal.timeout(timeoutMs);
+  const late = new Promise<never>((_, no) => signal.addEventListener('abort', () => no(new Error('it did not answer in time')), { once: true }));
+  late.catch(() => {});
+  return Promise.race([publicAddress(raw, net).then((address) => net.post(new URL(raw), address, headers, body, signal)), late]);
+}
+
 /** The document and how long its owner lets it be kept (seconds; null — not said). Throws `FetchRefused` with a reason fit to be shown. */
 export async function readJson(raw: string, net: Net = NET, timeoutMs = FETCH_TIMEOUT_MS): Promise<{ json: unknown; maxAge: number | null }> {
   if (!isOpenUrl(raw)) throw new FetchRefused('the address must be a public https address');
@@ -70,10 +110,7 @@ export async function readJson(raw: string, net: Net = NET, timeoutMs = FETCH_TI
   const late = new Promise<never>((_, no) => signal.addEventListener('abort', () => no(new FetchRefused('it did not answer in time')), { once: true }));
   late.catch(() => {});
   const work = async () => {
-    const all = await net.lookup(url.hostname).catch(() => []);
-    if (!all.length) throw new FetchRefused('its address was not found');
-    if (!all.every((a) => isPublicIp(a.address))) throw new FetchRefused('the address must be a public https address');
-    const res = await net.get(url, all[0]!, signal);
+    const res = await net.get(url, await publicAddress(raw, net), signal);
     try {
       if (res.statusCode !== 200) throw new FetchRefused(`it answered ${res.statusCode}`);
       if (!/^application\/(?:[\w.-]+\+)?json\b/i.test(res.headers['content-type'] ?? '')) throw new FetchRefused('it is not JSON');

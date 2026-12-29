@@ -46,7 +46,7 @@ export const NAME_MAX = 80;
 export const plainName = (s: string | null | undefined) => (s ?? '').split(CONTROLS).join(' ').trim().slice(0, NAME_MAX);
 const SPACE_NAME = z.string().trim().min(1).max(80).refine((s) => !hasControls(s), 'a name is one line of plain text');
 /** First path segments the web app owns; a team slug never takes them. `p` is the personal prefix (`/p/alex`). */
-const RESERVED = new Set(['p', 'api', 'v1', 'mcp', 'oauth', 'login', 'invite', 'new', 'spaces', 'dev', 'assets', 'settings', 'auth', 'internal', 'www', 'app', 'admin']);
+const RESERVED = new Set(['p', 'api', 'v1', 'mcp', 'oauth', 'login', 'setup', 'invite', 'new', 'spaces', 'dev', 'assets', 'settings', 'auth', 'internal', 'www', 'app', 'admin']);
 
 const TRANSLIT: Record<string, string> = Object.fromEntries(
   'а:a б:b в:v г:g д:d е:e ё:e ж:zh з:z и:i й:y к:k л:l м:m н:n о:o п:p р:r с:s т:t у:u ф:f х:h ц:ts ч:ch ш:sh щ:sch ъ: ы:y ь: э:e ю:yu я:ya'

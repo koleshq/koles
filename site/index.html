@@ -148,10 +148,11 @@ cat &gt;&gt; .env &lt;&lt;EOF
 <span class="k">COMPOSE_PROFILES</span>=mailpit
 <span class="k">KOLES_SMTP_HOST</span>=mailpit
 <span class="k">KOLES_SMTP_PORT</span>=1025
+<span class="k">KOLES_SMTP_FROM</span>=koles@example.com
 <span class="k">KOLES_IMAGE</span>=ghcr.io/koleshq/koles:latest
 EOF
 docker compose pull &amp;&amp; docker compose up -d --no-build</code></pre>
-          <ul><li>Up in about 60 seconds once the images are pulled.</li><li>Open <code>localhost:8080</code>. The sign-in code arrives at <code>localhost:8025</code>, a trial mailbox that runs as a third container.</li><li>The image is amd64. On ARM, drop the <code>KOLES_IMAGE</code> line and run <code>docker compose up -d</code>.</li><li>For a real team, <a href="https://github.com/koleshq/koles#run-it">add your mail server and HTTPS</a>.</li></ul>
+          <ul><li>Up in about 60 seconds once the images are pulled.</li><li>Open <code>localhost:8080</code>. The sign-in code arrives at <code>localhost:8025</code>, a trial mailbox that runs as a third container.</li><li>The image is for amd64 and arm64.</li><li>For a real team, <a href="https://github.com/koleshq/koles#run-it">add your mail server and HTTPS</a>.</li></ul>
         </div>
         <div class="code-p" id="c-claude" role="tabpanel" aria-labelledby="t-claude">
           <pre tabindex="0"><code><span class="c"># Profile menu → API tokens and MCP → create a token</span>
@@ -226,7 +227,7 @@ claude mcp add --transport http koles \
     <dl class="rows">
       <div><dt><span class="v">2</span></dt><dd><b>Docker containers</b><span>The app on Node 24 and Postgres 17. No Redis, no Elasticsearch.</span></dd></div>
       <div><dt><span class="v">~142 MB</span></dt><dd><b>App memory at idle (RSS)</b><span>Postgres runs next to it and grows with your data.</span></dd></div>
-      <div><dt><span class="v">0</span></dt><dd><b>Telemetry</b><span>By default the server talks only to its own Postgres and your SMTP server. When you connect an app by OAuth, it may read that app’s public description. AI, S3 and Google sign-in stay off until you add keys.</span></dd></div>
+      <div><dt><span class="v">0</span></dt><dd><b>Telemetry</b><span>By default the server talks only to its own Postgres and your SMTP server. When you connect an app by OAuth, it may read that app’s public description. Notifications that a person turns on go, encrypted, through the push service of their browser. AI, S3 and Google sign-in stay off until you add keys.</span></dd></div>
       <div><dt><span class="v">AGPL-3.0</span></dt><dd><b>License</b><span>The code that runs on your server is the code on GitHub. Read it, change it, keep it.</span></dd></div>
       <div><dt><span class="v">koles_pat_</span></dt><dd><b>One user, one workspace</b><span>A personal token lasts 30 days. The limit is 90 days unless an owner or admin changes it. Revoking it works at once.</span></dd></div>
       <div><dt><span class="v">KOLES_MCP=0</span></dt><dd><b>MCP off switch</b><span>One environment variable, and <code>/mcp</code> answers 404.</span></dd></div>
@@ -252,7 +253,7 @@ claude mcp add --transport http koles \
         <h3>Self-Hosted Pro <span class="tag">Not on sale yet</span></h3>
         <p class="price">License key</p>
         <p class="terms">Commercial license, on your own servers</p>
-        <ul><li>Everything in Community</li><li>Audit Log: screen, export and retention rules</li><li>SSO through OIDC (SAML 2.0 planned for Pro 1.0)</li><li>Key checked on your server, with no call to us unless you turn on renewal checks</li></ul>
+        <ul><li>Everything in Community</li><li>Audit Log: screen, export and retention rules</li><li>SSO through OIDC and SAML 2.0 (beta)</li><li>Key checked on your server, with no call to us unless you turn on renewal checks</li></ul>
         <a class="btn lg" href="mailto:hello@koles.app?subject=Self-Hosted%20Pro">Ask about Pro</a>
       </div>
     </div>
@@ -263,12 +264,12 @@ claude mcp add --transport http koles \
 <section class="sec" aria-labelledby="h-status">
   <div class="wrap rv">
     <div class="split-h">
-      <h2 id="h-status">What’s in 0.3, and what’s next</h2>
+      <h2 id="h-status">What’s in 0.4, and what’s next</h2>
       <p>Koles is early software, so read this before you move a team. We give no dates because they would be guesses.</p>
     </div>
-    <div class="led"><h3>In 0.3</h3><dl><div><dt>Chat</dt><dd>Channels, direct messages, threads, mentions, reactions, files</dd></div><div><dt>Tasks</dt><dd>List, board, calendar, timeline, cycles, recurring tasks</dd></div><div><dt>AI agents</dt><dd>Built-in MCP server with preview, undo and batches of up to 25 commands</dd></div><div><dt>OAuth 2.1 for MCP</dt><dd>Connect a client by address and sign in, or use a personal token</dd></div><div><dt>Interactive widgets</dt><dd>Board, task, thread and digest cards in clients that support MCP Apps</dd></div><div><dt>Search and inbox</dt><dd>One of each across chat and tasks, in an installable web app</dd></div></dl></div>
-    <div class="led"><h3>Next</h3><dl><div><dt>Self-Hosted Pro</dt><dd>Audit Log and SSO through OIDC (SAML 2.0 planned for Pro 1.0), commercial license</dd></div></dl></div>
-    <div class="led"><h3>Not there yet</h3><dl><div><dt>Push notifications</dt><dd>The inbox works while the app is open</dd></div><div><dt>Voice and video calls</dt><dd>Keep the tool you use now</dd></div><div><dt>Native mobile apps</dt><dd>The web app installs on a phone</dd></div><div><dt>Ready ARM image</dt><dd>Compose builds it on your machine</dd></div></dl></div>
+    <div class="led"><h3>In 0.4</h3><dl><div><dt>Chat</dt><dd>Channels, direct messages, threads, mentions, reactions, files</dd></div><div><dt>Tasks</dt><dd>List, board, calendar, timeline, cycles, recurring tasks</dd></div><div><dt>AI agents</dt><dd>Built-in MCP server with preview, undo and batches of up to 25 commands</dd></div><div><dt>OAuth 2.1 for MCP</dt><dd>Connect a client by address and sign in, or use a personal token</dd></div><div><dt>Interactive widgets</dt><dd>Board, task, thread and digest cards in clients that support MCP Apps</dd></div><div><dt>Search and inbox</dt><dd>One of each across chat and tasks, in an installable web app</dd></div><div><dt>Web push</dt><dd>Mentions and inbox items reach the browser while Koles is closed</dd></div><div><dt>Install without a mail server</dt><dd>The first administrator comes in by a link from the log; inviting people needs SMTP</dd></div></dl></div>
+    <div class="led"><h3>Next</h3><dl><div><dt>Self-Hosted Pro</dt><dd>Audit Log and SSO through OIDC and SAML 2.0 (beta), commercial license</dd></div></dl></div>
+    <div class="led"><h3>Not there yet</h3><dl><div><dt>Voice and video calls</dt><dd>Keep the tool you use now</dd></div><div><dt>Native mobile apps</dt><dd>The web app installs on a phone</dd></div></dl></div>
     <p class="cap"><span>Follow the <a href="https://github.com/koleshq/koles/releases">releases</a>, or tell us what is missing in <a href="https://github.com/koleshq/koles/discussions">Discussions</a>.</span></p>
   </div>
 </section>

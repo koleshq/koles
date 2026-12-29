@@ -14,7 +14,7 @@ import { useShell } from '../shell.tsx';
 import { Avatar, personPath } from '../person.tsx';
 import { SpaceIcon } from '../spaces.tsx';
 import { SpaceMenu } from '../rail.tsx';
-import { Segmented } from '../profile-menu.tsx';
+import { PushSwitch, Segmented } from '../profile-menu.tsx';
 import { ModuleToggles } from '../sidebar.tsx';
 import { SETTINGS_PATH } from '../space-settings.tsx';
 import { TOKENS_PATH } from '../api-settings.tsx';
@@ -88,6 +88,7 @@ export function YouScreen() {
       <div className="space-y-2 border-b border-line py-2 pr-2 pl-2 text-[15px]">
         <Segmented<Theme> label="Theme" value={ui.prefs.theme} options={[['light', 'Light'], ['dark', 'Dark']]} onChange={ui.setTheme} testId="mobile-you-theme" />
         <Segmented<Density> label="Density" value={ui.prefs.density} options={[['compact', 'Compact'], ['comfortable', 'Comfortable']]} onChange={ui.setDensity} testId="mobile-you-density" />
+        <PushSwitch testId="mobile-you-push" />
       </div>
       <InstallRow />
       <div className="flex h-12 items-center gap-3 border-b border-line pr-4 pl-4 text-[13px] text-muted" data-testid="mobile-you-sync">

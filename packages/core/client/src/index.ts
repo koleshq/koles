@@ -49,6 +49,8 @@ export {
 } from './palette.ts';
 export {
   authConfig,
+  claimSetup,
+  PUSH_FLAG,
   demoSignIn,
   sendCode,
   verifyCode,

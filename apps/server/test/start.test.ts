@@ -2,26 +2,41 @@
  * The start of a server as a person runs it: Community from `main.ts` with no key, with a rubbish one, and another build
  * that calls `startServer` with a paid module (ADR 0025).
  */
-import { spawn } from 'node:child_process';
+import { spawn, type ChildProcess } from 'node:child_process';
 import path from 'node:path';
-import { describe, expect, it } from 'vitest';
+import { afterAll, describe, expect, it } from 'vitest';
+import { dbConfigFromEnv } from '../../../packages/core/kernel/src/index.ts';
 import { freshDatabase } from '../../../packages/core/kernel/test/harness.ts';
 import { licenseKey } from '../../../packages/core/kernel/test/license-kit.ts';
 
 const root = path.resolve(import.meta.dirname, '../../..');
 
-async function start(entry: string, port: number, env: Record<string, string>) {
-  const name = `koles_test_start_${port}`;
-  await freshDatabase(name);
-  const child = spawn(process.execPath, [path.join(root, entry)], { env: { ...process.env, KOLES_DB_NAME: name, KOLES_DEV: '1', KOLES_SEED: '1', KOLES_ANTHROPIC_API_KEY: '', KOLES_ADMIN_EMAIL: 'alex@acme.test', PORT: String(port), ...env }, stdio: ['ignore', 'pipe', 'pipe'] });
+/** A failed check leaves its server running, and that one would answer the next run: stopped at the end. */
+const children = new Set<ChildProcess>();
+afterAll(() => {
+  for (const c of children) if (c.exitCode === null) c.kill('SIGKILL');
+  children.clear();
+});
+
+/**
+ * One server at a time, and no demo data unless a test asks for it: the seed is hundreds of commands before the server
+ * listens, and five servers starting side by side on a small machine did not answer in time.
+ */
+async function start(entry: string, port: number, env: Record<string, string>, name = `koles_test_start_${port}`, fresh = true) {
+  if (fresh) await freshDatabase(name);
+  const child = spawn(process.execPath, [path.join(root, entry)], { env: { ...process.env, KOLES_DB_NAME: name, KOLES_DEV: '1', KOLES_SEED: '', KOLES_ANTHROPIC_API_KEY: '', KOLES_ADMIN_EMAIL: 'alex@acme.test', PORT: String(port), ...env }, stdio: ['ignore', 'pipe', 'pipe'] });
+  children.add(child);
   let out = '';
   child.stdout.on('data', (d: Buffer) => (out += d.toString()));
   child.stderr.on('data', (d: Buffer) => (out += d.toString()));
   const exited = new Promise<number | null>((r) => child.once('exit', r));
-  for (let i = 0; i < 200 && child.exitCode === null; i++) {
-    if (await fetch(`http://127.0.0.1:${port}/v1/health`).then((r) => r.ok, () => false)) break;
-    await new Promise((r) => setTimeout(r, 100));
+  let up = false;
+  for (let i = 0; i < 200 && !up && child.exitCode === null; i++) {
+    up = await fetch(`http://127.0.0.1:${port}/v1/health`).then((r) => r.ok, () => false);
+    if (!up) await new Promise((r) => setTimeout(r, 100));
   }
+  // said here: a stop now would only show as an exit without a code
+  if (!up && child.exitCode === null) throw new Error(`the server on ${port} did not answer in time; it printed:\n${out}`);
   return {
     out: () => out,
     stop: async () => {
@@ -31,9 +46,12 @@ async function start(entry: string, port: number, env: Record<string, string>) {
   };
 }
 
-describe.concurrent('a server starts', () => {
-  it('Community: no key, not a word about licenses', async () => {
-    const s = await start('apps/server/src/main.ts', 4041, {});
+/** As the browser asks the server of the setup test. */
+const call = (method: string, url: string, body?: unknown, cookie = '') => fetch(`http://127.0.0.1:4055${url}`, { method, headers: { origin: 'http://localhost:4055', 'content-type': 'application/json', cookie }, ...(body !== undefined && { body: JSON.stringify(body) }) });
+
+describe('a server starts', () => {
+  it('Community with the demo data: no key, not a word about licenses', async () => {
+    const s = await start('apps/server/src/main.ts', 4041, { KOLES_SEED: '1' });
     expect(await s.stop()).toBe(0);
     expect(s.out()).toMatch(/hosts \[tasks, messenger\]/);
     expect(s.out()).not.toMatch(/licen[sc]e/i);
@@ -57,5 +75,29 @@ describe.concurrent('a server starts', () => {
     const s = await start('tests/pro/server.ts', 4044, {});
     expect(await s.stop()).toBe(0);
     expect(s.out()).toMatch(/hosts \[tasks, messenger, probe_pro\].*license \[community\]/);
+  });
+
+  it('without a mail server, for real people: the setup link is printed and works, web push is on', async () => {
+    const env = { KOLES_DEV: '', KOLES_ADMIN_EMAIL: '', KOLES_PUBLIC_URL: 'http://localhost:4055', KOLES_AUTH_SECRET: 's'.repeat(32), KOLES_HOST: '127.0.0.1' };
+    const s = await start('apps/server/src/main.ts', 4055, env);
+    const token = /http:\/\/localhost:4055\/setup#token=([\w-]{43})/.exec(s.out())?.[1];
+    const made = await call('POST', '/v1/auth/bootstrap', { token, name: 'Ada', email: 'ada@example.com', space: 'Lab' });
+    expect(made.status).toBe(201);
+    const cookie = made.headers.getSetCookie().map((c) => c.split(';')[0]).join('; ');
+    const key = await call('GET', '/v1/push/vapid-public-key', undefined, cookie);
+    expect([key.status, await key.json()]).toEqual([200, { publicKey: expect.any(String) }]);
+    expect(await s.stop()).toBe(0);
+    expect(s.out()).not.toMatch(/\[mail\]|sign-in codes are printed/);
+  });
+
+  it('KOLES_MIGRATE=0 needs no administrator’s address of the database', async () => {
+    const name = 'koles_test_start_4056';
+    const first = await start('apps/server/src/main.ts', 4056, {}, name);
+    expect(await first.stop()).toBe(0);
+    const { appUrl, queueUrl } = dbConfigFromEnv(name);
+    const s = await start('apps/server/src/main.ts', 4057, { KOLES_MIGRATE: '0', KOLES_DB_URL: appUrl, KOLES_QUEUE_URL: queueUrl, KOLES_DB_ADMIN_URL: 'postgres://nobody@127.0.0.1:1/none' }, name, false);
+    expect(await fetch('http://127.0.0.1:4057/v1/health').then((r) => r.status)).toBe(200);
+    expect(await s.stop()).toBe(0);
+    expect(s.out()).not.toMatch(/waiting for Postgres/);
   });
 });

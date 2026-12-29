@@ -19,6 +19,7 @@
     "migrations": "tsx scripts/migrations.ts",
     "dev:server": "pnpm --filter @koles/server dev",
     "dev:web": "pnpm --filter @koles/web dev",
+    "kolesctl": "node packages/cli/src/main.ts",
     "bench": "tsx scripts/bench.ts",
     "verify": "bash scripts/verify.sh",
     "e2e": "playwright test"
@@ -31,9 +32,11 @@
     "drizzle-kit": "1.0.0-rc.4",
     "oxlint": "1.85.0",
     "oxlint-tsgolint": "7.0.2003",
+    "smol-toml": "^1.9.1",
     "tsx": "^4.23.15",
     "turbo": "^2.11.4",
     "typescript": "^7.0.2",
-    "vitest": "^5.1.2"
+    "vitest": "^5.1.2",
+    "yaml": "^2.9.1"
   }
 }

@@ -20,13 +20,14 @@ AGPL-3.0, Docker Compose, one app and one Postgres.
 - **Full task tracker**: projects, cycles, list, board, calendar and timeline, recurring tasks, saved views
 - **Spaces and permissions**: personal and team spaces, roles, guests, invites, private channels and projects
 - **Search** across chat and tasks, one inbox, **realtime** updates
-- **PWA**: an installable web app
-- **Sign-in**: codes by email through your own SMTP server, optional Google OAuth
+- **PWA**: an installable web app with web push notifications
+- **Sign-in**: codes by email through your own SMTP server, optional Google OAuth; the first administrator can start without a mail server
 - **MCP server**: built in and free, see below
 - **BYOK AI**: optional, with your own provider key; everything else works without it
 - **No telemetry**: by default the server talks only to its own Postgres and your SMTP server. AI, S3 storage, Google sign-in and
   modules hosted by another process (`KOLES_REMOTE`) add connections only when you set them up. When you connect an app by OAuth, the
-  server may read that app's public description.
+  server may read that app's public description. When a person turns on notifications, their text goes, encrypted, through the push
+  service of that person's browser; `KOLES_PUSH=0` switches this off.
 
 Support is community-driven and as is: no SLA, no guaranteed answer or fix, and no free help with installation, servers or migrations.
 Security fixes go into the latest release and `main`, without backports.
@@ -54,9 +55,9 @@ Planned features:
 
 - **Audit Log**: a screen for the audit log, export and retention rules. The permission checks and the audit records Community
   already has stay in it.
-- **SSO via OIDC (SAML 2.0 planned for Pro 1.0)**: sign-in through your identity provider
+- **SSO via OIDC and SAML 2.0 (beta)**: sign-in through your identity provider
 
-SAML 2.0 comes after OIDC. Support terms for Pro are not set yet, so nothing is promised here.
+The first release is Pro 1.0.0: Audit Log, SSO via OIDC and SAML 2.0 (SAML beta). Support terms for Pro are not set yet, so nothing is promised here.
 
 How it is planned to work:
 

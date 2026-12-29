@@ -16,7 +16,7 @@ bash scripts/db.sh start >/dev/null
 echo "== boundaries";  pnpm -s lint:boundaries
 echo "== lint";        pnpm -s lint
 echo "== migrations";  pnpm -s migrations check
-echo "== types";       for d in packages/core/kernel packages/core/client packages/modules/tasks packages/modules/messenger apps/server apps/web scripts tests; do npx tsc -p "$d"; done; echo "types ok"
+echo "== types";       for d in packages/cli packages/core/kernel packages/core/client packages/modules/tasks packages/modules/messenger apps/server apps/web scripts tests; do npx tsc -p "$d"; done; echo "types ok"
 echo "== core + all modules + contract"; npx vitest run 2>&1 | grep -E "Test Files|Tests |FAIL|✗|×" 
 echo "== profile core+tasks"; KOLES_MODULES=tasks npx vitest run packages/core/kernel/test packages/modules/tasks/test 2>&1 | grep -E "Test Files|Tests |FAIL|×"
 echo "== profile core+messenger"; KOLES_MODULES=messenger npx vitest run packages/core/kernel/test packages/modules/messenger/test 2>&1 | grep -E "Test Files|Tests |FAIL|×"

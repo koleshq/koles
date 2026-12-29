@@ -72,9 +72,46 @@ jobs:
           docker exec "$PG" psql -U postgres -c "alter system set max_connections = 200"
           docker restart "$PG"
           timeout 60 bash -c 'until docker exec "$PG" pg_isready -h 127.0.0.1 -U postgres; do sleep 1; done'
+      # kolesctl's backup test dumps the server above; the runner's own client is older than Postgres 17
+      - name: Postgres 17 client
+        run: |
+          sudo apt-get install -y -qq postgresql-common
+          sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y
+          sudo apt-get install -y -qq postgresql-client-17
+          echo "PG_BIN=/usr/lib/postgresql/17/bin" >> "$GITHUB_ENV"
       - run: pnpm install --frozen-lockfile
       - run: pnpm test
       # Community must work the same when a Pro license is over (ADR 0025)
       - run: pnpm exec vitest run packages tests/contract
         env:
           KOLES_TEST_LICENSE: readonly
+
+  image:
+    name: Docker image (${{ matrix.arch }})
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { arch: amd64, runner: ubuntu-24.04 }
+          - { arch: arm64, runner: ubuntu-24.04-arm }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile --filter "@koles/cli..."
+      # as docker-publish.yml builds a release: arm64 on an amd64 machine
+      - if: matrix.arch == 'amd64'
+        uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4
+        with:
+          platforms: arm64
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4
+      - if: matrix.arch == 'amd64'
+        run: docker buildx build --platform linux/amd64,linux/arm64 .
+      - run: docker buildx build --load -t koles:ci .
+      # install, setup link, doctor, backup, restore, a /data of root, the deploy templates
+      - run: bash scripts/smoke-image.sh koles:ci

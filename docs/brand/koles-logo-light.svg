@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 320" role="img" aria-label="Koles">
+  <defs><linearGradient id="fold" gradientUnits="userSpaceOnUse" x1="126" y1="162" x2="234" y2="270"><stop stop-color="#B45309"/><stop offset="1" stop-color="#C26528"/></linearGradient></defs>
+  <path d="M44 24h64v272H44z" fill="#18181B"/>
+  <path d="M124 166v64l66 66h86L135 155z" fill="url(#fold)"/>
+  <path d="M190 24h86L124 176V90z" fill="#18181B"/>
+</svg>

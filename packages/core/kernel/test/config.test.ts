@@ -1,25 +1,61 @@
 /** Start-up checks (config.ts), the database addresses (db.ts), the SMTP mailer against a server on this machine, the rate limit. */
+import fs from 'node:fs';
 import net from 'node:net';
 import type { AddressInfo } from 'node:net';
+import os from 'node:os';
+import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { authEnv, ConfigError, dbConfigFromEnv, RateLimit, serverConfig, SmtpMailer, smtpFromEnv } from '../src/index.ts';
+import { authEnv, ConfigError, dbConfigFromEnv, newVapidKeys, RateLimit, serverConfig, SmtpMailer, smtpFromEnv } from '../src/index.ts';
 
 const SECRET = 'a'.repeat(32);
 const PROD = { KOLES_PUBLIC_URL: 'https://koles.example.com', KOLES_AUTH_SECRET: SECRET, KOLES_SMTP_HOST: 'smtp.example.com', KOLES_SMTP_FROM: 'Koles <koles@example.com>' };
+const passwordOf = (env: Record<string, string>) => decodeURIComponent(new URL(dbConfigFromEnv(undefined, env).adminUrl).password);
 const refuses = (env: Record<string, string | undefined>, message: RegExp) => {
   expect(() => serverConfig(env)).toThrow(message);
   expect(() => serverConfig(env)).toThrow(ConfigError);
 };
 
 describe('start-up configuration', () => {
-  it('production needs email, a session secret and nothing else; tasks and messenger are the default modules', () => {
+  it('production needs a session secret and nothing else — without email the first administrator comes in by a link; tasks and messenger are the default modules', () => {
     expect(serverConfig(PROD)).toMatchObject({ dev: false, modules: ['tasks', 'messenger'], internalSecret: null, host: '0.0.0.0', port: 4010, smtp: { host: 'smtp.example.com', port: 587, secure: false, auth: null } });
-    refuses({ ...PROD, KOLES_SMTP_HOST: undefined, KOLES_SMTP_FROM: undefined }, /email is not configured/);
+    expect(serverConfig({ ...PROD, KOLES_SMTP_HOST: undefined, KOLES_SMTP_FROM: undefined })).toMatchObject({ dev: false, smtp: null });
     refuses({ ...PROD, KOLES_SMTP_FROM: undefined }, /KOLES_SMTP_FROM is required/);
     refuses({ ...PROD, KOLES_AUTH_SECRET: undefined }, /KOLES_AUTH_SECRET is required/);
     refuses({ ...PROD, KOLES_AUTH_SECRET: 'short' }, /at least 32/);
     refuses({ ...PROD, KOLES_AUTH_SECRET: 'koles-dev-only-secret-never-use-in-production-0000' }, /well-known/);
     refuses({ ...PROD, KOLES_PUBLIC_URL: 'https://koles.example.com/app' }, /without a path/);
+  });
+
+  it('the address on Render is its own variable until KOLES_PUBLIC_URL is set', () => {
+    const render = { ...PROD, KOLES_PUBLIC_URL: '', RENDER_EXTERNAL_URL: 'https://koles.onrender.com' };
+    expect(serverConfig(render).publicUrl).toBe('https://koles.onrender.com');
+    expect(serverConfig({ ...render, KOLES_PUBLIC_URL: 'https://chat.example.com' }).publicUrl).toBe('https://chat.example.com');
+  });
+
+  it('secrets from files: the variable wins unless empty, and a bad file is named without its content', () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'koles-secrets-'));
+    try {
+      const put = (name: string, text: string) => {
+        fs.writeFileSync(path.join(dir, name), text);
+        return path.join(dir, name);
+      };
+      const auth = { ...PROD, KOLES_AUTH_SECRET: '', KOLES_AUTH_SECRET_FILE: put('auth', `${'f'.repeat(64)}\n`) };
+      expect(authEnv(false, auth).secret).toBe('f'.repeat(64));
+      expect(authEnv(false, { ...auth, KOLES_AUTH_SECRET: SECRET }).secret).toBe(SECRET);
+      refuses({ ...auth, KOLES_AUTH_SECRET_FILE: path.join(dir, 'none') }, /KOLES_AUTH_SECRET_FILE: cannot read .*none \(ENOENT\)/);
+      refuses({ ...auth, KOLES_AUTH_SECRET_FILE: put('empty', '\n') }, /KOLES_AUTH_SECRET_FILE: .* is empty/);
+      refuses({ ...auth, KOLES_AUTH_SECRET_FILE: put('short', 'hunter2') }, /^(?!.*hunter2).*at least 32/);
+
+      const db = { DATABASE_URL: 'postgres://koles@db:5432/koles', KOLES_PG_PASSWORD_FILE: put('pg', ' p@ss/%x \n') };
+      expect(passwordOf(db)).toBe(' p@ss/%x ');
+      expect(passwordOf({ KOLES_PG_HOST: 'db', KOLES_PG_PASSWORD_FILE: db.KOLES_PG_PASSWORD_FILE })).toBe(' p@ss/%x ');
+      expect(passwordOf({ ...db, KOLES_PG_PASSWORD: 'own' })).toBe('own');
+      // an address with a password needs no file
+      expect(passwordOf({ DATABASE_URL: 'postgres://koles:in@db/koles', KOLES_PG_PASSWORD_FILE: '/none' })).toBe('in');
+      expect(() => dbConfigFromEnv(undefined, { ...db, KOLES_PG_PASSWORD_FILE: '/none' })).toThrow(/KOLES_PG_PASSWORD_FILE: cannot read/);
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
   });
 
   it('development mode: this machine only, never with NODE_ENV=production', () => {
@@ -54,6 +90,18 @@ describe('start-up configuration', () => {
     refuses({ ...demo, KOLES_ADMIN_EMAIL: 'reviewer@example.com' }, /must not be KOLES_ADMIN_EMAIL/);
   });
 
+  it('web push is on by default with keys of its own; given keys must be a pair', () => {
+    expect(serverConfig(PROD).push).toEqual({ keys: null });
+    expect(serverConfig({ ...PROD, KOLES_PUSH: '0' }).push).toBeNull();
+    refuses({ ...PROD, KOLES_PUSH: 'no' }, /KOLES_PUSH is 1 or 0/);
+    const [a, b] = [newVapidKeys(), newVapidKeys()];
+    expect(serverConfig({ ...PROD, KOLES_VAPID_PUBLIC_KEY: a.publicKey, KOLES_VAPID_PRIVATE_KEY: a.privateKey, KOLES_VAPID_SUBJECT: 'mailto:ops@example.com' }).push).toEqual({ keys: a, subject: 'mailto:ops@example.com' });
+    refuses({ ...PROD, KOLES_VAPID_PUBLIC_KEY: a.publicKey }, /go together/);
+    refuses({ ...PROD, KOLES_VAPID_PUBLIC_KEY: a.publicKey, KOLES_VAPID_PRIVATE_KEY: b.privateKey }, /does not belong/);
+    refuses({ ...PROD, KOLES_VAPID_PUBLIC_KEY: a.publicKey, KOLES_VAPID_PRIVATE_KEY: 'short' }, /32 bytes/);
+    refuses({ ...PROD, KOLES_VAPID_SUBJECT: 'ops' }, /KOLES_VAPID_SUBJECT/);
+  });
+
   it('a license is optional: none by default, a bad key does not stop the start, asking about a renewal is off', () => {
     expect(serverConfig(PROD)).toMatchObject({ license: { key: null, refresh: false }, adminEmail: null });
     expect(serverConfig({ ...PROD, KOLES_LICENSE_KEY: ' rubbish ', KOLES_LICENSE_REFRESH: '1', KOLES_ADMIN_EMAIL: 'Boss@Example.com' })).toMatchObject({ license: { key: 'rubbish', refresh: true }, adminEmail: 'boss@example.com' });
@@ -65,7 +113,8 @@ describe('start-up configuration', () => {
   it('registration: invite-only outside development, open in it; limits on codes outside it', () => {
     expect(authEnv(false, PROD)).toMatchObject({ registration: { mode: 'invite_only', adminEmail: null }, codeLimits: { perEmail: 5, perIp: 30 } });
     expect(authEnv(false, { ...PROD, KOLES_REGISTRATION_MODE: 'open', KOLES_ADMIN_EMAIL: 'Boss@Example.com', KOLES_LOGIN_CODES_PER_EMAIL: '2' })).toMatchObject({ registration: { mode: 'open', adminEmail: 'boss@example.com' }, codeLimits: { perEmail: 2 } });
-    expect(authEnv(true, {})).toMatchObject({ registration: { mode: 'open' }, codeLimits: null });
+    expect(authEnv(true, {})).toMatchObject({ registration: { mode: 'open', freeFirst: true }, codeLimits: null });
+    expect(authEnv(false, PROD).registration).not.toHaveProperty('freeFirst');
     refuses({ ...PROD, KOLES_REGISTRATION_MODE: 'closed' }, /open or invite_only/);
   });
 });
@@ -100,6 +149,17 @@ describe('database addresses', () => {
     expect(partsOf(cfg.adminUrl)).toMatchObject({ user: 'koles', password: 'p@ss/w0rd:%x#', host: 'db:5432' });
     expect(partsOf(cfg.appUrl).password).toBe('a/b');
     expect(cfg.queueUrl).toBe('postgres://q:q@elsewhere/q');
+  });
+
+  it('an address without a password takes KOLES_PG_PASSWORD, whatever characters it has', () => {
+    const url = 'postgres://koles@db:5432/koles';
+    expect(partsOf(dbConfigFromEnv(undefined, { DATABASE_URL: url, KOLES_PG_PASSWORD: 'p@ss/w0rd:%x#' }).adminUrl)).toMatchObject({ user: 'koles', password: 'p@ss/w0rd:%x#', host: 'db:5432' });
+    expect(partsOf(dbConfigFromEnv(undefined, { DATABASE_URL: url.replace('koles@', 'koles:own@'), KOLES_PG_PASSWORD: 'other' }).adminUrl).password).toBe('own');
+  });
+
+  it('an empty DATABASE_URL counts as unset; the parts make the address, with a database name of their own', () => {
+    const cfg = dbConfigFromEnv(undefined, { DATABASE_URL: ' ', KOLES_PG_HOST: 'pg', KOLES_PG_PORT: '6000', KOLES_PG_USER: 'ko les', KOLES_PG_PASSWORD: 'ü @/', KOLES_DB_NAME: 'work' });
+    expect(cfg.adminUrl).toBe('postgres://ko%20les:%C3%BC%20%40%2F@pg:6000/work');
   });
 
   it('a broken address is refused without repeating the password in it', () => {

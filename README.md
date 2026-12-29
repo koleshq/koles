@@ -15,7 +15,7 @@ A message can become a task, and both live under the same spaces and permissions
 
 - **Chat** — channels, direct messages, threads, mentions, reactions, files
 - **Tasks** — projects, cycles, list, board, calendar and timeline views, recurring tasks, quick add
-- **Shared** — spaces with roles and guests, search, one inbox, live updates, an installable web app (PWA)
+- **Shared** — spaces with roles and guests, search, one inbox, live updates, an installable web app (PWA) with notifications
 - **AI is optional** — bring your own key, or never see it
 - **MCP server** — let Claude, ChatGPT, Cursor or another agent work with your tasks and chat, with your rights and no more. Connect by
   address (OAuth 2.1) or with a personal token; clients that support MCP Apps show boards, tasks and threads as interactive cards
@@ -33,12 +33,12 @@ A message can become a task, and both live under the same spaces and permissions
 
 ![Gantt timeline with dependencies, today's line and a launch milestone](docs/screenshots/timeline.webp)
 
-Koles is early software (0.x). Not there yet: push notifications, voice and video calls, native mobile apps. SSO is planned for
+Koles is early software (0.x). Not there yet: voice and video calls, native mobile apps. SSO is planned for
 Self-Hosted Pro, see [Open core](#open-core).
 
 ## Run it
 
-You need Docker with Compose and a mail server: people sign in with a code sent by email.
+You need Docker with Compose.
 
 ```sh
 git clone https://github.com/koleshq/koles.git && cd koles
@@ -46,11 +46,19 @@ cp .env.example .env   # fill in the "required" part
 docker compose up -d
 ```
 
-Open `KOLES_PUBLIC_URL` (http://localhost:8080 by default), sign in with `KOLES_ADMIN_EMAIL` and create the first space.
-To try it without a mail server, uncomment the three `mailpit` lines in `.env` and read the letters at http://localhost:8025.
+**Without a mail server** Koles prints a one-time link for the first administrator. It works for an hour; a restart prints a new one:
 
-This builds the image on your machine. To skip the build, use the ready image of a release (amd64): set
-`KOLES_IMAGE=ghcr.io/koleshq/koles:latest` in `.env`, or the tag of a [release](https://github.com/koleshq/koles/releases), then:
+```sh
+docker compose logs app
+```
+
+That is enough to use Koles alone. To invite people or sign in on another device you need one: sign-in codes go by email. Set
+`KOLES_SMTP_*` in `.env`, run `docker compose up -d`, and sign in at `KOLES_PUBLIC_URL` with `KOLES_ADMIN_EMAIL`. To see how that works on your
+machine, uncomment the `mailpit` lines in `.env` and read the letters at http://localhost:8025.
+
+This builds the image on your machine. To skip the build, use the ready image of a release (amd64 and arm64
+from v0.4.0): set `KOLES_IMAGE=ghcr.io/koleshq/koles:latest` in `.env`, or the tag of a
+[release](https://github.com/koleshq/koles/releases), then:
 
 ```sh
 docker compose pull && docker compose up -d --no-build
@@ -63,16 +71,41 @@ Back up two volumes: `koles_db` (Postgres) and `koles_files` (uploads), and keep
 Update: `git pull && docker compose up -d --build`, or `git pull && docker compose pull && docker compose up -d --no-build` with the
 ready image; migrations run at start.
 
-Every setting is described in [`.env.example`](.env.example).
+Every setting is described in [`.env.example`](.env.example). For Coolify, Dokploy, Umbrel, CasaOS, Portainer, Railway, Render and Fly.io there
+are templates in [`deploy/`](deploy/README.md).
+
+### kolesctl
+
+A small command line for a server of your own. It needs Node ≥ 22.18 and a checkout of this repository (`pnpm install`):
+
+```sh
+pnpm kolesctl install --url https://koles.example.com   # a folder ./koles with new secrets, started, and the setup link
+pnpm kolesctl doctor  --dir koles                       # what is wrong, and how to fix it
+pnpm kolesctl backup  --dir koles                       # the database and the files, with checksums, in ./backups
+pnpm kolesctl restore backups/koles-… --dir koles --dry-run
+pnpm kolesctl upgrade --dir koles --version vX.Y.Z      # a backup, then that release
+```
+
+The check is also in the image: `docker compose exec app kolesctl doctor`. `restore` keeps the data it replaces under another name.
+`backup` and `restore` work with this repository's Compose file too (`--dir .`); a server without Docker gives them `DATABASE_URL`.
+A backup does not contain `.env`: keep that apart.
+
+### Notifications
+
+In the profile menu (on a phone: **You**) a person turns on notifications for that browser: mentions and everything else that lands in their
+inbox. The text is encrypted for that browser and goes through its vendor's push service. They need HTTPS (or localhost); an iPhone gives them
+to an installed app only. `KOLES_PUSH=0` switches them off for the server.
 
 ### Who may register
 
 `KOLES_REGISTRATION_MODE`:
 
 - `invite_only` (default) — `KOLES_ADMIN_EMAIL`, invited addresses, and mail domains that a team space has opened. Anyone
-  else gets the same answer on the sign-in screen but no letter. If `KOLES_ADMIN_EMAIL` is not set (possible only outside
-  Docker Compose), the first person to sign in gets the first account.
+  else gets the same answer on the sign-in screen but no letter.
 - `open` — anyone who can receive a code.
+
+If `KOLES_ADMIN_EMAIL` is not set, the first account of a server comes from the one-time setup link in its log, in both modes and with a
+mail server too. Being the first to sign in gives nothing.
 
 Codes are limited to 5 per address and 30 per client IP in 15 minutes, invites to 50 per person and 100 per space in an hour, AI
 requests to 20 per person in a minute and 600 per space in an hour. The counters live in the memory of the server process.
@@ -92,7 +125,7 @@ Koles is an MCP server at `<KOLES_PUBLIC_URL>/mcp`: an agent can read, create an
 key on the server. There are two ways in.
 
 **By address (OAuth).** Give your client `https://koles.example.com/mcp`. It opens Koles, where you sign in, choose one space and what the
-application may do. The server needs an https address that the application can reach. In Claude Code:
+application may do. The server needs an https address that the application can reach (or `localhost`, for one on the same machine). In Claude Code:
 
 ```sh
 claude mcp add --transport http koles https://koles.example.com/mcp
@@ -145,7 +178,8 @@ Limits are 120 calls and 30 changes per token in a minute, and 6000 calls per sp
 
 ### Postgres of your own
 
-Set `DATABASE_URL` (or `KOLES_PG_*`) to a **superuser** of a Postgres 17: the server creates its roles and schemas with it.
+Set `DATABASE_URL` (or `KOLES_PG_*`) to a **superuser** of a Postgres 17: the server creates its roles and schemas with it. The password may
+be in the address, percent-encoded, or in `KOLES_PG_PASSWORD` as it is.
 Requests are served through `koles_app`, a login without superuser rights, under row-level security.
 
 ## Develop
@@ -193,7 +227,7 @@ developed outside it. It is planned and not on sale yet, so its column is a plan
 | AI | optional, your own key | optional, your own key |
 | Telemetry | none | none |
 | Audit Log: screen, export, retention | — | planned |
-| SSO via OIDC (SAML 2.0 planned for Pro 1.0) | — (sign-in by email code or Google) | planned |
+| SSO via OIDC and SAML 2.0 (beta) | — (sign-in by email code or Google) | planned |
 | Support | community, as is | terms not set yet |
 
 The full boundary: [`docs/open-core-model.md`](docs/open-core-model.md).

@@ -1,0 +1,21 @@
+# The database of Koles on Fly.io: Postgres 17 as an app of its own, reachable only from your private network (no services).
+app = "koles-db"
+primary_region = "fra"
+
+[build]
+  image = "postgres:17.12"
+
+[env]
+  POSTGRES_USER = "koles"
+  POSTGRES_DB = "koles"
+  # the root of a volume has a lost+found folder, which Postgres refuses
+  PGDATA = "/var/lib/postgresql/data/pgdata"
+  # a secret, not here: POSTGRES_PASSWORD, the same value as KOLES_PG_PASSWORD of the app
+
+[[mounts]]
+  source = "koles_db"
+  destination = "/var/lib/postgresql/data"
+
+[[vm]]
+  size = "shared-cpu-1x"
+  memory = "512mb"

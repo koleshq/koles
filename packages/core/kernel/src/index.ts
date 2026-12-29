@@ -2,7 +2,7 @@ export * from './manifest.ts';
 export { SYSTEM_ACTOR_ID, AUDIENCE_MEMBERS, SYSTEM_EMAIL, SYSTEM_NAME, isSystemEmail } from './system.ts';
 export { cronError, checkJobs, jobQueue, tickOf } from './jobs.ts';
 export { Db, dbConfigFromEnv, as, moduleRole, CORE_ROLE, type DbConfig, type Tx } from './db.ts';
-export { installCore, installModule, rollback, CORE_MIGRATIONS } from './migrate.ts';
+export { installCore, installModule, rollback, waitForDb, CORE_MIGRATIONS } from './migrate.ts';
 export * as coreSchema from './schema.ts';
 export { Kernel, KolesError, visible, visibleSql, audienceSql, memberSql, inModules, modulesSql, CORE_JOBS, MAX_BATCH_STEPS, UNDO_WINDOW_MS, type KernelCommandContext, type ExecuteRequest, type ExecuteResult, type RemoteModule, type BatchRequest, type BatchResult, type BatchStep, type TxChange, type UndoResult, type UndoEntry, type JobRun, type Edition, type KernelOptions } from './kernel.ts';
 export { exportManifest, type ManifestJson } from './export.ts';
@@ -74,8 +74,12 @@ export { EventBus } from './outbox.ts';
 export { RealtimeHub } from './realtime.ts';
 export { createHttp, SPACE_HEADER, ACCOUNT_HEADER, type Session, type Account, type HttpOptions } from './http.ts';
 export { createAuth, authEnv, signInLetter, CLIENT_IP_HEADER, CODE_LIMITS, CODE_WINDOW_S, MAX_DEVICE_SESSIONS, OTP_ATTEMPTS, OTP_TTL_S, SESSION_DAYS, REAUTH_DAYS, type Auth, type AuthOptions, type CodeLimits, type DeviceSession } from './auth.ts';
-export { DevMailer, SmtpMailer, smtpFromEnv, escapeHtml, type Mail, type Mailer, type SentMail, type SmtpConfig } from './mailer.ts';
-export { serverConfig, isDev, isLoopbackUrl, internalSecretOf, authSecretOf, adminEmailOf, licenseOf, mcpOf, oauthOf, demoOf, ConfigError, DEFAULT_MODULES, type DemoLogin, type ServerConfig } from './config.ts';
+export { claimSetup, issueSetupToken, releaseSetup, setupNotice, setupOpen, setupValid, SETUP_TTL_MS } from './bootstrap.ts';
+export { Push, PUSH_QUEUE, PUSH_PER_ACCOUNT, type PushJob, type PushMessage, type PushOptions } from './push/push.ts';
+export { areBrowserKeys, encryptPush, PUSH_MAX_BYTES, type BrowserKeys } from './push/encrypt.ts';
+export { checkVapidKeys, newVapidKeys, storedVapidKeys, vapidFromEnv, vapidHeader, type VapidKeys } from './push/vapid.ts';
+export { DevMailer, NoMailer, SmtpMailer, smtpFromEnv, escapeHtml, type Mail, type Mailer, type SentMail, type SmtpConfig } from './mailer.ts';
+export { serverConfig, isDev, isLoopbackUrl, internalSecretOf, authSecretOf, adminEmailOf, licenseOf, mcpOf, oauthOf, demoOf, pushOf, ConfigError, DEFAULT_MODULES, type DemoLogin, type ServerConfig } from './config.ts';
 export { mayRegister, hasPeople, type Registration, type RegistrationMode } from './registration.ts';
 export { RateLimit, AI_RATE, INVITE_RATE, MCP_RATE, Gate, aiRateFromEnv, inviteRateFromEnv, mcpRateFromEnv, type AiRate, type InviteRate, type McpRate } from './rate-limit.ts';
 export {
@@ -104,7 +108,7 @@ export {
   type JoinRequestData,
 } from './spaces.ts';
 export { newToken, isToken, tokenHash, authenticate, listTokens, apiPolicyOf, TOKEN_DAYS, TOKEN_DAYS_MAX, TOKENS_PER_PERSON, type ApiPolicy, type TokenCaller, type TokenRow } from './tokens.ts';
-export { isPublicIp, isOpenUrl, readJson, FetchRefused, FETCH_MAX_BYTES, type Net } from './oauth/net.ts';
+export { isPublicIp, isOpenUrl, readJson, FetchRefused, FETCH_MAX_BYTES, type Net, type PostNet } from './oauth/net.ts';
 export { isRedirectUri, redirectAllowed, OAuthError, type OAuthClient } from './oauth/clients.ts';
 export { newSecret, isSecret, verifies, listGrants, purgeOAuth, ACCESS_TTL_S, CODE_TTL_S, REFRESH_TTL_S, REUSE_LEEWAY_S, type GrantView } from './oauth/grants.ts';
 export { OAUTH_RATE, type OAuthOptions, type OAuthRate } from './oauth/http.ts';

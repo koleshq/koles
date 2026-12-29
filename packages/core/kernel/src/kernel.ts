@@ -27,6 +27,7 @@ import { checkJobs } from './jobs.ts';
 import { CORE_RELATIONS, GRAPH_COMMANDS, link, unlink, type GraphWriter } from './graph.ts';
 import { DISCUSSION_COMMANDS, discussionApi, purgeDeletedMessages, spacesToPurge } from './discussion.ts';
 import { pickTranscriber, spacesToTranscribe, transcribeSweep, type Transcriber, type TranscribeJob } from './ai/transcribe.ts';
+import type { Push, PushJob } from './push/push.ts';
 import { derivedSql, INBOX_COMMANDS, inboxFollowing, notify, openItems, resolveItems, spacesToWake, wakeInbox } from './inbox.ts';
 import { AUDIENCE_MEMBERS, SYSTEM_ACTOR_ID } from './system.ts';
 import {
@@ -355,6 +356,10 @@ export class Kernel {
    * the upload commits. Without it (a process with no queue) the sweep takes the file.
    */
   onTranscribe?: (job: TranscribeJob) => void;
+  /** Pushes to people's browsers (ADR 0026); null — off. */
+  push: Push | null = null;
+  /** Put pushes about new inbox items into the queue — set by the process's `EventBus`. */
+  onPush?: (job: PushJob) => void;
   /** The license of this server (ADR 0025); asked only for paid modules. */
   readonly license: License;
   readonly adminEmail: string | null;
@@ -1264,6 +1269,11 @@ export class Kernel {
     // Files follow their parent; inbox items follow their subject and its root (ADR 0018 §3: re-read for their recipient).
     const follow = moved.length ? [...(await refreshAttachments(tx, moved)), ...(await inboxFollowing(tx, moved))] : [];
     return follow.length ? ((await this.writeEntities(tx, tenantId, 'core', follow)) ?? last) : last;
+  }
+
+  /** These inbox items ask for attention: once their transaction commits, their recipients' browsers are told. */
+  pushAfter(tx: Tx, tenantId: string, items: Array<{ id: string; recipient: string }>) {
+    if (items.length && this.push) this.db.afterCommit(tx, () => items.forEach((i) => this.onPush?.({ tenantId, recipient: i.recipient, items: [i.id] })));
   }
 
   /**

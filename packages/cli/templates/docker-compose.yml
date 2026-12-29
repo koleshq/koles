@@ -1,0 +1,45 @@
+# Koles and Postgres 17, written by kolesctl. The settings are in .env beside this file.
+#   docker compose up -d          start, or apply a change in .env
+#   docker compose logs koles     the log, with the setup link of a new server
+# The project has no name here on purpose: COMPOSE_PROJECT_NAME in .env gives each installation its own containers and volumes.
+
+services:
+  koles:
+    image: ghcr.io/koleshq/koles:${KOLES_VERSION:?set it in .env - a release such as v0.4.0}
+    restart: unless-stopped
+    init: true
+    depends_on:
+      db:
+        condition: service_healthy
+    # Every KOLES_* variable of .env reaches the server; the ones below are fixed or required.
+    env_file: .env
+    environment:
+      # the password is not in the address: the server adds KOLES_PG_PASSWORD to it, whatever characters it has
+      DATABASE_URL: postgres://koles@db:5432/koles
+      KOLES_PG_PASSWORD: ${POSTGRES_PASSWORD:?set it in .env - openssl rand -hex 24}
+      KOLES_AUTH_SECRET: ${KOLES_AUTH_SECRET:?set it in .env - openssl rand -hex 32}
+      KOLES_PUBLIC_URL: ${KOLES_PUBLIC_URL:?set it in .env - the address people open}
+    ports:
+      - "${KOLES_BIND:-127.0.0.1}:${KOLES_PORT:-8080}:8080"
+    volumes:
+      - files:/data
+
+  db:
+    image: postgres:17.12
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: koles
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set it in .env - openssl rand -hex 24}
+      POSTGRES_DB: koles
+    volumes:
+      - db:/var/lib/postgresql/data
+    healthcheck:
+      # over TCP: while the image initialises, its temporary server answers only on the socket
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U koles -d koles"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+volumes:
+  files:
+  db:

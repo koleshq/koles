@@ -297,6 +297,16 @@ describe('the question about a renewal (KOLES_LICENSE_REFRESH=1)', () => {
     }
   });
 
+  it('once the present key is over, a renewal with fewer features is taken', async () => {
+    const fewer = { issuedAt: new Date(ISSUED + DAY_MS).toISOString(), expiresAt: new Date(EXPIRES + 365 * DAY_MS).toISOString(), features: [] };
+    const k = await asking(answers(json({ status: 'active', key: licenseKey(fewer) })));
+    clock = GRACE_ENDS - 1;
+    expect(await k.license.refresh()).toBe('current');
+    clock = GRACE_ENDS;
+    expect(await k.license.refresh()).toBe('renewed');
+    expect(k.license.claims).toMatchObject({ features: [], expiresAt: fewer.expiresAt });
+  });
+
   it('"revoked" about the old key does not stick to one entered meanwhile', async () => {
     let k: Kernel;
     k = await asking(
