@@ -5,7 +5,7 @@
 import { EMOJI_KINDS_MAX, emojiOf, FetchRefused, openGet, plainName, type GetNet } from '@koles/core';
 import { POINTS, type Priority, type StatusCategory } from '@koles/mod-tasks/shared';
 import type { LinearData, LinearIssue, StateType } from './linear-data.ts';
-import { chunks, pieces, type Message, type Space } from './space.ts';
+import { chunks, pieces, Space, type Message } from './space.ts';
 
 const CATEGORY: Record<StateType, StatusCategory> = { triage: 'todo', backlog: 'todo', unstarted: 'todo', started: 'doing', completed: 'done', canceled: 'cancelled', duplicate: 'cancelled' };
 const PRIORITY: ReadonlyArray<Priority | null> = [null, 'urgent', 'high', 'medium', 'low'];
@@ -30,7 +30,21 @@ interface Project {
   development: boolean;
   /** Who may be given a task; null — anyone. */
   members: Set<string> | null;
+  /** Why nothing new may go there. */
+  closed: string | null;
 }
+const UNSEEN = 'the key does not see this team, so it may be a private one: if everyone may read it, name it in --public-teams';
+/** As many as a project takes at once. */
+const MEMBERS_MAX = 200;
+/** The end of an address as a name; one that is not encoded as it should be stays as it is. */
+const nameIn = (url: string) => {
+  const last = url.split(/[?#]/)[0]!.split('/').at(-1)!;
+  try {
+    return decodeURIComponent(last);
+  } catch {
+    return last;
+  }
+};
 
 export class LinearImport {
   readonly #d: LinearData;
@@ -40,6 +54,9 @@ export class LinearImport {
   readonly #issues = new Map<string, LinearIssue>();
   /** Task by any key of the issue. */
   readonly #tasks = new Map<string, string>();
+  readonly #projects = new Map<string, Project>();
+  /** Tasks of a project nothing new may go to: why. */
+  readonly #closed = new Map<string, string>();
   #anyNew = false;
 
   constructor(data: LinearData, space: Space, o: { files: boolean; token: string | null; net?: GetNet; say: (line: string) => void }) {
@@ -65,8 +82,9 @@ export class LinearImport {
         }
         continue;
       }
+      this.#projects.set(t.key, p);
       await this.#team(p, mine);
-      this.#o.say(`${t.name}: ${mine.length} issues`);
+      this.#o.say(`${t.name}: ${p.closed ? `nothing new, ${p.closed}` : `${mine.length} issues`}`);
     }
     this.#fields();
     await this.#comments();
@@ -88,6 +106,7 @@ export class LinearImport {
     const s = this.#s;
     const { report } = s;
     const what = `team:${t.key}`;
+    const people = t.members.flatMap((m) => this.#people.get(m) ?? []);
     const known = s.map.get(what);
     if (known) {
       const e = await s.entity(known);
@@ -97,10 +116,18 @@ export class LinearImport {
       }
       const d = e.data as { key: string; statuses: Status[]; development: boolean; isPrivate: boolean; memberIds: string[] };
       report.done('teams', 'already');
-      return { id: known, key: d.key, statuses: d.statuses, development: d.development, members: d.isPrivate ? new Set(d.memberIds) : null };
+      const closed = t.unseen ? UNSEEN : Space.closed({ isPrivate: t.isPrivate, people }, d);
+      const joined = t.isPrivate && !closed ? people.filter((p) => !d.memberIds.includes(p)).length : 0;
+      if (closed) report.change('teams', t.key, closed);
+      else if (joined) report.change('teams', t.key, `${joined} of its people are not in the project here: a second import adds nobody to a private project, do it by hand`);
+      return { id: known, key: d.key, statuses: d.statuses, development: d.development, members: d.isPrivate ? new Set(d.memberIds) : null, closed };
+    }
+    if (t.unseen) {
+      report.lost('teams', t.key, UNSEEN);
+      return null;
     }
     const used = new Set(issues.map((i) => i.state.toLowerCase()));
-    const members = t.members.flatMap((m) => this.#people.get(m) ?? []).slice(0, 200);
+    const members = people.slice(0, MEMBERS_MAX);
     // whoever runs the import never becomes a member of a team they were not in: one of its people makes the project
     const owner = t.isPrivate ? members.find((m) => s.members.get(m)?.role !== 'guest') : s.actorId;
     if (!owner) {
@@ -120,9 +147,10 @@ export class LinearImport {
       key = r.key;
       await s.run('tasks.project.setWorkflow', { id, statuses }, { as: owner, key: `${what}:workflow` });
     }
+    if (t.isPrivate && people.length > members.length) report.change('teams', t.key, `a private team of more than ${MEMBERS_MAX} people: ${people.length - members.length} of them are not in the project, add them by hand`);
     await s.remember(what, id);
     report.done('teams', 'imported');
-    return { id, key, statuses, development, members: t.isPrivate ? new Set(members) : null };
+    return { id, key, statuses, development, members: t.isPrivate ? new Set(members) : null, closed: null };
   }
 
   /** The statuses of a project: one of each name, at most twenty, with something to do and something done among them. */
@@ -167,7 +195,14 @@ export class LinearImport {
     const detached = new Set<string>();
     const renamed = new Map<string, string>();
     const fresh = order.filter((i) => !here.has(taskOf.get(i.key)!));
-    const ready = fresh.map((i) => this.#task(p, i, taskOf.get(i.key)!, parents.get(i.key) ?? null));
+    if (p.closed) {
+      for (const i of fresh) {
+        report.lost('issues', i.key, p.closed);
+        for (const k of [i.key, ...i.was]) this.#tasks.delete(k);
+      }
+      for (const i of issues) this.#closed.set(taskOf.get(i.key)!, p.closed);
+    }
+    const ready = (p.closed ? [] : fresh).map((i) => this.#task(p, i, taskOf.get(i.key)!, parents.get(i.key) ?? null));
     if (!s.dry)
       for (const part of chunks(ready, 100)) {
         const r = await s.run<{ imported: Array<{ id: string; key: string }>; detached: string[] }>('tasks.task.import', { projectId: p.id, tasks: part });
@@ -175,8 +210,9 @@ export class LinearImport {
         for (const x of r.imported) renamed.set(x.id, x.key);
       }
     const isFresh = new Set(fresh.map((i) => i.key));
-    if (fresh.length) this.#anyNew = true;
+    if (ready.length) this.#anyNew = true;
     for (const i of issues) {
+      if (p.closed && isFresh.has(i.key)) continue;
       const as = isFresh.has(i.key) ? 'imported' : 'already';
       const id = taskOf.get(i.key)!;
       report.done('issues', as);
@@ -188,7 +224,7 @@ export class LinearImport {
       }
       report.done('labels', as, this.#labels(i).length);
       for (const a of this.#attachments(i)) if (!isUpload(a.url)) report.done('links', as);
-      await this.#files(i.description, i.key, id, this.#account(i.creator), i.createdAt, this.#attachments(i).filter((a) => isUpload(a.url)));
+      await this.#files(id, i.description, i.key, id, this.#account(i.creator), i.createdAt, this.#attachments(i).filter((a) => isUpload(a.url)));
     }
   }
 
@@ -292,7 +328,11 @@ export class LinearImport {
       if (i.estimate !== null && !(POINTS as readonly number[]).includes(i.estimate)) report.lost('estimates', i.key, `${i.estimate} is not on the scale ${POINTS.join(', ')}`);
       if (i.cycle) report.lost('cycles', i.key, 'cycles are planned anew here: which one it was in is not kept');
       if (i.milestone) report.lost('milestones', i.key, 'Koles has no milestones of a Linear project');
-      if (i.assignee && !this.#account(i.assignee)) report.lost('assignees', i.key, 'the person has no account here');
+      const p = this.#projects.get(i.team);
+      const to = this.#account(i.assignee);
+      if (i.assignee && !to) report.lost('assignees', i.key, 'the person has no account here');
+      else if (to && p?.members && !p.members.has(to)) report.lost('assignees', i.key, 'the person is not in the private project');
+      if (p && !p.development && (POINTS as readonly (number | null)[]).includes(i.estimate)) report.lost('estimates', i.key, 'the project was made without estimates');
       if (i.project) projects.set(i.project, [...(projects.get(i.project) ?? []), i.key]);
     }
     for (const name of projects.keys()) {
@@ -354,12 +394,16 @@ export class LinearImport {
         for (const { c } of drafts) report.lost('comments', c.id, 'its task was deleted here');
         continue;
       }
-      const fresh = await s.messages({ subjectId: task }, drafts.flatMap((d) => d.all));
+      const fresh = await s.messages({ subjectId: task }, drafts.flatMap((d) => d.all), this.#closed.get(task));
       for (const { c, all, n } of drafts) {
+        if (this.#closed.has(task) && fresh.has(all[0]!.id)) {
+          report.lost('comments', c.id, this.#closed.get(task)!);
+          continue;
+        }
         const as = fresh.has(all[0]!.id) ? 'imported' : 'already';
         report.done('comments', as);
         report.done('reactions', as, n);
-        await this.#files(c.body, c.id, all[0]!.id, this.#account(c.author), c.createdAt, []);
+        await this.#files(task, c.body, c.id, all[0]!.id, this.#account(c.author), c.createdAt, []);
       }
     }
   }
@@ -383,7 +427,7 @@ export class LinearImport {
     return { reactions: [...out].map(([emoji, accountIds]) => ({ emoji, accountIds })), n };
   }
 
-  async #files(text: string, ref: string, parentId: string, ownerId: string | null, createdAt: string, more: LinearData['attachments']) {
+  async #files(taskId: string, text: string, ref: string, parentId: string, ownerId: string | null, createdAt: string, more: LinearData['attachments']) {
     const { report } = this.#s;
     const urls = new Map<string, string>(more.map((a) => [a.url, a.title]));
     for (const m of text.matchAll(UPLOAD)) if (!urls.has(m[0])) urls.set(m[0], /\[([^\]\n]{1,200})\]\($/.exec(text.slice(Math.max(0, m.index - 210), m.index))?.[1] ?? '');
@@ -397,7 +441,8 @@ export class LinearImport {
           ref: id,
           parentId,
           ownerId,
-          name: title || decodeURIComponent(url.split(/[?#]/)[0]!.split('/').at(-1)!),
+          name: title || nameIn(url),
+          closed: this.#closed.get(taskId),
           createdAt: new Date(createdAt).toISOString(),
           open: async () => {
             const res = await openGet(url, { authorization: token }, DOWNLOAD_MS, this.#o.net);
@@ -429,8 +474,14 @@ export class LinearImport {
     for (const part of chunks([...new Set(go.map((r) => r.from))], 1000)) {
       for (const e of await s.rows<{ id: string; deps: Array<{ type: string; taskId: string }> }>(`select id, data->'deps' as deps from core.entity where id = any($1::uuid[])`, [part])) for (const d of e.deps ?? []) have.add(`${e.id}:${d.type}:${d.taskId}`);
     }
-    const fresh = go.filter((r) => !have.has(`${r.from}:${r.type}:${r.to}`));
     const refused = new Map<string, string>();
+    const fresh = go.filter((r) => {
+      const k = `${r.from}:${r.type}:${r.to}`;
+      if (have.has(k)) return false;
+      const closed = this.#closed.get(r.from) ?? this.#closed.get(r.to);
+      if (closed) refused.set(k, closed);
+      return !closed;
+    });
     if (!s.dry)
       for (const part of chunks(fresh, 100)) {
         const r = await s.run<{ refused: Array<{ from: string; to: string; type: string; reason: string }> }>('tasks.dependency.import', { links: part.map(({ from, to, type }) => ({ from, to, type })) });

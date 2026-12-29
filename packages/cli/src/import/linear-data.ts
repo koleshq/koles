@@ -45,7 +45,8 @@ export interface LinearComment {
 }
 export interface LinearData {
   people: Person[];
-  teams: Array<{ key: string; name: string; isPrivate: boolean; members: string[]; states: Array<{ name: string; type: StateType }> }>;
+  /** `unseen` — only the CSV has it and the API key does not see it: it may well be private. */
+  teams: Array<{ key: string; name: string; isPrivate: boolean; unseen?: boolean; members: string[]; states: Array<{ name: string; type: StateType }> }>;
   issues: LinearIssue[];
   comments: LinearComment[];
   relations: Array<{ id: string; from: string; to: string; type: string }>;
@@ -289,8 +290,11 @@ export async function fromApi(token: string, report: Report, o: { fetch?: Fetch;
 
 const add = <T>(a: T[], b: T[], key: (x: T) => string) => [...a, ...b.filter((x) => !a.some((y) => key(y) === key(x)))];
 
-/** Both given: the API knows more, the CSV adds what the key does not see. */
-export function together(api: LinearData, csv: LinearData): LinearData {
+/**
+ * Both given: the API knows more, the CSV adds what the key does not see. Of a team the key does not see nobody has said that it
+ * is public, but for those named in `isPublic`.
+ */
+export function together(api: LinearData, csv: LinearData, isPublic: ReadonlySet<string> = new Set()): LinearData {
   const known = new Set(api.issues.flatMap((i) => [i.key, ...i.was]));
-  return { ...api, people: add(api.people, csv.people, (p) => p.id), teams: add(api.teams, csv.teams, (t) => t.key), issues: [...api.issues, ...csv.issues.filter((i) => !known.has(i.key))] };
+  return { ...api, people: add(api.people, csv.people, (p) => p.id), teams: add(api.teams, csv.teams.map((t) => (isPublic.has(t.key) ? t : { ...t, unseen: true })), (t) => t.key), issues: [...api.issues, ...csv.issues.filter((i) => !known.has(i.key))] };
 }

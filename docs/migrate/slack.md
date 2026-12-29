@@ -49,7 +49,7 @@ On a developer's machine 8000 messages without files took about 20 seconds. File
 |---|---|
 | Active people | by email. Someone without an account gets one and becomes a member of the space; **no letter is sent**. They sign in with a code to that address. Guests become guests |
 | Public channel | a channel; one with the same name is joined |
-| Private channel | a private channel with the same people. Whoever runs the import is not added unless they were in it. If the name is taken, `-slack` is added |
+| Private channel (from any file of the export, by its own mark too) | a private channel with the same people. Whoever runs the import is not added unless they were in it. If the name is taken, `-slack` is added |
 | Direct and group messages | the same, when everyone in them has an account (9 people at most) |
 | Archived channel | an archived one. If a channel here has its name, `-archived` is added: the one here is neither joined nor archived. The report lists it |
 | Threads, message times, edited marks | kept |
@@ -81,4 +81,10 @@ message over 10 000 characters is split.
 ## Running it again
 
 An edit made in Slack after the first import is not carried over. What you deleted in Koles stays deleted, and people you removed are not
-brought back. A channel that was joined with one of yours and has been archived in Slack since stays open here. To take an import back, restore the backup.
+brought back. A channel that was joined with one of yours and has been archived in Slack since stays open here. 
+
+**Who reads what was private stays the same.** A channel that has become private in Slack gets nothing new while the one here is public: a channel here cannot
+be made private, so go on in a new one. A private channel gets nothing new while people here read it who are not in it in Slack: take them out of it here and run
+the import again. People who joined it since are not added. The report says each of these.
+
+To take an import back, restore the backup.

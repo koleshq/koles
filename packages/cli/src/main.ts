@@ -37,9 +37,10 @@ const USAGE = `kolesctl ${VERSION} — looks after a Koles server
 
   kolesctl import   slack <export.zip> | linear [export.csv] [--token-env <NAME>] [--dir <folder>] [--env-file <file>]
                     [--space <address>] [--as <email>] [--dry-run] [--people create|match] [--no-files]
-                    [--workspace <name>] [--report <file>]
+                    [--workspace <name>] [--public-teams <KEY,KEY>] [--report <file>]
       Moves people, conversations and issues into a space. Running it again adds only what is new. --dry-run counts
       everything and writes nothing. --token-env names the variable that holds the Linear API key.
+      --public-teams names the teams only the CSV has that everyone in the space may read.
 
 --dir is an installation with Docker Compose. Without it doctor, backup and restore use the environment (DATABASE_URL,
 KOLES_FILES_DIR …) or --env-file; backup and restore then need the Postgres 17 client programs (PG_BIN: their folder).`;
@@ -119,9 +120,9 @@ export async function main(argv: string[], w: World): Promise<number> {
       return 0;
     }
     case 'import': {
-      const { values: o, positionals } = args(rest, { ...where, space: text, as: text, people: text, files: flag, 'dry-run': flag, report: text, workspace: text, 'token-env': text }, 2);
+      const { values: o, positionals } = args(rest, { ...where, space: text, as: text, people: text, files: flag, 'dry-run': flag, report: text, workspace: text, 'token-env': text, 'public-teams': text }, 2);
       const { importFrom } = await import('./import/index.ts');
-      await importFrom({ from: positionals[0], file: positionals[1], dir: o.dir, envFile: o['env-file'], space: o.space, as: o.as, people: o.people ?? 'create', files: o.files ?? true, dryRun: !!o['dry-run'], report: o.report, workspace: o.workspace, tokenEnv: o['token-env'] }, w);
+      await importFrom({ from: positionals[0], file: positionals[1], dir: o.dir, envFile: o['env-file'], space: o.space, as: o.as, people: o.people ?? 'create', files: o.files ?? true, dryRun: !!o['dry-run'], report: o.report, workspace: o.workspace, tokenEnv: o['token-env'], publicTeams: o['public-teams'] }, w);
       return 0;
     }
     default:

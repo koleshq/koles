@@ -8,7 +8,7 @@
 import { attachmentText, blocksText, EMOJI_KINDS_MAX, emojiOf, FetchRefused, MENTIONS_MAX, mrkdwn, openGet, plainName, type GetNet } from '@koles/core';
 import { DM_MAX_PEOPLE, NAME_MAX, normalizeName } from '@koles/mod-messenger/shared';
 import { Fail } from '../run.ts';
-import { pieces, type Message, type Space } from './space.ts';
+import { pieces, Space, type Message } from './space.ts';
 import type { Zip } from './zip.ts';
 
 type Obj = Record<string, unknown>;
@@ -24,6 +24,9 @@ const WRITTEN = new Set(['', 'bot_message', 'me_message', 'thread_broadcast', 'f
 /** Files at the root of an export that hold nothing to import. */
 const IGNORED = new Set(['users.json', 'org_users.json', 'channels.json', 'groups.json', 'mpims.json', 'dms.json']);
 const KINDS = ['channels.json', 'groups.json', 'mpims.json', 'dms.json'] as const;
+/** What a conversation is: by the file it is in, and by what it says of itself — a private one may be listed in channels.json. */
+const kindOf = (file: (typeof KINDS)[number], c: Obj): Conversation['kind'] =>
+  file === 'dms.json' || c.is_im === true ? 'dm' : file === 'mpims.json' || c.is_mpim === true ? 'mpim' : file === 'groups.json' || c.is_private === true || c.is_group === true ? 'group' : 'channel';
 
 interface Who {
   name: string;
@@ -41,6 +44,8 @@ interface Conversation {
 interface Place {
   discussionId: string;
   sees: (accountId: string) => boolean;
+  /** Why nothing new may go there. */
+  closed?: string | null;
 }
 interface Draft {
   first: Message;
@@ -89,10 +94,10 @@ export class SlackImport {
   async run() {
     await this.#people();
     for (const file of KINDS) {
-      const kind = file === 'channels.json' ? 'channel' : file === 'groups.json' ? 'group' : file === 'mpims.json' ? 'mpim' : 'dm';
       for (const c of this.#list(file)) {
         const id = str(c.id);
-        if (id) this.#conversations.push({ id, kind, folder: kind === 'dm' ? id : str(c.name) || id, title: kind === 'dm' ? id : `#${str(c.name) || id}`, raw: c, members: ids(c.members) });
+        const kind = kindOf(file, c);
+        if (id && !this.#conversations.some((x) => x.id === id)) this.#conversations.push({ id, kind, folder: kind === 'dm' ? id : str(c.name) || id, title: kind === 'dm' ? id : `#${str(c.name) || id}`, raw: c, members: ids(c.members) });
       }
     }
     if (!this.#conversations.length) throw new Fail('the export has no channels');
@@ -100,8 +105,8 @@ export class SlackImport {
     for (const c of this.#conversations) {
       const place = await this.#open(c);
       const n = await this.#talk(c, place, days.get(c.folder) ?? []);
-      if (typeof place !== 'string' && c.raw.is_archived && (c.kind === 'channel' || c.kind === 'group')) await this.#archive(c);
-      this.#o.say(`${c.title}: ${typeof place === 'string' ? `not imported, ${place}` : `${n} messages`}`);
+      if (typeof place !== 'string' && !place.closed && c.raw.is_archived && (c.kind === 'channel' || c.kind === 'group')) await this.#archive(c);
+      this.#o.say(`${c.title}: ${typeof place === 'string' ? `not imported, ${place}` : place.closed ? `nothing new, ${place.closed}` : `${n} messages`}`);
       days.delete(c.folder);
     }
     for (const [folder, files] of days) for (const f of files) this.#s.report.lost('other', f, `the folder ${folder} belongs to no channel of the export`);
@@ -182,7 +187,12 @@ export class SlackImport {
       const e = await s.entity(known);
       if (!e || e.deleted) return no('it was imported and is gone here since');
       report.done(kind, 'already');
-      return { discussionId: str(e.data.discussionId), sees };
+      const here = { isPrivate: e.data.isPrivate !== false, memberIds: ids(e.data.memberIds) };
+      const closed = Space.closed({ isPrivate, people }, here);
+      const joined = isPrivate && !closed ? people.filter((p) => !here.memberIds.includes(p)).length : 0;
+      if (closed) report.change(kind, c.id, closed);
+      else if (joined) report.change(kind, c.id, `${joined} of its people are not in it here: a second import adds nobody to a private conversation, do it by hand`);
+      return { discussionId: str(e.data.discussionId), closed, sees: (id) => here.memberIds.includes(id) || (!here.isPrivate && s.members.has(id) && s.members.get(id)!.role !== 'guest') };
     }
     const id = s.id(what);
     const discussionId = s.id(`${what}:discussion`);
@@ -440,8 +450,12 @@ export class SlackImport {
 
   async #write(place: Place, batch: readonly Draft[]) {
     const s = this.#s;
-    const fresh = await s.messages({ discussionId: place.discussionId }, batch.flatMap((d) => d.all));
+    const fresh = await s.messages({ discussionId: place.discussionId }, batch.flatMap((d) => d.all), place.closed);
     for (const d of batch) {
+      if (place.closed && fresh.has(d.first.id)) {
+        s.report.lost('messages', d.first.ref, place.closed);
+        continue;
+      }
       const as = fresh.has(d.first.id) ? 'imported' : 'already';
       s.report.done('messages', as);
       s.report.done('reactions', as, d.reactions);
@@ -457,6 +471,7 @@ export class SlackImport {
           mime: str(mimetype),
           ...(typeof f.size === 'number' && { size: f.size }),
           createdAt: d.first.createdAt,
+          closed: place.closed,
           open: () => this.#bytes(f),
         });
       }

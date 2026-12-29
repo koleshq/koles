@@ -13,10 +13,14 @@
 | Comments, threads, reactions | ✓ | — |
 | Relations | ✓ | — |
 | Links and files | ✓ | — |
-| Private teams | those the key's owner is in | — |
+| Private teams | those the key's owner is in | — (it does not say which are private) |
 
 **Use the key if you can.** Make a personal API key in Linear's settings with the right to read, and delete it after the import. The CSV is made
 in the workspace settings → **Import/Export**. Give both and they are joined by the issue's ID.
+
+**A CSV does not say whether a team is private.** From a CSV alone every team becomes a project everyone in the space reads; the import names them before
+it starts, in a dry run too. With a key and a CSV together, a team the key does not see is left out, because it may be private: name those that everyone may
+read in `--public-teams KEY,KEY`.
 
 ## 2. Count, then import
 
@@ -71,6 +75,8 @@ Each one is listed in the report with its id and the reason.
 
 - **Cycles and milestones**: the issue comes, which cycle or milestone it was in does not
 - Estimates that are not on the scale
+- An assignee who is not in the private project; people of a private team beyond the first 200
+- Estimates of issues that came after a project was made without estimates
 - A parent in another team, or too deep: the task stays, one level up or on its own
 - "Similar" relations, and those that would make tasks block each other in a circle
 - Accounts of deactivated people and applications; what they wrote stays under their name
@@ -85,4 +91,8 @@ the key's owner is not in.
 ## Running it again
 
 Changes made in Linear after the first import are not carried over to tasks that are here already; new issues and comments are added. What you
-deleted in Koles stays deleted. To take an import back, restore the backup.
+deleted in Koles stays deleted.
+
+**Who reads what was private stays the same.** A team that has become private in Linear gets nothing new while its project here is open to everyone: make the
+project private and run the import again. A private project gets nothing new while it has people here who are not in the team: take them out first. People who
+joined the team since are not added. The report says each of these. To take an import back, restore the backup.

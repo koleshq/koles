@@ -31,6 +31,8 @@ export interface ImportOptions {
   /** Tells two Linear workspaces apart. */
   workspace?: string;
   tokenEnv?: string;
+  /** Keys of the teams only the CSV has that everyone may read, with commas. */
+  publicTeams?: string;
 }
 export interface ImportWorld {
   env: Env;
@@ -49,8 +51,10 @@ function check(o: ImportOptions, env: Env): { token: string | null } {
   if (o.from === 'slack') {
     if (!o.file) throw typo('which file? kolesctl import slack <export.zip>');
     if (o.tokenEnv || o.workspace) throw typo('--token-env and --workspace are for linear');
+    if (o.publicTeams) throw typo('--public-teams is for linear');
     return { token: null };
   }
+  if (o.publicTeams && !(o.file && o.tokenEnv)) throw typo('--public-teams is for an import from both the CSV and the API: it names the teams the key does not see');
   if (!o.tokenEnv) {
     if (!o.file) throw typo('give the CSV of Linear, or --token-env with the name of the variable that holds an API key, or both');
     return { token: null };
@@ -92,7 +96,14 @@ export async function importFrom(o: ImportOptions, w: ImportWorld): Promise<Repo
         else {
           const csv = o.file ? fromCsv(fs.readFileSync(o.file, 'utf8'), report) : null;
           const api = token ? await fromApi(token, report, { fetch: w.web?.fetch, wait: w.web?.wait, say: w.say }) : null;
-          await new LinearImport(api && csv ? together(api, csv) : (api ?? csv)!, space, { files: o.files, token, net: w.web?.get, say: w.say }).run();
+          // a CSV does not say it: whoever runs the import has to know before anything is written, so a dry run says it too
+          if (csv && !api) {
+            const open = `A CSV does not say whether a team is private. Everyone in the space will read: ${csv.teams.map((t) => `${t.name} (${t.key})`).join(', ')}. If one of them is private, import with --token-env`;
+            report.note(open);
+            w.say(open);
+          }
+          const isPublic = new Set((o.publicTeams ?? '').split(',').map((x) => x.trim().toUpperCase()));
+          await new LinearImport(api && csv ? together(api, csv, isPublic) : (api ?? csv)!, space, { files: o.files, token, net: w.web?.get, say: w.say }).run();
         }
       } catch (e) {
         stopped = e;
@@ -174,6 +185,7 @@ async function inContainer(dir: string, o: ImportOptions, w: ImportWorld) {
     ...(o.as ? ['--as', o.as] : []),
     ...(o.tokenEnv ? ['--token-env', o.tokenEnv] : []),
     ...(o.workspace ? ['--workspace', o.workspace] : []),
+    ...(o.publicTeams ? ['--public-teams', o.publicTeams] : []),
     ...(o.files ? [] : ['--no-files']),
     ...(o.dryRun ? ['--dry-run'] : []),
   ];

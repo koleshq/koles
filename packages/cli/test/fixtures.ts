@@ -2,7 +2,7 @@
 import { crc32, deflateRawSync } from 'node:zlib';
 
 /** A zip with the entries as given: deflated, or stored for the ones in `stored`. */
-export function zipOf(files: Record<string, string | Buffer | object>, o: { stored?: readonly string[]; lie?: (name: string) => number | undefined } = {}): Buffer {
+export function zipOf(files: Record<string, string | Buffer | object>, o: { stored?: readonly string[]; lie?: (name: string) => number | undefined; zip64?: boolean } = {}): Buffer {
   const local: Buffer[] = [];
   const central: Buffer[] = [];
   let at = 0;
@@ -26,6 +26,22 @@ export function zipOf(files: Record<string, string | Buffer | object>, o: { stor
     at += 30 + n.length + packed.length;
   }
   const dir = Buffer.concat(central);
+  if (o.zip64) {
+    // as in an export of over 65 535 files: the numbers are in a record of their own, and the old one says to look there
+    const [r, l, e] = [Buffer.alloc(56), Buffer.alloc(20), Buffer.alloc(22, 0xff)];
+    r.write('PK\x06\x06', 0, 'latin1');
+    r.writeBigUInt64LE(44n, 4);
+    r.writeBigUInt64LE(BigInt(Object.keys(files).length), 24);
+    r.writeBigUInt64LE(BigInt(Object.keys(files).length), 32);
+    r.writeBigUInt64LE(BigInt(dir.length), 40);
+    r.writeBigUInt64LE(BigInt(at), 48);
+    l.write('PK\x06\x07', 0, 'latin1');
+    l.writeBigUInt64LE(BigInt(at + dir.length), 8);
+    l.writeUInt32LE(1, 16);
+    e.write('PK\x05\x06', 0, 'latin1');
+    e.writeUInt16LE(0, 20);
+    return Buffer.concat([...local, dir, r, l, e]);
+  }
   const end = Buffer.alloc(18);
   end.writeUInt16LE(Object.keys(files).length, 4);
   end.writeUInt16LE(Object.keys(files).length, 6);

@@ -156,11 +156,23 @@ export class Space {
     return out;
   }
 
-  /** Writes the messages that are not here yet; answers those. A root comes before its replies. */
-  async messages(to: { discussionId: string } | { subjectId: string }, list: readonly Message[]): Promise<Set<string>> {
+  /**
+   * Why nothing new may go into a conversation or a project that an earlier import made; null — it may. What is private there
+   * must not be read here by anyone who does not read it there: the thing here may be public, or have people who have left it.
+   * It is for a person to put right: the import takes nobody out and makes nothing private by itself.
+   */
+  static closed(there: { isPrivate: boolean; people: readonly string[] }, here: { isPrivate: boolean; memberIds: readonly string[] }): string | null {
+    if (!there.isPrivate) return null;
+    if (!here.isPrivate) return 'it is private there now, and here everyone in the space reads it: nothing new is added to it';
+    const more = here.memberIds.filter((m) => !there.people.includes(m)).length;
+    return more ? `it is private, and ${more} of the people who read it here are not in it there: nothing new is added until they are taken out of it here` : null;
+  }
+
+  /** Writes the messages that are not here yet (not when it is `closed`); answers those. A root comes before its replies. */
+  async messages(to: { discussionId: string } | { subjectId: string }, list: readonly Message[], closed: string | null = null): Promise<Set<string>> {
     const here = await this.present(list.map((m) => m.id));
     const fresh = list.filter((m) => !here.has(m.id));
-    if (!this.dry) for (const part of chunks(fresh, MESSAGES_BATCH)) await this.run('core.import.messages', { source: this.source, ...to, messages: part.map(({ ref: _ref, ...m }) => m) });
+    if (!this.dry && !closed) for (const part of chunks(fresh, MESSAGES_BATCH)) await this.run('core.import.messages', { source: this.source, ...to, messages: part.map(({ ref: _ref, ...m }) => m) });
     return new Set(fresh.map((m) => m.id));
   }
 
@@ -168,10 +180,11 @@ export class Space {
    * One file. A reason it cannot come is a loss and not a stop: the next run tries it again. `open` is called only when the
    * file is not here. In a dry run a file that would be fetched counts as one that comes.
    */
-  async file(f: { ref: string; parentId: string; ownerId: string | null; name: string; mime?: string; size?: number; createdAt: string; open: () => Promise<{ body: AsyncIterable<Uint8Array>; mime?: string }> }): Promise<void> {
+  async file(f: { ref: string; parentId: string; ownerId: string | null; name: string; mime?: string; size?: number; createdAt: string; closed?: string | null; open: () => Promise<{ body: AsyncIterable<Uint8Array>; mime?: string }> }): Promise<void> {
     const { report, k } = this;
     const what = `file:${f.ref}`;
     if (this.map.has(what)) return report.done('files', 'already');
+    if (f.closed) return report.lost('files', f.ref, f.closed);
     const max = k.fileLimits.maxBytes;
     if (f.size !== undefined && f.size > max) return report.lost('files', f.ref, `larger than this server takes (${Math.floor(max / 1024 / 1024)} MB)`);
     if (this.dry) return report.done('files', 'imported');
