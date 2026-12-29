@@ -181,7 +181,7 @@ h3{font-size:17px;line-height:1.4;letter-spacing:-.012em}
 .js .rv.in{opacity:1;transform:none;transition:opacity .7s var(--ease),transform .7s var(--ease)}
 
 /* ---------- tour */
-.tour-v{position:relative;border:1px solid var(--line-strong);border-radius:var(--r-win);overflow:hidden;background:#1C1D22;box-shadow:var(--shadow)}
+.tour-v{position:relative;border:1px solid var(--line-strong);border-radius:var(--r-win);overflow:hidden;background:var(--card);box-shadow:var(--shadow)}
 .tour video{width:100%;height:auto;aspect-ratio:16/10;cursor:pointer}
 .tour-play{display:none;position:absolute;right:16px;bottom:16px;width:44px;height:44px;background:rgba(18,19,23,.86);border-color:rgba(255,255,255,.22);color:#fff}
 .js .tour-play{display:grid}

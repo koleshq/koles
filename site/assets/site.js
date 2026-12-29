@@ -15,6 +15,7 @@ const isDark = () => (root.dataset.theme ? root.dataset.theme === 'dark' : syste
 const themed = $$('source[media]')
   .filter((s) => s.media.includes(LIGHT))
   .map((s) => [s, s.media]);
+const repainted = []; // what else follows the theme
 const bars = $$('meta[name=theme-color]').map((m) => [m, m.content]);
 function paint() {
   const choice = root.dataset.theme;
@@ -26,6 +27,7 @@ function paint() {
   for (const [m, own] of bars) m.content = choice ? bars[choice === 'dark' ? 1 : 0][1] : own;
   const b = $('.theme');
   if (b) b.setAttribute('aria-label', isDark() ? 'Switch to the light theme' : 'Switch to the dark theme');
+  for (const f of repainted) f();
 }
 $('.theme')?.addEventListener('click', () => {
   const next = isDark() ? 'light' : 'dark';
@@ -176,16 +178,23 @@ if (tour) {
   const video = $('video', tour);
   const button = $('.tour-play', tour);
   const parts = $$('.chap button', tour);
-  if (matchMedia('(max-width: 700px)').matches) video.poster = video.dataset.posterPhone;
   let off = calm.matches;
   let visible = false;
   let near = -1;
+  let resume = null; // the second to go on from, while another file is loading
   const label = () => {
     tour.classList.toggle('playing', !video.paused);
     button.setAttribute('aria-label', video.paused ? 'Play the tour' : 'Pause the tour');
   };
-  const start = () => video.play().catch(() => {});
+  const files = $$('source', video);
+  let file = null;
+  const start = () => {
+    // load() fetches at once, so it waits until the tour is about to play
+    if (resume === null && !video.currentSrc.includes(`${file}.`)) video.load();
+    video.play().catch(() => {});
+  };
   const mark = () => {
+    if (resume !== null) return; // between two files the time is not the tour's
     let i = parts.length - 1;
     while (i && video.currentTime < Number(parts[i].dataset.t) - 0.15) i--;
     const from = Number(parts[i].dataset.t);
@@ -195,6 +204,28 @@ if (tour) {
     near = i;
     parts.forEach((p, n) => (n === i ? p.setAttribute('aria-current', 'true') : p.removeAttribute('aria-current')));
   };
+  // A video picks its <source> once. When the theme or the width asks for another one, that file goes on from the same second.
+  const pick = () => {
+    const name = files.find((s) => !s.media || matchMedia(s.media).matches).getAttribute('src').replace(/\.\w+$/, '');
+    if (name === file) return;
+    file = name;
+    video.poster = `${name}-poster.webp`;
+    const playing = !video.paused;
+    if (!video.readyState && !playing && resume === null) return;
+    resume ??= video.currentTime;
+    video.preload = 'auto';
+    video.load();
+    if (playing) start();
+    label();
+  };
+  video.addEventListener('loadedmetadata', () => {
+    if (resume === null) return;
+    video.currentTime = resume;
+    resume = null;
+  });
+  repainted.push(pick);
+  matchMedia('(max-width: 700px)').addEventListener('change', pick);
+  pick();
   video.addEventListener('play', label);
   video.addEventListener('pause', label);
   video.addEventListener('timeupdate', mark);
