@@ -1,0 +1,139 @@
+{
+  "cosmos-installer": {
+    "form": [
+      {
+        "name": "adminEmail",
+        "label": "Email of the first administrator (optional: the setup link asks for it)",
+        "type": "email",
+        "initialValue": ""
+      },
+      {
+        "name": "smtpHost",
+        "label": "SMTP host (optional; needed to invite people and to sign in on another device)",
+        "type": "text",
+        "initialValue": ""
+      },
+      {
+        "name": "smtpFrom",
+        "label": "SMTP sender, required with an SMTP host, such as koles@example.com",
+        "type": "text",
+        "initialValue": ""
+      },
+      {
+        "name": "smtpPort",
+        "label": "SMTP port (465: TLS from the first byte, any other: STARTTLS)",
+        "type": "text",
+        "initialValue": "587"
+      },
+      {
+        "name": "smtpUser",
+        "label": "SMTP user (optional)",
+        "type": "text",
+        "initialValue": ""
+      },
+      {
+        "name": "smtpPass",
+        "label": "SMTP password (optional)",
+        "type": "password",
+        "initialValue": ""
+      }
+    ],
+    "post-install": [
+      {
+        "type": "info",
+        "name": "setup",
+        "label": "Open the log of the container {ServiceName}: it shows a one-time link that creates your administrator account. The link works for an hour; restart the container for a new one. Sign-in works only at the address you chose here."
+      }
+    ]
+  },
+  "minVersion": "0.22.23",
+  "services": {
+    "{ServiceName}": {
+      "image": "ghcr.io/koleshq/koles:v0.5.0",
+      "container_name": "{ServiceName}",
+      "restart": "unless-stopped",
+      "labels": {
+        "cosmos-force-network-secured": "true",
+        "cosmos-auto-update": "false",
+        "cosmos-icon": "https://azukaar.github.io/cosmos-servapps-official/servapps/Koles/icon.png",
+        "cosmos-stack": "{ServiceName}",
+        "cosmos-stack-main": "{ServiceName}"
+      },
+      "depends_on": {
+        "{ServiceName}-db": {
+          "condition": "service_healthy"
+        }
+      },
+      "environment": [
+        "KOLES_PUBLIC_URL={RootProtocol}://{Hostnames.{StaticServiceName}.{StaticServiceName}.host}",
+        "KOLES_AUTH_SECRET={Passwords.0}{Passwords.1}",
+        "KOLES_ADMIN_EMAIL={Context.adminEmail}",
+        "KOLES_SMTP_HOST={Context.smtpHost}",
+        "KOLES_SMTP_FROM={Context.smtpFrom}",
+        "KOLES_SMTP_PORT={Context.smtpPort}",
+        "KOLES_SMTP_SECURE=",
+        "KOLES_SMTP_USER={Context.smtpUser}",
+        "KOLES_SMTP_PASS={Context.smtpPass}",
+        "DATABASE_URL=postgres://koles@{ServiceName}-db:5432/koles",
+        "KOLES_PG_PASSWORD={Passwords.2}{Passwords.3}"
+      ],
+      "volumes": [
+        {
+          "source": "{ServiceName}-files",
+          "target": "/data",
+          "type": "volume"
+        }
+      ],
+      "routes": [
+        {
+          "name": "{ServiceName}",
+          "description": "Expose {ServiceName} to the web",
+          "useHost": true,
+          "target": "http://{ServiceName}:8080",
+          "mode": "SERVAPP",
+          "Timeout": 14400000,
+          "ThrottlePerMinute": 12000,
+          "BlockCommonBots": true,
+          "SmartShield": {
+            "Enabled": true
+          }
+        }
+      ]
+    },
+    "{ServiceName}-db": {
+      "image": "postgres:17.12",
+      "container_name": "{ServiceName}-db",
+      "hostname": "{ServiceName}-db",
+      "restart": "unless-stopped",
+      "labels": {
+        "cosmos-force-network-secured": "true",
+        "cosmos-auto-update": "false",
+        "cosmos-icon": "https://azukaar.github.io/cosmos-servapps-official/servapps/Koles/icon.png",
+        "cosmos-stack": "{ServiceName}",
+        "cosmos-stack-main": "{ServiceName}",
+        "cosmos-persistent-env": "POSTGRES_DB, POSTGRES_USER, POSTGRES_PASSWORD"
+      },
+      "environment": [
+        "POSTGRES_USER=koles",
+        "POSTGRES_PASSWORD={Passwords.2}{Passwords.3}",
+        "POSTGRES_DB=koles"
+      ],
+      "volumes": [
+        {
+          "source": "{ServiceName}-db",
+          "target": "/var/lib/postgresql/data",
+          "type": "volume"
+        }
+      ],
+      "healthcheck": {
+        "test": [
+          "CMD-SHELL",
+          "pg_isready -h 127.0.0.1 -U koles -d koles"
+        ],
+        "interval": 5,
+        "timeout": 5,
+        "retries": 20
+      }
+    }
+  }
+}

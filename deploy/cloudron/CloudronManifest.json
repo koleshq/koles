@@ -1,0 +1,30 @@
+{
+  "manifestVersion": 2,
+  "id": "app.koles.cloudron",
+  "title": "Koles",
+  "tagline": "Team chat and tasks on your own server",
+  "description": "Koles is team chat and a task tracker in one app. It has channels, direct messages, threads and files, plus projects, cycles, boards, a calendar and a timeline. A message can become a task, and the task keeps a link to that message.\n\nA built-in MCP server lets AI clients work with your chat and tasks, with your rights at most. There is no telemetry and no limit on users.\n\nThis is a community package maintained by the Koles project. It is not an official Cloudron app. Koles is early software (0.x) and has no calls or native mobile apps.",
+  "version": "0.5.0",
+  "upstreamVersion": "0.5.0",
+  "changelog": "First package, Koles 0.5.0.",
+  "minBoxVersion": "9.1.0",
+  "healthCheckPath": "/v1/health",
+  "httpPort": 8080,
+  "memoryLimit": 805306368,
+  "addons": {
+    "localstorage": {},
+    "sendmail": { "requiresValidCertificate": true }
+  },
+  "persistentDirs": ["/var/lib/koles-db"],
+  "backupCommand": "/app/pkg/backup.sh",
+  "restoreCommand": "/app/pkg/restore.sh",
+  "postInstallMessage": "Open the log of the app: it shows a one-time link that creates your administrator account. It works for an hour; restart the app for a new one. People sign in with a code sent by email, not with their Cloudron account.",
+  "website": "https://koles.app",
+  "documentationUrl": "https://github.com/koleshq/koles#readme",
+  "forumUrl": "https://github.com/koleshq/koles/discussions",
+  "packagerName": "Koles",
+  "packagerUrl": "https://github.com/koleshq/koles",
+  "iconUrl": "https://koles.app/assets/koles-logo-512.png",
+  "mediaLinks": ["https://koles.app/assets/og-messenger.png", "https://koles.app/assets/og-board.png"],
+  "tags": ["chat", "project"]
+}

@@ -1,0 +1,86 @@
+captainVersion: 5
+services:
+    $$cap_appname:
+        image: ghcr.io/koleshq/koles:$$cap_koles_version
+        restart: always
+        depends_on:
+            - $$cap_appname-db
+        environment:
+            KOLES_PUBLIC_URL: https://$$cap_appname.$$cap_root_domain
+            KOLES_AUTH_SECRET: $$cap_auth_secret
+            KOLES_ADMIN_EMAIL: $$cap_admin_email
+            KOLES_SMTP_HOST: $$cap_smtp_host
+            KOLES_SMTP_FROM: $$cap_smtp_from
+            KOLES_SMTP_PORT: $$cap_smtp_port
+            KOLES_SMTP_SECURE: ''
+            KOLES_SMTP_USER: $$cap_smtp_user
+            KOLES_SMTP_PASS: $$cap_smtp_pass
+            # CapRover's nginx puts the client last in X-Forwarded-For, and the app has no port of its own
+            KOLES_TRUST_PROXY: '1'
+            DATABASE_URL: postgres://koles@srv-captain--$$cap_appname-db:5432/koles
+            KOLES_PG_PASSWORD: $$cap_pg_password
+        volumes:
+            - $$cap_appname-files:/data
+        caproverExtra:
+            containerHttpPort: '8080'
+            websocketSupport: 'true'
+    $$cap_appname-db:
+        image: postgres:17.12
+        restart: always
+        environment:
+            POSTGRES_USER: koles
+            POSTGRES_PASSWORD: $$cap_pg_password
+            POSTGRES_DB: koles
+        volumes:
+            - $$cap_appname-db:/var/lib/postgresql/data
+        caproverExtra:
+            notExposeAsWebApp: 'true'
+caproverOneClickApp:
+    variables:
+        - id: $$cap_koles_version
+          label: Koles version
+          defaultValue: v0.5.0
+          description: A release from https://github.com/koleshq/koles/releases
+          validRegex: /^v\d+\.\d+\.\d+$/
+        - id: $$cap_auth_secret
+          label: Session secret
+          defaultValue: $$cap_gen_random_hex(64)
+          description: At least 32 characters. Changing it later signs everybody out.
+          validRegex: /^.{32,}$/
+        - id: $$cap_pg_password
+          label: Database password
+          defaultValue: $$cap_gen_random_hex(48)
+          description: Set when the database is created.
+          validRegex: /^.{16,}$/
+        - id: $$cap_admin_email
+          label: Email of the first administrator (optional)
+          description: When empty, the setup link in the log asks for it.
+        - id: $$cap_smtp_host
+          label: SMTP host (optional)
+          description: Needed to invite people and to sign in on another device.
+        - id: $$cap_smtp_from
+          label: SMTP sender (with an SMTP host)
+          description: For example koles@example.com
+        - id: $$cap_smtp_port
+          label: SMTP port
+          defaultValue: '587'
+          description: 465 means TLS from the first byte, any other port STARTTLS.
+        - id: $$cap_smtp_user
+          label: SMTP user (optional)
+        - id: $$cap_smtp_pass
+          label: SMTP password (optional)
+    instructions:
+        start: >-
+            This installs Koles and its own Postgres 17. An SMTP server is optional at first and needed when you invite people.
+
+
+            Koles is early software (0.x). It has no voice or video calls and no native mobile apps.
+        end: >-
+            First enable HTTPS for the app $$cap_appname: sign-in works only at https://$$cap_appname.$$cap_root_domain
+
+
+            Then open the log of $$cap_appname. It shows a one-time link that creates the first administrator. The link works for an hour; restart the app for a new one.
+    displayName: Koles
+    isOfficial: false
+    description: Self-hosted team chat and tasks, where a message can become a task. Built-in MCP server.
+    documentation: https://github.com/koleshq/koles#readme
