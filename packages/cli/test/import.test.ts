@@ -49,6 +49,21 @@ const web = (answers: Record<string, () => { status: number; body?: Buffer; type
   };
   return { get, asked };
 };
+
+/** What a second run finds: ENG-1 went to the private team, or ENG itself became one, under another key; both with something new. */
+const since = (how: 'moved' | 'renamed') => {
+  const api = linearApi(TOKEN);
+  const issues = api.data.issues as Array<Record<string, any>>;
+  if (how === 'moved') Object.assign(issues[0]!, { identifier: 'SEC-9', previousIdentifiers: ['ENG-1'], team: { id: 't2' } });
+  else {
+    Object.assign(api.data.teams![0] as object, { key: 'CORE', visibility: 'private' });
+    for (const i of issues) if (i.identifier.startsWith('ENG-')) Object.assign(i, { previousIdentifiers: [i.identifier, ...i.previousIdentifiers], identifier: i.identifier.replace('ENG', 'CORE') });
+  }
+  issues.push({ ...issues[0]!, id: 'i8', identifier: how === 'moved' ? 'SEC-10' : 'CORE-8', previousIdentifiers: [], title: 'A hidden subtask', description: null, parent: { identifier: issues[0]!.identifier } });
+  api.data.comments!.push({ ...(api.data.comments![1] as object), id: 'c8', body: 'a word for the team ![s](https://uploads.linear.app/w/f8/shot.png)', reactions: [] });
+  api.data.issueRelations!.push({ id: 'r8', type: 'related', issue: { id: 'i1' }, relatedIssue: { id: 'i8' } });
+  return { ...web({ 'shot.png': () => ({ status: 200, body: PNG }) }), fetch: api.fetch };
+};
 const put = (name: string, data: string | Buffer) => {
   const f = path.join(root, `${n++}-${name}`);
   fs.writeFileSync(f, data);
@@ -589,20 +604,6 @@ describe('linear', () => {
     expect(r.losses).toContainEqual({ kind: 'comments', id: 'c10', reason: 'its issue is not imported' });
   });
 
-  /** What a second run finds: ENG-1 went to the private team, or ENG itself became one, under another key; both with something new. */
-  const since = (how: 'moved' | 'renamed') => {
-    const api = linearApi(TOKEN);
-    const issues = api.data.issues as Array<Record<string, any>>;
-    if (how === 'moved') Object.assign(issues[0]!, { identifier: 'SEC-9', previousIdentifiers: ['ENG-1'], team: { id: 't2' } });
-    else {
-      Object.assign(api.data.teams![0] as object, { key: 'CORE', visibility: 'private' });
-      for (const i of issues) if (i.identifier.startsWith('ENG-')) Object.assign(i, { previousIdentifiers: [i.identifier, ...i.previousIdentifiers], identifier: i.identifier.replace('ENG', 'CORE') });
-    }
-    issues.push({ ...issues[0]!, id: 'i8', identifier: how === 'moved' ? 'SEC-10' : 'CORE-8', previousIdentifiers: [], title: 'A hidden subtask', description: null, parent: { identifier: issues[0]!.identifier } });
-    api.data.comments!.push({ ...(api.data.comments![1] as object), id: 'c8', body: 'a word for the team ![s](https://uploads.linear.app/w/f8/shot.png)', reactions: [] });
-    api.data.issueRelations!.push({ id: 'r8', type: 'related', issue: { id: 'i1' }, relatedIssue: { id: 'i8' } });
-    return { ...web({ 'shot.png': () => ({ status: 200, body: PNG }) }), fetch: api.fetch };
-  };
   it.each(['moved', 'renamed'] as const)('an issue whose team is private now, %s: its public task here gets nothing new, and a new subtask does not hang under it', async (how) => {
     const o = { from: 'linear', tokenEnv: 'LINEAR_KEY', workspace: `since-${how}` } as const;
     await go(o, engOf('public'));

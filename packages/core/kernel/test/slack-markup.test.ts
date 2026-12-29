@@ -42,12 +42,13 @@ it('blocks: a subset, the rest is named', () => {
   expect(r).toEqual({ text: '**Deploy *done***\n**api** is up\n**Env**\nprod\n———\nby _ci_ · now\n[Open](https://ci.example/1)\n**so** 🎉\n1. one', skipped: ['input'] });
 });
 
+const styledText = (text: string) => () => blocksText([{ type: 'rich_text', elements: [{ type: 'rich_text_section', elements: [{ type: 'text', text, style: { bold: true } }] }] }]).text;
+
 // one request of an incoming webhook is up to 256 KB, and everybody waits for the one event loop. A quadratic pattern takes tens of
 // seconds on these; the limit is far above what a slow machine needs for a linear one
 describe('the worst a request can hold is converted at once', () => {
   const N = HOOK_BODY_MAX;
   const run = (c: string) => `a${c.repeat(N)}a`;
-  const styledText = (text: string) => () => blocksText([{ type: 'rich_text', elements: [{ type: 'rich_text_section', elements: [{ type: 'text', text, style: { bold: true } }] }] }]).text;
   const fill = (s: string) => s.repeat(Math.ceil(N / s.length));
   it.each<[string, () => string]>([
     ['spaces inside a styled run', styledText(run(' '))],
