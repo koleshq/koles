@@ -35,18 +35,18 @@ export async function loadSources(k: Kernel, tenantId: string, actorId: string, 
     await as(tx, CORE_ROLE);
     return (
       await tx.query(
-        `select m.id, m.body, m.author_id, m.discussion_id, d.subject_id, m.mentions, m.created_at, ${transcriptsSql('m')} as transcripts
+        `select m.id, m.body, m.author_id, m.author_name, m.discussion_id, d.subject_id, m.mentions, m.created_at, ${transcriptsSql('m')} as transcripts
          from core.message m join core.discussion d on d.id = m.discussion_id join core.entity e on e.id = m.id
          where m.id = any($1::uuid[]) and m.deleted_at is null and e.deleted_at is null and ${modulesSql('$2', 'e.')} and ${visibleSql('$3', 'e.audience')}`,
         [want, enabled, actorId],
       )
-    ).rows as Array<{ id: string; body: string; author_id: string; discussion_id: string; subject_id: string | null; mentions: string[]; created_at: Date; transcripts: string | null }>;
+    ).rows as Array<{ id: string; body: string; author_id: string; author_name: string | null; discussion_id: string; subject_id: string | null; mentions: string[]; created_at: Date; transcripts: string | null }>;
   });
   if (rows.length !== want.length) throw new KolesError('not_found', 'message not found');
   return want.map((id) => {
     const r = rows.find((x) => x.id === id)!;
     // M4: a voice message's words are its transcript (read with the message's rights)
-    return { id: r.id, body: messageText(r.body, r.transcripts), authorId: r.author_id, discussionId: r.discussion_id, subjectId: r.subject_id, mentions: r.mentions ?? [], createdAt: new Date(r.created_at).toISOString() };
+    return { id: r.id, body: messageText(r.body, r.transcripts), authorId: r.author_id, ...(r.author_name && { authorName: r.author_name }), discussionId: r.discussion_id, subjectId: r.subject_id, mentions: r.mentions ?? [], createdAt: new Date(r.created_at).toISOString() };
   });
 }
 
@@ -190,7 +190,7 @@ export function extractPlan(req: AiPlanRequest): AiPlanResult {
     if (i.dueOn && props.includes('dueOn')) input.dueOn = i.dueOn;
     if (i.assigneeId && props.includes('assigneeId')) input.assigneeId = i.assigneeId;
     if (typeof project === 'string' && props.includes('projectId')) input.projectId = project;
-    if (props.includes('description')) input.description = `From ${i.source ? (nameOf(i.source.authorId) ?? 'a message') : 'a message'}: “${i.quote}”`;
+    if (props.includes('description')) input.description = `From ${i.source ? (i.source.authorName ?? nameOf(i.source.authorId) ?? 'a message') : 'a message'}: “${i.quote}”`;
     steps.push({ command: 'tasks.task.create', input });
   }
   const tasks = items.length;

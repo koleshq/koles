@@ -64,6 +64,8 @@ export interface AiSource {
   id: string;
   body: string;
   authorId: string;
+  /** Set for an author without an account here (ADR 0027). */
+  authorName?: string;
   discussionId: string;
   subjectId: string | null;
   mentions: string[];
@@ -300,7 +302,7 @@ export class AnthropicProvider implements AiProvider {
       messages: [
         {
           role: 'user',
-          content: `Context (JSON):\n${JSON.stringify(contextForModel(req.context))}${req.sources?.length ? `\n\nMessages (JSON):\n${JSON.stringify(req.sources.map((m) => ({ id: m.id, authorId: m.authorId, createdAt: m.createdAt, mentions: m.mentions, text: m.body })))}` : ''}\n\nRequest:\n${req.text}`,
+          content: `Context (JSON):\n${JSON.stringify(contextForModel(req.context))}${req.sources?.length ? `\n\nMessages (JSON):\n${JSON.stringify(req.sources.map((m) => ({ id: m.id, authorId: m.authorId, ...(m.authorName && { authorName: m.authorName }), createdAt: m.createdAt, mentions: m.mentions, text: m.body })))}` : ''}\n\nRequest:\n${req.text}`,
         },
       ],
     });

@@ -61,6 +61,8 @@ interface Row {
   discussion_id: string;
   parent_id: string | null;
   author_id: string;
+  /** Who wrote it, when they have no account here: an import, an incoming webhook (ADR 0027). */
+  author_name: string | null;
   body: string;
   mentions: string[];
   source: string;
@@ -146,7 +148,7 @@ export async function catchupOf(k: Kernel, ai: AiProvider, req: CatchupRequest):
     }
     const found = (
       await tx.query(
-        `select m.id, m.discussion_id, m.parent_id, m.author_id, left(m.body, ${TEXT_MAX}) as body, m.mentions, m.source, m.created_at, d.subject_id, de.title as d_title,
+        `select m.id, m.discussion_id, m.parent_id, m.author_id, m.author_name, left(m.body, ${TEXT_MAX}) as body, m.mentions, m.source, m.created_at, d.subject_id, de.title as d_title,
            (select count(*) from core.message_reaction r where r.message_id = m.id)::int as reactions,
            (select count(*) from core.file f where f.parent_id = m.id and f.deleted_at is null)::int as files,
            (select f.name from core.file f where f.parent_id = m.id and f.deleted_at is null order by f.created_at, f.id limit 1) as file_name,
@@ -184,7 +186,7 @@ export async function catchupOf(k: Kernel, ai: AiProvider, req: CatchupRequest):
     const text = plain(t.m.body);
     return {
       n: n + 1,
-      authorName: nameOf(t.m.author_id),
+      authorName: t.m.author_name ?? nameOf(t.m.author_id),
       text,
       toMe: t.toMe,
       question: /\?/.test(text),
