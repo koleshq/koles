@@ -73,7 +73,7 @@
 <tr><th scope="row">License</th><td class="k">AGPL-3.0, open source</td><td>Proprietary service</td></tr>
 <tr><th scope="row">Chat</th><td class="k">Built in: channels, DMs, threads</td><td>No team chat product of its own</td></tr>
 <tr><th scope="row">Tasks</th><td class="k">Dedicated tracker with board, calendar and timeline</td><td>Built from databases</td></tr>
-<tr><th scope="row">Docs and wiki</th><td class="k"><b class="ny">Not yet</b></td><td>Core strength</td></tr>
+<tr><th scope="row">Docs and wiki</th><td class="k">No</td><td>Core strength</td></tr>
 <tr><th scope="row">Mobile and desktop apps</th><td class="k">Not yet, installable web app (PWA)</td><td>Desktop for macOS and Windows, mobile for iOS and Android</td></tr>
 <tr><th scope="row">AI and MCP</th><td class="k">Free built-in MCP server, optional AI with your own key</td><td>Notion AI from Business, official hosted MCP server</td></tr>
 <tr><th scope="row">Price model</th><td class="k">Free, unlimited users, you run the server</td><td>Free tier, then per seat per month</td></tr>
@@ -88,7 +88,7 @@
 <li><strong>You build your own databases.</strong> Notion lets you model your own data. Koles has a fixed structure of projects and tasks.</li>
 <li><strong>You start from templates.</strong> Notion has a large template culture. Koles does not.</li>
 <li><strong>You want a finished product.</strong> Notion is mature. Koles is an early 0.x release.</li>
-<li><strong>You need native apps and push notifications.</strong> Notion has desktop apps for macOS and Windows and mobile apps for iOS and Android, with push on both. Koles has neither yet.</li>
+<li><strong>You need native apps.</strong> Notion has desktop apps for macOS and Windows and mobile apps for iOS and Android, with push on both. Koles is a web app with web push.</li>
 <li><strong>You want AI included in the plan.</strong> Notion AI is included from Business. In Koles, optional AI needs your own Anthropic key.</li>
 <li><strong>You do not want to operate a server.</strong> Notion runs it for you.</li>
 </ul>
@@ -99,7 +99,7 @@
 <li><strong>Your team needs to talk in real time.</strong> Koles has channels, direct messages, threads, reactions, files and voice messages.</li>
 <li><strong>Tasks come out of those conversations.</strong> A message becomes a task, keeps a link to the message, and shows its card in the thread.</li>
 <li><strong>You want a ready tracker.</strong> Projects, cycles, dependencies, subtasks and recurring tasks work without building a database first.</li>
-<li><strong>Your data has to stay on your server.</strong> Notion is hosted only. By default a Koles server talks only to its own database and your mail server, with no telemetry.</li>
+<li><strong>Your data has to stay on your server.</strong> Notion is hosted only. By default a Koles server talks only to its own database and your mail server, with no telemetry. An app connected by OAuth and browser notifications add connections when people use them.</li>
 <li><strong>You do not want to count seats.</strong> Koles Community is free for unlimited users.</li>
 <li><strong>You want agents to work on your own server.</strong> The Koles MCP server is free and runs at your own address.</li>
 </ul>
@@ -112,13 +112,13 @@
 <tbody>
 <tr><th scope="row">Documents</th><td class="k"><b class="ny">Not yet</b></td><td class="k">Planned</td><td>Yes</td></tr>
 <tr><th scope="row">Wiki</th><td class="k"><b class="ny">Not yet</b></td><td class="k">Planned</td><td>Yes</td></tr>
-<tr><th scope="row">Custom databases</th><td class="k"><b class="ny">Not yet</b></td><td class="k">No equivalent</td><td>Yes</td></tr>
+<tr><th scope="row">Custom databases</th><td class="k">No</td><td class="k">No equivalent</td><td>Yes</td></tr>
 <tr><th scope="row">Team chat</th><td class="k">Shipped</td><td class="k">Channels, DMs, threads</td><td>No product of its own</td></tr>
 <tr><th scope="row">Message to task with a link back</th><td class="k">Shipped</td><td class="k">Built in</td><td>Not applicable without chat</td></tr>
 <tr><th scope="row">Projects and cycles</th><td class="k">Shipped</td><td class="k">Ready to use</td><td>Built from databases</td></tr>
-<tr><th scope="row">File uploads</th><td class="k">Shipped</td><td class="k">Stored on your disk or in S3-compatible storage</td><td>Up to 5 MB per file on Free</td></tr>
+<tr><th scope="row">File uploads</th><td class="k">Shipped</td><td class="k">100 MiB per file and 1 GiB per space by default, both configurable; stored on your disk or in S3-compatible storage</td><td>Up to 5 MB per file on Free</td></tr>
 <tr><th scope="row">Self-hosting</th><td class="k">Shipped</td><td class="k">Docker Compose</td><td>Not available</td></tr>
-<tr><th scope="row">Push notifications</th><td class="k"><b class="ny">Not yet</b></td><td class="k">Inbox works while the app is open</td><td>Desktop and mobile push</td></tr>
+<tr><th scope="row">Push notifications</th><td class="k">Shipped</td><td class="k">Web push for inbox items, turned on per browser; no native apps</td><td>Desktop and mobile push</td></tr>
 </tbody></table></div>
 </section>
 <section>
@@ -144,10 +144,10 @@
 <thead><tr><td></td><th scope="col" class="k">Koles</th><th scope="col">Notion</th></tr></thead>
 <tbody>
 <tr><th scope="row">Where the workspace lives</th><td class="k">Your server</td><td>Notion&#39;s cloud</td></tr>
-<tr><th scope="row">Self-hosted MCP endpoint</th><td class="k">Yes, at <code>/mcp</code> on your own address</td><td>No, hosted at <code>mcp.notion.com/mcp</code></td></tr>
-<tr><th scope="row">What agents can reach</th><td class="k">Team chat and tasks</td><td>Notion&#39;s docs, wiki and databases</td></tr>
+<tr><th scope="row">Self-hosted MCP endpoint</th><td class="k">Yes, at <code>/mcp</code> on your own address</td><td>Hosted at <code>mcp.notion.com/mcp</code>. An open-source server exists, no longer actively maintained</td></tr>
+<tr><th scope="row">What agents can reach</th><td class="k">Team chat and tasks</td><td>Notion&#39;s docs, wiki and databases, and connected sources with Notion AI on higher plans</td></tr>
 <tr><th scope="row">Price of MCP access</th><td class="k">Free, all tools in the Community edition</td><td>MCP server, advanced tools on higher plans</td></tr>
-<tr><th scope="row">Sign-in for agents</th><td class="k">OAuth 2.1 or personal tokens that expire and can be revoked</td><td>OAuth</td></tr>
+<tr><th scope="row">Sign-in for agents</th><td class="k">OAuth 2.1 or personal tokens that expire and can be revoked</td><td>OAuth, or bearer tokens on Business and Enterprise</td></tr>
 </tbody></table></div>
 <p>The Koles server exposes up to 11 tools, about 1,500 context tokens, covering 109 operations. Commands can be previewed before they run, and an agent can undo its own changes for 30 minutes. Clients that support MCP Apps can show boards, tasks, threads and digests as cards. These are facts about Koles only: we have not checked how Notion handles the same points.</p>
 <p>If your agents mostly read and write documents, Notion is the better fit. If they triage messages and move tasks, Koles was made for that.</p>
@@ -173,11 +173,9 @@
 <li><strong>Collaborative docs or a wiki: the biggest gap compared with Notion</strong></li>
 <li>Voice and video calls</li>
 <li>Native mobile and desktop apps</li>
-<li>Push notifications</li>
 <li>Importers from other tools</li>
 <li>A public demo to click through</li>
-<li>A prebuilt image for ARM: the ready image is amd64 only, and on ARM Compose builds from source</li>
-<li>Sign-in without email: the server needs an SMTP server to start</li>
+<li>Sign-in without email: inviting people and signing in on another device need an SMTP server</li>
 </ul>
 <p>Koles is an early 0.x project. Read this list before you move a team.</p>
 </div>
@@ -222,8 +220,12 @@
 </div>
 </section>
 <section>
+<h2 id="sources">Sources</h2>
+<p>What this page says about the other product was read on its maker&#39;s own pages on 2026-12-29: <a href="https://www.notion.com/pricing">Plans and prices</a> · <a href="https://developers.notion.com/guides/mcp/get-started-with-mcp">MCP server</a> · <a href="https://www.notion.com/help/notion-mcp">What MCP reaches</a> · <a href="https://www.notion.com/desktop">Desktop apps</a> · <a href="https://www.notion.com/mobile">Mobile apps</a> · <a href="https://www.notion.com/help/notification-settings">Notifications</a> · <a href="https://www.notion.com/help/intro-to-databases">Databases</a>. &quot;Not found&quot; means that we did not find it there, not that it does not exist.</p>
+</section>
+<section>
 <h2 id="install">Try Koles for chat and tasks</h2>
-<p>You need a machine with Docker Compose and an SMTP server.</p>
+<p>You need a machine with Docker Compose. To invite people you also need an SMTP server, because sign-in codes go by email.</p>
 <div class="island cmp-code"><pre tabindex="0"><code>git clone https://github.com/koleshq/koles.git &amp;&amp; cd koles
 cp .env.example .env
 
@@ -239,7 +241,7 @@ docker compose up -d</code></pre></div>
 <p>The app listens on <code>127.0.0.1:8080</code> by default. For a team, put a reverse proxy with HTTPS in front, let WebSocket upgrades through, and set <code>KOLES_TRUST_PROXY=1</code>.</p>
 <p class="cta"><a class="btn lg pri" href="https://github.com/koleshq/koles">Get Koles on GitHub</a><a class="btn lg" href="https://koles.app">koles.app</a></p>
 <p>Koles is early software. Start with a small team and keep backups.</p>
-<p>Comparison written by the Koles team. Prices checked on 2026-12-29 at <a href="https://www.notion.com/pricing">https://www.notion.com/pricing</a>. Tell us about mistakes at <a href="mailto:hello@koles.app">hello@koles.app</a>.</p>
+<p>Comparison written by the Koles team, who make Koles. We are not affiliated with Notion. Notion is a trademark of its owner. Prices checked on 2026-12-29 at <a href="https://www.notion.com/pricing">https://www.notion.com/pricing</a>. Tell us about mistakes at <a href="mailto:hello@koles.app">hello@koles.app</a>.</p>
 <p>More comparisons: <a href="/vs/slack/">Koles vs Slack</a> · <a href="/vs/linear/">Koles vs Linear</a> · <a href="/vs/mattermost/">Koles vs Mattermost</a> · <a href="/vs/plane/">Koles vs Plane</a> · <a href="/vs/rocket-chat/">Koles vs Rocket.Chat</a> · <a href="/vs/zulip/">Koles vs Zulip</a> · <a href="/vs/jira/">Koles vs Jira</a> · <a href="/vs/clickup/">Koles vs ClickUp</a> · <a href="/vs/element/">Koles vs Element</a> · <a href="/">Home</a></p>
 </section>
 </article>

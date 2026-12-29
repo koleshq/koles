@@ -72,8 +72,8 @@
 <tr><th scope="row">Hosting</th><td class="k">Your own server, two containers</td><td>Hosted by Slack only</td></tr>
 <tr><th scope="row">License</th><td class="k">AGPL-3.0, open source</td><td>Proprietary service</td></tr>
 <tr><th scope="row">Chat</th><td class="k">Channels, DMs, threads, mentions, reactions, files, voice messages</td><td>Mature team chat, plus shared channels with other companies</td></tr>
-<tr><th scope="row">Tasks</th><td class="k">Full tracker built in</td><td>Lists: manage projects and organize tasks in Slack</td></tr>
-<tr><th scope="row">Docs and wiki</th><td class="k">Not yet</td><td>Canvases: create, edit and share docs in Slack</td></tr>
+<tr><th scope="row">Tasks</th><td class="k">Full tracker built in</td><td>Lists for projects and tasks, on paid plans</td></tr>
+<tr><th scope="row">Docs and wiki</th><td class="k">Not yet</td><td>Canvases, limited on Free</td></tr>
 <tr><th scope="row">Calls</th><td class="k">Not yet</td><td>Huddles with audio, video and screen sharing</td></tr>
 <tr><th scope="row">Mobile and desktop apps</th><td class="k">Not yet, installable web app (PWA)</td><td>Native apps for Mac, Windows, Linux, iOS and Android</td></tr>
 <tr><th scope="row">AI and MCP</th><td class="k">Free built-in MCP server, optional AI with your own key</td><td>Own AI features and an official hosted MCP server</td></tr>
@@ -87,8 +87,8 @@
 <li><strong>You talk more than you type.</strong> Huddles do audio, video and screen sharing on every plan: 1:1 on Free, group on paid plans. Koles has no calls.</li>
 <li><strong>Your workflow depends on integrations.</strong> Slack has a directory of 2,600+ apps. Koles has an MCP server and no comparable app directory.</li>
 <li><strong>You share channels with clients or partners.</strong> Slack Connect links separate companies. Koles has guests inside your own space, which is a simpler thing.</li>
-<li><strong>You need native apps and alerts.</strong> Slack has apps for Mac, Windows, Linux, iOS and Android, with desktop and mobile notifications. Koles runs in the browser or as a PWA, and it has no push notifications yet.</li>
-<li><strong>You want docs inside your chat tool.</strong> Canvases let people create, edit and share docs in Slack. Koles has no docs yet.</li>
+<li><strong>You need native apps and alerts.</strong> Slack has apps for Mac, Windows, Linux, iOS and Android, with desktop and mobile notifications. Koles runs in the browser or as a PWA, with web push only.</li>
+<li><strong>You want docs inside your chat tool.</strong> Canvases let people create, edit and share docs in Slack, with limits on Free. Koles has no docs yet.</li>
 <li><strong>You need SAML SSO or SCIM.</strong> Slack offers both on Business+. Koles Community has no SSO.</li>
 <li><strong>Nobody on the team wants to run a server.</strong> With Koles, updates, backups and email delivery are your job.</li>
 </ul>
@@ -96,10 +96,10 @@
 <section>
 <h2 id="when-koles-is-better">When Koles is better</h2>
 <ul>
-<li><strong>You want conversations on your own machine.</strong> By default a Koles server talks only to its own database and your mail server. There is no telemetry.</li>
+<li><strong>You want conversations on your own machine.</strong> By default a Koles server talks only to its own database and your mail server. Two features add connections when people use them: an app connected by OAuth (the server may read its public description) and browser notifications (encrypted text goes through the browser’s push service). There is no telemetry.</li>
 <li><strong>You keep losing old messages on a free plan.</strong> Slack Free makes 90 days of history searchable. Koles has no history limit.</li>
 <li><strong>Requests get lost in chat.</strong> In Koles a message can become a task. The task keeps a link to the message, and its card stays in the conversation.</li>
-<li><strong>You pay for chat and a tracker separately.</strong> Koles includes projects, cycles, a list, a board, a calendar and a timeline with dependencies. If Slack Lists already covers your task work, this does not apply to you.</li>
+<li><strong>You pay for chat and a tracker separately.</strong> Koles includes projects, cycles, a list, a board, a calendar and a timeline with dependencies. If Slack Lists (on paid plans) already covers your task work, this does not apply to you.</li>
 <li><strong>You want agents to work across chat and tasks.</strong> The MCP server is included in the free edition and reaches both.</li>
 <li><strong>You want to read and change the code.</strong> Koles is AGPL-3.0, and the repository is public.</li>
 </ul>
@@ -111,17 +111,17 @@
 <thead><tr><th scope="col">Feature</th><th scope="col" class="k">Koles status</th><th scope="col" class="k">Koles detail</th><th scope="col">Slack</th></tr></thead>
 <tbody>
 <tr><th scope="row">Channels, DMs, threads</th><td class="k">Shipped</td><td class="k">Mentions, reactions and files included</td><td>Yes</td></tr>
-<tr><th scope="row">Message history</th><td class="k">Shipped</td><td class="k">No limit</td><td>90 days searchable on Free, unlimited on paid plans</td></tr>
+<tr><th scope="row">Message history</th><td class="k">Shipped</td><td class="k">No limit</td><td>90 days searchable on Free and older than a year deleted, unlimited on paid plans</td></tr>
 <tr><th scope="row">Voice messages</th><td class="k">Shipped</td><td class="k">Recorded in the message box</td><td>Slack has clips, a related feature</td></tr>
 <tr><th scope="row">Group calls and screen sharing</th><td class="k"><b class="ny">Not yet</b></td><td class="k">Planned</td><td>Group huddles on paid plans</td></tr>
-<tr><th scope="row">Project and task management</th><td class="k">Shipped</td><td class="k">Board, calendar, timeline, dependencies, subtasks, recurring tasks, saved views</td><td>Slack Lists: manage projects and organize tasks</td></tr>
-<tr><th scope="row">Docs</th><td class="k"><b class="ny">Not yet</b></td><td class="k">Planned</td><td>Canvases: create, edit and share docs</td></tr>
+<tr><th scope="row">Project and task management</th><td class="k">Shipped</td><td class="k">Board, calendar, timeline, dependencies, subtasks, recurring tasks, saved views</td><td>Slack Lists, on paid plans</td></tr>
+<tr><th scope="row">Docs</th><td class="k"><b class="ny">Not yet</b></td><td class="k">Planned</td><td>Canvases, in channels and DMs only on Free</td></tr>
 <tr><th scope="row">Search</th><td class="k">Shipped</td><td class="k">Full text across chat and tasks, no vector search yet</td><td>Yes, within plan history</td></tr>
-<tr><th scope="row">Channels shared between companies</th><td class="k"><b class="ny">Not yet</b></td><td class="k">No equivalent of Slack Connect</td><td>Slack Connect, 1:1 on Free</td></tr>
-<tr><th scope="row">App directory</th><td class="k"><b class="ny">Not yet</b></td><td class="k">MCP only</td><td>2,600+ apps, up to 10 on Free</td></tr>
+<tr><th scope="row">Channels shared between companies</th><td class="k">No</td><td class="k">No equivalent of Slack Connect</td><td>Slack Connect, 1:1 on Free</td></tr>
+<tr><th scope="row">App directory</th><td class="k">No</td><td class="k">MCP only</td><td>2,600+ apps, up to 10 on Free</td></tr>
 <tr><th scope="row">Native mobile and desktop apps</th><td class="k"><b class="ny">Not yet</b></td><td class="k">Installable PWA</td><td>Mac, Windows, Linux, iOS and Android</td></tr>
-<tr><th scope="row">Push notifications</th><td class="k"><b class="ny">Not yet</b></td><td class="k">Inbox works while the app is open</td><td>Desktop and mobile notifications</td></tr>
-<tr><th scope="row">SAML SSO and SCIM</th><td class="k"><b class="ny">Not yet</b></td><td class="k">SSO is planned for a paid edition</td><td>Business+</td></tr>
+<tr><th scope="row">Push notifications</th><td class="k">Shipped</td><td class="k">Web push for inbox items, turned on per browser; no native apps</td><td>Desktop and mobile notifications</td></tr>
+<tr><th scope="row">SAML SSO and SCIM</th><td class="k"><b class="ny">Not yet</b></td><td class="k">SSO is planned for a paid edition, SCIM is not</td><td>Business+</td></tr>
 </tbody></table></div>
 </section>
 <section>
@@ -134,7 +134,7 @@
 <tr><th scope="row">25 people</th><td>$181.25/month, $2,175/year</td><td>$375/month, $4,500/year</td><td class="k">$0 license + your server + your time</td></tr>
 <tr><th scope="row">50 people</th><td>$362.50/month, $4,350/year</td><td>$750/month, $9,000/year</td><td class="k">$0 license + your server + your time</td></tr>
 </tbody></table></div>
-<p>Billed monthly, Pro is $8.75 and Business+ is $18 per user/month. Enterprise+ is by quote. Slack Free costs $0, with 90 days of searchable history and up to 10 apps.</p>
+<p>Billed monthly, Pro is $8.75 and Business+ is $18 per user/month. Enterprise+ is by quote. Slack Free costs $0, with 90 days of searchable history and up to 10 apps. Slack deletes what is older than a year on Free.</p>
 <p>Prices checked on 2026-12-29 at <a href="https://slack.com/pricing">slack.com/pricing</a>.</p>
 <p><strong>What Koles costs.</strong> There is no license fee. The server cost depends on the machine you already run or rent, so we do not quote a number. You also spend time on setup, HTTPS, a mail server for sign-in codes, updates and backups. If that time costs more than the Slack bill, Slack is the cheaper choice.</p>
 <p><strong>What you run.</strong> Two containers: the app and Postgres 17. In our own measurement, taken before v0.3.0, the app used about 142 MB of memory idle and 173 MB under load. Postgres is separate.</p>
@@ -148,7 +148,7 @@
 <tr><th scope="row">Where the workspace lives</th><td class="k">Your server</td><td>Slack&#39;s cloud</td></tr>
 <tr><th scope="row">Self-hosted MCP endpoint</th><td class="k">Yes, at <code>/mcp</code> on your own address</td><td>No, hosted by Slack</td></tr>
 <tr><th scope="row">What agents can reach</th><td class="k">Team chat and the task tracker</td><td>Search, messages, canvases, lists and to-dos</td></tr>
-<tr><th scope="row">Price of MCP access</th><td class="k">Free, in the Community edition</td><td>Check your plan</td></tr>
+<tr><th scope="row">Price of MCP access</th><td class="k">Free, in the Community edition</td><td>We found no plan named in its documentation</td></tr>
 <tr><th scope="row">Sign-in for agents</th><td class="k">OAuth 2.1 or personal tokens that expire and can be revoked</td><td>OAuth, and admins can approve and manage clients</td></tr>
 </tbody></table></div>
 <p>The Koles server exposes up to 11 tools, about 1,500 context tokens, covering 109 operations. Commands can be previewed before they run, and an agent can undo its own changes for 30 minutes. Clients that support MCP Apps can show boards, tasks, threads and digests as cards. These are facts about Koles only: we have not checked how Slack handles the same points.</p>
@@ -163,7 +163,7 @@
 <li>Set up Koles, then create your spaces and channels by hand.</li>
 <li>Invite people by email. Registration is invite-only by default.</li>
 <li>Repost the messages and files you still need, and turn open requests into tasks.</li>
-<li>Agree on a cut-over day, and keep the Slack workspace for looking things up.</li>
+<li>Agree on a cut-over day, and keep the Slack workspace for looking things up. On Slack Free, export it first: what is older than a year is deleted.</li>
 </ol>
 <p>Old messages do not come across with their authors and dates. Importers are planned, Slack and Linear first, then Notion, Plane and Mattermost. We give no dates. If history matters to you, wait for the importer.</p>
 </section>
@@ -174,11 +174,9 @@
 <li>Voice and video calls</li>
 <li>Collaborative docs or a wiki</li>
 <li>Native mobile and desktop apps</li>
-<li>Push notifications</li>
 <li>Importers from other tools</li>
 <li>A public demo to click through</li>
-<li>A prebuilt image for ARM: the ready image is amd64 only, and on ARM Compose builds from source</li>
-<li>Sign-in without email: the server needs an SMTP server to start</li>
+<li>Sign-in without email: inviting people and signing in on another device need an SMTP server</li>
 </ul>
 <p>Koles is an early 0.x project. Read this list before you move a team.</p>
 </div>
@@ -206,7 +204,7 @@
 <div class="cmp-q" itemscope itemprop="mainEntity" itemtype="https://schema.org/Question">
 <h3 itemprop="name">Is there a Koles mobile app?</h3>
 <div itemscope itemprop="acceptedAnswer" itemtype="https://schema.org/Answer"><div itemprop="text">
-<p>There is no native mobile or desktop app yet. The web app can be installed on a phone or computer as a PWA. Push notifications are not available yet, so the inbox works while the app is open.</p>
+<p>There is no native mobile or desktop app yet. The web app can be installed on a phone or computer as a PWA. It can send web push notifications to the browser where you turn them on.</p>
 </div></div>
 </div>
 <div class="cmp-q" itemscope itemprop="mainEntity" itemtype="https://schema.org/Question">
@@ -223,8 +221,12 @@
 </div>
 </section>
 <section>
+<h2 id="sources">Sources</h2>
+<p>What this page says about the other product was read on its maker&#39;s own pages on 2026-12-29: <a href="https://slack.com/pricing">Plans and prices</a> · <a href="https://slack.com/help/articles/115003205446-Slack-plans-and-features">Features by plan</a> · <a href="https://slack.com/help/articles/4402059015315-Use-huddles-in-Slack">Huddles</a> · <a href="https://slack.com/help/articles/27452748828179-Use-lists-in-Slack">Lists</a> · <a href="https://slack.com/help/articles/203772216-Set-up-SAML-single-sign-on-for-Slack">SAML</a> · <a href="https://docs.slack.dev/ai/slack-mcp-server/">MCP server</a> · <a href="https://slack.com/downloads/mac">Apps</a>. &quot;Not found&quot; means that we did not find it there, not that it does not exist.</p>
+</section>
+<section>
 <h2 id="install">Try Koles with one team first</h2>
-<p>You need a machine with Docker Compose and an SMTP server.</p>
+<p>You need a machine with Docker Compose. To invite people you also need an SMTP server, because sign-in codes go by email.</p>
 <div class="island cmp-code"><pre tabindex="0"><code>git clone https://github.com/koleshq/koles.git &amp;&amp; cd koles
 cp .env.example .env
 
@@ -240,7 +242,7 @@ docker compose up -d</code></pre></div>
 <p>The app listens on <code>127.0.0.1:8080</code> by default. For a team, put a reverse proxy with HTTPS in front, let WebSocket upgrades through, and set <code>KOLES_TRUST_PROXY=1</code>.</p>
 <p class="cta"><a class="btn lg pri" href="https://github.com/koleshq/koles">Get Koles on GitHub</a><a class="btn lg" href="https://koles.app">koles.app</a></p>
 <p>Koles is early software. Start with a small team and keep backups.</p>
-<p>Comparison written by the Koles team. Prices checked on 2026-12-29 at <a href="https://slack.com/pricing">https://slack.com/pricing</a>. Tell us about mistakes at <a href="mailto:hello@koles.app">hello@koles.app</a>.</p>
+<p>Comparison written by the Koles team, who make Koles. We are not affiliated with Slack. Slack is a trademark of its owner. Prices checked on 2026-12-29 at <a href="https://slack.com/pricing">https://slack.com/pricing</a>. Tell us about mistakes at <a href="mailto:hello@koles.app">hello@koles.app</a>.</p>
 <p>More comparisons: <a href="/vs/linear/">Koles vs Linear</a> · <a href="/vs/mattermost/">Koles vs Mattermost</a> · <a href="/vs/plane/">Koles vs Plane</a> · <a href="/vs/notion/">Koles vs Notion</a> · <a href="/vs/rocket-chat/">Koles vs Rocket.Chat</a> · <a href="/vs/zulip/">Koles vs Zulip</a> · <a href="/vs/jira/">Koles vs Jira</a> · <a href="/vs/clickup/">Koles vs ClickUp</a> · <a href="/vs/element/">Koles vs Element</a> · <a href="/migrate/slack/">Moving from Slack</a> · <a href="/">Home</a></p>
 </section>
 </article>

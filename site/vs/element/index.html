@@ -103,7 +103,7 @@
 <li><strong>You want AI agents in the workspace.</strong> Koles has an MCP server built in. We found no official one for Element.</li>
 <li><strong>You want a free edition without a listed size range.</strong> Element Server Suite Community is listed for 1 to 100 users. Koles Community has no user limit.</li>
 </ul>
-<p>A fair warning on both free editions: Element describes Synapse, the homeserver in its Community edition, as &quot;not for use in production environments.&quot; Koles is early 0.x software, and we ask you not to put critical operations on it yet either.</p>
+<p>A fair warning on both free editions: Element describes Synapse, the homeserver in its Community edition, as &quot;not for use in production environments.&quot; Koles is early 0.x software, and we ask you not to put critical operations on it yet either. Element also says its Community edition is not intended for production in commercial environments.</p>
 <figure class="cmp-fig"><img src="/assets/tasks-board.webp" width="1600" height="1000" alt="A Koles project board with four status columns" loading="lazy"></figure>
 </section>
 <section>
@@ -180,11 +180,9 @@
 <li>SSO (SAML or OIDC)</li>
 <li>Collaborative docs or a wiki</li>
 <li>Native mobile and desktop apps</li>
-<li>Push notifications</li>
 <li>Importers from other tools</li>
 <li>A public demo to click through</li>
-<li>A prebuilt image for ARM: the ready image is amd64 only, and on ARM Compose builds from source</li>
-<li>Sign-in without email: the server needs an SMTP server to start</li>
+<li>Sign-in without email: inviting people and signing in on another device need an SMTP server</li>
 </ul>
 <p>Koles is an early 0.x project. Read this list before you move a team.</p>
 </div>
@@ -229,8 +227,12 @@
 </div>
 </section>
 <section>
+<h2 id="sources">Sources</h2>
+<p>What this page says about the other product was read on its maker&#39;s own pages on 2026-12-29: <a href="https://element.io/pricing">Editions and prices</a> · <a href="https://element.io/server-suite/community">Community edition</a> · <a href="https://element.io/features">Features</a> · <a href="https://element.io/download">Apps</a>. &quot;Not found&quot; means that we did not find it there, not that it does not exist.</p>
+</section>
+<section>
 <h2 id="install">Run Koles next to what you have</h2>
-<p>You need a machine with Docker Compose and an SMTP server.</p>
+<p>You need a machine with Docker Compose. To invite people you also need an SMTP server, because sign-in codes go by email.</p>
 <div class="island cmp-code"><pre tabindex="0"><code>git clone https://github.com/koleshq/koles.git &amp;&amp; cd koles
 cp .env.example .env
 
@@ -246,7 +248,7 @@ docker compose up -d</code></pre></div>
 <p>The app listens on <code>127.0.0.1:8080</code> by default. For a team, put a reverse proxy with HTTPS in front, let WebSocket upgrades through, and set <code>KOLES_TRUST_PROXY=1</code>.</p>
 <p class="cta"><a class="btn lg pri" href="https://github.com/koleshq/koles">Get Koles on GitHub</a><a class="btn lg" href="https://koles.app">koles.app</a></p>
 <p>Koles is early software. Start with a small team and keep backups.</p>
-<p>Comparison written by the Koles team. Prices checked on 2026-12-29 at <a href="https://element.io/pricing">https://element.io/pricing</a>. Tell us about mistakes at <a href="mailto:hello@koles.app">hello@koles.app</a>.</p>
+<p>Comparison written by the Koles team, who make Koles. We are not affiliated with Element. Element is a trademark of its owner. Prices checked on 2026-12-29 at <a href="https://element.io/pricing">https://element.io/pricing</a>. Tell us about mistakes at <a href="mailto:hello@koles.app">hello@koles.app</a>.</p>
 <p>More comparisons: <a href="/vs/mattermost/">Koles vs Mattermost</a> · <a href="/vs/rocket-chat/">Koles vs Rocket.Chat</a> · <a href="/vs/zulip/">Koles vs Zulip</a> · <a href="/vs/slack/">Koles vs Slack</a> · <a href="/vs/jira/">Koles vs Jira</a> · <a href="/vs/clickup/">Koles vs ClickUp</a> · <a href="/vs/linear/">Koles vs Linear</a> · <a href="/vs/plane/">Koles vs Plane</a> · <a href="/vs/notion/">Koles vs Notion</a> · <a href="/">Home</a></p>
 </section>
 </article>

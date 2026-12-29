@@ -88,7 +88,7 @@
 <li><strong>You need documents next to issues.</strong> Linear includes them. Koles has no collaborative docs.</li>
 <li><strong>Your team already lives in Slack or Teams.</strong> Linear integrates with both. Adding Koles would mean a second chat.</li>
 <li><strong>You rely on ready-made integrations.</strong> Linear has them. Koles offers an MCP server and little else today.</li>
-<li><strong>You need native apps and push notifications.</strong> Linear has apps for macOS, Windows, iOS and Android, with notifications on desktop and mobile. Koles has neither yet.</li>
+<li><strong>You need native apps.</strong> Linear has apps for macOS, Windows, iOS and Android, with notifications on desktop and mobile. Koles is a web app with web push.</li>
 <li><strong>You need SAML and SCIM.</strong> Linear offers both on Enterprise. Koles Community has no SSO.</li>
 <li><strong>You do not want to operate a server.</strong> Linear runs it for you.</li>
 </ul>
@@ -118,10 +118,10 @@
 <tr><th scope="row">Message to task with a link back</th><td class="k">Shipped</td><td class="k">Inside the same app</td><td>Through chat integrations</td></tr>
 <tr><th scope="row">Guests</th><td class="k">Shipped</td><td class="k">Roles and guests per space</td><td>Business</td></tr>
 <tr><th scope="row">Documents</th><td class="k"><b class="ny">Not yet</b></td><td class="k">Collaborative docs are planned</td><td>Included</td></tr>
-<tr><th scope="row">Analytics</th><td class="k"><b class="ny">Not yet</b></td><td class="k">No equivalent of Insights</td><td>Insights on Business</td></tr>
-<tr><th scope="row">Slack and Teams integration</th><td class="k"><b class="ny">Not yet</b></td><td class="k">Koles has its own chat</td><td>Yes</td></tr>
-<tr><th scope="row">Push notifications</th><td class="k"><b class="ny">Not yet</b></td><td class="k">Inbox works while the app is open</td><td>Mobile push and desktop notifications</td></tr>
-<tr><th scope="row">SAML and SCIM</th><td class="k"><b class="ny">Not yet</b></td><td class="k">SSO is planned for a paid edition</td><td>Enterprise</td></tr>
+<tr><th scope="row">Analytics</th><td class="k">No</td><td class="k">No equivalent of Insights</td><td>Insights on Business</td></tr>
+<tr><th scope="row">Slack and Teams integration</th><td class="k">No</td><td class="k">Koles has its own chat</td><td>Yes</td></tr>
+<tr><th scope="row">Push notifications</th><td class="k">Shipped</td><td class="k">Web push for inbox items, turned on per browser; no native apps</td><td>Mobile push and desktop notifications</td></tr>
+<tr><th scope="row">SAML and SCIM</th><td class="k"><b class="ny">Not yet</b></td><td class="k">SSO is planned for a paid edition, SCIM is not</td><td>Enterprise</td></tr>
 </tbody></table></div>
 </section>
 <section>
@@ -176,11 +176,9 @@
 <li>Voice and video calls</li>
 <li>Collaborative docs or a wiki</li>
 <li>Native mobile and desktop apps</li>
-<li>Push notifications</li>
 <li>Importers from other tools</li>
 <li>A public demo to click through</li>
-<li>A prebuilt image for ARM: the ready image is amd64 only, and on ARM Compose builds from source</li>
-<li>Sign-in without email: the server needs an SMTP server to start</li>
+<li>Sign-in without email: inviting people and signing in on another device need an SMTP server</li>
 </ul>
 <p>Koles is an early 0.x project. Read this list before you move a team.</p>
 </div>
@@ -219,8 +217,12 @@
 </div>
 </section>
 <section>
+<h2 id="sources">Sources</h2>
+<p>What this page says about the other product was read on its maker&#39;s own pages on 2026-12-29: <a href="https://linear.app/pricing">Plans and prices</a> · <a href="https://linear.app/docs/mcp">MCP server</a> · <a href="https://linear.app/download">Apps</a> · <a href="https://linear.app/docs/slack">Slack integration</a> · <a href="https://linear.app/docs/microsoft-teams">Microsoft Teams integration</a> · <a href="https://linear.app/docs/saml-and-access-control">SAML</a> · <a href="https://linear.app/docs/scim">SCIM</a> · <a href="https://linear.app/docs/notifications">Notifications</a>. &quot;Not found&quot; means that we did not find it there, not that it does not exist.</p>
+</section>
+<section>
 <h2 id="install">Try Koles on one project first</h2>
-<p>You need a machine with Docker Compose and an SMTP server.</p>
+<p>You need a machine with Docker Compose. To invite people you also need an SMTP server, because sign-in codes go by email.</p>
 <div class="island cmp-code"><pre tabindex="0"><code>git clone https://github.com/koleshq/koles.git &amp;&amp; cd koles
 cp .env.example .env
 
@@ -236,7 +238,7 @@ docker compose up -d</code></pre></div>
 <p>The app listens on <code>127.0.0.1:8080</code> by default. For a team, put a reverse proxy with HTTPS in front, let WebSocket upgrades through, and set <code>KOLES_TRUST_PROXY=1</code>.</p>
 <p class="cta"><a class="btn lg pri" href="https://github.com/koleshq/koles">Get Koles on GitHub</a><a class="btn lg" href="https://koles.app">koles.app</a></p>
 <p>Koles is early software. Start with one project and keep backups.</p>
-<p>Comparison written by the Koles team. Prices checked on 2026-12-29 at <a href="https://linear.app/pricing">https://linear.app/pricing</a>. Tell us about mistakes at <a href="mailto:hello@koles.app">hello@koles.app</a>.</p>
+<p>Comparison written by the Koles team, who make Koles. We are not affiliated with Linear. Linear is a trademark of its owner. Prices checked on 2026-12-29 at <a href="https://linear.app/pricing">https://linear.app/pricing</a>. Tell us about mistakes at <a href="mailto:hello@koles.app">hello@koles.app</a>.</p>
 <p>More comparisons: <a href="/vs/slack/">Koles vs Slack</a> · <a href="/vs/mattermost/">Koles vs Mattermost</a> · <a href="/vs/plane/">Koles vs Plane</a> · <a href="/vs/notion/">Koles vs Notion</a> · <a href="/vs/rocket-chat/">Koles vs Rocket.Chat</a> · <a href="/vs/zulip/">Koles vs Zulip</a> · <a href="/vs/jira/">Koles vs Jira</a> · <a href="/vs/clickup/">Koles vs ClickUp</a> · <a href="/vs/element/">Koles vs Element</a> · <a href="/migrate/linear/">Moving from Linear</a> · <a href="/">Home</a></p>
 </section>
 </article>

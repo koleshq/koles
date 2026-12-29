@@ -73,18 +73,18 @@
 <tr><th scope="row">License</th><td class="k">AGPL-3.0</td><td>MIT outside the enterprise (<code>ee/</code>) directories</td></tr>
 <tr><th scope="row">Chat</th><td class="k">Channels, DMs, threads, mentions, reactions, files, voice messages</td><td>Mature, chat-first product</td></tr>
 <tr><th scope="row">Tasks</th><td class="k">Full tracker built in</td><td>No built-in task tracker that we could verify</td></tr>
-<tr><th scope="row">Calls</th><td class="k">Not yet</td><td>Voice, video meetings and screen sharing on commercial plans</td></tr>
+<tr><th scope="row">Calls</th><td class="k">Not yet</td><td>Video through Jitsi or BigBlueButton on Community. Native voice, video and screen sharing are paid add-ons</td></tr>
 <tr><th scope="row">Federation</th><td class="k">No</td><td>Matrix federation on commercial plans</td></tr>
 <tr><th scope="row">Mobile and desktop apps</th><td class="k">Not yet, installable web app (PWA)</td><td>Desktop apps for Mac, Windows and Linux, plus mobile apps</td></tr>
 <tr><th scope="row">AI and MCP</th><td class="k">Free built-in MCP server, optional AI with your own key</td><td>MCP server in Alpha, off by default, needs a license with the AI add-on</td></tr>
-<tr><th scope="row">Price model</th><td class="k">Free, unlimited users</td><td>Community edition, Starter for up to 50 users, other plans by quote</td></tr>
+<tr><th scope="row">Price model</th><td class="k">Free, unlimited users</td><td>Community and Starter (up to 50 users) free, other plans by quote</td></tr>
 <tr><th scope="row">Maturity</th><td class="k">Early software, 0.x</td><td>Mature</td></tr>
 </tbody></table></div>
 </section>
 <section>
 <h2 id="when-rocket-chat-is-better">When Rocket.Chat is better</h2>
 <ul>
-<li><strong>You need calls.</strong> Rocket.Chat lists voice, video meetings and screen sharing on its commercial plans. Koles has voice messages and nothing more.</li>
+<li><strong>You need calls.</strong> Rocket.Chat Community makes video calls through Jitsi or BigBlueButton, and native voice, video and screen sharing are paid add-ons. Koles has voice messages and nothing more.</li>
 <li><strong>You talk to other organizations through Matrix.</strong> Commercial plans include federation. A Koles server does not connect to other servers.</li>
 <li><strong>You work on an air-gapped network with vendor backing.</strong> Rocket.Chat sells that deployment. Koles has community support only, as is.</li>
 <li><strong>You are in government or defense.</strong> Rocket.Chat has a plan for each. Koles has no certifications to show you.</li>
@@ -99,7 +99,7 @@
 <li><strong>You want tasks in the same app.</strong> Koles includes projects, cycles, a list, a board, a calendar and a timeline with dependencies.</li>
 <li><strong>Requests get lost in chat.</strong> A message becomes a task, keeps a link to the message, and shows its card in the conversation.</li>
 <li><strong>You want MCP without a paid add-on.</strong> The whole Koles MCP server is in the free edition and is on by default.</li>
-<li><strong>You are past 50 people and want no license talks.</strong> Rocket.Chat Starter stops at 50 users, and the plans above it are quote only. Koles Community has no user limit and no license key.</li>
+<li><strong>You are past 50 people and want no license talks.</strong> Rocket.Chat Starter stops at 50 users, its Community edition at 100 people online at once, and the plans above are quote only. Koles Community has no user limit and no license key.</li>
 <li><strong>You want one open-source edition for everything shipped today.</strong> Every Koles feature on this page marked &quot;Shipped&quot; is in the AGPL-3.0 edition.</li>
 </ul>
 <p>A fair warning on the free options: Rocket.Chat says its Community edition &quot;is not suitable for production deployment by organizations that depend on Rocket.Chat for business-critical operations, compliance and reliability.&quot; We say something similar about Koles. It is early software, and you should not put critical operations on it yet.</p>
@@ -113,11 +113,11 @@
 <tr><th scope="row">Team chat</th><td class="k">Shipped</td><td class="k">Channels, DMs, threads, mentions, reactions and files</td><td>Yes</td></tr>
 <tr><th scope="row">Task tracker</th><td class="k">Shipped</td><td class="k">Projects, cycles, board, calendar, timeline, subtasks, recurring tasks</td><td>None that we could verify</td></tr>
 <tr><th scope="row">MCP</th><td class="k">Shipped</td><td class="k">Free, chat and tasks</td><td>Alpha, needs a license with the AI add-on</td></tr>
-<tr><th scope="row">User limit</th><td class="k">Shipped</td><td class="k">No limit</td><td>50 on Starter</td></tr>
-<tr><th scope="row">Voice and video calls</th><td class="k"><b class="ny">Not yet</b></td><td class="k">Planned</td><td>Commercial plans</td></tr>
-<tr><th scope="row">Screen sharing</th><td class="k"><b class="ny">Not yet</b></td><td class="k">No equivalent</td><td>Commercial plans</td></tr>
+<tr><th scope="row">User limit</th><td class="k">Shipped</td><td class="k">No limit</td><td>50 on Starter, 100 at the same time on Community</td></tr>
+<tr><th scope="row">Voice and video calls</th><td class="k"><b class="ny">Not yet</b></td><td class="k">Planned</td><td>Through Jitsi or BigBlueButton on Community, native calls as a paid add-on</td></tr>
+<tr><th scope="row">Screen sharing</th><td class="k">No</td><td class="k">No equivalent</td><td>Native, as a paid add-on</td></tr>
 <tr><th scope="row">Matrix federation</th><td class="k"><b class="ny">No</b></td><td class="k">No equivalent</td><td>Commercial plans</td></tr>
-<tr><th scope="row">Supported air-gapped deployment</th><td class="k"><b class="ny">Not yet</b></td><td class="k">No vendor support for it</td><td>Commercial plans</td></tr>
+<tr><th scope="row">Supported air-gapped deployment</th><td class="k">No</td><td class="k">No vendor support for it</td><td>Commercial plans</td></tr>
 <tr><th scope="row">Native mobile and desktop apps</th><td class="k"><b class="ny">Not yet</b></td><td class="k">Installable PWA</td><td>Mac, Windows, Linux and mobile</td></tr>
 </tbody></table></div>
 </section>
@@ -132,8 +132,8 @@
 <tr><th scope="row">50 people</th><td>Self-hosted, see the warning above</td><td>At the 50-user limit</td><td>Quote only</td><td class="k">$0 license + your server + your time</td></tr>
 </tbody></table></div>
 <ul>
-<li><strong>Community</strong> is the self-hosted edition with source under MIT outside the enterprise directories.</li>
-<li><strong>Starter</strong> is described as &quot;a self-managed workspace with many of our paid capabilities, limited to 50 users.&quot; We did not find a price for it on the plans page, so ask before you plan around it.</li>
+<li><strong>Community</strong> is the self-hosted edition with source under MIT outside the enterprise directories. It is limited to 100 people online at once and 10,000 push notifications a month.</li>
+<li><strong>Starter</strong> is described as &quot;a self-managed workspace with many of our paid capabilities, limited to 50 users.&quot; Its documentation calls it free.</li>
 <li><strong>Commercial, Government and Defense</strong> plans are sold through &quot;Get pricing&quot; or a sales contact.</li>
 </ul>
 <p>Prices checked on 2026-12-29 at <a href="https://www.rocket.chat/pricing">rocket.chat/pricing</a>.</p>
@@ -147,10 +147,10 @@
 <thead><tr><td></td><th scope="col" class="k">Koles</th><th scope="col">Rocket.Chat</th></tr></thead>
 <tbody>
 <tr><th scope="row">Where the workspace lives</th><td class="k">Your server</td><td>Your server when self-hosted</td></tr>
-<tr><th scope="row">MCP availability</th><td class="k">Every server, free edition included, on by default</td><td>Alpha in Rocket.Chat 8.8.0, a preview, off by default</td></tr>
+<tr><th scope="row">MCP availability</th><td class="k">Every server, free edition included, on by default</td><td>Alpha since Rocket.Chat 8.8.0, a preview, off by default</td></tr>
 <tr><th scope="row">License needed</th><td class="k">None beyond AGPL-3.0</td><td>A workspace license that includes the Rocket.Chat AI add-on</td></tr>
 <tr><th scope="row">Endpoint</th><td class="k"><code>/mcp</code> on your own address</td><td><code>/api/v1/mcp</code> on your workspace</td></tr>
-<tr><th scope="row">Sign-in for agents</th><td class="k">OAuth 2.1 or personal tokens that expire and can be revoked</td><td>Personal access token</td></tr>
+<tr><th scope="row">Sign-in for agents</th><td class="k">OAuth 2.1 or personal tokens that expire and can be revoked</td><td>Personal access token, or OAuth (clients register themselves since 9.0.0)</td></tr>
 </tbody></table></div>
 <p>The Koles server exposes up to 11 tools, about 1,500 context tokens, covering 109 operations across team chat and tasks. Commands can be previewed before they run, and an agent can undo its own changes for 30 minutes. Clients that support MCP Apps can show boards, tasks, threads and digests as cards. These are facts about Koles only: we have not checked how Rocket.Chat handles the same points.</p>
 <p>A Koles token belongs to one person in one space and never exceeds that person&#39;s rights. Reading, writing, deleting and administration are separated. You can switch MCP off for the whole server with <code>KOLES_MCP=0</code>.</p>
@@ -177,11 +177,9 @@
 <li>SSO (SAML or OIDC)</li>
 <li>Collaborative docs or a wiki</li>
 <li>Native mobile and desktop apps</li>
-<li>Push notifications</li>
 <li>Importers from other tools</li>
 <li>A public demo to click through</li>
-<li>A prebuilt image for ARM: the ready image is amd64 only, and on ARM Compose builds from source</li>
-<li>Sign-in without email: the server needs an SMTP server to start</li>
+<li>Sign-in without email: inviting people and signing in on another device need an SMTP server</li>
 </ul>
 <p>Koles is an early 0.x project. Read this list before you move a team.</p>
 </div>
@@ -203,7 +201,7 @@
 <div class="cmp-q" itemscope itemprop="mainEntity" itemtype="https://schema.org/Question">
 <h3 itemprop="name">Does Koles have calls like Rocket.Chat?</h3>
 <div itemscope itemprop="acceptedAnswer" itemtype="https://schema.org/Answer"><div itemprop="text">
-<p>No. Koles has voice messages, but no voice or video calls and no screen sharing yet. Rocket.Chat lists voice, video meetings and screen sharing among its commercial plan highlights.</p>
+<p>No. Koles has voice messages, but no voice or video calls and no screen sharing yet. Rocket.Chat makes video calls through Jitsi or BigBlueButton, and sells native voice, video and screen sharing as add-ons.</p>
 </div></div>
 </div>
 <div class="cmp-q" itemscope itemprop="mainEntity" itemtype="https://schema.org/Question">
@@ -215,7 +213,7 @@
 <div class="cmp-q" itemscope itemprop="mainEntity" itemtype="https://schema.org/Question">
 <h3 itemprop="name">Do both Koles and Rocket.Chat support MCP?</h3>
 <div itemscope itemprop="acceptedAnswer" itemtype="https://schema.org/Answer"><div itemprop="text">
-<p>Yes, in different states. Rocket.Chat ships an MCP server as an Alpha in version 8.8.0, off by default, for workspaces whose license includes the Rocket.Chat AI add-on. Koles includes its MCP server in the free edition, and it covers tasks as well as chat.</p>
+<p>Yes, in different states. Rocket.Chat ships an MCP server as an Alpha since version 8.8.0, off by default, for workspaces whose license includes the Rocket.Chat AI add-on. Koles includes its MCP server in the free edition, and it covers tasks as well as chat.</p>
 </div></div>
 </div>
 <div class="cmp-q" itemscope itemprop="mainEntity" itemtype="https://schema.org/Question">
@@ -226,8 +224,12 @@
 </div>
 </section>
 <section>
+<h2 id="sources">Sources</h2>
+<p>What this page says about the other product was read on its maker&#39;s own pages on 2026-12-29: <a href="https://rocketchat.com/plans">Plans</a> · <a href="https://docs.rocket.chat/docs/our-plans">Starter and Community</a> · <a href="https://docs.rocket.chat/docs/mcp-server">MCP server</a> · <a href="https://github.com/RocketChat/Rocket.Chat/blob/develop/LICENSE">License</a> · <a href="https://rocketchat.com/download-apps">Apps</a>. &quot;Not found&quot; means that we did not find it there, not that it does not exist.</p>
+</section>
+<section>
 <h2 id="install">Run Koles next to what you have</h2>
-<p>You need a machine with Docker Compose and an SMTP server.</p>
+<p>You need a machine with Docker Compose. To invite people you also need an SMTP server, because sign-in codes go by email.</p>
 <div class="island cmp-code"><pre tabindex="0"><code>git clone https://github.com/koleshq/koles.git &amp;&amp; cd koles
 cp .env.example .env
 
@@ -243,7 +245,7 @@ docker compose up -d</code></pre></div>
 <p>The app listens on <code>127.0.0.1:8080</code> by default. For a team, put a reverse proxy with HTTPS in front, let WebSocket upgrades through, and set <code>KOLES_TRUST_PROXY=1</code>.</p>
 <p class="cta"><a class="btn lg pri" href="https://github.com/koleshq/koles">Get Koles on GitHub</a><a class="btn lg" href="https://koles.app">koles.app</a></p>
 <p>Koles is early software. Start with a small team and keep backups.</p>
-<p>Comparison written by the Koles team. Prices checked on 2026-12-29 at <a href="https://www.rocket.chat/pricing">https://www.rocket.chat/pricing</a>. Tell us about mistakes at <a href="mailto:hello@koles.app">hello@koles.app</a>.</p>
+<p>Comparison written by the Koles team, who make Koles. We are not affiliated with Rocket.Chat. Rocket.Chat is a trademark of its owner. Prices checked on 2026-12-29 at <a href="https://www.rocket.chat/pricing">https://www.rocket.chat/pricing</a>. Tell us about mistakes at <a href="mailto:hello@koles.app">hello@koles.app</a>.</p>
 <p>More comparisons: <a href="/vs/mattermost/">Koles vs Mattermost</a> · <a href="/vs/zulip/">Koles vs Zulip</a> · <a href="/vs/element/">Koles vs Element</a> · <a href="/vs/slack/">Koles vs Slack</a> · <a href="/vs/jira/">Koles vs Jira</a> · <a href="/vs/clickup/">Koles vs ClickUp</a> · <a href="/vs/linear/">Koles vs Linear</a> · <a href="/vs/plane/">Koles vs Plane</a> · <a href="/vs/notion/">Koles vs Notion</a> · <a href="/">Home</a></p>
 </section>
 </article>

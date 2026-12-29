@@ -98,7 +98,7 @@
 <h2 id="steps">What moving looks like today, step by step</h2>
 <p>Everything in this section works by hand with the current release.</p>
 <h3 id="1-set-up-koles">1. Set up Koles</h3>
-<p>You need a machine with Docker Compose and an SMTP server. Koles sends sign-in codes by email and does not start without SMTP settings.</p>
+<p>You need a machine with Docker Compose. Koles starts without a mail server and prints a link for its first administrator in the log. To invite people you need an SMTP server, because sign-in codes go by email.</p>
 <div class="island cmp-code"><pre tabindex="0"><code>git clone https://github.com/koleshq/koles.git &amp;&amp; cd koles
 cp .env.example .env
 
@@ -136,7 +136,8 @@ docker compose up -d</code></pre></div>
 <li>Paste a small batch at a time. One Koles batch holds up to 25 commands.</li>
 <li>Ask for a preview and read it before anything runs.</li>
 <li>Compare each batch with your CSV. A person reviews everything.</li>
-<li>If a batch is wrong, undo it. The agent&#39;s own changes can be undone for 30 minutes.</li>
+<li>Go slowly. By default a token may make 30 changes a minute, and each command of a batch counts, so a second full batch has to wait.</li>
+<li>If a batch is wrong, undo it. The agent&#39;s own changes can be undone for 30 minutes. Tasks somebody has changed since are left as they are and reported.</li>
 <li>Leave deletion and administration switched off for this connection.</li>
 </ul>
 <p>The agent acts as the person who connected it, with that person&#39;s rights at most. The text you paste goes to the model provider you chose, so leave out anything confidential.</p>
@@ -189,7 +190,7 @@ docker compose up -d</code></pre></div>
 <div class="cmp-gaps">
 <p><strong>Planned, not available yet</strong></p>
 </div>
-<p>The roadmap has a command-line tool, <code>kolesctl</code>, with an <code>import</code> command, and import from Slack and Linear as its first two sources. None of this can be downloaded today. The plan has three parts we consider essential:</p>
+<p>The command-line tool <code>kolesctl</code> exists since v0.4.0 and installs, upgrades and backs up a server. The roadmap gives it an <code>import</code> command, with Slack and Linear as its first two sources. That command does not exist yet. The plan has three parts we consider essential:</p>
 <ul>
 <li><strong>Dry run.</strong> See what an import would do before anything is written.</li>
 <li><strong>Loss report.</strong> Get a list of what could not be carried over, so gaps are visible.</li>
@@ -206,11 +207,9 @@ docker compose up -d</code></pre></div>
 <li>Collaborative docs or a wiki</li>
 <li>Voice and video calls</li>
 <li>Native mobile and desktop apps (the web app installs as a PWA)</li>
-<li>Push notifications</li>
 <li>SSO in the Community edition</li>
 <li>A public demo to click through</li>
-<li>A prebuilt image for ARM: the ready image is amd64 only, and on ARM Compose builds from source</li>
-<li>Sign-in without email: the server needs an SMTP server to start</li>
+<li>Sign-in without email: inviting people and signing in on another device need an SMTP server</li>
 </ul>
 <p>Koles is an early 0.x project. Read this list before you move a team.</p>
 </div>
