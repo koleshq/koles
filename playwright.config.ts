@@ -11,6 +11,7 @@ const bypassLock = stack ? ' --bypass-lock' : '';
 export default defineConfig({
   outputDir: stack ? `test-results/stack-${stack}` : 'test-results',
   testDir: 'tests/e2e',
+  globalSetup: './tests/e2e/ready.ts',
   timeout: 60_000,
   workers: 1, // scenarios share one space on purpose: they are about people seeing each other
   reporter: [['list']],
@@ -25,6 +26,6 @@ export default defineConfig({
   },
   webServer: [
     { command: `KOLES_E2E_STACK=${stack} bash scripts/e2e-server.sh`, url: `${api}/v1/health`, reuseExistingServer: false, timeout: 60_000 },
-    { command: `KOLES_API=${api} PORT=${5220 + stack} pnpm --filter @koles/web dev${bypassLock}`, url: web, reuseExistingServer: false, timeout: 60_000 },
+    { command: `KOLES_API=${api} PORT=${5220 + stack} KOLES_VITE_CACHE=node_modules/.vite-e2e-${stack} pnpm --filter @koles/web dev${bypassLock}`, url: web, reuseExistingServer: false, timeout: 60_000 },
   ],
 });

@@ -51,6 +51,8 @@ function pwa(): Plugin {
 
 export default defineConfig({
   plugins: [react(), tailwind(), pwa()],
+  // several dev servers of one checkout (the e2e stacks) would rewrite one cache under each other
+  cacheDir: process.env.KOLES_VITE_CACHE || 'node_modules/.vite',
   server: {
     port: Number(process.env.PORT ?? 5210),
     // Same origin for the browser: the session cookie Better Auth sets on /api/auth is sent to /v1 and the WebSocket.
