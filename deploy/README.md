@@ -114,6 +114,17 @@ in a marketplace do not follow by themselves: each needs its own update after a 
 **How do I back these up?** `kolesctl backup` and `restore` are for Docker Compose on your own server (`--dir`), or for a machine that
 reaches the database and the files (`DATABASE_URL`, `KOLES_FILES_DIR`). On a hosted platform use `pg_dumpall`, which also saves the roles, and copy `/data`.
 
+## Before a release
+
+The **Docker image** workflow also pushes the image to `docker.io/koleshq/koles`: the same tags and the same digest as on GHCR. In the settings of the
+GitHub repository, **Secrets and variables → Actions**, it needs:
+
+- [ ] The secret `DOCKERHUB_TOKEN`, required for the mirror: a Docker Hub access token with **Read & Write** for the organization `koleshq`. Without it
+      the Docker Hub steps are skipped, the run stays green, and the release is on GHCR only.
+- [ ] `DOCKERHUB_USERNAME`, a secret or a variable, if the token is a person's: the Docker ID it belongs to. Without it the workflow signs in as `koleshq`.
+- [ ] For the description on Docker Hub more than Read & Write: the action that sends it asks for a personal token with **Read, Write & Delete**, of
+      a user with Admin permission on the repository. With less the image is still pushed, and the run only warns that the page was not updated.
+
 ## After a release
 
 For the maintainers, once the tag `vX.Y.Z` is pushed and the **Docker image** workflow has published it:
@@ -129,6 +140,9 @@ For the maintainers, once the tag `vX.Y.Z` is pushed and the **Docker image** wo
       Do it in a commit after the tag: the digest does not exist before.
 - [ ] Put the SHA-256 of the source archive into `deploy/yunohost/manifest.toml`:
       `curl -sL https://github.com/koleshq/koles/archive/refs/tags/vX.Y.Z.tar.gz | sha256sum`
+- [ ] If `DOCKERHUB_TOKEN` is set, check that `docker buildx imagetools inspect docker.io/koleshq/koles:vX.Y.Z` prints the same first `Digest:`, and that
+      <https://hub.docker.com/r/koleshq/koles> shows the README of the release. A token that has expired fails the run at the login, before anything is pushed: renew
+      it and run the workflow again.
 - [ ] Read the description on the package page of GitHub: it comes from the annotations of the index, first in the release after v0.5.0.
 - [ ] Check that the pinned name pulls: `docker pull ghcr.io/koleshq/koles:vX.Y.Z@sha256:<digest>`
 - [ ] At the next version bump take the old digest off together with the old tag: Docker follows the digest and ignores the tag.
@@ -157,7 +171,7 @@ Rules as read on 2026-12-29: read them again on the day.
 | DigitalOcean | Vendor Portal, with a vendor account | [`digitalocean/README.md`](digitalocean/README.md) |
 | YunoHost | a repository `koles_ynh`, then a pull request to [YunoHost/apps](https://github.com/YunoHost/apps) | [`yunohost/README.md`](yunohost/README.md) |
 | Railway, Render, Fly.io | Railway: publish a template from a project of ours. Render and Fly.io have no store for it | their folders |
-| Docker Hub | a mirror of the GHCR image, which needs an account and a job that copies the finished index | nothing here yet |
+| Docker Hub | a mirror of the GHCR image, pushed by the **Docker image** workflow once `DOCKERHUB_TOKEN` is set, see [Before a release](#before-a-release) | nothing by hand |
 
 ## What is checked, and what is not
 

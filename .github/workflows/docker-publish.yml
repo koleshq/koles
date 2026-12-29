@@ -1,7 +1,10 @@
-# Builds the image and pushes it to ghcr.io/koleshq/koles.
+# Builds the image and pushes it to ghcr.io/koleshq/koles, and the same index under the same tags to docker.io/koleshq/koles.
 # linux/amd64 and linux/arm64 under one name: Docker takes the one of the machine.
 #   a tag vX.Y.Z      → vX.Y.Z and latest (a pre-release such as v1.0.0-rc.1 gets only its own tag)
 #   run by hand       → the same for a tag that already exists; "latest" is a choice
+#
+# Docker Hub is a mirror and needs the secret DOCKERHUB_TOKEN: without it those steps are skipped and the run stays green.
+# With it a failed login or push to Docker Hub fails the run, and then the MCP registry workflow does not start by itself either.
 #
 # The order of a release: merge, push the tag at once, wait for this image; only then deploy the site. It names the version, and
 # before the tag there is nothing behind it. publish-mcp-registry.yml sends server.json to the MCP registry after this workflow.
@@ -32,11 +35,16 @@ concurrency:
 
 env:
   IMAGE: ghcr.io/koleshq/koles
+  HUB_IMAGE: docker.io/koleshq/koles
 
 jobs:
   publish:
     runs-on: ubuntu-24.04
     timeout-minutes: 45
+    env:
+      # "secrets" cannot be used in the "if" of a step: only whether the token is there, not the token
+      DOCKERHUB: ${{ secrets.DOCKERHUB_TOKEN != '' }}
+      DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME || vars.DOCKERHUB_USERNAME || 'koleshq' }}
     steps:
       - name: Pick the version
         id: version
@@ -80,6 +88,13 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
+      - name: Log in to Docker Hub
+        if: env.DOCKERHUB == 'true'
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4
+        with:
+          username: ${{ env.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+
       # the page of the package on GitHub takes the description of a multi-platform image from the annotations of its index, not from
       # the labels. The label io.modelcontextprotocol.server.name is in the Dockerfile
       - name: Tags and labels
@@ -89,7 +104,9 @@ jobs:
         uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6
         with:
           context: git
-          images: ${{ env.IMAGE }}
+          images: |
+            name=${{ env.IMAGE }}
+            name=${{ env.HUB_IMAGE }},enable=${{ env.DOCKERHUB }}
           flavor: latest=false
           tags: |
             type=raw,value=${{ steps.version.outputs.tag }}
@@ -111,7 +128,9 @@ jobs:
             org.opencontainers.image.licenses=AGPL-3.0-only
             org.opencontainers.image.version=${{ steps.version.outputs.tag }}
 
-      - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7
+      # one build, one index: both registries get the same digest
+      - id: build
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7
         with:
           context: .
           platforms: linux/amd64,linux/arm64
@@ -128,3 +147,32 @@ jobs:
         run: |
           docker buildx imagetools inspect "$IMAGE:$TAG" | tee manifest.txt
           for p in linux/amd64 linux/arm64; do grep -q "Platform: *$p" manifest.txt || { echo "::error::$p is missing"; exit 1; }; done
+
+      - name: Every tag is the index of this build
+        env:
+          TAGS: ${{ steps.meta.outputs.tags }}
+          DIGEST: ${{ steps.build.outputs.digest }}
+        run: |
+          while read -r ref; do
+            digest="$(docker buildx imagetools inspect "$ref" --format '{{.Manifest.Digest}}')"
+            echo "$ref $digest"
+            [[ "$digest" == "$DIGEST" ]] || { echo "::error::$ref is '$digest', the build is '$DIGEST'"; exit 1; }
+          done <<< "$TAGS"
+
+      # the page shows the README of the newest release, so only together with "latest". The image is out by now: a failure here
+      # (a token that may push but not edit the page) is a warning and must not stop the MCP registry workflow
+      - name: Description on Docker Hub
+        id: hub_page
+        if: env.DOCKERHUB == 'true' && steps.version.outputs.latest == 'true'
+        continue-on-error: true
+        uses: peter-evans/dockerhub-description@1b9a80c056b620d92cedb9d9b5a223409c68ddfa # v5
+        with:
+          username: ${{ env.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+          repository: koleshq/koles
+          short-description: Self-hosted team chat and task tracker in one server, with a built-in MCP server
+          readme-filepath: ./README.md
+          enable-url-completion: true
+
+      - if: steps.hub_page.outcome == 'failure'
+        run: echo "::warning::The image is on Docker Hub, but its description was not updated. See deploy/README.md, Before a release"
