@@ -176,6 +176,7 @@ if (tour) {
   const video = $('video', tour);
   const button = $('.tour-play', tour);
   const parts = $$('.chap button', tour);
+  if (matchMedia('(max-width: 700px)').matches) video.poster = video.dataset.posterPhone;
   let off = calm.matches;
   let visible = false;
   let near = -1;
@@ -275,6 +276,23 @@ for (const copy of $$('.copy')) {
       text.textContent = 'Copy';
     }, 1800);
   });
+}
+
+/* ---------- a click on a link glides; the keyboard's focus jumps, so it is never off the screen */
+
+document.addEventListener('click', (e) => {
+  const a = e.target.closest('a[href*="#"]');
+  if (!a || a.pathname !== location.pathname || a.host !== location.host || calm.matches) return;
+  root.style.scrollBehavior = 'smooth';
+  setTimeout(() => (root.style.scrollBehavior = ''), 1000);
+});
+
+/* ---------- a wide table shows that it goes on */
+
+for (const box of $$('.cmp-t')) {
+  const look = () => box.classList.toggle('more', box.scrollWidth - box.clientWidth - box.scrollLeft > 4);
+  box.addEventListener('scroll', look, { passive: true });
+  new ResizeObserver(look).observe(box);
 }
 
 /* ---------- a link to an answer opens it */

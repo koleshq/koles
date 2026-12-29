@@ -41,7 +41,6 @@
   .cmp{padding-block:40px 72px}
   .cmp section{margin-top:48px;padding-top:32px}
   .cmp-list{grid-template-columns:minmax(0,1fr)}
-  .cmp-t th,.cmp-t td{padding:10px 12px}
   .cmp-code pre{padding:16px;font-size:13px}
   .cmp-gaps{padding:20px}
 }
