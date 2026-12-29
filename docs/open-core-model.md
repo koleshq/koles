@@ -23,9 +23,10 @@ AGPL-3.0, Docker Compose, one app and one Postgres.
 - **PWA**: an installable web app with web push notifications
 - **Sign-in**: codes by email through your own SMTP server, optional Google OAuth; the first administrator can start without a mail server
 - **MCP server**: built in and free, see below
+- **Webhooks**, outgoing and incoming, and the **import from Slack and Linear**
 - **BYOK AI**: optional, with your own provider key; everything else works without it
 - **No telemetry**: by default the server talks only to its own Postgres and your SMTP server. AI, S3 storage, Google sign-in and
-  modules hosted by another process (`KOLES_REMOTE`) add connections only when you set them up. When a person turns on notifications, their text
+  modules hosted by another process (`KOLES_REMOTE`) add connections only when you set them up, and so do webhooks and the import. When a person turns on notifications, their text
   goes, encrypted, through the push service of that person's browser; `KOLES_PUSH=0` switches this off.
 
 Support is community-driven and as is, without an SLA.
@@ -54,7 +55,6 @@ Planned features:
 - **SSO**: sign-in through your identity provider, OIDC first and then SAML
 - **Extended audit**: a screen for the audit log, export and retention rules. The permission checks and the audit records Community
   already has stay in it.
-- **HR module**: later, after SSO and audit
 - **Priority support**
 
 How it is planned to work:

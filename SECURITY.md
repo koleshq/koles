@@ -33,4 +33,6 @@ Test only on a server that is yours.
 - Keep `.env` private; it holds the session secret and the database password.
 - Leave `KOLES_REGISTRATION_MODE=invite_only` unless you want open registration.
 - Set `KOLES_TRUST_PROXY=1` only behind your own reverse proxy.
+- The address of an incoming webhook is a secret: whoever has it can write to its conversation.
+- An import report may hold ids and file names of your old workspace; it is written for your user only. Delete the export when you are done.
 - Update regularly, and back up both volumes first.

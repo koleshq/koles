@@ -58,6 +58,25 @@ test "$(name)" = Ada
 test "$(dc exec -T koles cat /data/files/marker)" = kept
 echo "ok: restored"
 ctl doctor --dir "$AT"
+
+say "kolesctl import, twice"
+node --input-type=module - "$PWD/packages/cli/test/fixtures.ts" "$WORK/slack.zip" <<'JS'
+import fs from 'node:fs';
+const { zipOf } = await import(process.argv[2]);
+const file = { id: 'F1', name: 'a.txt', mimetype: 'text/plain', size: 5, mode: 'hosted' };
+fs.writeFileSync(process.argv[3], zipOf({
+  'users.json': [{ id: 'U1', name: 'ada', profile: { real_name: 'Ada', email: 'ada@example.com' } }],
+  'channels.json': [{ id: 'C1', name: 'smoke', created: 1700000000, creator: 'U1', members: ['U1'] }],
+  'smoke/2023-11-14.json': [{ type: 'message', user: 'U1', ts: '1700000000.000100', text: 'hello', files: [file] }],
+  '__uploads/F1/a.txt': 'hello',
+}));
+JS
+count() { node -e 'const c = JSON.parse(require("fs").readFileSync(process.argv[1], "utf8")).counts; console.log(["messages", "files"].map((k) => `${c[k].imported}+${c[k].already}+${c[k].lost}`).join(" "))' "$1"; }
+ctl import slack "$WORK/slack.zip" --dir "$AT" --report "$WORK/first.json"
+test "$(count "$WORK/first.json")" = "1+0+0 1+0+0"
+ctl import slack "$WORK/slack.zip" --dir "$AT" --report "$WORK/second.json"
+test "$(count "$WORK/second.json")" = "0+1+0 0+1+0"
+echo "ok: imported once"
 dc down -v
 
 say "the deploy templates are Compose projects"

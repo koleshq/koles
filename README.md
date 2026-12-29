@@ -16,6 +16,7 @@ A message can become a task, and both live under the same spaces and permissions
 - **Shared** — spaces with roles and guests, search, one inbox, live updates, an installable web app (PWA) with notifications
 - **AI is optional** — bring your own key, or never see it
 - **MCP server** — let Claude, ChatGPT, Cursor or another agent work with your tasks and chat, with your rights and no more
+- **Move in** — import from Slack and Linear; webhooks out, and in with Slack's format
 - **No artificial limits** — unlimited users and unlimited message history in the free self-hosted version
 
 **Plan on a board.** Drag cards between columns, filter, group into swimlanes. A blocked task names what it waits for.
@@ -85,6 +86,21 @@ pnpm kolesctl upgrade --dir koles --version vX.Y.Z      # a backup, then that re
 The check is also in the image: `docker compose exec app kolesctl doctor`. `restore` keeps the data it replaces under another name.
 `backup` and `restore` work with this repository's Compose file too (`--dir .`); a server without Docker gives them `DATABASE_URL`.
 A backup does not contain `.env`: keep that apart.
+
+### Move from Slack or Linear
+
+```sh
+pnpm kolesctl import slack export.zip --dir koles --dry-run                      # counts everything, writes nothing
+pnpm kolesctl import linear --token-env LINEAR_API_KEY --dir koles --dry-run     # or a CSV
+```
+
+Without `--dry-run` it imports. A report names every item that did not come and why; running it again adds only what is missing. What is transferred
+and what is lost: [Slack](docs/migrate/slack.md), [Linear](docs/migrate/linear.md).
+
+### Webhooks
+
+The profile menu → **Webhooks**, for owners and admins: signed events to an https address, and addresses that take messages in the format of
+Slack's incoming webhooks. See [`docs/webhooks.md`](docs/webhooks.md).
 
 ### Notifications
 
@@ -219,6 +235,7 @@ developed outside it. It is planned and not on sale yet, so its column is a plan
 | Runs on | your server | your server |
 | Chat and tasks | everything | everything in Community |
 | MCP server: OAuth and personal API tokens | ✓ | ✓ |
+| Webhooks, import from Slack and Linear | ✓ | ✓ |
 | AI | optional, your own key | optional, your own key |
 | Telemetry | none | none |
 | SSO (OIDC, SAML) | — (sign-in by email code or Google) | planned |
