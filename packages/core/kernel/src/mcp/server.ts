@@ -17,6 +17,7 @@ import type { Tickets } from './tickets.ts';
 import { promptList, promptOf } from './prompts.ts';
 import { TOOLS } from './tools.ts';
 import { readUi, UI_EXTENSION, uiResources, widgetMeta } from './ui.ts';
+import { KOLES_VERSION } from '../version.ts';
 
 export const MCP_BODY_MAX = 512 * 1024;
 export const MCP_CHARS = { default: 16_000, max: 40_000, min: 4_000 } as const;
@@ -139,7 +140,7 @@ export function createMcp(k: Kernel, opts: McpOptions) {
   const handler = createMcpHandler(
     ({ authInfo }) => {
       const { who, client } = authInfo!.extra as { who: TokenCaller; client: string | null };
-      const server = new Server({ name: 'koles', title: 'Koles', version: '0.3.0' }, { capabilities: { tools: {}, prompts: {}, resources: {}, extensions: { [UI_EXTENSION]: {} } }, instructions: INSTRUCTIONS });
+      const server = new Server({ name: 'koles', title: 'Koles', version: KOLES_VERSION }, { capabilities: { tools: {}, prompts: {}, resources: {}, extensions: { [UI_EXTENSION]: {} } }, instructions: INSTRUCTIONS });
       const draws = () => !!(server.getClientCapabilities() as { extensions?: Record<string, unknown> } | undefined)?.extensions?.[UI_EXTENSION];
       server.setRequestHandler('tools/list', async () => ({ tools: toolList(who.scopes, await catalogFor(k, who, who), !!opts.challenge) }));
       server.setRequestHandler('tools/call', (req) => gate.run(who.tokenId, () => call(who, client, req.params.name, req.params.arguments, draws())));

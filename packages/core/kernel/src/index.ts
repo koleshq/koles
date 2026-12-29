@@ -121,3 +121,4 @@ export * from './ai.ts';
 export { seedDev, DEV, DEV_EMAIL } from './seed.ts';
 export { FILE_TYPE, FILE_DEFAULTS, RESTORE_DAYS, TRANSCRIPT_MAX, MiB, GiB, fileLimitsFromEnv, fileUsage, readableFile, downloadHeaders, parseRange, cleanName, cleanMime, type FileData, type FileLimits } from './files.ts';
 export { blobStoreFromEnv, BlobError, FsBlobStore, S3BlobStore, checkKey, type BlobStore, type BlobPutOptions, type BlobPutResult, type BlobHead, type ByteRange, type BlobBody, type S3Options } from './blob/index.ts';
+export { KOLES_VERSION } from './version.ts';

@@ -124,7 +124,7 @@ const host = (() => {
       window.addEventListener('openai:set_globals', fromOpenai);
       const drawn = fromOpenai();
       try {
-        const r = await request('ui/initialize', { appInfo: { name: 'koles', version: '0.3.0' }, appCapabilities: {}, protocolVersion: '2026-01-26' }, drawn ? 3000 : 10_000);
+        const r = await request('ui/initialize', { appInfo: { name: 'koles', version: '__KOLES_VERSION__' }, appCapabilities: {}, protocolVersion: '2026-01-26' }, drawn ? 3000 : 10_000);
         can = r?.hostCapabilities ?? {};
         look(r?.hostContext);
         send({ method: 'ui/notifications/initialized', params: {} });
