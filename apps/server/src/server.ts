@@ -111,8 +111,10 @@ export async function startServer(opts: StartOptions = {}): Promise<{ kernel: Ke
     modules.push((await load()).default);
   }
 
-  await waitForDb(cfg.adminUrl, { onWait: (why) => console.log(`waiting for Postgres (${why})`) });
-  if (process.env.KOLES_MIGRATE !== '0') {
+  const migrates = process.env.KOLES_MIGRATE !== '0';
+  // a server that does not migrate may have no administrator's address at all
+  await waitForDb(migrates || seed ? cfg.adminUrl : cfg.appUrl, { onWait: (why) => console.log(`waiting for Postgres (${why})`) });
+  if (migrates) {
     await installCore(cfg.adminUrl, cfg);
     for (const m of modules) await installModule(cfg.adminUrl, m);
   }
