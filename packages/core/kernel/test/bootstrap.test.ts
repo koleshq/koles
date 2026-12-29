@@ -1,10 +1,10 @@
 /**
- * The first administrator of a server without a mail server (ADR 0026): the link works while nobody has an account, once, for
+ * The first administrator of a server without a mail server or without KOLES_ADMIN_EMAIL (ADR 0026): the link works while nobody has an account, once, for
  * an hour; wrong, late and used links get one answer; the token is never in an answer or in the database; codes are refused to
  * everyone alike, and nobody is asked for a code the server cannot send. A fresh database, no seed, no KOLES_DEV.
  */
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { createAuth, createHttp, hasPeople, issueSetupToken, Kernel, mayRegister, NoMailer, setupNotice, setupOpen, SETUP_TTL_MS, waitForDb, type HttpOptions } from '../src/index.ts';
+import { createAuth, createHttp, DevMailer, hasPeople, issueSetupToken, Kernel, mayRegister, NoMailer, setupNotice, setupOpen, SETUP_TTL_MS, waitForDb, type HttpOptions } from '../src/index.ts';
 import { boot, Jar } from './harness.ts';
 
 let sys: Awaited<ReturnType<typeof boot>>;
@@ -25,12 +25,12 @@ const from = (ip: string) => ({ 'x-forwarded-for': ip });
 const viaFly = (client: string, i: number) => ({ 'fly-client-ip': client, 'x-forwarded-for': `10.0.0.${i}` });
 const GOOD = { email: 'Owner@Corp.test', name: 'Olga Owner', space: 'Corp' };
 
-function server(opts: Partial<HttpOptions> & { adminEmail?: string; mail?: boolean } = {}) {
+function server(opts: Partial<HttpOptions> & { adminEmail?: string; mail?: boolean; mode?: 'open' | 'invite_only'; mailer?: DevMailer } = {}) {
   const mail = opts.mail ?? false;
   const adminEmail = opts.adminEmail ?? null;
-  const auth = createAuth({ kernel: k, mailer: k.mailer, publicUrl: k.publicUrl, secret: 's'.repeat(32), mail, registration: { mode: 'invite_only', adminEmail }, codeLimits: null });
+  const auth = createAuth({ kernel: k, mailer: opts.mailer ?? k.mailer, publicUrl: k.publicUrl, secret: 's'.repeat(32), mail, registration: { mode: opts.mode ?? 'invite_only', adminEmail }, codeLimits: null });
   closers.push(() => auth.close());
-  const http = createHttp(k, null, { auth, ai: null, setup: mail ? null : { adminEmail }, trustProxy: true, ...opts });
+  const http = createHttp(k, null, { auth, ai: null, setup: auth.setupLink ? { adminEmail } : null, trustProxy: true, ...opts });
   const call = async (method: string, path: string, body?: unknown, jar?: Jar, headers: Record<string, string> = {}) => {
     const res = await http.app.request(path, { method, headers: { origin: k.publicUrl, 'content-type': 'application/json', ...(jar?.header && { cookie: jar.header }), ...headers }, body: body === undefined ? undefined : JSON.stringify(body) });
     jar?.take(res);
@@ -145,10 +145,10 @@ describe('the setup link', () => {
     for (const r of answers) expect(r.text).not.toContain(token);
   });
 
-  it('a page of another site cannot use it; a server with mail has no such endpoint', async () => {
+  it('a page of another site cannot use it; a server with mail and KOLES_ADMIN_EMAIL has no such endpoint', async () => {
     const token = (await issueSetupToken(k))!;
     expect((await server().setup(token, {}, undefined, { origin: 'https://evil.example' })).body.error.message).toMatch(/another site/);
-    expect((await server({ mail: true }).setup(token)).status).toBe(404);
+    expect((await server({ mail: true, adminEmail: 'boss@corp.test' }).setup(token)).status).toBe(404);
   });
 });
 
@@ -159,7 +159,7 @@ describe('a server without mail', () => {
     const ask = (email: string) => web.call('POST', '/api/auth/email-otp/send-verification-otp', { email, type: 'sign-in' });
     const stranger = await ask('stranger@corp.test');
     expect(stranger.status).toBe(503);
-    expect(await mayRegister(k, { mode: 'invite_only', adminEmail: null, setupOnly: true }, 'stranger@corp.test')).toBe(false);
+    expect(await mayRegister(k, { mode: 'invite_only', adminEmail: null }, 'stranger@corp.test')).toBe(false);
     await web.setup(token);
     expect((await ask('owner@corp.test')).text).toBe(stranger.text);
   });
@@ -177,6 +177,46 @@ describe('a server without mail', () => {
     // once there is a mail server the checks are back
     const withMail = server({ ...options, mail: true });
     expect((await withMail.call('GET', '/v1/me', undefined, jar, inCorp)).body.error.code).toBe('reauth_required');
+  });
+});
+
+const send = (web: ReturnType<typeof server>, email: string) => web.call('POST', '/api/auth/email-otp/send-verification-otp', { email, type: 'sign-in' });
+const enter = (web: ReturnType<typeof server>, email: string, box: DevMailer) => web.call('POST', '/api/auth/sign-in/email-otp', { email, otp: /code is (\d{6})/.exec(box.inbox(email)[0]?.text ?? '')?.[1] ?? '000000' });
+
+describe('a server with mail but without KOLES_ADMIN_EMAIL', () => {
+  it.each(['invite_only', 'open'] as const)('%s: the first to ask for a code gets neither a letter nor the server; the link does it, and then codes work', async (mode) => {
+    const mailer = new DevMailer();
+    const web = server({ mail: true, mode, mailer });
+    const token = (await issueSetupToken(k))!;
+    expect((await web.call('GET', '/v1/auth-config')).body).toMatchObject({ emailCode: true, setup: { email: 'ask' } });
+    expect((await send(web, 'first@corp.test')).status).toBe(200); // the answer everybody gets
+    expect(mailer.inbox('first@corp.test')).toEqual([]);
+    expect((await enter(web, 'first@corp.test', mailer)).status).not.toBe(200);
+    expect(await hasPeople(k)).toBe(false);
+
+    expect((await web.setup(token)).status).toBe(201);
+    expect((await web.setup(token, { email: 'thief@corp.test' })).status).toBe(403);
+    expect((await web.call('GET', '/v1/auth-config')).body.setup).toBeUndefined();
+    await send(web, 'owner@corp.test');
+    expect((await enter(web, 'owner@corp.test', mailer)).status).toBe(200);
+    expect(await mayRegister(k, { mode, adminEmail: null }, 'later@corp.test')).toBe(mode === 'open');
+  });
+
+  it('with KOLES_ADMIN_EMAIL that address signs in with a code and there is no link', async () => {
+    const mailer = new DevMailer();
+    const web = server({ mail: true, adminEmail: 'boss@corp.test', mailer });
+    await send(web, 'boss@corp.test');
+    expect((await enter(web, 'boss@corp.test', mailer)).status).toBe(200);
+  });
+
+  it('development mode alone lets the first person in without the link', async () => {
+    expect(await mayRegister(k, { mode: 'open', adminEmail: null, freeFirst: true }, 'dev@corp.test')).toBe(true);
+    expect(await mayRegister(k, { mode: 'open', adminEmail: null }, 'dev@corp.test')).toBe(false);
+  });
+
+  it('the notice says why there is a link', () => {
+    expect(setupNotice(k.publicUrl, 't')).toContain('no mail server');
+    expect(setupNotice(k.publicUrl, 't', true)).toContain('KOLES_ADMIN_EMAIL is not set');
   });
 });
 

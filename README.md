@@ -97,9 +97,11 @@ to an installed app only. `KOLES_PUSH=0` switches them off for the server.
 `KOLES_REGISTRATION_MODE`:
 
 - `invite_only` (default) — `KOLES_ADMIN_EMAIL`, invited addresses, and mail domains that a team space has opened. Anyone
-  else gets the same answer on the sign-in screen but no letter. If `KOLES_ADMIN_EMAIL` is not set (possible only outside
-  Docker Compose), the first person to sign in gets the first account.
+  else gets the same answer on the sign-in screen but no letter.
 - `open` — anyone who can receive a code.
+
+If `KOLES_ADMIN_EMAIL` is not set, the first account of a server comes from the one-time setup link in its log, in both modes and with a
+mail server too. Being the first to sign in gives nothing.
 
 Codes are limited to 5 per address and 30 per client IP in 15 minutes, invites to 50 per person and 100 per space in an hour, AI
 requests to 20 per person in a minute and 600 per space in an hour. The counters live in the memory of the server process.
@@ -171,7 +173,8 @@ Limits are 120 calls and 30 changes per token in a minute, and 6000 calls per sp
 
 ### Postgres of your own
 
-Set `DATABASE_URL` (or `KOLES_PG_*`) to a **superuser** of a Postgres 17: the server creates its roles and schemas with it.
+Set `DATABASE_URL` (or `KOLES_PG_*`) to a **superuser** of a Postgres 17: the server creates its roles and schemas with it. The password may
+be in the address, percent-encoded, or in `KOLES_PG_PASSWORD` as it is.
 Requests are served through `koles_app`, a login without superuser rights, under row-level security.
 
 ## Develop

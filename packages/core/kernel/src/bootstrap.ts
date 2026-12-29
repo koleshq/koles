@@ -1,6 +1,6 @@
 /**
- * The first administrator of a server without a mail server (ADR 0026). Sign-in codes go by email, so without SMTP nobody
- * could ever get in. While nobody has an account, each start makes one link `<KOLES_PUBLIC_URL>/setup?token=…` and prints it
+ * The first administrator by a link (ADR 0026): on a server without a mail server, where sign-in codes cannot be sent, and on one
+ * without KOLES_ADMIN_EMAIL, where the first stranger to sign in would otherwise be the first administrator. While nobody has an account, each start makes one link `<KOLES_PUBLIC_URL>/setup?token=…` and prints it
  * once: whoever reads the server's log runs the server. The link works for an hour and once, and never when an account exists.
  *
  * Only the SHA-256 of the token is stored. The claim is one conditional UPDATE, so of two requests at the same moment one wins.
@@ -56,11 +56,11 @@ export async function releaseSetup(k: Kernel, token: string): Promise<void> {
 }
 
 /** What the start prints. The only place the token is ever shown. */
-export const setupNotice = (publicUrl: string, token: string) =>
+export const setupNotice = (publicUrl: string, token: string, mail = false) =>
   [
     '',
     '────────────────────────────────────────────────────────────',
-    'Koles has no accounts yet and no mail server (KOLES_SMTP_HOST).',
+    `Koles has no accounts yet and ${mail ? 'KOLES_ADMIN_EMAIL is not set' : 'no mail server (KOLES_SMTP_HOST)'}.`,
     'Open this link to create the first administrator:',
     '',
     `  ${publicUrl}/setup?token=${token}`,

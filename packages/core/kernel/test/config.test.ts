@@ -69,7 +69,8 @@ describe('start-up configuration', () => {
   it('registration: invite-only outside development, open in it; limits on codes outside it', () => {
     expect(authEnv(false, PROD)).toMatchObject({ registration: { mode: 'invite_only', adminEmail: null }, codeLimits: { perEmail: 5, perIp: 30 } });
     expect(authEnv(false, { ...PROD, KOLES_REGISTRATION_MODE: 'open', KOLES_ADMIN_EMAIL: 'Boss@Example.com', KOLES_LOGIN_CODES_PER_EMAIL: '2' })).toMatchObject({ registration: { mode: 'open', adminEmail: 'boss@example.com' }, codeLimits: { perEmail: 2 } });
-    expect(authEnv(true, {})).toMatchObject({ registration: { mode: 'open' }, codeLimits: null });
+    expect(authEnv(true, {})).toMatchObject({ registration: { mode: 'open', freeFirst: true }, codeLimits: null });
+    expect(authEnv(false, PROD).registration).not.toHaveProperty('freeFirst');
     refuses({ ...PROD, KOLES_REGISTRATION_MODE: 'closed' }, /open or invite_only/);
   });
 });
@@ -110,6 +111,11 @@ describe('database addresses', () => {
     const url = 'postgres://koles@db:5432/koles';
     expect(partsOf(dbConfigFromEnv(undefined, { DATABASE_URL: url, KOLES_PG_PASSWORD: 'p@ss/w0rd:%x#' }).adminUrl)).toMatchObject({ user: 'koles', password: 'p@ss/w0rd:%x#', host: 'db:5432' });
     expect(partsOf(dbConfigFromEnv(undefined, { DATABASE_URL: url.replace('koles@', 'koles:own@'), KOLES_PG_PASSWORD: 'other' }).adminUrl).password).toBe('own');
+  });
+
+  it('an empty DATABASE_URL counts as unset; the parts make the address, with a database name of their own', () => {
+    const cfg = dbConfigFromEnv(undefined, { DATABASE_URL: ' ', KOLES_PG_HOST: 'pg', KOLES_PG_PORT: '6000', KOLES_PG_USER: 'ko les', KOLES_PG_PASSWORD: 'ü @/', KOLES_DB_NAME: 'work' });
+    expect(cfg.adminUrl).toBe('postgres://ko%20les:%C3%BC%20%40%2F@pg:6000/work');
   });
 
   it('a broken address is refused without repeating the password in it', () => {

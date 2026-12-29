@@ -241,13 +241,13 @@ export function Login() {
   }
 
   return (
-    <Card title={adding ? 'Add an account' : 'Sign in to Koles'} subtitle={adding ? 'The accounts already signed in on this device stay signed in.' : cfg && !cfg.emailCode ? undefined : 'No password — we email you a code.'}>
+    <Card title={adding ? 'Add an account' : 'Sign in to Koles'} subtitle={adding ? 'The accounts already signed in on this device stay signed in.' : cfg && (!cfg.emailCode || cfg.setup) ? undefined : 'No password — we email you a code.'}>
       {full && (
         <p className="mb-3 rounded-md bg-amber-50 px-3 py-2 text-sm text-amber-800" data-testid="login-limit">
           {device.max} accounts are already signed in on this device — the most it holds. Sign out of one to add another.
         </p>
       )}
-      {cfg && !cfg.emailCode ? <NoMail setup={!!cfg.setup} google={cfg.google} /> : <form
+      {cfg && (!cfg.emailCode || cfg.setup) ? <NoMail setup={!!cfg.setup} google={cfg.google} /> : <form
         onSubmit={(e) => {
           e.preventDefault();
           void send();
@@ -286,7 +286,7 @@ export function Login() {
   );
 }
 
-/** A server without a mail server cannot send a code: say what to do instead of a form that always fails (ADR 0026). */
+/** No code can come: there is no mail server, or the first administrator has to open the setup link first (ADR 0026). Say what to do instead of a form that always fails. */
 function NoMail({ setup, google }: { setup: boolean; google: boolean }) {
   return (
     <div className="rounded-md border border-line bg-surface px-3 py-2.5 text-sm text-muted" data-testid="login-no-mail">

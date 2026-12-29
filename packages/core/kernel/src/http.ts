@@ -28,7 +28,7 @@
  *   GET|PUT /v1/files/ticket/:ticket   (a file's bytes by a link an agent got, 5 minutes)
  *   /.well-known/oauth-*  /oauth/*  /v1/oauth/*  GET /v1/space/oauth-grants   (OAuth 2.1 for MCP — ADR 0024, oauth/http.ts)
  *   POST /v1/demo/sign-in     (KOLES_DEMO_LOGIN=1 only: the one demo account of a public stand, by a password — ADR 0024)
- *   POST /v1/auth/bootstrap   (a server without SMTP and without accounts: the first administrator, by the link it printed — ADR 0026)
+ *   POST /v1/auth/bootstrap   (a server without accounts, and without SMTP or KOLES_ADMIN_EMAIL: the first administrator, by the link it printed — ADR 0026)
  *   GET  /v1/push/vapid-public-key  POST|DELETE /v1/push/subscribe   (web push of the caller's account in this browser — ADR 0026)
  *   GET  /v1/dev/mail?to=     POST /v1/dev/age-session      (KOLES_DEV=1 only: the dev mailbox, the 7-day re-check hook)
  *   POST /v1/dev/reset-space  (KOLES_DEV=1 only: recreate the space's data with a new epoch — clients drop their caches)
@@ -150,7 +150,7 @@ export interface HttpOptions {
   oauth?: OAuthOptions | null;
   /** The demo account of a public stand (KOLES_DEMO_LOGIN=1); absent — there is no such way in. */
   demo?: DemoLogin | null;
-  /** The setup link of a server without a mail server (bootstrap.ts); absent — there is no such way in. */
+  /** The setup link of a server without a mail server or without KOLES_ADMIN_EMAIL (bootstrap.ts); absent — there is no such way in. */
   setup?: { adminEmail: string | null } | null;
   /** The header in which the operator's platform names the client (KOLES_CLIENT_IP_HEADER); wins over `trustProxy`. */
   clientIpHeader?: string;

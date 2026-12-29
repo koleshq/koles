@@ -19,7 +19,7 @@ import { CORE_ROLE } from './db.ts';
 import type { Kernel } from './kernel.ts';
 import type { Mailer } from './mailer.ts';
 import { limitFromEnv, RateLimit } from './rate-limit.ts';
-import { hasAccount, mayRegister, type Registration } from './registration.ts';
+import { hasAccount, hasPeople, mayRegister, type Registration } from './registration.ts';
 import * as schema from './schema.ts';
 import { hasControls, NAME_MAX, onAccountCreated, plainName } from './spaces.ts';
 import { isSystemEmail, SYSTEM_ACTOR_ID } from './system.ts';
@@ -73,7 +73,7 @@ export function authEnv(dev: boolean, source: Record<string, string | undefined>
     dev,
     secret: authSecretOf(env),
     google: id && secret ? { clientId: id, clientSecret: secret } : null,
-    registration: { mode: registrationModeOf(env), adminEmail: adminEmailOf(env) },
+    registration: { mode: registrationModeOf(env), adminEmail: adminEmailOf(env), ...(dev && { freeFirst: true }) },
     codeLimits: dev ? null : { perEmail: limit('KOLES_LOGIN_CODES_PER_EMAIL', CODE_LIMITS.perEmail), perIp: limit('KOLES_LOGIN_CODES_PER_IP', CODE_LIMITS.perIp) },
   };
 }
@@ -110,7 +110,8 @@ export function createAuth(opts: AuthOptions) {
   const pool = new pg.Pool({ connectionString: url, max: 5, allowExitOnIdle: true, options: `-c role=${CORE_ROLE}` });
   const k = opts.kernel;
   const mail = opts.mail ?? true;
-  const registration: Registration = { ...(opts.registration ?? { mode: opts.dev ? 'open' : 'invite_only', adminEmail: null }), ...(!mail && { setupOnly: true }) };
+  const registration: Registration = opts.registration ?? { mode: opts.dev ? 'open' : 'invite_only', adminEmail: null, ...(opts.dev && { freeFirst: true }) };
+  let toldOfSetup = false;
   /** Set while the holder of the setup link gets their account: the link is the right to register. */
   const enrolling = new AsyncLocalStorage<true>();
   const limits = opts.codeLimits === undefined ? (opts.dev ? null : CODE_LIMITS) : opts.codeLimits;
@@ -182,7 +183,14 @@ export function createAuth(opts: AuthOptions) {
         sendVerificationOTP: async ({ email, otp, type }) => {
           if (type !== 'sign-in') return;
           // The answer is the same "sent" either way: it must not tell who has an account here.
-          if (!(await hasAccount(k, email)) && !(await mayRegister(k, registration, email))) return;
+          if (!(await hasAccount(k, email)) && !(await mayRegister(k, registration, email))) {
+            // the screen says "sent" to everybody: the log tells the operator why nothing arrives on a new server
+            if (!toldOfSetup && !registration.adminEmail && !(await hasPeople(k))) {
+              toldOfSetup = true;
+              console.warn('a sign-in code was asked for and not sent: nobody has an account yet. Open the setup link from this log; a restart prints a new one');
+            }
+            return;
+          }
           try {
             await opts.mailer.send(signInLetter(opts.publicUrl, email, otp));
           } catch (e) {
@@ -237,6 +245,8 @@ export function createAuth(opts: AuthOptions) {
     google: !!opts.google,
     /** Whether codes can be sent. */
     mail,
+    /** The first administrator comes in by the printed link: codes cannot be sent, or nothing says whose the server is (ADR 0026). */
+    setupLink: !opts.dev && (!mail || !registration.adminEmail),
     registration,
     /** Better Auth's endpoints (`/api/auth/*`) for one request; `clientIp` — as the server established it, null if it could not. */
     async handler(req: Request, clientIp: string | null): Promise<Response> {

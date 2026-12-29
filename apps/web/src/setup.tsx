@@ -1,5 +1,5 @@
 /**
- * The first administrator of a server without a mail server (ADR 0026): the server prints `/setup?token=…` once in its log
+ * The first administrator of a server without a mail server or without KOLES_ADMIN_EMAIL (ADR 0026): the server prints `/setup?token=…` once in its log
  * while nobody has an account. The person says who they are and names the first space; the answer signs them in.
  *
  * The token leaves the address bar at once (history, screenshots, a shared screen) and is sent only in the request. A wrong,
@@ -84,7 +84,7 @@ export function Setup() {
           <label className="block">
             <span className={labelCls}>Email</span>
             <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="email" placeholder="you@example.com" className={field} data-testid="setup-email" />
-            <span className="mt-1 block text-[12px] text-muted">Your sign-in address, once the server has a mail server.</span>
+            <span className="mt-1 block text-[12px] text-muted">{cfg.emailCode ? 'Your sign-in address: codes will go there, so check it.' : 'Your sign-in address, once the server has a mail server.'}</span>
           </label>
         ) : (
           <p className="text-[13px] text-muted" data-testid="setup-email-fixed">
@@ -104,7 +104,7 @@ export function Setup() {
           </p>
         )}
       </form>
-      <p className="mt-6 text-[12px] text-muted">There is no mail server yet: stay signed in on this device. To invite people and to sign in elsewhere, set KOLES_SMTP_* and restart.</p>
+      {!cfg.emailCode && <p className="mt-6 text-[12px] text-muted">There is no mail server yet: stay signed in on this device. To invite people and to sign in elsewhere, set KOLES_SMTP_* and restart.</p>}
     </Card>
   );
 }
