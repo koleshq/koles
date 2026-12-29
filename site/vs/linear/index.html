@@ -3,11 +3,12 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://static.cloudflareinsights.com; connect-src 'self' https://cloudflareinsights.com; style-src 'self'; img-src 'self'; font-src 'self'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://static.cloudflareinsights.com; connect-src 'self' https://cloudflareinsights.com; style-src 'self'; img-src 'self'; font-src 'self'; media-src 'self'; base-uri 'none'; form-action 'none'">
 <title>Koles vs Linear: self-hosted tasks and team chat</title>
 <meta name="description" content="Compare Koles and Linear on tasks, chat, hosting, price and MCP. Koles is free and self-hosted, Linear is more polished. See which one fits your team.">
-<meta name="color-scheme" content="light">
-<meta name="theme-color" content="#FFFFFF">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#FFFFFF" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0E0F12" media="(prefers-color-scheme: dark)">
 <link rel="canonical" href="https://koles.app/vs/linear/">
 <meta property="og:type" content="article">
 <meta property="og:url" content="https://koles.app/vs/linear/">
@@ -21,36 +22,37 @@
 <link rel="icon" href="/assets/icon.svg" type="image/svg+xml">
 <link rel="icon" href="/assets/koles-logo-32.png" type="image/png" sizes="32x32">
 <link rel="apple-touch-icon" href="/assets/koles-logo-180.png" sizes="180x180">
+<link rel="preload" href="/assets/fonts/inter.woff2" as="font" type="font/woff2" crossorigin>
+<script src="/assets/theme.js"></script>
 <link rel="stylesheet" href="/assets/site.css">
 <link rel="stylesheet" href="/assets/compare.css">
 <script src="/assets/site.js" defer></script>
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
-<div class="progress" aria-hidden="true"></div>
 <header class="top">
   <div class="wrap">
-    <a class="brand" href="/"><img src="/assets/icon.svg" alt="" width="24" height="24">Koles</a>
-    <a class="ver" href="https://github.com/koleshq/koles">Open source</a>
+    <a class="brand" href="/"><svg class="mark" width="19" height="22" viewBox="44 24 232 272" aria-hidden="true"><path fill="currentColor" d="M44 24h64v272H44zM190 24h86L124 176V90z"/><path class="fold" d="M124 166v64l66 66h86L135 155z"/></svg>Koles</a>
     <nav class="nav" aria-label="Main">
-      <a href="/#product">Product</a>
-      <a href="/#self-host">Self-host</a>
+      <a href="/#features">Product</a>
       <a href="/#mcp">AI agents</a>
-      <a href="/#spec">Specs</a>
-      <a href="/#pricing">Pricing</a>
-      <a href="/support">Support</a>
+      <a href="/#spec">Self-hosting</a>
+      <a href="/vs/">Compare</a>
+      <a href="/#faq">FAQ</a>
+      <a href="https://github.com/koleshq/koles#readme">Docs</a>
     </nav>
+    <button class="theme" type="button" aria-label="Switch between light and dark theme"><svg class="i-sun" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="8" r="2.8"/><path d="M8 1.5v1.3M8 13.2v1.3M1.5 8h1.3M13.2 8h1.3M3.4 3.4l.9.9M11.7 11.7l.9.9M3.4 12.6l.9-.9M11.7 4.3l.9-.9"/></svg><svg class="i-moon" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13.6 9.6A6 6 0 0 1 6.4 2.4a6 6 0 1 0 7.2 7.2z"/></svg></button>
     <a class="gh" href="https://github.com/koleshq/koles"><svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 0a8 8 0 0 0-2.53 15.59c.4.07.55-.17.55-.38l-.01-1.49c-2.23.48-2.7-.95-2.7-.95-.36-.92-.89-1.17-.89-1.17-.73-.5.05-.49.05-.49.8.06 1.23.83 1.23.83.71 1.22 1.87.87 2.33.66.07-.52.28-.87.5-1.07-1.77-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.6 7.6 0 0 1 4 0c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48l-.01 2.2c0 .21.15.46.55.38A8 8 0 0 0 8 0Z"/></svg><span>GitHub</span></a>
-    <a class="btn pri" href="/#self-host" data-tab="t-docker">Get started</a>
+    <a class="btn pri" href="/#self-host">Install</a>
     <details class="menu">
-      <summary aria-label="Menu"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 5.5h12M2 10.5h12"/></svg></summary>
+      <summary aria-label="Menu"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 5.5h12M2 10.5h12"/></svg></summary>
       <nav aria-label="Mobile">
-      <a href="/#product">Product</a>
-      <a href="/#self-host">Self-host</a>
+      <a href="/#features">Product</a>
       <a href="/#mcp">AI agents</a>
-      <a href="/#spec">Specs</a>
-      <a href="/#pricing">Pricing</a>
-      <a href="/support">Support</a>
+      <a href="/#spec">Self-hosting</a>
+      <a href="/vs/">Compare</a>
+      <a href="/#faq">FAQ</a>
+      <a href="https://github.com/koleshq/koles#readme">Docs</a>
       <a href="https://github.com/koleshq/koles">GitHub</a>
       </nav>
     </details>
@@ -59,14 +61,15 @@
 <main id="main">
 <article class="wrap cmp">
 <header class="cmp-h">
+<p class="crumb"><a href="/vs/">Comparisons</a></p>
 <h1 id="koles-vs-linear-your-tracker-and-your-team-chat-in-one-place">Koles vs Linear: your tracker and your team chat in one place</h1>
 <p>Linear is a polished, hosted issue tracker with documents, integrations and its own agent. Koles is an early open-source workspace where the task tracker and the team chat share one server that you run. If you want the best-finished tracker, choose Linear. If you want tasks and conversations together on your own machine, read on.</p>
 <p class="cta"><a class="btn lg pri" href="#install">Run Koles on your server</a><a class="btn lg" href="https://github.com/koleshq/koles">View the source</a></p>
 </header>
-<figure class="cmp-fig"><img src="/assets/tasks-board.webp" width="1600" height="1000" alt="A Koles project board with four status columns"></figure>
+<figure class="cmp-fig"><picture><source media="(prefers-color-scheme: light)" srcset="/assets/shots/board-1040-light.webp 1040w, /assets/shots/board-1600-light.webp 1600w" sizes="(min-width: 1024px) 960px, calc(100vw - 40px)"><img src="/assets/shots/board-1040-dark.webp" srcset="/assets/shots/board-1040-dark.webp 1040w, /assets/shots/board-1600-dark.webp 1600w" sizes="(min-width: 1024px) 960px, calc(100vw - 40px)" width="1600" height="1000" alt="A Koles task board with To do, In progress, In review and Done columns" fetchpriority="high"></picture></figure>
 <section>
 <h2 id="the-short-version">The short version</h2>
-<div class="cmp-t" role="region" aria-label="Table" tabindex="0"><table>
+<div class="cmp-t" role="region" aria-label="The short version, table" tabindex="0"><table>
 <thead><tr><td></td><th scope="col" class="k">Koles</th><th scope="col">Linear</th></tr></thead>
 <tbody>
 <tr><th scope="row">Hosting</th><td class="k">Your own server, two containers</td><td>Hosted by Linear only</td></tr>
@@ -103,11 +106,11 @@
 <li><strong>You plan with dates and dependencies.</strong> Koles has a timeline with dependencies, a calendar and recurring tasks. We have not compared Linear&#39;s planning views, so check them before you decide on this point.</li>
 <li><strong>You want the source code.</strong> Koles is AGPL-3.0, and the repository is public.</li>
 </ul>
-<figure class="cmp-fig"><img src="/assets/task-detail.webp" width="1600" height="1000" alt="A Koles task with subtasks, relations and a link to its source message" loading="lazy"></figure>
+<figure class="cmp-fig"><picture><source media="(prefers-color-scheme: light)" srcset="/assets/shots/task-1040-light.webp 1040w, /assets/shots/task-1600-light.webp 1600w" sizes="(min-width: 1024px) 960px, calc(100vw - 40px)"><img src="/assets/shots/task-1040-dark.webp" srcset="/assets/shots/task-1040-dark.webp 1040w, /assets/shots/task-1600-dark.webp 1600w" sizes="(min-width: 1024px) 960px, calc(100vw - 40px)" width="1600" height="1000" alt="A Koles task page with a description, a checklist, three subtasks and its relations" loading="lazy"></picture></figure>
 </section>
 <section>
 <h2 id="feature-comparison">Feature comparison</h2>
-<div class="cmp-t" role="region" aria-label="Table" tabindex="0"><table>
+<div class="cmp-t" role="region" aria-label="Feature comparison, table" tabindex="0"><table>
 <thead><tr><th scope="col">Feature</th><th scope="col" class="k">Koles status</th><th scope="col" class="k">Koles detail</th><th scope="col">Linear</th></tr></thead>
 <tbody>
 <tr><th scope="row">Projects and cycles</th><td class="k">Shipped</td><td class="k">Both included</td><td>Yes</td></tr>
@@ -127,7 +130,7 @@
 <section>
 <h2 id="deployment-and-total-cost">Deployment and total cost</h2>
 <p>Linear charges per person on paid plans. These are list prices in USD with yearly billing, before tax.</p>
-<div class="cmp-t" role="region" aria-label="Table" tabindex="0"><table>
+<div class="cmp-t" role="region" aria-label="Deployment and total cost, table" tabindex="0"><table>
 <thead><tr><th scope="col">Team size</th><th scope="col">Linear Basic ($10 per user/month)</th><th scope="col">Linear Business ($16 per user/month)</th><th scope="col" class="k">Koles Community</th></tr></thead>
 <tbody>
 <tr><th scope="row">10 people</th><td>$100/month, $1,200/year</td><td>$160/month, $1,920/year</td><td class="k">$0 license + your server + your time</td></tr>
@@ -143,7 +146,7 @@
 <section>
 <h2 id="ai-agents-and-mcp">AI agents and MCP</h2>
 <p>Both products work with agents. Linear lists MCP access and Linear Agent as included on its plans, so this is not a reason to leave Linear by itself. The difference is hosting and scope.</p>
-<div class="cmp-t" role="region" aria-label="Table" tabindex="0"><table>
+<div class="cmp-t" role="region" aria-label="AI agents and MCP, table" tabindex="0"><table>
 <thead><tr><td></td><th scope="col" class="k">Koles</th><th scope="col">Linear</th></tr></thead>
 <tbody>
 <tr><th scope="row">Where the workspace lives</th><td class="k">Your server</td><td>Linear&#39;s cloud</td></tr>
@@ -156,7 +159,7 @@
 <p>The Koles server exposes up to 11 tools, about 1,500 context tokens, covering 109 operations. Commands can be previewed before they run, and an agent can undo its own changes for 30 minutes. Clients that support MCP Apps can show boards, tasks, threads and digests as cards. These are facts about Koles only: we have not checked how Linear handles the same points.</p>
 <p>Koles also ships three prompts: a daily brief, inbox triage, and turning a thread into tasks. Batches run up to 25 commands.</p>
 <p>When you connect an outside agent, the content it reads goes to the model provider you chose. That is true for both products.</p>
-<figure class="cmp-fig"><img src="/assets/widget-task.webp" width="1440" height="974" alt="The Koles task card as an AI client shows it" loading="lazy"></figure>
+<figure class="cmp-fig card-fig"><picture><source media="(prefers-color-scheme: light)" srcset="/assets/shots/w-task-light.webp"><img src="/assets/shots/w-task-dark.webp" width="1000" height="836" alt="The Koles task card as an AI client shows it" loading="lazy"></picture></figure>
 </section>
 <section>
 <h2 id="moving-from-linear">Moving from Linear</h2>
@@ -218,7 +221,7 @@
 <section>
 <h2 id="install">Try Koles on one project first</h2>
 <p>You need a machine with Docker Compose. Koles starts without a mail server and prints a one-time setup link for its first administrator in the log (<code>docker compose logs app</code>). To invite people you need an SMTP server, because invites and sign-in codes go by email.</p>
-<div class="island cmp-code"><pre tabindex="0"><code>git clone https://github.com/koleshq/koles.git &amp;&amp; cd koles
+<div class="term cmp-code"><div class="term-b"><span>Terminal</span><button class="copy" type="button"><span class="copy-i"><svg class="i-copy" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5.5" y="5.5" width="8" height="8" rx="1.4"/><path d="M10.5 5.5v-2a1 1 0 0 0-1-1h-6a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2"/></svg><svg class="i-ok" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7"/></svg></span><span class="copy-l" aria-live="polite">Copy</span></button></div><pre tabindex="0"><code>git clone https://github.com/koleshq/koles.git &amp;&amp; cd koles
 cp .env.example .env
 
 <span class="c"># Open .env and fill in the required values:</span>
@@ -241,31 +244,49 @@ docker compose up -d</code></pre></div>
 </main>
 
 <footer class="foot">
-  <div class="wrap">
+  <div class="wrap foot-g">
     <div class="foot-a">
-      <a class="brand" href="/"><img src="/assets/icon.svg" alt="" width="24" height="24">Koles</a>
-      <p>Team chat, tasks and AI agents in one workspace, on your own server. Open source under AGPL-3.0.</p>
+      <a class="brand" href="/"><svg class="mark" width="19" height="22" viewBox="44 24 232 272" aria-hidden="true"><path fill="currentColor" d="M44 24h64v272H44zM190 24h86L124 176V90z"/><path class="fold" d="M124 166v64l66 66h86L135 155z"/></svg>Koles</a>
+      <p>Open-source team chat and task tracker for your own server.</p>
     </div>
+    <nav aria-label="Product">
+      <h2>Product</h2>
+      <a href="/#features">Features</a>
+      <a href="/#mcp">AI agents</a>
+      <a href="/#self-host">Install</a>
+      <a href="/#pricing">Community and Pro</a>
+      <a href="/#roadmap">Roadmap</a>
+    </nav>
+    <nav aria-label="Switch">
+      <h2>Switch</h2>
+      <a href="/vs/">Comparisons</a>
+      <a href="/vs/slack/">Koles vs Slack</a>
+      <a href="/vs/linear/">Koles vs Linear</a>
+      <a href="/migrate/slack/">Move from Slack</a>
+      <a href="/migrate/linear/">Move from Linear</a>
+    </nav>
     <nav aria-label="Project">
       <h2>Project</h2>
-      <a href="https://github.com/koleshq/koles">GitHub</a>
+      <a href="https://github.com/koleshq/koles#readme">Docs</a>
       <a href="https://github.com/koleshq/koles/releases">Releases</a>
-      <a href="https://github.com/koleshq/koles/blob/main/docs/open-core-model.md">Open-core model</a>
-      <a href="/vs/">Comparisons</a>
-    </nav>
-    <nav aria-label="Site">
-      <h2>Site</h2>
-      <a href="/privacy">Privacy</a>
-      <a href="/terms">Terms</a>
+      <a href="https://github.com/koleshq/koles/discussions">Discussions</a>
       <a href="/support">Support</a>
-    </nav>
-    <div>
-      <h2>Contact</h2>
       <a href="mailto:hello@koles.app">hello@koles.app</a>
       <a href="mailto:security@koles.app">security@koles.app</a>
-    </div>
+    </nav>
+    <nav aria-label="Follow">
+      <h2>Follow</h2>
+      <a href="https://github.com/koleshq">GitHub</a>
+      <a href="https://bsky.app/profile/koleshq.bsky.social">Bluesky</a>
+      <a href="https://koles.hashnode.dev">Hashnode</a>
+      <a href="https://koleshq.substack.com">Substack</a>
+    </nav>
   </div>
-  <div class="wrap foot-b"><p>This site sets no cookies.</p></div>
+  <div class="wrap foot-b">
+    <p>AGPL-3.0. This site sets no cookies.</p>
+    <p><a href="/privacy">Privacy</a><a href="/terms">Terms</a></p>
+    <p class="tm">Slack, Linear and the other product names here are trademarks of their owners. Koles is not affiliated with them.</p>
+  </div>
 </footer>
 </body>
 </html>

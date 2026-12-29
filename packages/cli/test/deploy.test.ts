@@ -138,17 +138,25 @@ describe('the Docker quick start of the website', () => {
     return { ...env, ...Object.fromEntries(Object.entries(envOf(compose.services.app!)).map(([k, v]) => [k, fill(v, env)])) };
   };
 
-  it('gives settings the server starts with, and mail that goes to the trial mailbox', () => {
+  /** The page before the install without a mail server: people still have this in their `.env`. */
+  const trial = `${added}\nCOMPOSE_PROFILES=mailpit\nKOLES_SMTP_HOST=mailpit\nKOLES_SMTP_PORT=1025\nKOLES_SMTP_FROM=koles@example.com`;
+
+  it('gives settings the server starts with, without a mail server', () => {
     expect(code).toContain('cp .env.example .env');
-    const env = serverOf(`${example}\n${added}\n`);
+    expect(added).not.toContain('SMTP');
+    expect(serverConfig(serverOf(`${example}\n${added}\n`))).toMatchObject({ dev: false, adminEmail: 'you@example.com', smtp: null });
+  });
+
+  it('the trial with a mailbox, as the page had it, still sends mail there', () => {
+    const env = serverOf(`${example}\n${trial}\n`);
     expect(serverConfig(env)).toMatchObject({ dev: false, adminEmail: 'you@example.com', smtp: { host: 'mailpit', port: 1025, from: 'koles@example.com', auth: null } });
     // the snippet itself is enough: it does not lean on the Compose file
-    expect(smtpFromEnv(parseEnv(added) as Record<string, string>)).toMatchObject({ host: 'mailpit', from: 'koles@example.com' });
+    expect(smtpFromEnv(parseEnv(trial) as Record<string, string>)).toMatchObject({ host: 'mailpit', from: 'koles@example.com' });
   });
 
   it('a copy of it from before v0.4.0, without a sender, still starts; a real mail server without one is still refused, and none is no error', () => {
-    const old = added.replace(/^KOLES_SMTP_FROM=.*\n/m, '');
-    expect(old).not.toBe(added);
+    const old = `${trial}\n`.replace(/^KOLES_SMTP_FROM=.*\n/m, '');
+    expect(old).not.toContain('KOLES_SMTP_FROM');
     // from the Compose file: the released images it runs, v0.5.0 and older, refuse the mailbox without a sender
     expect(serverOf(`${example}\n${old}\n`).KOLES_SMTP_FROM).toBe('Koles <koles@example.com>');
     // and from the server itself, so that the line can go after the next release

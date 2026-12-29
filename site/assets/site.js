@@ -1,53 +1,245 @@
-// Tabs, the message-to-task demo, the context meter, copy, the menu. Nothing here makes a network request.
+// Theme, menu, carousel, tour video, tabs, copy, appear on scroll. Nothing here makes a request to another site.
 'use strict';
 
 const $ = (s, root = document) => root.querySelector(s);
 const $$ = (s, root = document) => [...root.querySelectorAll(s)];
+const root = document.documentElement;
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
-const EASE = 'cubic-bezier(0.16, 1, 0.3, 1)';
-document.documentElement.classList.add('js');
+const systemDark = matchMedia('(prefers-color-scheme: dark)');
 
-/* ---------- a plate that slides to the active button */
+/* ---------- theme */
 
-function slideTo(group, button) {
-  const s = $('.slider', group);
-  s.style.width = `${button.offsetWidth}px`;
-  s.style.transform = `translateX(${button.offsetLeft}px)`;
-}
-const groups = $$('.tabs, .seg');
-const active = (g) => $('[aria-selected=true], [aria-pressed=true]', g);
-function placeAll() {
-  for (const g of groups) {
-    g.classList.add('no-slide');
-    slideTo(g, active(g));
-    void g.offsetWidth;
-    g.classList.remove('no-slide');
+const LIGHT = '(prefers-color-scheme: light)';
+const isDark = () => (root.dataset.theme ? root.dataset.theme === 'dark' : systemDark.matches);
+// Screenshots follow the theme too. A <source> can only ask the system, so a choice made here rewrites its condition.
+const themed = $$('source[media]')
+  .filter((s) => s.media.includes(LIGHT))
+  .map((s) => [s, s.media]);
+const bars = $$('meta[name=theme-color]').map((m) => [m, m.content]);
+function paint() {
+  const choice = root.dataset.theme;
+  const as = choice === 'light' ? '(min-width: 0px)' : '(max-width: 0px)';
+  for (const [s, media] of themed) {
+    const next = choice ? media.replace(LIGHT, as) : media;
+    if (s.media !== next) s.media = next;
   }
+  for (const [m, own] of bars) m.content = choice ? bars[choice === 'dark' ? 1 : 0][1] : own;
+  const b = $('.theme');
+  if (b) b.setAttribute('aria-label', isDark() ? 'Switch to the light theme' : 'Switch to the dark theme');
+}
+$('.theme')?.addEventListener('click', () => {
+  const next = isDark() ? 'light' : 'dark';
+  // the choice that equals the system is not kept, so the page follows the system again
+  const same = (next === 'dark') === systemDark.matches;
+  if (same) delete root.dataset.theme;
+  else root.dataset.theme = next;
+  try {
+    if (same) localStorage.removeItem('koles-theme');
+    else localStorage.setItem('koles-theme', next);
+  } catch {
+    // storage is closed: the choice lasts until the page is left
+  }
+  paint();
+});
+systemDark.addEventListener('change', paint);
+paint();
+
+/* ---------- mobile menu */
+
+const menu = $('.menu');
+if (menu) {
+  menu.addEventListener('click', (e) => {
+    if (e.target.closest('a')) menu.open = false;
+  });
+  document.addEventListener('click', (e) => {
+    if (!menu.contains(e.target)) menu.open = false;
+  });
+  document.addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape' || !menu.open) return;
+    menu.open = false;
+    $('summary', menu).focus();
+  });
+}
+
+/* ---------- carousel: a strip that scrolls and snaps, so a finger moves it natively */
+
+const car = $('.car');
+if (car) {
+  const EACH = 5000;
+  const track = $('.car-track', car);
+  const slides = $$('.slide', car);
+  const dots = $$('.dots button', car);
+  const cap = $('.car-cap', car);
+  const play = $('.car-play', car);
+  let at = 0;
+  let stopped = calm.matches; // by the person, or by their system
+  let seen = false;
+  let timer = 0;
+  let going = null; // the slide a scroll we started is on its way to
+  let landing = 0;
+  const holds = new Set(); // hover, focus, finger
+
+  const running = () => !stopped && seen && !holds.size && !document.hidden;
+  function schedule() {
+    clearTimeout(timer);
+    const on = running();
+    car.classList.toggle('running', on);
+    if (on) timer = setTimeout(() => go((at + 1) % slides.length), EACH);
+  }
+  function show(i) {
+    if (i === at) return;
+    at = i;
+    dots.forEach((d, n) => (n === i ? d.setAttribute('aria-current', 'true') : d.removeAttribute('aria-current')));
+    // spoken only when a person moves the slides
+    cap.setAttribute('aria-live', running() ? 'off' : 'polite');
+    $('b', cap).textContent = dots[i].getAttribute('aria-label');
+    $('span', cap).textContent = dots[i].dataset.cap;
+    schedule();
+  }
+  function go(i) {
+    going = i;
+    clearTimeout(landing);
+    landing = setTimeout(() => (going = null), 1200);
+    track.scrollTo({ left: slides[i].offsetLeft - slides[0].offsetLeft, behavior: calm.matches ? 'auto' : 'smooth' });
+    show(i);
+  }
+  track.addEventListener(
+    'scroll',
+    () => {
+      const i = Math.max(0, Math.min(slides.length - 1, Math.round(track.scrollLeft / track.clientWidth)));
+      if (going === null) show(i);
+      else if (Math.abs(track.scrollLeft - going * track.clientWidth) < 2) going = null;
+    },
+    { passive: true },
+  );
+  dots.forEach((d, i) => d.addEventListener('click', () => go(i)));
+  car.addEventListener('keydown', (e) => {
+    if (e.target === play) return;
+    const to = { ArrowRight: at + 1, ArrowLeft: at - 1, Home: 0, End: slides.length - 1 }[e.key];
+    if (to === undefined) return;
+    e.preventDefault();
+    const i = (to + slides.length) % slides.length;
+    go(i);
+    if (e.target.closest('.dots')) dots[i].focus();
+  });
+  const hold = (why, on) => {
+    if (on) holds.add(why);
+    else holds.delete(why);
+    schedule();
+  };
+  car.addEventListener('pointerenter', (e) => e.pointerType === 'mouse' && hold('hover', true));
+  car.addEventListener('pointerleave', () => hold('hover', false));
+  // a mouse click leaves the focus on a dot; only the keyboard's focus holds the slides
+  car.addEventListener('focusin', (e) => e.target !== play && e.target.matches(':focus-visible') && hold('focus', true));
+  car.addEventListener('focusout', (e) => !car.contains(e.relatedTarget) && hold('focus', false));
+  track.addEventListener(
+    'touchstart',
+    () => {
+      going = null;
+      hold('finger', true);
+    },
+    { passive: true },
+  );
+  for (const end of ['touchend', 'touchcancel']) track.addEventListener(end, () => hold('finger', false), { passive: true });
+  const label = () => {
+    car.classList.toggle('stopped', stopped);
+    play.setAttribute('aria-label', stopped ? 'Play the slides' : 'Pause the slides');
+  };
+  play.addEventListener('click', () => {
+    stopped = !stopped;
+    label();
+    schedule();
+  });
+  calm.addEventListener('change', () => {
+    stopped = calm.matches;
+    label();
+    schedule();
+  });
+  document.addEventListener('visibilitychange', schedule);
+  addEventListener('resize', () => track.scrollTo({ left: at * track.clientWidth, behavior: 'auto' }));
+  new IntersectionObserver(
+    ([e]) => {
+      seen = e.isIntersecting;
+      schedule();
+    },
+    { threshold: 0.3 },
+  ).observe(track);
+  label();
+  // the other slides, once the page itself has loaded
+  addEventListener('load', () => setTimeout(() => $$('img[loading=lazy]', track).forEach((img) => (img.loading = 'eager')), 1500));
+}
+
+/* ---------- tour: plays while it is on the screen, unless the system asks for less motion */
+
+const tour = $('.tour');
+if (tour) {
+  const video = $('video', tour);
+  const button = $('.tour-play', tour);
+  const parts = $$('.chap button', tour);
+  let off = calm.matches;
+  let visible = false;
+  let near = -1;
+  const label = () => {
+    tour.classList.toggle('playing', !video.paused);
+    button.setAttribute('aria-label', video.paused ? 'Play the tour' : 'Pause the tour');
+  };
+  const start = () => video.play().catch(() => {});
+  const mark = () => {
+    let i = parts.length - 1;
+    while (i && video.currentTime < Number(parts[i].dataset.t) - 0.15) i--;
+    const from = Number(parts[i].dataset.t);
+    const to = parts[i + 1] ? Number(parts[i + 1].dataset.t) : video.duration || from + 6;
+    parts[i].style.setProperty('--p', Math.min(1, Math.max(0, (video.currentTime - from) / (to - from))));
+    if (i === near) return;
+    near = i;
+    parts.forEach((p, n) => (n === i ? p.setAttribute('aria-current', 'true') : p.removeAttribute('aria-current')));
+  };
+  video.addEventListener('play', label);
+  video.addEventListener('pause', label);
+  video.addEventListener('timeupdate', mark);
+  const toggle = () => {
+    off = !video.paused;
+    if (off) video.pause();
+    else start();
+  };
+  button.addEventListener('click', toggle);
+  video.addEventListener('click', toggle);
+  for (const p of parts) {
+    p.addEventListener('click', () => {
+      const jump = () => {
+        video.currentTime = Number(p.dataset.t);
+        mark();
+      };
+      off = false;
+      if (video.readyState) jump();
+      else video.addEventListener('loadedmetadata', jump, { once: true });
+      start();
+    });
+  }
+  new IntersectionObserver(
+    ([e]) => {
+      visible = e.isIntersecting;
+      if (visible && !off) start();
+      else if (!visible) video.pause();
+    },
+    { threshold: 0.35 },
+  ).observe(video);
+  label();
 }
 
 /* ---------- tabs */
 
-function select(tab, focus) {
-  const list = tab.closest('[role=tablist]');
-  for (const t of $$('[role=tab]', list)) {
-    const on = t === tab;
-    t.setAttribute('aria-selected', String(on));
-    t.tabIndex = on ? 0 : -1;
-    document.getElementById(t.getAttribute('aria-controls')).classList.toggle('on', on);
-  }
-  slideTo(list, tab);
-  const note = tab.dataset.note && $('.note');
-  if (note && note.textContent !== tab.dataset.note) {
-    note.classList.add('out');
-    setTimeout(() => {
-      note.textContent = active(list).dataset.note;
-      note.classList.remove('out');
-    }, 160);
-  }
-  if (focus) tab.focus();
-}
 for (const list of $$('[role=tablist]')) {
   const tabs = $$('[role=tab]', list);
+  const select = (tab, focus) => {
+    for (const t of tabs) {
+      const on = t === tab;
+      t.setAttribute('aria-selected', String(on));
+      t.tabIndex = on ? 0 : -1;
+      document.getElementById(t.getAttribute('aria-controls')).classList.toggle('on', on);
+    }
+    if (focus) tab.focus();
+  };
   list.addEventListener('click', (e) => {
     const tab = e.target.closest('[role=tab]');
     if (tab) select(tab);
@@ -60,242 +252,17 @@ for (const list of $$('[role=tablist]')) {
     select(tabs[(to + tabs.length) % tabs.length], true);
   });
 }
-for (const link of $$('[data-tab]')) {
-  link.addEventListener('click', () => {
-    const tab = document.getElementById(link.dataset.tab);
-    if (tab) select(tab);
-  });
-}
-
-/* ---------- message → task */
-
-const demo = $('.demo');
-if (demo) {
-  const make = $('.make', demo);
-  const reset = $('.reset', demo);
-  const live = $('.live', demo);
-  const seg = $('.seg', demo);
-  const src = $('.src', demo);
-  const wire = $('.wire', demo);
-  const path = $('path', wire);
-  const dot = $('circle', wire);
-  const say = $('.demo-say');
-  const hello = say.textContent;
-  const label = { todo: 'To do', doing: 'In progress', done: 'Done' };
-  let card = null;
-  let timers = [];
-  let frame = 0;
-
-  const later = (ms, fn) => timers.push(setTimeout(fn, ms));
-  const stop = () => {
-    timers.forEach(clearTimeout);
-    timers = [];
-  };
-  const columns = () => $$('.col', demo);
-  const counts = () => columns().forEach((c) => ($('.n', c).textContent = $$('.tcard', c).length));
-
-  // An elbow line from the message to the card, like a dependency on the timeline.
-  function route() {
-    const o = demo.getBoundingClientRect();
-    const m = src.getBoundingClientRect();
-    const c = card.getBoundingClientRect();
-    const r = 6;
-    let d;
-    let from;
-    const x2 = c.left - o.left + 24;
-    const top = c.top - o.top;
-    const lane = $('.col ul', demo).getBoundingClientRect().top - o.top - 12;
-    const drop = `H${x2 - r}Q${x2} ${lane} ${x2} ${lane + r}V${Math.max(top, lane + r)}`;
-    if (c.top > m.bottom) {
-      // The board is under the chat: go down the left gutter, then in from the side or from above.
-      const x = 8;
-      const y1 = m.top - o.top + 24;
-      const side = columns()[0].offsetLeft === columns()[1].offsetLeft;
-      const y2 = side ? top + 16 : lane;
-      from = [x, y1];
-      d = `M${x} ${y1}V${y2 - r}Q${x} ${y2} ${x + r} ${y2}${side ? `H${c.left - o.left}` : drop}`;
-    } else {
-      const x1 = m.right - o.left;
-      const y1 = m.top - o.top + 24;
-      const mid = x1 + 8;
-      const v = Math.sign(lane - y1) * Math.min(r, Math.abs(lane - y1) / 2);
-      from = [x1, y1];
-      d = `M${x1} ${y1}H${mid - r}Q${mid} ${y1} ${mid} ${y1 + v}V${lane - v}Q${mid} ${lane} ${mid + r} ${lane}${drop}`;
-    }
-    path.setAttribute('d', d);
-    dot.setAttribute('cx', from[0]);
-    dot.setAttribute('cy', from[1]);
-  }
-  // Keep the line attached while the card is on its way.
-  function follow(ms) {
-    cancelAnimationFrame(frame);
-    const end = performance.now() + ms;
-    const tick = () => {
-      if (!card) return;
-      route();
-      if (performance.now() < end) frame = requestAnimationFrame(tick);
-    };
-    tick();
-  }
-
-  // Change the lists, then animate every card from its old place to the new one.
-  function shift(change) {
-    const cards = $$('.tcard', demo);
-    const before = new Map(cards.map((n) => [n, n.getBoundingClientRect()]));
-    cards.forEach((n) => n.getAnimations().forEach((a) => a.id === 'flip' && a.cancel()));
-    change();
-    counts();
-    if (calm.matches) return;
-    for (const n of $$('.tcard', demo)) {
-      const a = before.get(n);
-      if (!a) continue;
-      const b = n.getBoundingClientRect();
-      if (a.left === b.left && a.top === b.top) continue;
-      n.animate([{ transform: `translate(${a.left - b.left}px, ${a.top - b.top}px)` }, { transform: 'none' }], { duration: 640, easing: EASE, id: 'flip' });
-    }
-  }
-
-  function setStatus(status) {
-    if (!card) return;
-    live.dataset.status = status;
-    for (const b of $$('button', seg)) b.setAttribute('aria-pressed', String(b.dataset.set === status));
-    slideTo(seg, active(seg));
-    if (card.dataset.status !== status) {
-      shift(() => {
-        card.dataset.status = status;
-        $(`[data-col=${status}] ul`, demo).prepend(card);
-      });
-      follow(700);
-    }
-    say.textContent = `ORB-5 is ${label[status]}, on the board and in the thread.`;
-  }
-
-  make.addEventListener('click', () => {
-    if (card) return;
-    stop();
-    make.disabled = true;
-    $('span', make).textContent = 'Task created';
-    reset.disabled = false;
-    shift(() => {
-      card = $('.tcard', demo).cloneNode(true);
-      card.classList.add('new');
-      card.dataset.status = 'todo';
-      $('.key', card).lastChild.textContent = 'ORB-5';
-      $('b', card).textContent = 'Invite teammates from the checklist';
-      const av = $('.msg .av', demo).cloneNode(true);
-      av.setAttribute('width', 20);
-      av.setAttribute('height', 20);
-      $('.meta .av', card).replaceWith(av);
-      $('.meta .av', card).previousSibling.textContent = 'Thu';
-      $('[data-col=todo] ul', demo).prepend(card);
-    });
-    demo.dataset.step = 'link';
-    route();
-    if (!calm.matches) {
-      const len = path.getTotalLength();
-      path.animate([{ strokeDasharray: len, strokeDashoffset: len }, { strokeDasharray: len, strokeDashoffset: 0 }], { duration: 560, easing: 'cubic-bezier(0.65, 0, 0.35, 1)' });
-      card.animate([{ opacity: 0, transform: 'translateY(8px) scale(0.97)' }, { opacity: 1, transform: 'none' }], { duration: 480, delay: 400, easing: EASE, fill: 'backwards' });
-    }
-    say.textContent = 'ORB-5 is on the board, linked to Emma’s message.';
-    later(calm.matches ? 0 : 720, () => {
-      demo.dataset.step = 'on';
-      slideTo(seg, active(seg));
-    });
-    later(2300, () => setStatus('doing'));
-    later(4100, () => setStatus('done'));
-  });
-
-  // Picking a status by hand takes over from the script.
-  seg.addEventListener('click', (e) => {
-    const b = e.target.closest('button');
-    if (!b) return;
-    stop();
-    setStatus(b.dataset.set);
-  });
-
-  reset.addEventListener('click', () => {
-    stop();
-    cancelAnimationFrame(frame);
-    setStatus('todo');
-    cancelAnimationFrame(frame);
-    shift(() => card.remove());
-    card = null;
-    demo.dataset.step = 'idle';
-    make.disabled = false;
-    $('span', make).textContent = 'Create task';
-    say.textContent = hello;
-    make.focus({ preventScroll: true });
-    reset.disabled = true;
-  });
-
-  new ResizeObserver(() => card && route()).observe(demo);
-}
-
-/* ---------- appear on scroll, and the context meter */
-
-function count(el) {
-  const to = Number(el.dataset.count);
-  const ms = to > 5000 ? 1600 : 500;
-  const start = performance.now();
-  const step = (now) => {
-    const t = Math.min(1, Math.max(0, (now - start) / ms));
-    el.textContent = Math.round(to * (1 - (1 - t) ** 4)).toLocaleString('en-US');
-    if (t < 1) requestAnimationFrame(step);
-  };
-  requestAnimationFrame(step);
-}
-function reveal(n) {
-  if (n.classList.contains('in')) return;
-  n.classList.add('in');
-  if (n.matches('.cost') && !calm.matches) $$('[data-count]', n).forEach(count);
-}
-const hidden = $$('.rv, .cost');
-if ('IntersectionObserver' in window) {
-  const seen = new IntersectionObserver((entries) => {
-    for (const { isIntersecting, target } of entries) {
-      if (!isIntersecting) continue;
-      seen.unobserve(target);
-      reveal(target);
-    }
-    // The tall top margin counts everything above the screen as seen, so a jump past a section still shows it.
-  }, { rootMargin: '1000000px 0px -10% 0px' });
-  hidden.forEach((n) => seen.observe(n));
-} else hidden.forEach(reveal);
-// Keyboard focus must never land on something invisible.
-document.addEventListener('focusin', (e) => {
-  const n = e.target.closest('.rv');
-  if (n) reveal(n);
-});
-
-/* ---------- reading progress */
-
-const bar = $('.progress');
-let queued = false;
-function progress() {
-  queued = false;
-  const max = document.documentElement.scrollHeight - innerHeight;
-  bar.style.transform = `scaleX(${max > 0 ? Math.min(1, scrollY / max) : 0})`;
-}
-const ask = () => {
-  if (!queued) requestAnimationFrame(progress);
-  queued = true;
-};
-addEventListener('scroll', ask, { passive: true });
-addEventListener('resize', () => {
-  ask();
-  placeAll();
-});
 
 /* ---------- copy */
 
-const copy = $('.copy');
-if (copy) {
+for (const copy of $$('.copy')) {
   const text = $('.copy-l', copy);
-  let timer;
+  let timer = 0;
   copy.addEventListener('click', async () => {
-    const code = $('.code-p.on code');
+    const term = copy.closest('.term');
+    const code = $('.pane.on code', term) ?? $('pre code', term);
     try {
-      await navigator.clipboard.writeText(code.textContent);
+      await navigator.clipboard.writeText(code.textContent.trimEnd());
       copy.classList.add('ok');
       text.textContent = 'Copied';
     } catch {
@@ -310,20 +277,48 @@ if (copy) {
   });
 }
 
-/* ---------- mobile menu */
+/* ---------- a link to an answer opens it */
 
-const menu = $('.menu');
-menu.addEventListener('click', (e) => {
-  if (e.target.closest('a')) menu.open = false;
-});
-document.addEventListener('click', (e) => {
-  if (!menu.contains(e.target)) menu.open = false;
-});
-document.addEventListener('keydown', (e) => {
-  if (e.key === 'Escape') menu.open = false;
-});
+function openAnswer() {
+  const q = location.hash.length > 1 && document.getElementById(location.hash.slice(1));
+  if (q && q.matches('details')) q.open = true;
+}
+addEventListener('hashchange', openAnswer);
+openAnswer();
 
-placeAll();
-progress();
-// The other screens of the product window, once the page itself has loaded.
-addEventListener('load', () => $$('.win img[loading=lazy]').forEach((img) => (img.loading = 'eager')));
+/* ---------- appear on scroll, and the context meter */
+
+function count(el) {
+  const to = Number(el.dataset.count);
+  const ms = to > 5000 ? 1400 : 500;
+  const begin = performance.now();
+  const step = (now) => {
+    const t = Math.min(1, Math.max(0, (now - begin) / ms));
+    el.textContent = Math.round(to * (1 - (1 - t) ** 4)).toLocaleString('en-US');
+    if (t < 1) requestAnimationFrame(step);
+  };
+  requestAnimationFrame(step);
+}
+function reveal(n) {
+  if (n.classList.contains('in')) return;
+  n.classList.add('in');
+  if (n.matches('.cost') && !calm.matches) $$('[data-count]', n).forEach(count);
+}
+const hidden = $$('.rv');
+const watch = new IntersectionObserver(
+  (entries) => {
+    for (const { isIntersecting, target } of entries) {
+      if (!isIntersecting) continue;
+      watch.unobserve(target);
+      reveal(target);
+    }
+  },
+  // the tall top margin counts everything above the screen as seen, so a jump past a section still shows it
+  { rootMargin: '1000000px 0px -8% 0px' },
+);
+hidden.forEach((n) => watch.observe(n));
+// Keyboard focus must never land on something invisible.
+document.addEventListener('focusin', (e) => {
+  const n = e.target.closest('.rv');
+  if (n) reveal(n);
+});
