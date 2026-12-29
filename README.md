@@ -5,6 +5,8 @@
 An alternative to running Slack or Teams next to Linear or Jira: one app, one Postgres, one search, on your own machine.
 A message can become a task, and both live under the same spaces and permissions.
 
+[![Listed on mcpservers.org](https://mcpservers.org/badge.svg)](https://mcpservers.org/servers/koleshq/koles)
+
 ![A message in chat, its task dragged to In review on the board, the task page and the timeline](docs/screenshots/demo.gif)
 
 ![Team chat in Koles: channels on the left, a conversation with live task cards, a thread on the right](docs/screenshots/messenger.webp)
