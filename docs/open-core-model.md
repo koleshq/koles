@@ -8,7 +8,7 @@ Koles is team chat and a task tracker in one self-hosted server. There are two e
 Community is a complete product for a team that runs its own server, not a trial: **no user limit, no message-history limit, no
 license key**. Pro adds what larger organisations have to ask for.
 
-This page describes Koles as of v0.3. What it says about Pro is a direction, not a promise of dates or prices.
+What this page says about Community describes the code in this repository. What it says about Pro is a plan, not a promise of dates or prices.
 
 ## Free: Self-Hosted Community
 
@@ -25,15 +25,17 @@ AGPL-3.0, Docker Compose, one app and one Postgres.
 - **MCP server**: built in and free, see below
 - **BYOK AI**: optional, with your own provider key; everything else works without it
 - **No telemetry**: by default the server talks only to its own Postgres and your SMTP server. AI, S3 storage, Google sign-in and
-  modules hosted by another process (`KOLES_REMOTE`) add connections only when you set them up.
+  modules hosted by another process (`KOLES_REMOTE`) add connections only when you set them up. When you connect an app by OAuth, the
+  server may read that app's public description.
 
-Support is community-driven and as is, without an SLA.
+Support is community-driven and as is: no SLA, no guaranteed answer or fix, and no free help with installation, servers or migrations.
+Security fixes go into the latest release and `main`, without backports.
 
 ### The MCP server
 
 Claude, ChatGPT, Cursor or another MCP client connects to `/mcp` on your server over Streamable HTTP.
 
-- **Compact.** At most 11 tools, within 1600 tokens of context, instead of a tool schema for every operation. The agent looks up an operation
+- **Compact.** At most 11 tools, about 1,500 tokens of context, instead of a tool schema for every operation. The agent looks up an operation
   when it needs one.
 - **Complete.** It covers everything a person can do in chat and tasks. Some account and security commands are closed to tokens on purpose.
 - **Two ways in**: OAuth 2.1 by the address alone, or a personal token (`koles_pat_…`). Either is one person in one space, with an
@@ -52,13 +54,14 @@ Planned features:
 
 - **Audit Log**: a screen for the audit log, export and retention rules. The permission checks and the audit records Community
   already has stay in it.
-- **SSO via OIDC**: sign-in through your identity provider
+- **SSO via OIDC (SAML 2.0 planned for Pro 1.0)**: sign-in through your identity provider
 
-SAML is planned after OIDC and is not part of the first Pro release. Support terms for Pro are not set yet, so nothing is promised here.
+SAML 2.0 comes after OIDC. Support terms for Pro are not set yet, so nothing is promised here.
 
 How it is planned to work:
 
-- **License key.** A signed key that your server checks locally, without a call to us. A server without internet access can use it.
+- **Offline license key.** A key signed with Ed25519 that your server checks locally, without a call to us. A server without internet
+  access can use it.
 - **An expired key does not lock your data.** After 14 days of grace, data made with paid features stays readable and can be exported; it can
   no longer be changed.
 - **An expired key does not lock people out.** SSO that is set up keeps signing people in; only its settings are frozen.
