@@ -278,7 +278,7 @@ docker compose pull &amp;&amp; docker compose up -d --no-build</code></pre>
 
 <section class="sec" id="self-host" aria-labelledby="h-host">
   <div class="wrap">
-    <div class="head rv"><h2 id="h-host">Signed in under a minute after docker compose up<a class="fn" href="#fn-install" aria-label="1, how this was measured">1</a></h2><p>You need Docker with Compose. You can start without a mail server, and you never need an account with us.</p></div>
+    <div class="head rv"><h2 id="h-host">Signed in under a minute after docker compose up<a class="fn" href="#fn-install" aria-label="1, how this was measured">1</a></h2><p>You need Docker with Compose, <code>git</code> and <code>openssl</code>. You can start without a mail server, and you never need an account with us.</p></div>
     <ol class="steps rv">
       <li>
         <h3>Paste the commands</h3>
@@ -295,7 +295,7 @@ docker compose pull &amp;&amp; docker compose up -d --no-build</code></pre></div
       </li>
       <li>
         <h3>Open the setup link</h3>
-        <p>The server prints a one-time link for the first administrator in its log. It works for an hour, and a restart prints a new one.</p>
+        <p>The server prints a one-time link for the first administrator in its log. If it is not there yet, wait a few seconds and run the command again. It works for an hour, and a restart prints a new one.</p>
         <div class="term"><div class="term-b"><span>Terminal</span><button class="copy" type="button"><span class="copy-i"><svg class="i-copy" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5.5" y="5.5" width="8" height="8" rx="1.4"/><path d="M10.5 5.5v-2a1 1 0 0 0-1-1h-6a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2"/></svg><svg class="i-ok" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7"/></svg></span><span class="copy-l" aria-live="polite">Copy</span></button></div><pre tabindex="0" role="region" aria-label="Command that shows the setup link"><code>docker compose logs app</code></pre></div>
       </li>
       <li>
@@ -376,7 +376,7 @@ docker compose pull &amp;&amp; docker compose up -d --no-build</code></pre></div
     <div class="faq-l">
       <details class="q" itemscope itemprop="mainEntity" itemtype="https://schema.org/Question">
         <summary><h3 itemprop="name">What do I need to run it?</h3><svg class="plus" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3v10M3 8h10"/></svg></summary>
-        <div itemscope itemprop="acceptedAnswer" itemtype="https://schema.org/Answer"><div class="a" itemprop="text"><p>A machine with Docker and Compose. Koles is one app container and Postgres 17. There is no Redis and no Elasticsearch. The image is built for amd64 and arm64.</p></div></div>
+        <div itemscope itemprop="acceptedAnswer" itemtype="https://schema.org/Answer"><div class="a" itemprop="text"><p>A machine with Docker and Compose, plus <code>git</code> and <code>openssl</code> for the install commands. Koles is one app container and Postgres 17. There is no Redis and no Elasticsearch. The image is built for amd64 and arm64.</p></div></div>
       </details>
       <details class="q" itemscope itemprop="mainEntity" itemtype="https://schema.org/Question">
         <summary><h3 itemprop="name">Do I need a mail server?</h3><svg class="plus" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3v10M3 8h10"/></svg></summary>

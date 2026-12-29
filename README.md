@@ -40,7 +40,7 @@ Self-Hosted Pro, see [Open core](#open-core).
 
 ## Run it
 
-You need Docker with Compose.
+You need Docker with Compose, `git` and `openssl`.
 
 ```sh
 git clone https://github.com/koleshq/koles.git && cd koles
