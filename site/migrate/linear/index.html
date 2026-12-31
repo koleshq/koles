@@ -100,7 +100,7 @@
 </section>
 <section>
 <h2 id="steps">Moving step by step</h2>
-<p><strong>Tested on synthetic data only.</strong> The importer has run on exports we made in Linear&#39;s format, not on a large real workspace. Back up first, start with a dry run and read its report.</p>
+<p><strong>Tested on synthetic data only.</strong> The importer has run on exports we made in Linear&#39;s format, not on a real workspace. Back up first, start with a dry run and read its report.</p>
 <h3 id="1-set-up-koles">1. Set up Koles</h3>
 <p>You need a machine with Docker Compose, <code>git</code> and <code>openssl</code>. Koles starts without a mail server and prints a link for its first administrator in the log. To invite people you need an SMTP server, because sign-in codes go by email.</p>
 <div class="term cmp-code"><div class="term-b"><span>Terminal</span><button class="copy" type="button"><span class="copy-i"><svg class="i-copy" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5.5" y="5.5" width="8" height="8" rx="1.4"/><path d="M10.5 5.5v-2a1 1 0 0 0-1-1h-6a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2"/></svg><svg class="i-ok" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7"/></svg></span><span class="copy-l" aria-live="polite">Copy</span></button></div><pre tabindex="0"><code>git clone https://github.com/koleshq/koles.git &amp;&amp; cd koles
@@ -272,7 +272,7 @@ pnpm kolesctl restore backups/koles-TIME --dir . --yes</code></pre></div>
 <h2 id="try-it-first">Try it first</h2>
 <p>Export your Linear data, set up Koles on a test machine and import it there first. Koles Community is free under AGPL-3.0 for unlimited users. You provide the server and the time to run it.</p>
 <p class="cta"><a class="btn lg pri" href="https://github.com/koleshq/koles">Get Koles on GitHub</a><a class="btn lg" href="/vs/linear/">Read Koles vs Linear</a></p>
-<p>Written by the Koles team, who make Koles. We are not affiliated with Linear. Linear is a trademark of its owner. Linear export facts checked on 2026-12-29 at <a href="https://linear.app/docs/exporting-data">https://linear.app/docs/exporting-data</a>. Tell us about mistakes at <a href="mailto:hello@koles.app">hello@koles.app</a>.</p>
+<p>Written by the Koles team, who make Koles. We are not affiliated with Linear. Linear is a trademark of its owner. Linear export facts checked on 2026-12-29 on the <a href="https://linear.app/docs/exporting-data">Linear page on exporting data</a>. Tell us about mistakes at <a href="mailto:hello@koles.app">hello@koles.app</a>.</p>
 <p>Related: <a href="/vs/linear/">Koles vs Linear</a> · <a href="/migrate/slack/">Moving from Slack</a> · <a href="/">Home</a></p>
 </section>
 </article>
