@@ -37,8 +37,12 @@ services:
         sync: false
       - key: KOLES_SMTP_PASS
         sync: false
-      - key: KOLES_TRUST_PROXY
-        value: "1"
+      # Whose address the limits of sign-in count. Every request from the internet comes through Cloudflare, which writes it here and
+      # refuses a request that brings the header itself (https://render.com/articles/host-pocketbase-on-render). Not KOLES_TRUST_PROXY=1:
+      # the last address in X-Forwarded-For is a proxy of Render's, so everybody would share one limit, and the first is the client's word.
+      # Your other services on Render reach this one past Cloudflare and could write the header.
+      - key: KOLES_CLIENT_IP_HEADER
+        value: cf-connecting-ip
       # A Blueprint cannot put a host name into DATABASE_URL, so its parts are given one by one
       # and the server builds the address.
       - key: KOLES_PG_HOST
