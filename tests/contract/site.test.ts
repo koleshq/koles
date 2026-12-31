@@ -57,6 +57,11 @@ describe('the site', () => {
     expect(loaded.filter((raw) => !raw.startsWith('data:') && !inside(raw))).toEqual([]);
   });
 
+  // a search engine and a screen reader get the text of a link without the sentence around it
+  it.each(pages)('%s: no link has a web address as its text', (page) => {
+    expect([...html(page).matchAll(/<a\b[^>]*>\s*(https?:\/\/[^<]*)<\/a>/g)].map((m) => m[1]!)).toEqual([]);
+  });
+
   it('files that styles and scripts name are there', () => {
     const files = (fs.readdirSync(path.join(site, 'assets'), { recursive: true }) as string[]).filter((f) => /\.(?:css|js)$/.test(f));
     const named = files.flatMap((f) => [...fs.readFileSync(path.join(site, 'assets', f), 'utf8').matchAll(/url\(["']?(\/[^"')]+)|['"](\/assets\/[^'"$]+)['"]/g)].map((m) => m[1] ?? m[2]!));

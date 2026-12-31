@@ -13,8 +13,8 @@ const LIGHT = '(prefers-color-scheme: light)';
 const isDark = () => (root.dataset.theme ? root.dataset.theme === 'dark' : systemDark.matches);
 // Screenshots follow the theme too. A <source> can only ask the system, so a choice made here rewrites its condition.
 const themed = $$('source[media]')
-  .filter((s) => s.media.includes(LIGHT))
-  .map((s) => [s, s.media]);
+  .map((s) => [s, s.dataset.media ?? s.media]) // theme.js may have rewritten it already
+  .filter(([, media]) => media.includes(LIGHT));
 const repainted = []; // what else follows the theme
 const bars = $$('meta[name=theme-color]').map((m) => [m, m.content]);
 function paint() {
@@ -89,9 +89,19 @@ if (tour) {
     tour.classList.toggle('playing', !video.paused);
     button.setAttribute('aria-label', video.paused ? 'Play the tour' : 'Pause the tour');
   };
-  video.removeAttribute('controls'); // they are for a page without this script; here the round button does it
   const files = $$('source', video);
   let file = null;
+  // The poster is the file of the picture under the video. After a switch the old picture is hidden until the one for this theme
+  // and width is here: the window's own background stands meanwhile, never a white frame in the dark theme.
+  const still = $('img', tour);
+  const frame = $('.tour-v', tour);
+  const settle = () => {
+    if (!still.complete || !still.naturalWidth) return;
+    video.poster = still.currentSrc;
+    frame.classList.remove('wait');
+  };
+  still.addEventListener('load', settle);
+  settle();
   const start = () => {
     // load() fetches at once, so it waits until the tour is about to play
     if (resume === null && !video.currentSrc.includes(`${file}.`)) video.load();
@@ -112,6 +122,11 @@ if (tour) {
   const pick = () => {
     const name = files.find((s) => !s.media || matchMedia(s.media).matches).getAttribute('src').replace(/\.\w+$/, '');
     if (name === file) return;
+    if (file) {
+      frame.classList.add('wait');
+      video.removeAttribute('poster');
+      setTimeout(settle); // a picture that is here already may send no load event
+    }
     file = name;
     const playing = !video.paused;
     if (!video.readyState && !playing && resume === null) return;

@@ -167,8 +167,10 @@ h3{font-size:17px;line-height:1.4;letter-spacing:-.012em}
 /* ---------- tour: the poster is a picture under the video, so it is there before the script and follows the theme */
 .tour-v{position:relative;border:1px solid var(--line-strong);border-radius:var(--r-win);overflow:hidden;background:var(--card);box-shadow:var(--shadow)}
 .tour-v img{width:100%;height:auto}
+.tour-v.wait img{opacity:0}
 .tour video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;cursor:pointer}
-/* without the script the poster stays and a link leads to the film */
+/* Without the script the poster stays and a link leads to the film. The video has no "controls": a browser would lay its own grey
+   panel over the poster until the script runs. */
 :root:not(.js) .tour video{display:none}
 .tour-f{display:flex;align-items:center;gap:14px;margin-top:14px}
 .tour-f .note{margin:0;color:var(--muted)}
