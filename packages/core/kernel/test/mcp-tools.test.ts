@@ -135,7 +135,7 @@ describe('koles_query', () => {
   it('get keeps the order asked for, names the missing, takes whole fields and says which are absent', async () => {
     const lost = randomUUID();
     const r = await a.query({ op: 'get', ids: [ids[2], lost, ids[0]], fields: ['hits', 'nosuch'] });
-    expect(r).toMatchObject({ cols: ['id', 'type', 'title', 'hits'], missing: [lost], absent: ['nosuch'] });
+    expect(r).toMatchObject({ cols: ['id', 'type', 'version', 'title', 'hits'], missing: [lost], absent: ['nosuch'] });
     expect(r.rows.map((x: unknown[]) => x[0])).toEqual([ids[2], ids[0]]);
   });
 
@@ -154,6 +154,20 @@ describe('koles_query', () => {
 });
 
 describe('koles_execute', () => {
+  it('expectedVersion: checked in one command and in the step of a batch; the answer has the version for the next change', async () => {
+    const id = (await run('probe.item.create', { title: 'v1' })).id as string;
+    const first = await a.execute('probe.item.update', { id, title: 'v2' }, { expectedVersion: 1 });
+    expect(first).toMatchObject({ ok: true, version: 2 });
+    expect((await a.execute('probe.item.update', { id, title: 'late' }, { expectedVersion: 1, preview: true })).error.code).toBe('version_conflict');
+    const steps = [{ command: 'probe.item.update', input: { id, title: 'late' }, expectedVersion: 1 }];
+    expect((await a.tool('koles_batch', { steps })).error).toMatchObject({ code: 'version_conflict', step: 1, version: 2, current: { title: 'v2' } });
+    expect(await a.tool('koles_batch', { steps: [{ ...steps[0], expectedVersion: 2 }] })).toMatchObject({ ok: true, versions: { [id]: 3 } });
+    // the same `tx` with another version is another request, not a retry
+    const tx = randomUUID();
+    expect((await a.execute('probe.item.update', { id, title: 'v4' }, { expectedVersion: 3, tx })).ok).toBe(true);
+    expect(await a.execute('probe.item.update', { id, title: 'v4' }, { expectedVersion: 3, tx })).toMatchObject({ replayed: true, version: 4 });
+    expect((await a.execute('probe.item.update', { id, title: 'v4' }, { expectedVersion: 4, tx })).error.code).toBe('conflict');
+  });
   it('writes; wrong input of an available command says what is wrong', async () => {
     const r = await a.execute('probe.item.create', { title: 'made' });
     expect(r).toMatchObject({ ok: true, tx: expect.any(String), undo: expect.any(String), result: { id: expect.any(String) } });
@@ -288,6 +302,16 @@ describe('restricted fields (D63)', () => {
     await staff.execute('dossier.card.update', { id: card, bio: 'changed' });
     await staff.execute('dossier.card.update', { id: card, bio: 'thought' }, { preview: true });
     expect(staff.raw.join('\n')).not.toMatch(/salary|777123/i);
+  });
+
+  it('a change from an older version is refused with the values now — but for a field that is not public, which is not even named', async () => {
+    const [{ version }] = objects(await staff.query({ op: 'get', ids: [card], fields: ['nickname'] })) as [{ version: number }];
+    await run('dossier.card.update', { id: card, nickname: 'Mi', phone: '+1 555 0100 ext. 7' });
+    const nick = (await staff.execute('dossier.card.update', { id: card, nickname: 'Mia' }, { expectedVersion: version })).error;
+    expect(nick).toEqual({ code: 'version_conflict', message: `someone changed title, nickname since version ${version}: put your change into the current value and send expectedVersion ${version + 1}`, version: version + 1, current: { title: 'Mi', nickname: 'Mi' } });
+    const phone = (await staff.execute('dossier.card.update', { id: card, phone: '1' }, { expectedVersion: version })).error;
+    expect(phone).toEqual({ code: 'version_conflict', message: `someone changed it since version ${version}: read it again and send expectedVersion ${version + 1}`, version: version + 1 });
+    expect(await staff.execute('dossier.card.update', { id: card, nickname: 'Mimi', phone: '+1 555 0100' }, { expectedVersion: version + 1 })).toMatchObject({ ok: true, version: version + 2 });
   });
 
   it('asking about it by name is asking about a field that does not exist', async () => {

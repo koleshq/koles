@@ -35,9 +35,9 @@ export interface Table {
  * Entities as a table. Without `fields` — at most 12 short ones, chosen as for the AI context; with them — exactly those, whole.
  * `searchable` puts a type's headline first; `max` cuts every string (a single object that does not fit otherwise).
  */
-export function table(entities: ClientEntity[], q: { fields?: string[]; withType: boolean; searchable: readonly string[]; max?: number }): Table {
+export function table(entities: ClientEntity[], q: { fields?: string[]; withType: boolean; withVersion?: boolean; searchable: readonly string[]; max?: number }): Table {
   const held = new Set(entities.flatMap((e) => Object.keys(e.data ?? {}).filter((f) => e.data[f] !== null && e.data[f] !== undefined)));
-  const head = ['id', ...(q.withType ? ['type'] : []), 'title'];
+  const head = ['id', ...(q.withType ? ['type'] : []), ...(q.withVersion ? ['version'] : []), 'title'];
   let picked: string[];
   let absent: string[] = [];
   if (q.fields) {

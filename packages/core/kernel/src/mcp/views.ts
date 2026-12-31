@@ -159,11 +159,11 @@ const task = tool({
     await audited(c, [e], [...itemFields(w), w.fields.description]);
     const names = (await people(c, [item.assigneeId, c.who.actorId])) ?? {};
     const today = dayIn(await myZone(c));
-    const lines = [itemLine(w, item, names, today), ...(project ? [`Project: ${clean(project.title)} · ${project.id}`] : []), ...(item.start ? [`Starts: ${item.start}`] : []), item.url];
+    const lines = [itemLine(w, item, names, today), ...(project ? [`Project: ${clean(project.title)} · ${project.id}`] : []), ...(item.start ? [`Starts: ${item.start}`] : []), `Version: ${e.version}`, item.url];
     const room = Math.max(500, c.maxChars - lines.join('\n').length - 400);
     if (description) lines.push('', description.length > room ? `${description.slice(0, room)}…` : description);
     return new View(lines.join('\n'), {
-      item: { ...item, description: description?.slice(0, room) ?? null },
+      item: { ...item, version: e.version, description: description?.slice(0, room) ?? null },
       project: project ? { id: project.id, name: clean(project.title) } : null,
       people: names,
       me: c.who.actorId,

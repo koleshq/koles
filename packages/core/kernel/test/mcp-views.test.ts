@@ -72,6 +72,21 @@ describe('tasks', () => {
     expect((await view(token, 'koles_task', { task })).data.item.key).toBe(key);
   });
 
+  it('an agent replaces a description only from the version it read; everything else needs none', async (ctx) => {
+    ctx.skip(!has('tasks'));
+    const a = agent(web, token);
+    const id = (await run('tasks.task.create', { title: 'Spec', description: 'Draft', assigneeId: DEV.maria })).id as string;
+    expect((await a.execute('tasks.task.update', { id, description: 'Mine' })).error).toMatchObject({ code: 'bad_input', message: 'description is replaced whole: read the object first and send its version as expectedVersion' });
+    expect((await a.batch([['tasks.task.update', { id, description: 'Mine' }]])).error).toMatchObject({ code: 'bad_input', step: 1 });
+    expect((await a.execute('tasks.task.update', { id, priority: 'low' })).ok).toBe(true);
+    const card = await view(token, 'koles_task', { task: id });
+    const version = card.data.item.version as number;
+    expect(card.text).toContain(`Version: ${version}`);
+    await run('tasks.task.update', { id, description: 'Alex wrote this' });
+    expect((await a.execute('tasks.task.update', { id, description: 'Mine' }, { expectedVersion: version })).error).toMatchObject({ code: 'version_conflict', version: version + 1, current: { description: 'Alex wrote this' } });
+    expect((await a.execute('tasks.task.update', { id, description: 'Both' }, { expectedVersion: version + 1 })).ok).toBe(true);
+  });
+
   it('what a widget offers works: the command it is given changes the status', async (ctx) => {
     ctx.skip(!has('tasks'));
     const { data } = await view(token, 'koles_task', { task });
