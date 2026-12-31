@@ -4,7 +4,7 @@
  * are in tests/e2e/edit-conflicts.spec.ts, the server's side in packages/modules/tasks/test/concurrent-edits.test.ts.
  */
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { ApiError, SyncStore, type BatchStep, type ClientEntity, type Predictor } from '../src/store.ts';
+import { ApiError, NOT_SAVED, SyncStore, type BatchStep, type ClientEntity, type Predictor } from '../src/store.ts';
 import { diffLines, moveCaret, settled } from '../src/text-edit.tsx';
 
 const ME = '00000000-0000-4000-8000-00000000a1e0';
@@ -102,6 +102,15 @@ describe('the version an edit is sent with', () => {
   });
 });
 
+/** An edit the server refuses so, and what becomes of its text. */
+const answered = async (status: number, code: string, details?: unknown) => {
+  const s = open();
+  answers = [{ status, body: { error: { code, message: 'no', details } } }];
+  const e = await edit(s, 'mine').catch((x: unknown) => x as ApiError);
+  expect(s.pending).toEqual([]);
+  return { s, said: (e as ApiError).kept, kept: s.keptEdit('d1', 'text') };
+};
+
 describe('a refused text', () => {
   it('is kept with the one in its way; the caller hears why, and nothing else says it was rolled back', async () => {
     const s = open();
@@ -124,6 +133,35 @@ describe('a refused text', () => {
     answers = [refused(2, { text: 'theirs' }), refused(2, { text: 'theirs' })];
     await Promise.allSettled([edit(s, 'mine'), edit(s, 'mine, longer')]);
     expect(s.keptEdit('d1', 'text')?.text).toBe('mine, longer');
+  });
+
+  it('whatever the reason: the server does not know which field it is, the object is gone, the server failed', async () => {
+    // restored from a backup: the client's version is of the future, no field is named
+    const restored = await answered(409, 'version_conflict', { step: 0, details: { id: 'd1', type: 't.doc', expectedVersion: 9, currentVersion: 3, fields: [], current: {} } });
+    expect(restored.kept).toMatchObject({ text: 'mine', of: 'Doc' });
+    expect(restored.kept!.theirs).toBeUndefined();
+    expect(restored.said).toBe(NOT_SAVED);
+    const failed = await answered(500, 'internal');
+    expect(failed.kept).toMatchObject({ text: 'mine', refused: 'no' });
+    expect(failed.said).toBe('Not saved: no. Your text is kept.');
+    const gone = await answered(404, 'not_found');
+    expect(gone.kept).toMatchObject({ text: 'mine', refused: 'no' });
+    // while the object is here its page shows the text; then nothing does but the list of the lost ones
+    gone.s.epoch = 'e';
+    expect(gone.s.keptOfGone()).toEqual([]);
+    gone.s.applyChanges(5, [{ seq: 5, op: 'delete', id: 'd1', type: 't.doc' }]);
+    expect(gone.s.keptOfGone()).toMatchObject([{ id: 'd1', field: 'text', text: 'mine', of: 'Doc' }]);
+    gone.s.dropKept('d1', 'text');
+    expect(gone.s.keptOfGone()).toEqual([]);
+  });
+
+  it('a refusal of several steps, or of one that names no version, is an ordinary one', async () => {
+    const s = open();
+    answers = [refused(2, { text: 'theirs' }), refused(2, { text: 'theirs' })];
+    await expect(s.runBatch([{ command: 't.update', input: { id: 'd1', text: 'x' } }])).rejects.toMatchObject({ kept: undefined });
+    await expect(s.runBatch([1, 2].map(() => ({ command: 't.update', input: { id: 'd1', text: 'x' }, expectedVersion: 1 })))).rejects.toMatchObject({ kept: undefined });
+    expect(s.keptEdit('d1', 'text')).toBeUndefined();
+    expect(s.errors).toHaveLength(2);
   });
 
   it('a refusal with no text in it is an ordinary one', async () => {

@@ -124,20 +124,36 @@ async function applied(c: pg.Client, module: string): Promise<Set<string>> {
   return new Set((await c.query('select id from core.module_migration where module = $1', [module])).rows.map((r) => r.id));
 }
 
+/**
+ * A migration that waits for a lock holds up everyone who comes after it, readers too. So it waits this long, lets them
+ * through and tries again: a server that still runs next to this one, or a long report, does not stop the space.
+ */
+const LOCK_WAIT = { ms: 3_000, pause: 500, tries: 100 };
+const LOCK_TIMEOUT = '55P03';
+
 async function runUp(c: pg.Client, module: string, dir: string, searchPath?: string) {
   const done = await applied(c, module);
   const ran: string[] = [];
-  for (const m of readMigrations(dir)) {
-    if (done.has(m.id)) continue;
+  const todo = readMigrations(dir).filter((m) => !done.has(m.id));
+  for (let n = 0, tries = 1; n < todo.length; ) {
+    const m = todo[n]!;
     await c.query('begin');
     try {
+      await c.query(`set local lock_timeout = ${LOCK_WAIT.ms}`);
       if (searchPath) await c.query(`set local search_path = ${ident(searchPath)}, public`);
       await c.query(m.up);
       await c.query('insert into core.module_migration (module, id) values ($1, $2)', [module, m.id]);
       await c.query('commit');
       ran.push(m.id);
+      n++;
+      tries = 1;
     } catch (e) {
       await c.query('rollback');
+      if ((e as { code?: string }).code === LOCK_TIMEOUT && tries++ < LOCK_WAIT.tries) {
+        console.log(`migration ${module}/${m.id} waits for a table in use; trying again`);
+        await new Promise((r) => setTimeout(r, LOCK_WAIT.pause));
+        continue;
+      }
       throw new Error(`migration ${module}/${m.id} failed: ${(e as Error).message}`, { cause: e });
     }
   }

@@ -1053,17 +1053,23 @@ export function createHttp(k: Kernel, hub: RealtimeHub | null, opts: HttpOptions
         let detach: (() => void) | null = null;
         let greeting = false;
         let counted = false;
+        let refusal: [code: number, reason: string] = [4001, 'unauthorized'];
         try {
           const headers = new Headers(c.req.raw.headers);
           const pin = c.req.query('account');
           if (pin) headers.set(ACCOUNT_HEADER, pin);
           session = await inSpace(headers, c.req.query('space'));
-        } catch {
-          session = null;
+        } catch (err) {
+          // 4001 is final: the client stops and asks who is signed in. What is not about that (the database is away) is
+          // "try again later", or the page would never come back.
+          if (!(err instanceof KolesError)) {
+            console.error('[ws] open', err);
+            refusal = [1013, 'try again later'];
+          }
         }
         return {
           onOpen(_e, ws) {
-            if (!session) return ws.close(4001, 'unauthorized');
+            if (!session) return ws.close(...refusal);
             const open = sockets.get(session.accountId) ?? 0;
             if (open >= WS_PER_ACCOUNT) return ws.close(1013, 'too many connections');
             counted = true;
@@ -1106,8 +1112,10 @@ export function createHttp(k: Kernel, hub: RealtimeHub | null, opts: HttpOptions
                   detach = hub.attach(s.tenantId, s.accountId, msg.cursor ?? 0, { send, close: () => ws.close() });
                 },
                 (err: unknown) => {
+                  // not attached, so nothing would ever stream here: close, and the client says hello on a new socket
                   greeting = false;
                   console.error('[ws] hello', err);
+                  ws.close(1011, 'internal');
                 },
               );
             }

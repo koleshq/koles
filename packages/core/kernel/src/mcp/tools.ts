@@ -41,9 +41,13 @@ const mustSee = (c: Call, kind: 'commands' | 'queries', name: string): Capabilit
 const TOOL_OF: Record<Scope, string> = { read: 'koles_query', write: 'koles_execute', delete: 'koles_delete', admin: 'koles_admin' };
 const scopeOfCap = (cap: Capability): Scope => (cap.kind === 'query' ? 'read' : scopeOf(cap.effect as Exclude<Capability['effect'], 'read'>));
 
+/** For an agent that has no version to send. */
+const WHERE_VERSION = 'koles_task and koles_query (op: get, with the field in `fields`) show the version';
+
 /** What the module would never say it does not know: a name that is not in the schema the caller was shown. */
 function checkKeys(c: Call, cap: Capability, input: unknown) {
   const bad = unknownKey(cap.input, input, c.cat.closed(cap.module));
+  if (bad === 'expectedVersion') throw badInput(`expectedVersion goes next to input, not inside it. ${WHERE_VERSION}`);
   if (bad !== null) throw new UnknownField(`unknown field ${JSON.stringify(clean(bad).slice(0, 200))}`);
   // the core tells a type that does not exist from one of a module that is switched off
   if (cap.name === 'core.relation.link') {
@@ -384,11 +388,13 @@ const Version = z.number().int().min(1).optional();
 /**
  * An agent may hold a text for minutes before it writes it back, and replaces it whole: it must say which version it read
  * (docs/concurrent-edits.md). Everything else changes by itself, and a version is only checked when it is given.
+ * `isNew` — an earlier step of the batch makes the object: there is nothing to have read.
  */
-function checkVersion(c: Call, s: StepInput) {
+function checkVersion(c: Call, s: StepInput, isNew = false) {
   const w = c.cat.agent.work;
+  if (isNew) return;
   if (s.expectedVersion !== undefined || !w || s.command !== w.update || !w.fields.description || !Object.hasOwn(s.input, w.fields.description)) return;
-  throw badInput(`${w.fields.description} is replaced whole: read the object first and send its version as expectedVersion`);
+  throw badInput(`${w.fields.description} is replaced whole: read the object first and send its version as expectedVersion, next to input. ${WHERE_VERSION}`);
 }
 
 function preview(c: Call, changes: TxChange[]) {
@@ -522,7 +528,9 @@ const batch = tool({
         ownTool(c, cap, 'write');
         if (cap.remote || s.command === UNDO || s.command === UPLOAD) throw badInput(`${s.command} cannot be a step of a batch: use koles_execute`);
         checkKeys(c, cap, s.input);
-        checkVersion(c, s);
+        const id = s.input.id;
+        const isNew = typeof id === 'string' && (Object.values(made).includes(id) || steps.slice(0, n).some((x) => x.command === c.cat.agent.work?.create && x.input.id === id));
+        checkVersion(c, s, isNew);
         return cap;
       } catch (e) {
         throw new AtStep(n + 1, e);

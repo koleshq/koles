@@ -5,6 +5,7 @@ export {
   cacheName,
   chunk,
   pageKey,
+  NOT_SAVED,
   MAX_BATCH_STEPS,
   SPACE_HEADER,
   ACCOUNT_HEADER,
@@ -29,8 +30,8 @@ export {
   type UndoResult,
 } from './store.ts';
 export { useModulePath, moduleHref, parseModulePath, ModuleLocationProvider, ModulePathError, type ModuleLocation, type ModulePath } from './module-path.tsx';
-export { UndoToastProvider, UndoToast, useUndoToast, undoSummary, NOT_SAVED, UNDO_TOAST_MS, type UndoToastApi, type UndoToastState } from './undo.tsx';
-export { useTextEdit, useSteadyCaret, EditConflict, diffLines, type TextEdit } from './text-edit.tsx';
+export { UndoToastProvider, UndoToast, useUndoToast, undoSummary, UNDO_TOAST_MS, type UndoToastApi, type UndoToastState } from './undo.tsx';
+export { useTextEdit, useSteadyCaret, EditConflict, LostTexts, diffLines, type TextEdit } from './text-edit.tsx';
 export { ToastsProvider, useToasts, TOAST_MS, type ToastItem, type ToastsApi } from './toasts.tsx';
 export { connect } from './socket.ts';
 export { Icon, type IconName, type IconProps } from './icons.tsx';

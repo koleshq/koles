@@ -5,6 +5,8 @@
  * Every entity remembers at which of its versions each field last changed (`core.entity.field_versions`), so two people who
  * edit different fields do not get in each other's way. `*` is the version of every field not listed: 1 for an entity made
  * since, for an older one its version when it was first written after the upgrade (what happened before is not known).
+ * `@` is the version the record was written at: a release that does not keep it raises only the entity's own version, and
+ * then what changed is not known either.
  */
 import { isDeepStrictEqual } from 'node:util';
 
@@ -44,14 +46,17 @@ export function changedFields(prev: Snapshot, next: Snapshot): string[] {
   return [...new Set([...Object.keys(a), ...Object.keys(b)])].filter((f) => !isDeepStrictEqual(a[f], b[f]));
 }
 
+/** The record as far as it can be trusted: one of an older version than the entity's says nothing. */
+const known = (fields: FieldVersions, version: number): FieldVersions => (fields['@'] === version ? fields : {});
+
 /** `field_versions` after a write. `prev` — the row before it; null — a new entity. */
 export function fieldVersionsAfter(prev: { version: number; field_versions: FieldVersions } | null, changed: readonly string[], version: number): FieldVersions {
-  if (!prev) return { '*': version };
-  return { '*': prev.version, ...prev.field_versions, ...Object.fromEntries(changed.map((f) => [f, version])) };
+  if (!prev) return { '*': version, '@': version };
+  return { '*': prev.version, ...known(prev.field_versions, prev.version), ...Object.fromEntries(changed.map((f) => [f, version])), '@': version };
 }
 
 /** The fields known to have changed after `version`. */
-export const changedSince = (b: Before, version: number) => Object.keys(b.fields).filter((f) => f !== '*' && b.fields[f]! > version);
+export const changedSince = (b: Before, version: number) => Object.entries(known(b.fields, b.version)).flatMap(([f, v]) => (f !== '*' && f !== '@' && v > version ? [f] : []));
 
 /**
  * The fields that stand in the way of a change made from version `expected`; null — nothing does. `whole` — the change is
@@ -60,6 +65,7 @@ export const changedSince = (b: Before, version: number) => Object.keys(b.fields
 export function conflictingFields(b: Before, expected: number, changed: readonly string[], whole: boolean): string[] | null {
   if (expected === b.version) return null;
   if (whole || expected > b.version) return changedSince(b, expected);
-  const lost = changed.filter((f) => (b.fields[f] ?? b.fields['*'] ?? b.version) > expected);
+  const at = known(b.fields, b.version);
+  const lost = changed.filter((f) => (at[f] ?? at['*'] ?? b.version) > expected);
   return lost.length ? lost : null;
 }

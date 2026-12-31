@@ -7,7 +7,11 @@ overwrite somebody else's work without noticing.
 
 - A description or a title you have open follows the other person's save until you type. Your caret stays where it was.
 - What you typed is never replaced. If the text was changed meanwhile, both are there: **Keep my text**, **Take theirs**, **View the
-  difference**. Nothing is saved until you choose. The choice waits for you, also after a reload or a time offline.
+  difference**. Nothing is saved until you choose. From that moment your text is also kept on the device, with every letter you
+  add: the choice waits for you after a reload, the browser's Back or a time offline, for as long as it takes.
+- A text the server refuses for any other reason (it failed, or your rights changed) is kept the same way: **Save it again** or
+  **Discard mine**. If the task was deleted meanwhile, what you wrote is shown with a **Copy** button.
+- Leaving a page with a text typed and nothing in its way saves it, like leaving the field.
 - Ticking a checklist item, putting a label on and following a task send only that. Two people doing it at the same moment both
   succeed.
 - Fields picked from a list (status, assignee, priority, dates) are not asked about: the last choice stays, and Activity shows both.
@@ -64,9 +68,10 @@ In a batch this is in `error.details.details`, next to `error.details.step`, the
 - A deletion, a restore, and a command that changes something other than the object's own fields are compared with the whole object:
   any newer change refuses them.
 - A version higher than the current one is refused: it is of other data, for example from before a restored backup.
-- Earlier steps of the same batch are not in the way of later ones.
+- Earlier steps of the same batch are not in the way of later ones. For an object made by an earlier step any version will do, or none.
 - What happened to an object before the server was upgraded to this check is not known by field: a change made from a version older than
-  that is refused, whatever field it is.
+  that is refused, whatever field it is. The same goes for a change made by a server of an earlier release that still runs next to
+  this one.
 
 ### Without a version
 
@@ -84,5 +89,9 @@ Some changes need no version, because they say what to do and not what the resul
 ## For agents (MCP)
 
 `koles_task` and `koles_query` with `op: "get"` show the version. `koles_execute`, `koles_batch`, `koles_delete` and `koles_admin` take
-`expectedVersion`. **For a task's description it is required**: an agent can hold a text for minutes before it writes it back.
-When it is refused, the answer has the current version, and the current text if it is not long.
+`expectedVersion`, next to `input`. **For a task's description it is required** (up to 0.5.1 it was not): an agent can hold a text for
+minutes before it writes it back. Only a task made earlier in the same batch needs none. When it is refused, the answer has the
+current version, and the current text if it is not long.
+
+An object with a text that was cut to fit the answer comes without a version: a part written back would lose the rest. Name the
+field in `fields` to get it whole.

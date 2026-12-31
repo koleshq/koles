@@ -38,6 +38,24 @@ async function mariaWrites(id: string, text: string) {
   await expect.poll(() => description(alex, id)).toBe(text);
 }
 
+const lost = (p: Page) => p.getByTestId('lost-text');
+/** The texts that wait for a choice are on the device (not only on the screen). */
+const keptOnDevice = (p: Page, id: string, field = 'description') =>
+  p.evaluate(async (key) => ((await (window as unknown as { __koles: { store: { idb: { get(s: string, k: string): Promise<{ text: string } | undefined> } } } }).__koles.store.idb.get('kv', key))?.text), `kept:${id} ${field}`);
+/** Alex types a text and leaves the cursor in the editor; Maria saves another one. */
+async function bothWrote(title: string): Promise<string> {
+  const id = await together(title, 'old');
+  await shown(alex).click();
+  await editor(alex).fill('Alex’s text');
+  await mariaWrites(id, 'Maria’s text');
+  await expect(conflict(alex)).toBeVisible();
+  await editor(alex).press('End');
+  await alex.keyboard.type(', longer');
+  await expect(editor(alex)).toBeFocused();
+  await expect.poll(() => keptOnDevice(alex, id)).toBe('Alex’s text, longer');
+  return id;
+}
+
 test.beforeAll(async ({ browser }) => {
   ({ page: alex } = await newSession(browser, EMAIL.Alex));
   ({ page: maria } = await newSession(browser, EMAIL.Maria));
@@ -122,7 +140,7 @@ test('saved at the same moment, before the other save arrived: the refused text 
   await expect(conflict(alex)).toBeVisible({ timeout: 15_000 });
   await expect(editor(alex)).toHaveValue('Alex’s offline text');
   expect(await description(maria, id)).toBe('Maria’s text');
-  await alex.waitForTimeout(400); // the cache is written a moment later
+  await expect.poll(() => keptOnDevice(alex, id)).toBe('Alex’s offline text');
   await alex.reload();
   await expect(conflict(alex)).toBeVisible();
   await expect(editor(alex)).toHaveValue('Alex’s offline text');
@@ -169,4 +187,96 @@ test('a quick edit after one’s own tick and one’s own edit is not a conflict
   }
   await expect.poll(() => description(maria, id)).toBe('- [x] one\nand two');
   await expect(conflict(alex)).toHaveCount(0);
+});
+
+test('with the choice on the screen and the cursor in the editor, the page is reloaded: what was typed is there', async () => {
+  const id = await bothWrote('Reloaded');
+  await alex.reload();
+  await expect(conflict(alex)).toBeVisible();
+  await expect(editor(alex)).toHaveValue('Alex’s text, longer');
+  await alex.getByTestId('conflict-keep').click();
+  await expect.poll(() => description(maria, id)).toBe('Alex’s text, longer');
+  expect(await keptOnDevice(alex, id)).toBeUndefined();
+});
+
+test('the same with the browser’s Back and Forward', async () => {
+  await bothWrote('Back and forth');
+  await alex.goBack();
+  await expect(editor(alex)).toHaveCount(0);
+  await alex.goForward();
+  await expect(conflict(alex)).toBeVisible();
+  await expect(editor(alex)).toHaveValue('Alex’s text, longer');
+  await alex.getByTestId('conflict-take').click();
+  await expect(shown(alex)).toHaveText('Maria’s text');
+});
+
+test('Back with a text typed and nobody else’s in its way saves it, as leaving the field does', async () => {
+  const id = await together('Left by Back', 'old');
+  await shown(alex).click();
+  await editor(alex).fill('Typed, then Back');
+  await alex.goBack();
+  await expect.poll(() => description(maria, id)).toBe('Typed, then Back');
+});
+
+test('Escape drops what was typed; so does typing back what was there: then the editor follows theirs', async () => {
+  const id = await bothWrote('Changed their mind');
+  await alex.keyboard.press('Escape');
+  await expect(editor(alex)).toHaveCount(0);
+  await expect(shown(alex)).toHaveText('Maria’s text');
+  await expect.poll(() => keptOnDevice(alex, id)).toBeUndefined();
+  await shown(alex).click();
+  await alex.keyboard.press('End');
+  await alex.keyboard.type('!');
+  await mariaWrites(id, 'Maria’s second text');
+  await expect(conflict(alex)).toBeVisible();
+  await editor(alex).press('End');
+  await alex.keyboard.press('Backspace');
+  await expect(editor(alex)).toHaveValue('Maria’s second text');
+  await expect(conflict(alex)).toHaveCount(0);
+  await expect.poll(() => keptOnDevice(alex, id)).toBeUndefined();
+  await alex.keyboard.press('Escape');
+});
+
+test('the task is deleted while Alex writes in it: the text is shown with a Copy button until they let it go', async () => {
+  for (const [title, write] of [
+    ['Deleted, with a choice open', () => bothWrote('Deleted, with a choice open')],
+    ['Deleted, only typed', async () => {
+      const id = await together('Deleted, only typed', 'old');
+      await shown(alex).click();
+      await editor(alex).fill('Alex’s text, longer');
+      return id;
+    }],
+  ] as const) {
+    const id = await write();
+    await command(maria, 'tasks.task.delete', { id });
+    await expect(lost(alex)).toContainText(`“${title}” was deleted`);
+    await expect(lost(alex).getByRole('textbox')).toHaveValue('Alex’s text, longer');
+    await alex.reload();
+    await expect(lost(alex).getByRole('textbox')).toHaveValue('Alex’s text, longer');
+    await alex.context().grantPermissions(['clipboard-read', 'clipboard-write']);
+    await alex.getByTestId('lost-text-copy').click();
+    await expect(alex.getByTestId('lost-text-copy')).toHaveText('Copied');
+    expect(await alex.evaluate(() => navigator.clipboard.readText())).toBe('Alex’s text, longer');
+    await alex.getByTestId('lost-text-discard').click();
+    await expect(lost(alex)).toHaveCount(0);
+  }
+  await alex.reload();
+  await expect(alex.getByTestId('conn')).toHaveText('online');
+  await expect(lost(alex)).toHaveCount(0);
+});
+
+test('a task deleted while Alex was offline: the text saved meanwhile is not thrown away', async () => {
+  const id = await together('Deleted meanwhile', 'old');
+  await alex.context().setOffline(true);
+  await alex.evaluate(() => (window as unknown as { __koles: { drop(): void } }).__koles.drop());
+  await expect(alex.getByTestId('conn')).not.toHaveText('online');
+  await shown(alex).click();
+  await editor(alex).fill('Written on the train');
+  await alex.keyboard.press('ControlOrMeta+Enter');
+  await command(maria, 'tasks.task.delete', { id });
+  await alex.context().setOffline(false);
+  await expect(lost(alex).getByRole('textbox')).toHaveValue('Written on the train', { timeout: 15_000 });
+  await expect(alex.getByTestId('undo-toast')).toContainText('Your text is kept'); // it does not lie over the buttons
+  await alex.getByTestId('lost-text-discard').click({ timeout: 3000 });
+  await expect(lost(alex)).toHaveCount(0);
 });

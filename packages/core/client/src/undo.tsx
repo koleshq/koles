@@ -32,9 +32,6 @@ export interface UndoToastApi {
   readonly current: UndoToastState | null;
 }
 
-/** A text someone else changed meanwhile: it is kept where it was written, for the person to choose (text-edit.tsx). */
-export const NOT_SAVED = 'Not saved yet: someone else changed this text. Yours is kept: open it and choose which one stays.';
-
 const UndoCtx = createContext<UndoToastApi | null>(null);
 
 const changes = (n: number) => `${n} ${n === 1 ? 'change' : 'changes'}`;
@@ -84,7 +81,7 @@ export function UndoToastProvider({ children }: { children: ReactNode }) {
         applied?.catch((e: unknown) => {
           if ((e as { code?: string }).code === 'undone') return; // undone before it left the device: the undo's own toast says so
           if (last.current?.txId === txId) last.current = null;
-          setToast((t) => (t?.kind === 'done' && t.txId === txId ? { kind: 'failed', text: (e as { code?: string }).code === 'version_conflict' ? NOT_SAVED : `${(e as Error).message} — rolled back`, at: Date.now() } : t));
+          setToast((t) => (t?.kind === 'done' && t.txId === txId ? { kind: 'failed', text: (e as { kept?: string }).kept ?? `${(e as Error).message} — rolled back`, at: Date.now() } : t));
         });
       },
       undoLast: () => (last.current ? undo(last.current.txId) : Promise.resolve(null)),

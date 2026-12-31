@@ -218,10 +218,15 @@ export async function addWatchers(ctx: CommandContext, taskId: string, people: R
   if (uniq.length) await ctx.db.insert(taskWatcher).values(uniq.map((personId) => ({ tenantId: ctx.tenantId, taskId, personId }))).onConflictDoNothing();
 }
 
+/** As many labels as one request may set. */
+const LABELS_MAX = 50;
+
 /** The labels of a task after `add` and `remove`. */
 export async function labelsWith(ctx: CommandContext, taskId: string, add: readonly string[], remove: readonly string[]): Promise<string[]> {
   const have = (await ctx.db.select({ id: taskLabel.labelId }).from(taskLabel).where(eq(taskLabel.taskId, taskId))).map((r) => r.id);
-  return [...new Set([...have, ...add])].filter((x) => !remove.includes(x));
+  const next = [...new Set([...have, ...add])].filter((x) => !remove.includes(x));
+  if (next.length > LABELS_MAX && next.length > have.length) throw badInput(`a task has at most ${LABELS_MAX} labels`);
+  return next;
 }
 
 /** Replace a task's labels; returns what changed (the activity names it). */

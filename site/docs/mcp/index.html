@@ -206,7 +206,20 @@ bearer_token_env_var = "KOLES_TOKEN"</code></pre></div>
 <div id="koles_admin"><dt><a class="h" href="#koles_admin"><code>koles_admin</code></a><span class="def">admin</span></dt><dd>Runs a command about people, roles, modules and settings.</dd></div>
 </dl>
 <p>Clients that support MCP Apps draw the digest, tasks, boards and threads as cards. Others get short text. There are also three ready prompts: <code>daily_brief</code>, <code>triage_inbox</code> and <code>thread_to_tasks</code>.</p>
-<p>An agent does not overwrite what a person has just written. To replace a task's description it must say which version it read. If somebody changed the text since, the change is refused, and the agent gets the text as it is now.</p>
+<h3 id="version"><a class="h" href="#version">Changing a description: <code>expectedVersion</code></a></h3>
+<p>An agent does not overwrite what a person has just written. To replace a task's description it must send <code>expectedVersion</code>, the version it read:</p>
+<div class="term cmp-code"><div class="term-b"><span>koles_execute</span><button class="copy" type="button"><span class="copy-i"><svg class="i-copy" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5.5" y="5.5" width="8" height="8" rx="1.4"/><path d="M10.5 5.5v-2a1 1 0 0 0-1-1h-6a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2"/></svg><svg class="i-ok" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7"/></svg></span><span class="copy-l" aria-live="polite">Copy</span></button></div><pre tabindex="0" role="region" aria-label="koles_execute, example"><code>{
+  "command": "tasks.task.update",
+  "input": { "id": "5b0c…", "description": "The whole new text" },
+  "expectedVersion": 7
+}</code></pre></div>
+<ul>
+<li><strong>Where it comes from.</strong> <code>koles_task</code> shows the version, and so does <code>koles_query</code> with <code>op: "get"</code>. A text that was shown only in part comes without a version, because writing the part back would lose the rest.</li>
+<li><strong>Where it goes.</strong> Next to <code>input</code>, not inside it. In <code>koles_batch</code> each step has its own. A task made earlier in the same batch needs none.</li>
+<li><strong>If somebody changed the text since,</strong> nothing is saved. The error is <code>version_conflict</code>, with the version now and the current text if it is not long.</li>
+<li><strong>Everything else</strong> may be changed without it: status, dates, labels, a checklist item with <code>tasks.task.check</code>. If a version is sent, it is checked.</li>
+</ul>
+<p>Koles 0.5.1 and earlier did not ask for it. After an update, an agent with a saved prompt or script that replaces descriptions gets an error saying what to send. The rules in full: <a href="https://github.com/koleshq/koles/blob/main/docs/concurrent-edits.md">Two people change the same thing</a>.</p>
 </section>
 <section>
 <h2 id="context"><a class="h" href="#context">Context it takes</a></h2>

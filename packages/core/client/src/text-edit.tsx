@@ -2,10 +2,11 @@
  * Editing a text that others may be editing too (docs/concurrent-edits.md). The open editor follows the live text while the
  * person has typed nothing; once they have, their text is theirs: a newer one is shown next to it, never put over it, and
  * they choose — keep theirs, take the other, or look at the difference first. A choice not made yet survives leaving the
- * page, a reload and being offline (`SyncStore.keptEdit`).
+ * page, a reload, being offline (`SyncStore.keptEdit`) and the object itself (`LostTexts`).
  */
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type RefObject } from 'react';
-import { useStore } from './react.tsx';
+import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useRef, useState, useSyncExternalStore, type RefObject } from 'react';
+import { useStore, useSyncState } from './react.tsx';
+import type { KeptEdit } from './store.ts';
 
 /** What is in the editor, and the text it was made from with its version. */
 export interface Draft {
@@ -25,8 +26,8 @@ export interface TextEdit {
   text: string | null;
   /** The person opened it; false — it is open because a text waits for their choice: it must not take the focus. */
   opened: boolean;
-  /** Someone changed the text since; both, for the person to choose. */
-  conflict: { mine: string; theirs: string } | null;
+  /** Someone changed the text since, or the server `refused` to save it (why); both texts, for the person to choose. */
+  conflict: { mine: string; theirs: string; refused?: string } | null;
   open: () => void;
   change: (text: string) => void;
   /** Save and close. With a conflict nothing is sent: the text is kept, the editor stays open. */
@@ -41,9 +42,12 @@ export interface TextEdit {
 export function useTextEdit(o: { id: string; field: string; now: string; save: (text: string, expectedVersion: number | undefined) => void; tidy?: (text: string) => string }): TextEdit {
   const store = useStore();
   const { id, field, save, tidy = (t: string) => t } = o;
+  const [me] = useState(() => crypto.randomUUID());
   const kept = useSyncExternalStore(store.subscribe, () => store.keptEdit(id, field), () => undefined);
   const live = useSyncExternalStore(store.subscribe, () => store.versionOf(id, field), () => undefined);
   const [draft, setDraft] = useState<Draft | null>(null);
+  // the copy of what is in the open editor is not a second text
+  const waiting = kept && !(draft && kept.by === me) ? kept : undefined;
 
   // the refusal may be here before the stream has brought the text it was refused for
   const ahead = kept?.theirs && kept.theirs.version > (live ?? 0) ? kept.theirs : null;
@@ -51,45 +55,94 @@ export function useTextEdit(o: { id: string; field: string; now: string; save: (
   const version = ahead ? ahead.version : live;
 
   // a text that came back refused takes the place of an editor reopened and not touched
-  const d = draft && !(kept && draft.text === draft.base) ? settled(draft, theirs, version) : null;
-  const text = d ? d.text : (kept?.text ?? null);
-  const settledItself = !d && kept !== undefined && tidy(kept.text) === theirs; // they wrote the same
-  const conflict = text !== null && !settledItself && theirs !== (d ? d.base : undefined) && tidy(text) !== theirs ? { mine: text, theirs } : null;
+  const d = draft && !(waiting && draft.text === draft.base) ? settled(draft, theirs, version) : null;
+  const text = d ? d.text : (waiting?.text ?? null);
+  const settledItself = !d && waiting !== undefined && tidy(waiting.text) === theirs; // they wrote the same
+  const conflict = text !== null && !settledItself && theirs !== (d ? d.base : undefined) && tidy(text) !== theirs ? { mine: text, theirs, refused: d ? undefined : waiting?.refused } : null;
   useEffect(() => {
     if (settledItself) store.dropKept(id, field);
   }, [settledItself, store, id, field]);
 
+  /*
+   * While there is a conflict, what is in the editor is also on the device: a reload, the browser's Back or a deletion of
+   * the object takes the editor away without a word. `copied.before` — the text that waited there earlier, if any.
+   */
+  const copied = useRef<{ before: KeptEdit | undefined } | null>(null);
+  const uncopy = () => {
+    const c = copied.current;
+    copied.current = null;
+    if (c?.before) store.keepEdit(c.before);
+    else if (c) store.dropKept(id, field);
+  };
+  const toCopy = d && conflict ? d.text : null;
+  const isCopied = kept?.by === me;
+  const copy = useEffectEvent(() => {
+    if (toCopy === null) return uncopy(); // the other text went back, or this one did
+    const there = store.keptEdit(id, field);
+    if (!copied.current || there?.by !== me) copied.current = { before: there };
+    store.keepEdit({ id, field, text: toCopy, theirs: there?.theirs, by: me });
+  });
+  useEffect(() => copy(), [toCopy, isCopied]);
+
+  // The editor goes away with a text in it and nobody asked: leaving the page is leaving the field, so it is saved. With a
+  // conflict it is on the device already; without the object there is nowhere to save it.
+  const title = store.visible().get(id)?.title;
+  const left = useRef<(() => void) | null>(null);
+  useLayoutEffect(() => {
+    left.current =
+      d && !conflict && tidy(d.text) !== theirs
+        ? () => {
+            if (store.visible().has(id)) save(tidy(d.text), version);
+            else store.keepEdit({ id, field, text: d.text, of: title });
+          }
+        : null;
+  });
+  useEffect(() => () => left.current?.(), []);
+
+  /** The person has decided what becomes of the draft. */
   const close = () => {
+    left.current = null;
     setDraft(null);
+  };
+  const choose = () => {
+    copied.current = null;
+    close();
     store.dropKept(id, field);
   };
-  const keep = (t: string) => store.keepEdit({ id, field, text: t, theirs: kept?.theirs });
+  const keep = (t: string) => {
+    copied.current = null;
+    store.keepEdit({ id, field, text: t, theirs: kept?.theirs, refused: waiting?.refused });
+  };
   return {
     text: settledItself ? null : text,
     opened: draft !== null,
     conflict,
     open: () => setDraft({ text: theirs, base: theirs, version }),
-    change: (t) => (kept && !d ? keep(t) : setDraft({ ...(d ?? { base: theirs, version }), text: t })),
+    change: (t) => (waiting && !d ? keep(t) : setDraft({ ...(d ?? { base: theirs, version }), text: t })),
     commit: () => {
       if (text === null) return 'closed';
       if (conflict) {
         keep(text);
-        setDraft(null);
+        close();
         return 'conflict';
       }
-      setDraft(null); // an earlier text that waits for a choice comes back: only a choice drops it
+      uncopy();
+      close(); // an earlier text that waits for a choice comes back: only a choice drops it
       const t = tidy(text);
       if (t !== theirs) save(t, version);
       return 'closed';
     },
-    cancel: () => setDraft(null),
+    cancel: () => {
+      uncopy();
+      close();
+    },
     keepMine: () => {
       if (text === null) return;
-      close();
+      choose();
       const t = tidy(text);
       if (t !== theirs) save(t, version);
     },
-    takeTheirs: close,
+    takeTheirs: choose,
   };
 }
 
@@ -175,7 +228,7 @@ const button = 'rounded-md border px-2.5 py-1 text-[12.5px] font-medium';
 export function EditConflict({ edit, what = 'text', onChosen }: { edit: TextEdit; what?: string; onChosen?: () => void }) {
   const [diff, setDiff] = useState(false);
   if (!edit.conflict) return null;
-  const { mine, theirs } = edit.conflict;
+  const { mine, theirs, refused } = edit.conflict;
   const choose = (how: () => void) => () => {
     how();
     onChosen?.();
@@ -183,15 +236,15 @@ export function EditConflict({ edit, what = 'text', onChosen }: { edit: TextEdit
   return (
     <div role="alert" data-testid="edit-conflict" onClick={(e) => e.stopPropagation()} className="sticky bottom-2 z-10 mt-1 rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-[13px] text-zinc-800">
       <p>
-        <strong className="font-semibold">Someone else changed this {what} while you were editing it.</strong> Yours is not saved yet, and nothing is lost.
+        <strong className="font-semibold">{refused ? `This ${what} could not be saved: ${refused}.` : `Someone else changed this ${what} while you were editing it.`}</strong> Yours is not saved yet, and nothing is lost.
       </p>
       {/* a press here does not take the focus from the editor: looking at the difference is not leaving it */}
       <div className="mt-2 flex flex-wrap gap-2" onMouseDown={(e) => e.preventDefault()}>
         <button type="button" data-testid="conflict-keep" onClick={choose(edit.keepMine)} className={`${button} border-transparent bg-primary text-on-primary`}>
-          Keep my {what}
+          {refused ? 'Save it again' : `Keep my ${what}`}
         </button>
         <button type="button" data-testid="conflict-take" onClick={choose(edit.takeTheirs)} className={`${button} border-zinc-300 bg-white hover:bg-zinc-50`}>
-          Take theirs
+          {refused ? 'Discard mine' : 'Take theirs'}
         </button>
         <button type="button" data-testid="conflict-diff" aria-expanded={diff} onClick={() => setDiff(!diff)} className={`${button} border-zinc-300 bg-white hover:bg-zinc-50`}>
           {diff ? 'Hide the difference' : 'View the difference'}
@@ -199,7 +252,7 @@ export function EditConflict({ edit, what = 'text', onChosen }: { edit: TextEdit
       </div>
       {diff && (
         <div className="mt-2" data-testid="conflict-lines">
-          <p className="text-[11.5px] text-zinc-500">− only in theirs, + only in yours</p>
+          <p className="text-[11.5px] text-zinc-500">− only in {refused ? 'the saved one' : 'theirs'}, + only in yours</p>
           <pre className="mt-1 max-h-72 overflow-auto rounded border border-zinc-200 bg-white py-1 font-sans text-[12.5px] leading-relaxed whitespace-pre-wrap">
             {diffLines(theirs, mine).map((l, n) => (
               <div key={n} data-diff={l.op} className={`px-2 ${LINE[l.op]}`}>
@@ -212,6 +265,55 @@ export function EditConflict({ edit, what = 'text', onChosen }: { edit: TextEdit
           </pre>
         </div>
       )}
+    </div>
+  );
+}
+
+/**
+ * Texts that were not saved and whose object is gone — deleted by someone while this person was writing, or closed to them:
+ * no page is left to show the choice on. They are here until the person lets them go. The shell mounts it once.
+ */
+export function LostTexts() {
+  const store = useStore();
+  useSyncState();
+  const gone = store.keptOfGone();
+  if (!gone.length) return null;
+  // above the toasts: the one about this very refusal is up at the same time
+  return (
+    <div role="alert" data-testid="lost-texts" className="fixed inset-x-4 bottom-20 z-40 mx-auto flex max-h-[60vh] max-w-lg flex-col gap-2 overflow-y-auto">
+      {gone.map((e) => (
+        <LostText key={`${e.id} ${e.field}`} kept={e} onDiscard={() => store.dropKept(e.id, e.field)} />
+      ))}
+    </div>
+  );
+}
+
+function LostText({ kept, onDiscard }: { kept: KeptEdit; onDiscard: () => void }) {
+  const [state, setState] = useState<'idle' | 'copied' | 'failed'>('idle');
+  const area = useRef<HTMLTextAreaElement>(null);
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(kept.text);
+      setState('copied');
+    } catch {
+      area.current?.select(); // no clipboard over plain HTTP: one key does the rest
+      setState('failed');
+    }
+  };
+  return (
+    <div data-testid="lost-text" className="rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-[13px] text-zinc-800 shadow-lg">
+      <p>
+        <strong className="font-semibold">Your {kept.field} was not saved: {kept.of ? `“${kept.of}”` : 'its page'} was deleted or closed to you.</strong> Here is what you wrote.
+      </p>
+      <textarea ref={area} readOnly value={kept.text} aria-label={`Your ${kept.field}`} rows={Math.min(6, kept.text.split('\n').length)} className="mt-2 w-full resize-none rounded border border-zinc-200 bg-white px-2 py-1 text-[12.5px] leading-relaxed" />
+      <div className="mt-1.5 flex gap-2">
+        <button type="button" data-testid="lost-text-copy" onClick={() => void copy()} className={`${button} border-transparent bg-primary text-on-primary`}>
+          {{ idle: 'Copy', copied: 'Copied', failed: 'Selected: copy it' }[state]}
+        </button>
+        <button type="button" data-testid="lost-text-discard" onClick={onDiscard} className={`${button} border-zinc-300 bg-white hover:bg-zinc-50`}>
+          Discard
+        </button>
+      </div>
     </div>
   );
 }

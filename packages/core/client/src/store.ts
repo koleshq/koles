@@ -13,8 +13,8 @@
  * The cache carries the space's data epoch: a cache of another life of the data is dropped, not synced on.
  *
  * A step may name the version its text was made from (`expectedVersion`, docs/concurrent-edits.md). When the server refuses
- * it because someone changed that text since, the person's text is not rolled back into nothing: it is kept (`keptEdit`)
- * until they choose — text-edit.tsx shows both.
+ * such a step, whatever the reason, the person's text is not rolled back into nothing: it is kept (`keptEdit`) until they
+ * choose — text-edit.tsx shows both. Kept texts are written to the device at once, each on its own, not with the cache.
  */
 import { openDB, type IDBPDatabase } from 'idb';
 import { DISCUSSION_PREDICTORS } from './discussion/predictors.ts';
@@ -151,17 +151,29 @@ interface VersionConflict {
   current: Record<string, unknown>;
 }
 
-/** A text a person saved over someone else's newer one: not on the server, waiting here for their choice. */
+/** A text a person wrote that is not on the server — someone changed it meanwhile, or it was refused — waiting here for their choice. */
 export interface KeptEdit {
   id: string;
   field: string;
   text: string;
   at: number;
+  /** The title of the object, to name it when it is gone. */
+  of?: string;
   /** The text on the server when it refused this one; the sync stream may bring it only a moment later. */
   theirs?: { text: string; version: number };
+  /** The server's word, when it refused the text for another reason than someone's newer one. */
+  refused?: string;
+  /** The open editor this is a copy of, in case the page goes away: not a second text beside the one in it. */
+  by?: string;
 }
 
-const KEPT_MAX_AGE_MS = 30 * 86_400_000;
+const keptKey = (id: string, field: string) => `${id} ${field}`;
+/** Kept texts in the database: a key for each, so that two tabs do not write over each other's. */
+const KEPT = 'kept:';
+
+/** What a person is told when a text of theirs was kept. */
+export const NOT_SAVED = 'Not saved yet: someone else changed this text. Yours is kept: open it and choose which one stays.';
+const notSaved = (code: string, message: string) => (code === 'version_conflict' ? NOT_SAVED : `Not saved: ${message}. Your text is kept.`);
 
 export interface Pending {
   /** Idempotency key; for a batch — its txId. */
@@ -240,6 +252,8 @@ export const ACCOUNT_HEADER = 'x-koles-account';
 
 /** A server refusal with its code (`unauthenticated`, `not_a_member`, `forbidden`, …). */
 export class ApiError extends Error {
+  /** A refused command had a text in it, and the text is kept (`SyncStore.keptEdit`): what to tell the person. */
+  kept?: string;
   constructor(
     readonly status: number,
     readonly code: string,
@@ -329,8 +343,10 @@ export class SyncStore {
   private waiters = new Map<string, Waiter>();
   pending: Pending[] = [];
   conn: ConnState = 'connecting';
-  errors: Array<{ at: number; command: string; message: string; /** The text was not saved but is not lost either: `keptEdit`. */ kept?: true }> = [];
+  errors: Array<{ at: number; command: string; message: string; /** The text was not saved but is not lost either (`keptEdit`): what to tell the person. */ kept?: string }> = [];
   private kept = new Map<string, KeptEdit>();
+  /** What the stream brings while a snapshot is on its way: a list for each snapshot asked for. */
+  private tails = new Set<Array<{ cursor: number; changes: Change[] }>>();
   /**
    * The versions this tab's own changes made, by object, and by the fields they wrote (`editKey`): an edit made on top of
    * them, before their answer or the stream was here, could not name them.
@@ -528,8 +544,9 @@ export class SyncStore {
   async hydrate(): Promise<boolean> {
     this.idb = await openDB(this.dbName(), 1, { upgrade: (db) => db.createObjectStore('kv') });
     const saved = (await this.idb.get('kv', 'state')) as
-      | { cursor: number; epoch?: string | null; entities: ClientEntity[]; pending: Pending[]; relations?: ClientRelation[]; pages?: Array<{ query: PageQuery; state: PageState }>; kept?: KeptEdit[] }
+      | { cursor: number; epoch?: string | null; entities: ClientEntity[]; pending: Pending[]; relations?: ClientRelation[]; pages?: Array<{ query: PageQuery; state: PageState }> }
       | undefined;
+    for (const e of (await this.idb.getAll('kv', IDBKeyRange.bound(KEPT, `${KEPT}\uffff`))) as KeptEdit[]) this.kept.set(keptKey(e.id, e.field), e);
     if (!saved) return false;
     this.cursor = saved.cursor;
     this.epoch = saved.epoch ?? null;
@@ -541,7 +558,6 @@ export class SyncStore {
     // a cache written before may hold older entities in a head: they wait for their page, as the stream's would
     for (const { state: st } of this.pages.values()) st.head = st.head.filter((id) => !this.base.has(id) || this.joinsHead(st, this.base.get(id)!));
     this.pending = saved.pending.map((p) => ({ ...p, status: p.status === 'acked' ? 'acked' : 'queued' }));
-    this.kept = new Map((saved.kept ?? []).filter((e) => Date.now() - e.at < KEPT_MAX_AGE_MS).map((e) => [`${e.id} ${e.field}`, e]));
     this.emit();
     return true;
   }
@@ -555,17 +571,24 @@ export class SyncStore {
   }
 
   private save() {
-    return this.idb?.put('kv', { cursor: this.cursor, epoch: this.epoch, entities: [...this.base.values()], pending: this.pending, relations: [...this.relations.values()], pages: [...this.pages.values()], kept: [...this.kept.values()] }, 'state');
+    return this.idb?.put('kv', { cursor: this.cursor, epoch: this.epoch, entities: [...this.base.values()], pending: this.pending, relations: [...this.relations.values()], pages: [...this.pages.values()] }, 'state');
   }
 
   /**
    * The whole visible set from the server. A snapshot of another epoch than the cache's (the server's data was recreated
    * or restored) replaces the cache outright and forgets the confirmations of the old life; `reset` tells the caller
-   * to re-open the stream from the new cursor.
+   * to re-open the stream from the new cursor. A snapshot is as old as its request: what the stream brought since is put
+   * over it again — the server has sent it and will not send it twice.
    */
   async bootstrap(): Promise<{ reset: boolean }> {
-    const r = await this.http<{ epoch: string; cursor: number; entities: ClientEntity[]; relations?: ClientRelation[] }>('GET', '/v1/sync/bootstrap');
-    const reset = this.epoch !== null && this.epoch !== r.epoch;
+    const [life, from] = [this.epoch, this.cursor];
+    const tail: Array<{ cursor: number; changes: Change[] }> = [];
+    this.tails.add(tail);
+    const r = await this.http<{ epoch: string; cursor: number; entities: ClientEntity[]; relations?: ClientRelation[] }>('GET', '/v1/sync/bootstrap').finally(() => this.tails.delete(tail));
+    // a journal that stands before where it was is another life too, as for the server's `reset`
+    const reset = this.epoch !== null && (this.epoch !== r.epoch || (this.epoch === life && r.cursor < from));
+    // a later snapshot has come before this one, with more than this one and the stream since hold
+    if (!reset && this.epoch !== null && Math.max(r.cursor, ...tail.map((t) => t.cursor)) < this.cursor) return this.bootstrap();
     if (reset) this.forgetOldLife();
     // The bootstrap holds no lazy entity (ADR 0018 §1): what pages loaded is forgotten and the watched slices load again.
     this.base = new Map(r.entities.map((e) => [e.id, e]));
@@ -576,6 +599,10 @@ export class SyncStore {
     this.reloadWatched(() => true);
     this.cursor = r.cursor;
     this.epoch = r.epoch;
+    for (const t of reset ? [] : tail) {
+      this.absorb(t.changes.filter((c) => c.seq > r.cursor));
+      this.cursor = Math.max(this.cursor, t.cursor);
+    }
     this.settle();
     this.emit();
     await this.save(); // the new epoch is on disk at once: a reload never pairs it with the old entities
@@ -608,12 +635,21 @@ export class SyncStore {
     // versions count anew; a text that waits for a choice is compared with whatever the server has now
     this.ownVersions.clear();
     this.ownEdits.clear();
-    for (const [k, { theirs: _, ...e }] of this.kept) this.kept.set(k, e);
+    for (const { theirs: _, ...e } of this.kept.values()) this.putKept(e);
   }
 
   /* ------------------------------------------------------------ server → client */
 
   applyChanges(cursor: number, changes: Change[]) {
+    for (const t of this.tails) t.push({ cursor, changes });
+    this.absorb(changes);
+    if (changes.length) this.lastRemoteChangeAt = Date.now();
+    this.cursor = Math.max(this.cursor, cursor);
+    this.settle();
+    this.emit();
+  }
+
+  private absorb(changes: Change[]) {
     const reload: string[] = [];
     for (const c of changes) {
       if (c.op === 'upsert') {
@@ -637,10 +673,6 @@ export class SyncStore {
       }
     }
     if (reload.length) this.reloadWatched((q) => !!q.aclRef && reload.includes(q.aclRef));
-    if (changes.length) this.lastRemoteChangeAt = Date.now();
-    this.cursor = Math.max(this.cursor, cursor);
-    this.settle();
-    this.emit();
   }
 
   /**
@@ -962,11 +994,12 @@ export class SyncStore {
         const body = (await res.json().catch(() => ({}))) as { seq?: number | null; ms?: number; error?: { code?: string; message: string; details?: unknown } } & Record<string, unknown>;
         if (!res.ok) {
           this.pending = this.pending.filter((x) => x !== p); // rollback = forget the prediction(s) — every step of a batch at once
-          const message = body.error?.message ?? `HTTP ${res.status}`;
-          const kept = body.error?.code === 'version_conflict' && this.keepRefused(p, (body.error.details as { details?: VersionConflict } | undefined)?.details);
+          const refusal = new ApiError(res.status, body.error?.code ?? `http_${res.status}`, body.error?.message ?? `HTTP ${res.status}`, body.error?.details);
+          if (this.keepRefused(p, refusal)) refusal.kept = notSaved(refusal.code, refusal.message);
           // whoever waits for the answer says it (the undo toast); after a reload nobody does
-          if (!kept || !this.waiters.has(p.key)) this.errors.push({ at: Date.now(), command: kind === 'command' ? p.command : kind === 'batch' ? `batch of ${stepsOf(p).length}` : 'undo', message, ...(kept && { kept: true as const }) });
-          this.settleWaiter(p.key, 'reject', new ApiError(res.status, body.error?.code ?? `http_${res.status}`, message, body.error?.details));
+          if (!refusal.kept || !this.waiters.has(p.key))
+            this.errors.push({ at: Date.now(), command: kind === 'command' ? p.command : kind === 'batch' ? `batch of ${stepsOf(p).length}` : 'undo', message: refusal.message, ...(refusal.kept && { kept: refusal.kept }) });
+          this.settleWaiter(p.key, 'reject', refusal);
           this.emit();
           continue;
         }
@@ -1018,27 +1051,50 @@ export class SyncStore {
     return { ...st, expectedVersion: v };
   }
 
-  /** The texts of a refused edit are kept for the person to choose. False — it had none in the way: an ordinary refusal. */
-  private keepRefused(p: Pending, c: VersionConflict | undefined): boolean {
-    const steps = stepsOf(p);
-    const input = steps[0]?.input as Record<string, unknown> | undefined;
-    if (steps.length !== 1 || !c || input?.id !== c.id) return false;
-    const texts = c.fields.filter((f) => typeof input[f] === 'string' && typeof c.current[f] === 'string');
-    for (const f of texts) this.kept.set(`${c.id} ${f}`, { id: c.id, field: f, text: input[f] as string, at: Date.now(), theirs: { text: c.current[f] as string, version: c.currentVersion } });
+  /**
+   * The texts of a refused edit are kept for the person to choose, whatever the refusal: a newer text (then it is told, unless
+   * the server does not know which field it is — it was restored from a backup), an object deleted meanwhile, a server that
+   * failed. An edit of a text is one step that names its version (`useTextEdit`). False — no such step: an ordinary refusal.
+   */
+  private keepRefused(p: Pending, e: ApiError): boolean {
+    const [st, ...more] = stepsOf(p);
+    const id = st && idOf(st);
+    if (!id || more.length || !st.expectedVersion) return false;
+    const c = e.code === 'version_conflict' ? (e.details as { details?: VersionConflict } | undefined)?.details : undefined;
+    const texts = Object.entries(st.input as Record<string, unknown>).flatMap(([field, text]) => (field !== 'id' && typeof text === 'string' ? [{ field, text }] : []));
+    for (const { field, text } of texts) {
+      const now = c?.id === id ? c.current[field] : undefined;
+      this.putKept({ id, field, text, at: Date.now(), of: this.base.get(id)?.title, ...(typeof now === 'string' && { theirs: { text: now, version: c!.currentVersion } }), ...(e.code !== 'version_conflict' && { refused: e.message }) });
+    }
     return texts.length > 0;
   }
 
+  /** On the device at once: the page may be closed the next moment. */
+  private putKept(e: KeptEdit) {
+    this.kept.set(keptKey(e.id, e.field), e);
+    void this.idb?.put('kv', e, KEPT + keptKey(e.id, e.field)).catch(() => undefined);
+  }
+
   keptEdit(id: string, field: string): KeptEdit | undefined {
-    return this.kept.get(`${id} ${field}`);
+    return this.kept.get(keptKey(id, field));
   }
 
   keepEdit(e: Omit<KeptEdit, 'at'>) {
-    this.kept.set(`${e.id} ${e.field}`, { ...e, at: Date.now() });
-    this.emit();
+    this.putKept({ ...e, of: e.of ?? this.visible().get(e.id)?.title, at: Date.now() });
+    this.bump();
   }
 
   dropKept(id: string, field: string) {
-    if (this.kept.delete(`${id} ${field}`)) this.emit();
+    if (!this.kept.delete(keptKey(id, field))) return;
+    void this.idb?.delete('kv', KEPT + keptKey(id, field)).catch(() => undefined);
+    this.bump();
+  }
+
+  /** Kept texts whose object is gone — deleted, or closed to this person: no editor is left to show them. */
+  keptOfGone(): KeptEdit[] {
+    if (!this.kept.size || this.epoch === null) return []; // without an epoch the snapshot is not here yet: nothing is known to be gone
+    const vis = this.visible();
+    return [...this.kept.values()].filter((e) => !vis.has(e.id));
   }
 
   /* ------------------------------------------------------------ local values (drafts, ADR 0018 §2) */

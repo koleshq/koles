@@ -305,20 +305,29 @@ function stepError(e: unknown, i: number, command: string): KolesError {
 }
 
 const DEADLOCK = '40P01';
-const DEADLOCK_RETRIES = 3;
+const RETRIES = 3;
+
+/** The error Postgres gave, however deep: the query builder and the batch step each wrap it once. */
+function pgCode(e: unknown): string | undefined {
+  for (let x = e, n = 0; x instanceof Error && n < 10; x = x.cause, n++) if (!(x instanceof KolesError) && typeof (x as { code?: unknown }).code === 'string') return (x as { code?: string }).code;
+  return undefined;
+}
 
 /**
  * Two commands may wait for each other: a bulk edit holds the space's sync counter and wants a task that someone's single
  * edit holds, and that one waits for the counter. Postgres rolls one of them back whole; nobody has to hear of it — it runs
- * again. `attempt` keeps nothing of a failed run.
+ * again, a moment later so that the other one is through. `attempt` keeps nothing of a failed run. `also` — another
+ * failure worth a new run.
  */
-async function pastDeadlocks<T>(attempt: () => Promise<T>): Promise<T> {
+async function pastDeadlocks<T>(attempt: () => Promise<T>, also: (e: unknown) => boolean = () => false): Promise<T> {
   for (let i = 0; ; i++) {
     try {
       return await attempt();
     } catch (e) {
-      const { code, cause } = e as { code?: string; cause?: { code?: string } };
-      if (i === DEADLOCK_RETRIES || (code !== DEADLOCK && cause?.code !== DEADLOCK)) throw e;
+      const deadlock = pgCode(e) === DEADLOCK;
+      if (!deadlock && !also(e)) throw e;
+      if (i === RETRIES) throw deadlock ? new KolesError('conflict', 'these objects are being changed by others right now: try again') : e;
+      await new Promise((r) => setTimeout(r, Math.random() * 50 * 2 ** i));
     }
   }
 }
@@ -864,7 +873,8 @@ export class Kernel {
           continue;
         }
         const input = this.parse(target, inv.command, inv.input);
-        // The version was read without a lock: someone may be changing the entity right now.
+        // The version was read without a lock: someone may be changing the entity right now. Then the undo runs again, and
+        // finds it changed.
         const r = await this.runIn(tx, target, { tenantId: req.tenantId, actorId: req.actorId, source: 'undo', command: inv.command, input, expectedVersion: ch.version }, input, `${undoTxId}:${i++}`, acc);
         if (r.seq !== null) seq = r.seq;
         undone.push(entry);
@@ -877,7 +887,7 @@ export class Kernel {
     const { acc, out } = await pastDeadlocks(async () => {
       const fresh: RunAcc = { versions: new TxVersions(), events: [], after: [], journal: [], txId: undoTxId, meta: { ...req.meta, undoOf: req.txId }, touched: new Map() };
       return { acc: fresh, out: await this.db.tx(req.tenantId, req.actorId, (tx) => work(tx, fresh), req.grant?.modules) };
-    });
+    }, (e) => e instanceof KolesError && e.code === 'version_conflict');
     await this.afterCommit(acc, false);
     return { txId: req.txId, undoTxId, ...out, ms: performance.now() - t0 };
   }
@@ -1171,13 +1181,14 @@ export class Kernel {
         },
         getEntity: async (id) => {
           const row = (await tx.query(`select *, ${visibleSql('$2')} as koles_visible from core.entity where id = $1 and deleted_at is null`, [id, req.actorId])).rows[0] as
-            | (EntityRow & { koles_visible?: boolean; class_audience?: unknown })
+            | (EntityRow & { koles_visible?: boolean; class_audience?: unknown; field_versions?: unknown })
             | undefined;
           if (!row || !(system || row.koles_visible) || !inModules(enabled, row.module, row.data)) return null;
           delete row.koles_visible;
           // Cut like any read (ADR 0018 §5): the system actor is in no audience — its module reads its own tables instead.
           row.data = lens!.view(row.type, row.data, row.class_audience, req.actorId);
           delete row.class_audience;
+          delete row.field_versions; // it names every field, also the ones just cut
           return row;
         },
         discussion: discussionApi({ w: graph, role: system ? null : role, source: req.source }, moduleName, () => as(tx, moduleRole(moduleName))),
@@ -1311,10 +1322,12 @@ export class Kernel {
       const changed = prev ? changedFields(prev, e) : [];
       if (opts.versions) {
         const { before, now } = opts.versions;
+        // made by an earlier step of this very transaction: nobody else has seen it, whatever version the caller supposed
+        const own = before.get(e.id)?.version === 0;
         if (!before.has(e.id)) before.set(e.id, beforeOf(prev));
         now.set(e.id, version);
-        if (opts.expect?.id === e.id && !opts.derived) {
-          opts.expect.met = true;
+        if (opts.expect?.id === e.id && !opts.derived) opts.expect.met = true;
+        if (opts.expect?.id === e.id && !opts.derived && !own) {
           const lost = conflictingFields(before.get(e.id)!, opts.expect.version, changed, !!e.deleted !== !!prev?.deleted_at);
           if (lost) throw await this.versionConflict(tx, opts.expect, before.get(e.id)!, lost, actorId);
         }
@@ -1373,6 +1386,7 @@ export class Kernel {
 
   /** A command that did not write the object its caller named a version of (a link to it, a reminder about it): the object must still be at it. */
   private async checkUntouched(tx: Tx, expect: Expectation, versions: TxVersions, actorId: string): Promise<void> {
+    if (versions.before.get(expect.id)?.version === 0) return; // made by this transaction
     const before = versions.before.get(expect.id) ?? beforeOf((await tx.query(`select version, field_versions from core.entity where id = $1`, [expect.id])).rows[0]);
     const lost = conflictingFields(before, expect.version, [], true);
     if (lost) throw await this.versionConflict(tx, expect, before, lost, actorId);

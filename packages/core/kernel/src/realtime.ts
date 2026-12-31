@@ -7,7 +7,8 @@
  * a module hosted elsewhere still updates these clients.
  *
  * A notification sent while the LISTEN connection is down is lost. So a hub that lost its connection makes a new one, and
- * then every socket reads the journal from its cursor and is told `resync`: nothing is missed, only late.
+ * then every socket reads the journal from its cursor and is told `resync`: nothing is missed, only late. A `resync` costs a
+ * full snapshot, so then the sockets are told one after another, not all at once.
  */
 import pg from 'pg';
 import type { Kernel } from './kernel.ts';
@@ -20,6 +21,10 @@ export interface Socket {
 
 /** How long after a lost connection the hub tries again: doubled each time, up to the last. */
 const RETRY_MS = { first: 100, last: 5_000 };
+/** A journal read that failed is tried again after this long: doubled each time, up to the last. */
+const REREAD_MS = { first: 1_000, last: 15_000 };
+/** After a lost connection the sockets are told `resync` over this long. */
+const SPREAD_MS = 5_000;
 /** An idle connection may die without a word (a failover, a firewall that forgot it): it is asked this often, and must answer in time. */
 const HEARTBEAT_MS = 30_000;
 const ANSWER_MS = 10_000;
@@ -27,6 +32,7 @@ const ANSWER_MS = 10_000;
 class Conn {
   private pumping = false;
   private again = false;
+  private failures = 0;
   /** The socket is closed: a failed read is not tried again. */
   detached = false;
   readonly hub: RealtimeHub;
@@ -51,6 +57,7 @@ class Conn {
     (async () => {
       for (;;) {
         const r = await changes(this.hub.k, this.tenantId, this.actorId, this.cursor);
+        this.failures = 0;
         if (r.cursor !== this.cursor) {
           this.cursor = r.cursor;
           this.ws.send(JSON.stringify({ type: 'changes', cursor: r.cursor, changes: r.changes }));
@@ -59,9 +66,10 @@ class Conn {
       }
     })()
       .catch((e) => {
-        console.error('[realtime] pump', e);
+        if (!this.failures) console.error('[realtime] pump', e); // the first of a row: an outage is not a log line a second for each socket
         // The change stays in the journal: read again, or this person would see it only with the next one.
-        setTimeout(() => this.detached || this.pump(), RETRY_MS.last / 5).unref();
+        const wait = Math.min(REREAD_MS.first * 2 ** this.failures++, REREAD_MS.last);
+        setTimeout(() => this.detached || this.pump(), wait * (0.5 + Math.random() / 2)).unref();
       })
       .finally(() => {
         this.pumping = false;
@@ -82,9 +90,12 @@ export class RealtimeHub {
 
   readonly k: Kernel;
   private readonly url: string;
-  constructor(k: Kernel, url: string) {
+  private readonly wait: { retry: number; spread: number };
+  /** `wait` — other pauses than the usual ones, for tests. */
+  constructor(k: Kernel, url: string, wait: { retry?: number; spread?: number } = {}) {
     this.k = k;
     this.url = url;
+    this.wait = { retry: RETRY_MS.first, spread: SPREAD_MS, ...wait };
   }
 
   /** The first connection must succeed; a later one that is lost is made again until `stop`. */
@@ -135,7 +146,7 @@ export class RealtimeHub {
     void c.end().catch(() => {});
     if (this.stopped) return;
     console.error(`[realtime] the LISTEN connection was lost${e ? `: ${e.message}` : ''}; reconnecting`);
-    this.reconnect(RETRY_MS.first);
+    this.reconnect(this.wait.retry);
   }
 
   private reconnect(wait: number) {
@@ -151,7 +162,7 @@ export class RealtimeHub {
           for (const set of this.conns.values())
             for (const x of set) {
               x.pump();
-              x.ws.send(JSON.stringify({ type: 'resync' }));
+              setTimeout(() => x.detached || x.ws.send(JSON.stringify({ type: 'resync' })), Math.random() * this.wait.spread).unref();
             }
         },
         () => {

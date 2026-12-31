@@ -6,11 +6,14 @@
  * The races are made certain, not likely: see `together` in the harness.
  */
 import { randomUUID } from 'node:crypto';
+import { createRequire } from 'node:module';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { DEV, DEV_EMAIL, KolesError, type Source, type VersionConflict } from '@koles/core';
 import tasks from '../src/server.ts';
 import type { TaskData } from '../src/shared.ts';
-import { boot, client, together as race, type Jar } from '../../../core/kernel/test/harness.ts';
+import { boot, client, together as race, until, type Jar } from '../../../core/kernel/test/harness.ts';
+
+const pg = createRequire(new URL('../../../core/kernel/package.json', import.meta.url))('pg') as { Client: new (o: { connectionString: string }) => { connect(): Promise<void>; query(sql: string, args?: unknown[]): Promise<unknown>; end(): Promise<void> } };
 
 let sys: Awaited<ReturnType<typeof boot>>;
 let web: ReturnType<typeof client>;
@@ -175,7 +178,29 @@ describe('what a version protects besides the fields of an update', () => {
     const v = await version(id);
     expect((await refused(run(A, 'tasks.task.update', { id, description: 'x' }, v - 1))).code).toBe('version_conflict');
     await run(A, 'tasks.task.update', { id, description: 'x' }, v);
-    expect((await entity(id)).field_versions).toEqual({ '*': v, description: v + 1 });
+    expect((await entity(id)).field_versions).toEqual({ '*': v, description: v + 1, '@': v + 1 });
+  });
+  it('a server of the release before, running next to this one, changes a text without a record of it: the next save from an old version is refused', async () => {
+    const id = await newTask({ description: 'Draft' });
+    const v = await version(id);
+    await sys.admin.query(`update core.entity set version = version + 1, data = jsonb_set(data, '{description}', '"By the old release"') where id = $1`, [id]);
+    expect(await refused(run(A, 'tasks.task.update', { id, description: 'Alex' }, v))).toMatchObject({ code: 'version_conflict', details: { currentVersion: v + 1, current: { description: 'By the old release' } } });
+    await run(A, 'tasks.task.update', { id, title: 'Mine' }, v + 1);
+    expect((await entity(id)).field_versions).toMatchObject({ '*': v + 1, '@': v + 2 });
+  });
+  it('an object made by an earlier step of the same batch: any version will do, nobody else has seen it', async () => {
+    for (const expectedVersion of [1, 7, undefined]) {
+      const id = randomUUID();
+      const steps = [
+        { command: 'tasks.task.create', input: { id, title: 'New', projectId: GEN } },
+        { command: 'tasks.task.update', input: { id, description: 'Text' }, expectedVersion },
+        { command: 'tasks.task.follow', input: { id, on: true }, expectedVersion },
+      ];
+      await sys.k.executeBatch({ ...A, steps });
+      expect((await task(id)).description).toBe('Text');
+    }
+    // but a version of an object that is not there at all is of other data
+    await expect(run(A, 'tasks.task.create', { id: randomUUID(), title: 'New', projectId: GEN }, 3)).rejects.toThrow(KolesError);
   });
   it('an object the person no longer sees is absent, its values are not told', async () => {
     const id = (await run(A, 'tasks.task.create', { title: 'Private', assigneeId: DEV.maria })).id as string;
@@ -184,13 +209,14 @@ describe('what a version protects besides the fields of an update', () => {
     const lost = (rs[1] as PromiseRejectedResult).reason as KolesError;
     expect({ code: lost.code, details: lost.details }).toEqual({ code: 'not_found', details: undefined });
   });
-  it('an undo that meets a change made at that moment gives way', async () => {
-    const id = await newTask({ description: 'Draft' });
-    const { txId } = await sys.k.executeBatch({ ...A, steps: [{ command: 'tasks.task.update', input: { id, description: 'Alex' } }] });
+  it('an undo that meets a change made at that moment leaves that object and undoes the rest', async () => {
+    const [id, other] = [await newTask({ description: 'Draft' }), await newTask({ description: 'Draft' })];
+    const { txId } = await sys.k.executeBatch({ ...A, steps: [other, id].map((x) => ({ command: 'tasks.task.update', input: { id: x, description: 'Alex' } })) });
     const [edit, undo] = await together(() => run(M, 'tasks.task.update', { id, description: 'Alex and Maria' }), () => sys.k.undo({ tenantId: DEV.acme, actorId: DEV.alex, txId }));
     expect(edit!.status).toBe('fulfilled');
-    expect(undo).toMatchObject({ status: 'rejected', reason: { code: 'version_conflict' } });
+    expect(undo).toMatchObject({ status: 'fulfilled', value: { undone: [{ id: other }], conflicts: [{ id, reason: 'changed after it was applied' }] } });
     expect((await task(id)).description).toBe('Alex and Maria');
+    expect((await task(other)).description).toBe('Draft');
   });
 });
 
@@ -223,11 +249,40 @@ describe('commands that touch different things of one task at the same moment al
     expect((await task(id)).labelIds).toEqual([a!, b!].toSorted((x, y) => (x < y ? -1 : 1)));
     expect((await refused(run(A, 'tasks.task.update', { id, labelIds: [a!], addLabelIds: [b!] }))).code).toBe('bad_input');
   });
+  it('labels added a few at a time stay within the limit of one request', async () => {
+    const labels: string[] = [];
+    for (let i = 0; i < 51; i++) labels.push((await run(A, 'tasks.label.create', { name: `many ${i}` })).id as string);
+    const id = await newTask({ labelIds: labels.slice(0, 49) });
+    await run(A, 'tasks.task.update', { id, addLabelIds: [labels[49]!] });
+    expect((await refused(run(A, 'tasks.task.update', { id, addLabelIds: [labels[50]!] }))).code).toBe('bad_input');
+    await run(A, 'tasks.task.update', { id, addLabelIds: [labels[50]!], removeLabelIds: [labels[0]!] });
+    expect((await task(id)).labelIds).toHaveLength(50);
+  });
   it('a bulk edit and an edit of one of its tasks: Postgres breaks the deadlock, the command it chose runs again', async () => {
     const [a, b] = [await newTask(), await newTask()];
     const steps = [a, b].map((id) => ({ command: 'tasks.task.update', input: { id, priority: 'high' } }));
     ok(await together(() => sys.k.executeBatch({ ...A, steps }), () => run(M, 'tasks.task.update', { id: b, description: 'Maria' })));
     expect(await task(a)).toMatchObject({ priority: 'high' });
+    expect(await task(b)).toMatchObject({ priority: 'high', description: 'Maria' });
+  });
+  it('the same when Postgres chooses the bulk edit: it wants the task only after the single edit has waited for a while', async () => {
+    const [a, held, b] = [await newTask(), await newTask(), await newTask()];
+    const waiting = async (n: number) => until(async () => (await sys.admin.query(`select count(*)::int as n from pg_stat_activity where datname = current_database() and wait_event_type = 'Lock'`)).rows[0].n === n, 8000, 5);
+    const gate = new pg.Client({ connectionString: sys.cfg.adminUrl });
+    await gate.connect();
+    try {
+      await gate.query('begin');
+      await gate.query(`select 1 from mod_tasks.task where id = $1 for update`, [held]);
+      const bulk = sys.k.executeBatch({ ...A, steps: [a, held, b].map((id) => ({ command: 'tasks.task.update', input: { id, priority: 'high' } })) });
+      await waiting(1); // it holds the space's counter and waits for the gate
+      const single = run(M, 'tasks.task.update', { id: b, description: 'Maria' });
+      await waiting(2);
+      await new Promise((r) => setTimeout(r, 1200)); // past deadlock_timeout (1 s): the single edit has looked for a deadlock and found none
+      await gate.query('commit');
+      ok(await Promise.allSettled([bulk, single]));
+    } finally {
+      await gate.end();
+    }
     expect(await task(b)).toMatchObject({ priority: 'high', description: 'Maria' });
   });
 });

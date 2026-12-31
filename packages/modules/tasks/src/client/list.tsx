@@ -135,6 +135,7 @@ function RenameInput({ task, onDone }: { task: Task; onDone: () => void }) {
         if (e.key === 'Enter') save();
         if (e.key === 'Escape') {
           done.current = true;
+          edit.cancel();
           onDone();
         }
       }}
