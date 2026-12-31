@@ -162,13 +162,13 @@ export function verify(secret, headers, body) {
 <h2 id="private"><a class="h" href="#private">Receivers in your own network</a></h2>
 <p>By default Koles refuses private and other reserved addresses. To reach a service such as n8n on your own network, set this and restart:</p>
 <div class="term cmp-code"><div class="term-b"><span>.env</span><button class="copy" type="button"><span class="copy-i"><svg class="i-copy" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5.5" y="5.5" width="8" height="8" rx="1.4"/><path d="M10.5 5.5v-2a1 1 0 0 0-1-1h-6a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2"/></svg><svg class="i-ok" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7"/></svg></span><span class="copy-l" aria-live="polite">Copy</span></button></div><pre tabindex="0" role="region" aria-label=".env, Receivers in your own network"><code>KOLES_WEBHOOKS_ALLOW_PRIVATE=1</code></pre></div>
-<p>Outgoing webhooks may then use <code>http</code> or <code>https</code> on any port, such as <code>http://192.168.1.20:5678/…</code> or <code>http://n8n:5678/…</code> in the same Docker network.</p>
-<p class="warn"><strong>This is for the whole server.</strong> The owners and admins of every space can then make it send a <code>POST</code> to any device it reaches. Leave it off if you host spaces for people you do not trust.</p>
+<p>Outgoing webhooks may then use <code>http</code> or <code>https</code> on any port, such as <code>http://192.168.1.20:5678/…</code> or <code>http://n8n:5678/…</code> in the same Docker network. Over <code>http</code> the event is not encrypted; the signature still shows that it is from Koles and unchanged.</p>
+<p class="warn"><strong>This is for the whole server.</strong> The owners and admins of every space can then make it send a <code>POST</code> to any device it reaches. That includes this machine and its containers, the database too, by their private addresses. Leave it off if you host spaces for people you do not trust.</p>
 <ul>
 <li>Allowed: <code>10.0.0.0/8</code>, <code>172.16.0.0/12</code>, <code>192.168.0.0/16</code>, <code>fc00::/7</code>.</li>
 <li>Always refused: loopback, link-local, carrier NAT (<code>100.64.0.0/10</code>, which Tailscale uses) and cloud metadata addresses.</li>
 <li>A public address still needs <code>https</code> on port 443. Redirects are never followed.</li>
-<li>For <code>https</code> with your own certificate authority, set <code>NODE_EXTRA_CA_CERTS</code>.</li>
+<li>For <code>https</code> with your own certificate authority, give Koles its certificate. With Docker, mount the file into the app service, such as <code>volumes: ["./my-ca.pem:/etc/koles-ca.pem:ro"]</code> in <code>docker-compose.override.yml</code>, and set the path inside the container in <code>.env</code>: <code>NODE_EXTRA_CA_CERTS=/etc/koles-ca.pem</code>. The user Koles runs as, 1000, must be able to read it.</li>
 </ul>
 </section>
 <section>

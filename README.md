@@ -46,7 +46,7 @@ You need Docker with Compose, `git` and `openssl`.
 
 ```sh
 git clone https://github.com/koleshq/koles.git && cd koles
-cp .env.example .env   # fill in the "required" part
+cp .env.example .env && chmod 600 .env   # fill in the "required" part
 docker compose up -d
 ```
 
@@ -73,7 +73,7 @@ upgrades must pass), set `KOLES_PUBLIC_URL` to the HTTPS address and `KOLES_TRUS
 
 Back up two volumes: `koles_db` (Postgres) and `koles_files` (uploads), and keep `.env`.
 Update: `git pull && docker compose up -d --build`, or `git pull && docker compose pull && docker compose up -d --no-build` with the
-ready image; migrations run at start.
+ready image; migrations run at start. Back up first, and note the release you run: [how to go back](https://koles.app/docs/install/#go-back).
 
 Every setting is described in [`.env.example`](.env.example) and in the [documentation](https://koles.app/docs/install/#environment), with examples for Caddy, Traefik and nginx. For Coolify, Dokploy, Umbrel, CasaOS, Portainer, Railway, Render, Fly.io,
 Unraid, TrueNAS, Runtipi, CapRover, Cosmos, Cloudron, Elestio and a plain cloud server there are templates in [`deploy/`](deploy/README.md).

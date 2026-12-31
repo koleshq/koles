@@ -116,7 +116,7 @@
 </section>
 <section>
 <h2 id="clients"><a class="h" href="#clients">Set up your client</a></h2>
-<p>Put the address of your server in place of <code>koles.example.com</code>. These formats were checked against the documentation of each client on December 31, 2026. We have not tried every client with Koles.</p>
+<p>Put the address of your server in place of <code>koles.example.com</code>. These formats were checked against the documentation of each client on December 31, 2026, except the one for Windsurf, which we could not confirm there. We have not tried every client with Koles.</p>
 <h3 id="claude-code"><a class="h" href="#claude-code">Claude Code</a></h3>
 <div class="term cmp-code"><div class="term-b"><span>Terminal</span><button class="copy" type="button"><span class="copy-i"><svg class="i-copy" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5.5" y="5.5" width="8" height="8" rx="1.4"/><path d="M10.5 5.5v-2a1 1 0 0 0-1-1h-6a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2"/></svg><svg class="i-ok" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7"/></svg></span><span class="copy-l" aria-live="polite">Copy</span></button></div><pre tabindex="0" role="region" aria-label="Terminal, Claude Code"><code>claude mcp add --transport http koles https://koles.example.com/mcp</code></pre></div>
 <p>Then type <code>/mcp</code> in Claude Code to sign in. With a token instead:</p>
@@ -168,7 +168,7 @@ bearer_token_env_var = "KOLES_TOKEN"</code></pre></div>
     }
   }
 }</code></pre></div>
-<p>It signs in with OAuth: use <strong>Authenticate</strong> beside the server. Older versions of Windsurf read <code>~/.codeium/windsurf/mcp_config.json</code> and call the field <code>serverUrl</code>.</p>
+<p>The documentation confirms the two paths, but we did not find the fields of a server entry in it. If this one does not work, follow the current documentation. It signs in with OAuth: use <strong>Authenticate</strong> beside the server. Older versions of Windsurf, also not confirmed, read <code>~/.codeium/windsurf/mcp_config.json</code> and call the field <code>serverUrl</code>.</p>
 <h3 id="zed"><a class="h" href="#zed">Zed</a></h3>
 <p>In the settings file, which <strong>zed: open settings file</strong> opens:</p>
 <div class="term cmp-code"><div class="term-b"><span>settings.json</span><button class="copy" type="button"><span class="copy-i"><svg class="i-copy" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5.5" y="5.5" width="8" height="8" rx="1.4"/><path d="M10.5 5.5v-2a1 1 0 0 0-1-1h-6a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2"/></svg><svg class="i-ok" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7"/></svg></span><span class="copy-l" aria-live="polite">Copy</span></button></div><pre tabindex="0" role="region" aria-label="settings.json, Zed"><code>{
@@ -200,8 +200,8 @@ bearer_token_env_var = "KOLES_TOKEN"</code></pre></div>
 <div id="koles_task"><dt><a class="h" href="#koles_task"><code>koles_task</code></a><span class="def">read</span></dt><dd>One task by its key or id.</dd></div>
 <div id="koles_board"><dt><a class="h" href="#koles_board"><code>koles_board</code></a><span class="def">read</span></dt><dd>Tasks by status, filtered by project, person and status.</dd></div>
 <div id="koles_thread"><dt><a class="h" href="#koles_thread"><code>koles_thread</code></a><span class="def">read</span></dt><dd>A message with its replies, and the tasks made from it.</dd></div>
-<div id="koles_execute"><dt><a class="h" href="#koles_execute"><code>koles_execute</code></a><span class="def">write</span></dt><dd>Runs one command that creates or changes something. It can preview first.</dd></div>
-<div id="koles_batch"><dt><a class="h" href="#koles_batch"><code>koles_batch</code></a><span class="def">write</span></dt><dd>Runs up to 25 commands as one: all or none, with one undo.</dd></div>
+<div id="koles_execute"><dt><a class="h" href="#koles_execute"><code>koles_execute</code></a><span class="def">write, delete or admin</span></dt><dd>Runs one command that creates or changes something. It can preview first. With a personal token that may delete or administer, it runs those commands too.</dd></div>
+<div id="koles_batch"><dt><a class="h" href="#koles_batch"><code>koles_batch</code></a><span class="def">write, delete or admin</span></dt><dd>Runs up to 25 commands as one: all or none, with one undo. A personal token can delete and administer with it too, if it may.</dd></div>
 <div id="koles_delete"><dt><a class="h" href="#koles_delete"><code>koles_delete</code></a><span class="def">delete</span></dt><dd>Runs a command that deletes or takes away.</dd></div>
 <div id="koles_admin"><dt><a class="h" href="#koles_admin"><code>koles_admin</code></a><span class="def">admin</span></dt><dd>Runs a command about people, roles, modules and settings.</dd></div>
 </dl>
@@ -217,6 +217,7 @@ bearer_token_env_var = "KOLES_TOKEN"</code></pre></div>
 <li><strong>Your rights at most.</strong> A connection is one person in one space. What you cannot see is not there for the agent either.</li>
 <li><strong>Restricted fields stay closed</strong> to every agent, even when you can read them.</li>
 <li><strong>Give the fewest permissions that do.</strong> Leave deleting and administering off unless you need them.</li>
+<li><strong>With a personal token, asking before <code>koles_delete</code> is not enough.</strong> If the token may delete or administer, <code>koles_execute</code> and <code>koles_batch</code> do that too: have your client ask before these as well. An app connected with OAuth can delete only with <code>koles_delete</code> and administer only with <code>koles_admin</code>.</li>
 <li><strong>Text in messages and tasks is written by people.</strong> It can hold instructions meant to trick an agent. Be careful with an agent that reads Koles and can also act elsewhere.</li>
 <li><strong>What the agent reads goes to its model provider.</strong> Koles does not control that.</li>
 <li>An agent can preview a command, and undo its own changes for 30 minutes.</li>

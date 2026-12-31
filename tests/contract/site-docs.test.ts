@@ -81,8 +81,8 @@ describe('the documentation', () => {
     for (const { name } of terms('site/docs/import/index.html')) expect(about).toContain(name);
   });
 
-  it('lists the MCP tools with the permission each needs', () => {
-    expect(Object.fromEntries(terms('site/docs/mcp/index.html').map((t) => [t.name, t.note]))).toEqual(Object.fromEntries(Object.entries(TOOLS).map(([name, t]) => [name, t.needs[0]])));
+  it('lists the MCP tools with every permission that opens each', () => {
+    expect(Object.fromEntries(terms('site/docs/mcp/index.html').map((t) => [t.name, t.note.split(/, | or /)]))).toEqual(Object.fromEntries(Object.entries(TOOLS).map(([name, t]) => [name, t.needs])));
   });
 
   it('JSON in it is JSON', () => {

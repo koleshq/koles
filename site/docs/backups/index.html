@@ -76,7 +76,7 @@
 <header class="cmp-h">
 <nav class="crumbs" aria-label="Breadcrumb"><ol itemscope itemtype="https://schema.org/BreadcrumbList"><li itemprop="itemListElement" itemscope itemtype="https://schema.org/ListItem"><a itemprop="item" href="/"><span itemprop="name">Koles</span></a><meta itemprop="position" content="1"></li><li itemprop="itemListElement" itemscope itemtype="https://schema.org/ListItem"><a itemprop="item" href="/docs/"><span itemprop="name">Docs</span></a><meta itemprop="position" content="2"></li><li itemprop="itemListElement" itemscope itemtype="https://schema.org/ListItem"><a itemprop="item" href="/docs/backups/" aria-current="page"><span itemprop="name">Backups</span></a><meta itemprop="position" content="3"></li></ol></nav>
 <h1>Back up and restore Koles</h1>
-<p>A complete backup has three parts: the database, the uploaded files, and <code>.env</code>. <code>kolesctl backup</code> saves the first two. Keep <code>.env</code> yourself.</p>
+<p>A complete backup has three parts: the database, the uploaded files, and the settings: <code>.env</code> and the Compose files beside it. <code>kolesctl backup</code> saves the first two. Keep the settings yourself.</p>
 </header>
 <details class="toc">
   <summary>On this page</summary>
@@ -94,9 +94,13 @@
 <div class="docs-t">
 <section>
 <h2 id="backup"><a class="h" href="#backup">Back up</a></h2>
-<p><code>kolesctl</code> needs Node 22.18 or later, pnpm and the repository. In that folder, after <code>pnpm install</code>:</p>
+<p><code>kolesctl</code> needs Node 22.18 or later, pnpm and the repository. Run it in the folder of the repository, after <code>pnpm install</code>. What <code>--dir</code> names depends on how you installed Koles:</p>
+<ul>
+<li><strong>The quick start:</strong> the repository is the installation, so it is <code>--dir .</code>, as on this page. The app service is called <code>app</code>.</li>
+<li><strong><code>kolesctl install</code>:</strong> the installation has a folder of its own. With the <a href="/docs/install/#kolesctl-install">paths of the install page</a> you run <code>kolesctl</code> in <code>/opt/koles-src</code> and write <code>--dir /opt/koles</code> where this page has <code>--dir .</code>. The app service is called <code>koles</code>: write that instead of <code>app</code> in the <code>docker compose</code> commands, and run them in <code>/opt/koles</code>.</li>
+</ul>
 <div class="term cmp-code"><div class="term-b"><span>Terminal</span><button class="copy" type="button"><span class="copy-i"><svg class="i-copy" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5.5" y="5.5" width="8" height="8" rx="1.4"/><path d="M10.5 5.5v-2a1 1 0 0 0-1-1h-6a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2"/></svg><svg class="i-ok" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7"/></svg></span><span class="copy-l" aria-live="polite">Copy</span></button></div><pre tabindex="0" role="region" aria-label="Terminal, Back up"><code>pnpm kolesctl backup --dir .</code></pre></div>
-<p><code>--dir</code> is the folder with your <code>docker-compose.yml</code>. Koles can keep running. You get a folder <code>backups/koles-&lt;time&gt;</code>:</p>
+<p>Koles can keep running. You get a folder <code>backups/koles-&lt;time&gt;</code> where you ran the command:</p>
 <div class="cmp-t" role="region" aria-label="Back up, table" tabindex="0"><table>
 <thead><tr><th scope="col">File</th><th scope="col">What it is</th></tr></thead>
 <tbody>
@@ -106,19 +110,19 @@
 <tr><th scope="row"><code>manifest.json</code></th><td>Size and SHA-256 of each part</td></tr>
 </tbody></table></div>
 <p><code>--to</code> names another folder, and <code>--dry-run</code> shows the commands without running them.</p>
-<p><strong><code>.env</code> is not in the backup</strong>, because it holds the secrets. Keep a copy in a password manager or another safe place. Copy the backup itself to another machine.</p>
+<p><strong><code>.env</code> is not in the backup</strong>, because it holds the secrets. Keep a copy in a password manager or another safe place. Keep <code>docker-compose.yml</code> with it, and <code>docker-compose.override.yml</code> if you made one, for example for Traefik. Copy the backup itself to another machine.</p>
 <h3 id="schedule"><a class="h" href="#schedule">Every night</a></h3>
-<p>A line for <code>crontab -e</code>, with the repository in <code>/opt/koles</code>. <code>kolesctl</code> does not delete old backups.</p>
-<div class="term cmp-code"><div class="term-b"><span>crontab</span><button class="copy" type="button"><span class="copy-i"><svg class="i-copy" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5.5" y="5.5" width="8" height="8" rx="1.4"/><path d="M10.5 5.5v-2a1 1 0 0 0-1-1h-6a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2"/></svg><svg class="i-ok" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7"/></svg></span><span class="copy-l" aria-live="polite">Copy</span></button></div><pre tabindex="0" role="region" aria-label="crontab, Every night"><code>0 3 * * * cd /opt/koles &amp;&amp; node packages/cli/src/main.ts backup --dir . --to /var/backups/koles</code></pre></div>
-<p>Cron has a short <code>PATH</code>: if it does not find <code>node</code>, write its full path.</p>
+<p>A line for <code>crontab -e</code>, with the repository in <code>/opt/koles-src</code> and an installation made by <code>kolesctl</code> in <code>/opt/koles</code>. For the quick start write <code>--dir .</code> and the folder of your repository. <code>kolesctl</code> does not delete old backups.</p>
+<div class="term cmp-code"><div class="term-b"><span>crontab</span><button class="copy" type="button"><span class="copy-i"><svg class="i-copy" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5.5" y="5.5" width="8" height="8" rx="1.4"/><path d="M10.5 5.5v-2a1 1 0 0 0-1-1h-6a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2"/></svg><svg class="i-ok" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7"/></svg></span><span class="copy-l" aria-live="polite">Copy</span></button></div><pre tabindex="0" role="region" aria-label="crontab, Every night"><code>0 3 * * * cd /opt/koles-src &amp;&amp; node packages/cli/src/main.ts backup --dir /opt/koles --to /var/backups/koles</code></pre></div>
+<p>Cron has a short <code>PATH</code>: if it does not find <code>node</code>, write its full path. The user of this crontab must be able to use Docker and write to <code>/var/backups/koles</code>. Run the line once by hand, and look the next day whether there is a new backup.</p>
 </section>
 <section>
 <h2 id="restore"><a class="h" href="#restore">Restore</a></h2>
-<p>Look at the steps first, then repeat with <code>--yes</code>:</p>
+<p><strong>Choose the release first.</strong> <code>restore</code> starts the one that <code>.env</code> names, in <code>KOLES_IMAGE</code> or, if <code>kolesctl</code> made the installation, in <code>KOLES_VERSION</code>. It must be the release that made the backup, or a newer one, which then migrates the database. To return to an older release, <a href="/docs/install/#go-back">set it before you restore</a>.</p>
+<p>Look at the steps, then repeat with <code>--yes</code>:</p>
 <div class="term cmp-code"><div class="term-b"><span>Terminal</span><button class="copy" type="button"><span class="copy-i"><svg class="i-copy" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5.5" y="5.5" width="8" height="8" rx="1.4"/><path d="M10.5 5.5v-2a1 1 0 0 0-1-1h-6a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2"/></svg><svg class="i-ok" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7"/></svg></span><span class="copy-l" aria-live="polite">Copy</span></button></div><pre tabindex="0" role="region" aria-label="Terminal, Restore"><code>pnpm kolesctl restore backups/koles-TIME --dir . --dry-run
 pnpm kolesctl restore backups/koles-TIME --dir . --yes</code></pre></div>
 <p>It checks every checksum and loads the backup beside the current data. Then it stops Koles, switches both over and starts it again. <strong>It replaces the data of the whole server.</strong> What was there stays under another name, <code>koles_before_&lt;time&gt;</code> for the database and <code>.before-&lt;time&gt;</code> for the files, until you delete it.</p>
-<p>Restore into the version that made the backup, or a newer one.</p>
 </section>
 <section>
 <h2 id="files-dir"><a class="h" href="#files-dir">Where the files are</a></h2>
@@ -135,10 +139,20 @@ pnpm kolesctl restore backups/koles-TIME --dir . --yes</code></pre></div>
 <div class="term cmp-code"><div class="term-b"><span>Terminal</span><button class="copy" type="button"><span class="copy-i"><svg class="i-copy" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5.5" y="5.5" width="8" height="8" rx="1.4"/><path d="M10.5 5.5v-2a1 1 0 0 0-1-1h-6a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2"/></svg><svg class="i-ok" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7"/></svg></span><span class="copy-l" aria-live="polite">Copy</span></button></div><pre tabindex="0" role="region" aria-label="Terminal, Without Docker, or on a platform"><code>pnpm kolesctl backup --env-file .env</code></pre></div>
 <p>Here <code>restore</code> does not stop Koles for you: stop it first, and start it afterwards.</p>
 <h3 id="pg-dumpall"><a class="h" href="#pg-dumpall">With Postgres tools only</a></h3>
-<p><code>pg_dumpall</code> saves every database and the roles. Use it where <code>kolesctl</code> cannot run, and copy <code>/data</code> as well.</p>
-<div class="term cmp-code"><div class="term-b"><span>Terminal</span><button class="copy" type="button"><span class="copy-i"><svg class="i-copy" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5.5" y="5.5" width="8" height="8" rx="1.4"/><path d="M10.5 5.5v-2a1 1 0 0 0-1-1h-6a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2"/></svg><svg class="i-ok" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7"/></svg></span><span class="copy-l" aria-live="polite">Copy</span></button></div><pre tabindex="0" role="region" aria-label="Terminal, With Postgres tools only"><code>docker compose exec -T db pg_dumpall -U koles &gt; koles.sql
-docker compose cp app:/data ./koles-data</code></pre></div>
-<p>A dump of the database alone does not have the roles that its permissions name. The file made by <code>pg_dumpall</code> contains password hashes: keep it private.</p>
+<p><code>pg_dumpall</code> saves every database and the roles. Use it where <code>kolesctl</code> cannot run, and save <code>/data</code> as well. The first line makes a folder that only you can open:</p>
+<div class="term cmp-code"><div class="term-b"><span>Terminal</span><button class="copy" type="button"><span class="copy-i"><svg class="i-copy" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5.5" y="5.5" width="8" height="8" rx="1.4"/><path d="M10.5 5.5v-2a1 1 0 0 0-1-1h-6a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2"/></svg><svg class="i-ok" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7"/></svg></span><span class="copy-l" aria-live="polite">Copy</span></button></div><pre tabindex="0" role="region" aria-label="Terminal, With Postgres tools only"><code>mkdir -m 700 koles-dump
+docker compose exec -T db pg_dumpall -U koles &gt; koles-dump/koles.sql
+docker compose exec -T app tar -C /data -czf - . &gt; koles-dump/data.tar.gz</code></pre></div>
+<p>A dump of the database alone does not have the roles that its permissions name. <code>koles.sql</code> contains password hashes: keep it private wherever you copy it.</p>
+<h3 id="pg-restore"><a class="h" href="#pg-restore">Restore such a dump</a></h3>
+<p>Load it into an <strong>empty Postgres 17 that Koles has not started on yet</strong>. On a new machine, put your saved <code>.env</code> and Compose files in the folder, with the release that made the dump. The dump brings the old database password, so <code>POSTGRES_PASSWORD</code> must be the old one. Then start only the database, load both files, and start Koles last:</p>
+<div class="term cmp-code"><div class="term-b"><span>Terminal</span><button class="copy" type="button"><span class="copy-i"><svg class="i-copy" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5.5" y="5.5" width="8" height="8" rx="1.4"/><path d="M10.5 5.5v-2a1 1 0 0 0-1-1h-6a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2"/></svg><svg class="i-ok" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7"/></svg></span><span class="copy-l" aria-live="polite">Copy</span></button></div><pre tabindex="0" role="region" aria-label="Terminal, Restore such a dump"><code>docker compose pull
+docker compose up -d --wait db
+docker compose exec -T db psql -U koles -d postgres &lt; koles-dump/koles.sql
+docker compose run --rm --no-deps -T app tar -C /data -xzf - &lt; koles-dump/data.tar.gz
+docker compose up -d --no-build</code></pre></div>
+<p>Two errors are expected: the role <code>koles</code> and the database <code>koles</code> already exist. If you see any other error, do not start Koles. If you build the image yourself, the first line is <code>docker compose build</code>.</p>
+<p>On a platform the order is the same: Koles stopped, an empty Postgres 17, <code>psql -f koles.sql</code> with the address of its <code>postgres</code> database, the files back in <code>/data</code>, then Koles. If the user or database has another name there, the expected errors name that one.</p>
 </section>
 <section>
 <h2 id="s3"><a class="h" href="#s3">S3 storage</a></h2>
@@ -160,17 +174,17 @@ KOLES_S3_SECRET_ACCESS_KEY=your-secret</code></pre></div>
 <p><strong>Before anything happens:</strong></p>
 <ul>
 <li>A backup runs every night, and a copy is on another machine.</li>
-<li>A copy of <code>.env</code> is somewhere else, and you can open it without this server.</li>
+<li>A copy of <code>.env</code> and of the Compose files beside it is somewhere else, and you can open it without this server.</li>
 <li>You know which release you run, and how to change the DNS record.</li>
 <li>You have restored a backup on a spare machine at least once.</li>
 </ul>
 <p><strong>When the server is gone:</strong></p>
 <ol>
-<li>Prepare a new machine with Docker, Node, pnpm and the repository.</li>
-<li>Put your saved <code>.env</code> in the folder. With the same <code>KOLES_AUTH_SECRET</code> people stay signed in.</li>
-<li>Start Koles at the release that made the backup, or a newer one: <code>docker compose up -d</code>, with <code>--no-build</code> for the ready image.</li>
-<li>Run <code>restore</code> with <code>--dry-run</code>, then with <code>--yes</code>.</li>
-<li>Run <code>docker compose exec app kolesctl doctor</code>.</li>
+<li>Prepare a new machine with Docker, Node, pnpm and the repository, and run <code>pnpm install</code> in it.</li>
+<li>Put your saved <code>.env</code> and Compose files in the folder of the installation: the repository for the quick start, <code>/opt/koles</code> for <code>kolesctl install</code>. With the same <code>KOLES_AUTH_SECRET</code> people stay signed in. If an override file names a network of Traefik, make that network first.</li>
+<li>Check that <code>.env</code> names the release that made the backup, or a newer one. In the folder of the installation run <code>docker compose up -d</code>, with <code>--no-build</code> for the ready image.</li>
+<li>In the folder of the repository run <a href="#restore"><code>restore</code></a> with <code>--dry-run</code>, then with <code>--yes</code>.</li>
+<li>Run <code>pnpm kolesctl doctor</code> there, with the same <code>--dir</code>.</li>
 <li>Point the DNS record to the new machine. Check sign-in, a file and a search.</li>
 </ol>
 <p>If <code>.env</code> is lost, make new secrets for the new server and restore into it. Everybody signs in again.</p>
