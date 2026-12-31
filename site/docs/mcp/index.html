@@ -211,7 +211,7 @@ bearer_token_env_var = "KOLES_TOKEN"</code></pre></div>
 <h2 id="context"><a class="h" href="#context">Context it takes</a></h2>
 <p><strong>About 1,500 tokens</strong> for all 11 definitions. With the default permissions, read and write, there are 9 tools and about 1,300 tokens. Both are measured on the current code at 4 characters per token. Schemas the agent looks up and the answers it reads come on top. A test in the repository keeps the definitions under 1,600.</p>
 <h3 id="counted"><a class="h" href="#counted">How the front page counts</a></h3>
-<p>The front page says “about 9 times smaller”. It compares these definitions with offering each of the 109 operations as a tool of its own. Both sides are v0.5.0, measured on December 29, 2026, with every permission on:</p>
+<p>The front page says “about 9 times smaller”. It compares the 11 definitions of v0.5.0 with offering each of its 109 operations as a tool of its own. Measured on December 29, 2026, with every permission on:</p>
 <div class="cmp-t" role="region" aria-label="How the front page counts, table" tabindex="0"><table>
 <thead><tr><th scope="col">Tool definitions</th><th scope="col">Tokens</th></tr></thead>
 <tbody>
@@ -223,6 +223,7 @@ bearer_token_env_var = "KOLES_TOKEN"</code></pre></div>
 <ul>
 <li>Tokens are an estimate, the characters of the JSON divided by 4. A real tokenizer gives other numbers.</li>
 <li>The Koles figure leaves out <code>_meta</code>, the field that links a tool to its card. With it the figure is 1,971, about 7 times smaller.</li>
+<li>One tool per operation counts the name, the description and the input schema. The Koles figure also has titles and annotations.</li>
 <li>When an agent looks up a command, the answer adds to its context. The Koles figure does not count that.</li>
 </ul>
 </section>
