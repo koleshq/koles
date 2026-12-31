@@ -130,5 +130,6 @@ describe('a server starts', () => {
     expect(await elsewhere.stop()).toBe(1);
     expect(elsewhere.out()).toMatch(/^koles: the files folder .* belongs to a demo/m);
     fs.rmSync(files, { recursive: true, force: true });
-  });
+    // three servers, one after another
+  }, 90_000);
 });

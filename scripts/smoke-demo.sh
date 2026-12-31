@@ -29,8 +29,10 @@ docker buildx build --builder default --load --build-arg "KOLES_IMAGE=$KOLES" -t
 say "a start in 512 MB, with half a processor"
 docker run -d --name "$NAME" -m 512m --memory-swap 512m --cpus 0.5 -p 8098:8080 -e "KOLES_PUBLIC_URL=$AT" koles-demo:ci
 up
-docker top "$NAME" -eo user:20,args | tee "$WORK/top"
-if grep -E 'src/main.ts|postgres' "$WORK/top" | grep '^root'; then echo "a program runs as root"; exit 1; fi
+# docker finds the container's programs by the PID column
+docker top "$NAME" -eo pid,user:20,args | tee "$WORK/top"
+grep -q 'src/main.ts' "$WORK/top"
+if awk '$2 == "root" && /src\/main.ts|postgres/' "$WORK/top" | grep .; then echo "a program runs as root"; exit 1; fi
 echo "ok: nobody is root but the start script"
 
 say "a visitor"
