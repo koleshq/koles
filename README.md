@@ -12,6 +12,8 @@ A message can become a task, and both live under the same spaces and permissions
 
 ![Team chat in Koles: channels on the left, a conversation with live task cards, a thread on the right](docs/screenshots/messenger.webp)
 
+**Documentation: [koles.app/docs](https://koles.app/docs/)** — [install](https://koles.app/docs/install/), [MCP](https://koles.app/docs/mcp/), [import](https://koles.app/docs/import/), [backups](https://koles.app/docs/backups/), [webhooks](https://koles.app/docs/webhooks/), [FAQ](https://koles.app/docs/faq/)
+
 ## What is inside
 
 - **Chat** — channels, direct messages, threads, mentions, reactions, files
@@ -73,7 +75,7 @@ Back up two volumes: `koles_db` (Postgres) and `koles_files` (uploads), and keep
 Update: `git pull && docker compose up -d --build`, or `git pull && docker compose pull && docker compose up -d --no-build` with the
 ready image; migrations run at start.
 
-Every setting is described in [`.env.example`](.env.example). For Coolify, Dokploy, Umbrel, CasaOS, Portainer, Railway, Render, Fly.io,
+Every setting is described in [`.env.example`](.env.example) and in the [documentation](https://koles.app/docs/install/#environment), with examples for Caddy, Traefik and nginx. For Coolify, Dokploy, Umbrel, CasaOS, Portainer, Railway, Render, Fly.io,
 Unraid, TrueNAS, Runtipi, CapRover, Cosmos, Cloudron, Elestio and a plain cloud server there are templates in [`deploy/`](deploy/README.md).
 
 ### kolesctl
@@ -174,6 +176,8 @@ Cursor, in `.cursor/mcp.json`:
   }
 }
 ```
+
+Claude Desktop, VS Code, Codex, Windsurf and Zed are in the [documentation](https://koles.app/docs/mcp/#clients).
 
 Then ask, for example: "What is on me in Koles this week?"
 
