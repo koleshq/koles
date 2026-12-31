@@ -52,11 +52,11 @@ afterAll(async () => {
   await sys?.close();
 });
 
-describe('two people load v1 of a description and both save', () => {
-  const save = (jar: Jar, id: string, description: string, expectedVersion?: number) =>
-    web.json(jar, 'POST', '/v1/batch', { txId: randomUUID(), steps: [{ command: 'tasks.task.update', input: { id, description }, ...(expectedVersion !== undefined && { expectedVersion }) }] }, 'acme');
-  const load = async (jar: Jar, id: string) => (await web.json(jar, 'GET', `/v1/entities/${id}`, undefined, 'acme')).body.entity as { version: number; data: TaskData };
+const save = (jar: Jar, id: string, description: string, expectedVersion?: number) =>
+  web.json(jar, 'POST', '/v1/batch', { txId: randomUUID(), steps: [{ command: 'tasks.task.update', input: { id, description }, ...(expectedVersion !== undefined && { expectedVersion }) }] }, 'acme');
+const load = async (jar: Jar, id: string) => (await web.json(jar, 'GET', `/v1/entities/${id}`, undefined, 'acme')).body.entity as { version: number; data: TaskData };
 
+describe('two people load v1 of a description and both save', () => {
   it('the second save is refused with the text as it is now, and the first person’s text stays', async () => {
     const id = await newTask({ description: 'Draft' });
     const v1 = (await load(alex, id)).version;
@@ -128,8 +128,9 @@ describe('two people load v1 of a description and both save', () => {
   });
 });
 
+const update = (id: string, body: Record<string, unknown>, headers: Record<string, string> = {}) => web.json(alex, 'POST', '/v1/commands/tasks.task.update', { input: { id, title: randomUUID() }, ...body }, 'acme', headers);
+
 describe('one command over HTTP: expectedVersion in the body or If-Match', () => {
-  const update = (id: string, body: Record<string, unknown>, headers: Record<string, string> = {}) => web.json(alex, 'POST', '/v1/commands/tasks.task.update', { input: { id, title: randomUUID() }, ...body }, 'acme', headers);
   it('the ETag of an object is what If-Match takes', async () => {
     const id = await newTask();
     const etag = (await web.call(alex, 'GET', `/v1/entities/${id}`, undefined, 'acme')).headers.get('etag')!;
@@ -219,7 +220,7 @@ describe('commands that touch different things of one task at the same moment al
     const [a, b, c] = await Promise.all(['one', 'two', 'three'].map(async (name) => (await run(A, 'tasks.label.create', { name })).id as string));
     const id = await newTask({ labelIds: [c] });
     ok(await together(() => run(A, 'tasks.task.update', { id, addLabelIds: [a] }), () => run(M, 'tasks.task.update', { id, addLabelIds: [b], removeLabelIds: [c] })));
-    expect((await task(id)).labelIds).toEqual([a, b].toSorted());
+    expect((await task(id)).labelIds).toEqual([a!, b!].toSorted((x, y) => (x < y ? -1 : 1)));
     expect((await refused(run(A, 'tasks.task.update', { id, labelIds: [a!], addLabelIds: [b!] }))).code).toBe('bad_input');
   });
   it('a bulk edit and an edit of one of its tasks: Postgres breaks the deadlock, the command it chose runs again', async () => {

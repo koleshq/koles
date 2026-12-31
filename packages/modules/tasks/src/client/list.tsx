@@ -9,10 +9,10 @@ import { createContext, memo, useContext, useEffect, useLayoutEffect, useRef, us
 import { useDroppable } from '@dnd-kit/core';
 import { useSortable, SortableContext, verticalListSortingStrategy } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
-import { Attachments } from '@koles/client';
+import { Attachments, NOT_SAVED, useTextEdit } from '@koles/client';
 import type { Group } from '../domain/query.ts';
 import type { GroupBy } from '../shared.ts';
-import type { Actions } from './actions.ts';
+import { say, type Actions } from './actions.ts';
 import type { DropZone } from './layout-opts.ts';
 import { isClosed, isSimple, signal, useScreen, workflowOf, type Label, type PickerKind, type Project, type Task, type TasksData } from './model.ts';
 import { Avatar, cx, DeadlineChip, Icon, LabelPill, PriorityBadge, ProjectDot, RepeatChip, StatusDefIcon, WhenChip } from './ui.tsx';
@@ -109,21 +109,24 @@ function StatusButton({ task, project, list }: { task: Task; project: Project | 
 
 function RenameInput({ task, onDone }: { task: Task; onDone: () => void }) {
   const { actions } = useList();
-  const [v, setV] = useState(task.title);
+  const edit = useTextEdit({ id: task.id, field: 'title', now: task.title, tidy: (x) => x.trim() || task.title, save: (x, version) => actions.rename(task.id, x, version) });
+  const open = useRef(edit.open);
+  useEffect(() => open.current(), []);
   const done = useRef(false);
   const save = () => {
     if (done.current) return;
     done.current = true;
-    actions.rename(task.id, v);
+    // no room in a row for two titles side by side: the task's page shows them
+    if (edit.commit() === 'conflict') say(NOT_SAVED);
     onDone();
   };
   return (
     <input
       autoFocus
-      value={v}
+      value={edit.text ?? task.title}
       data-testid="row-rename"
       aria-label="Task title"
-      onChange={(e) => setV(e.target.value)}
+      onChange={(e) => edit.change(e.target.value)}
       onClick={(e) => e.stopPropagation()}
       onPointerDown={(e) => e.stopPropagation()}
       onBlur={save}

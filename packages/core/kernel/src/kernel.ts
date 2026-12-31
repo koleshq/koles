@@ -289,9 +289,10 @@ interface RunAcc {
 
 const beforeOf = (row: { version: number; field_versions: FieldVersions } | undefined): Before => ({ version: row?.version ?? 0, fields: row?.field_versions ?? {} });
 
+const idOf = (v: unknown) => (v && typeof v === 'object' && typeof (v as { id?: unknown }).id === 'string' ? (v as { id: string }).id : undefined);
+
 /** The object a command is about: `id` of its input, else its declared target; with the result — the one it made, too. */
 function targetIds(target: Exclude<Target, { kind: 'remote' }>, input: unknown, result?: unknown): string[] {
-  const idOf = (v: unknown) => (v && typeof v === 'object' && typeof (v as { id?: unknown }).id === 'string' ? (v as { id: string }).id : undefined);
   const declared = target.kind === 'local' ? target.def.target?.(input) : undefined;
   return [idOf(input), declared, idOf(result)].filter((x): x is string => !!x);
 }
@@ -743,9 +744,9 @@ export class Kernel {
     }
     const meta = req.fingerprint ? { ...req.meta, fingerprint: req.fingerprint } : (req.meta ?? null);
     const txId = req.txId ?? randomUUID();
+    const versionsOf = (results: unknown[], now: ReadonlyMap<string, number>) =>
+      Object.fromEntries(prepared.flatMap((st, i) => targetIds(st.target, st.input, results[i])).flatMap((id) => (now.has(id) ? [[id, now.get(id)!] as const] : [])));
     const work = async (tx: Tx, acc: RunAcc): Promise<{ results: unknown[]; seq: number | null; versions: Record<string, number>; replayed?: boolean }> => {
-      const versionsOf = (results: unknown[], now: ReadonlyMap<string, number>) =>
-        Object.fromEntries(prepared.flatMap((st, i) => targetIds(st.target, st.input, results[i])).flatMap((id) => (now.has(id) ? [[id, now.get(id)!] as const] : [])));
       await as(tx, CORE_ROLE);
       const fresh = await tx.query(`insert into core.command_tx (id, tenant_id, actor_id, source, meta) values ($1, $2, $3, $4, $5) on conflict (id) do nothing returning id`, [
         txId,

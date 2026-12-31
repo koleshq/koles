@@ -15,6 +15,7 @@ import {
   KolesProvider,
   ModuleLocationProvider,
   SlotsProvider,
+  NOT_SAVED,
   ToastsProvider,
   UndoToastProvider,
   useUndoToast,
@@ -528,7 +529,7 @@ function Toasts() {
   if (!last || now - last.at > 5000) return null;
   return (
     <div className="fixed right-4 bottom-4 rounded-md bg-red-600 px-3 py-2 text-sm text-white shadow" data-testid="toast">
-      {last.command}: {last.message} — change rolled back
+      {last.kept ? NOT_SAVED : `${last.command}: ${last.message} — change rolled back`}
     </div>
   );
 }

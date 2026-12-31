@@ -78,7 +78,7 @@ export async function together(sys: { cfg: { adminUrl: string }; admin: pg.Clien
     await gate.query(`select 1 from core.tenant_sync where tenant_id = $1 for update`, [tenantId]);
     const all: Array<Promise<PromiseSettledResult<unknown>>> = [];
     for (const c of commands) {
-      all.push(Promise.allSettled([c()]).then(([r]) => r!));
+      all.push(Promise.allSettled([c()]).then(([r]) => r));
       await until(async () => (await sys.admin.query(`select count(*)::int as n from pg_stat_activity where datname = current_database() and wait_event_type = 'Lock'`)).rows[0].n === all.length, 8000, 5);
     }
     await gate.query('commit');

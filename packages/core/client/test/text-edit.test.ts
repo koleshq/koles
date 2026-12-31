@@ -1,0 +1,189 @@
+/**
+ * Edits of a text others edit too, on the device (docs/concurrent-edits.md): which version an edit is sent with, what
+ * becomes of a refused one, how an open editor follows the live text, and the difference shown to the person. The screens
+ * are in tests/e2e/edit-conflicts.spec.ts, the server's side in packages/modules/tasks/test/concurrent-edits.test.ts.
+ */
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { ApiError, SyncStore, type BatchStep, type ClientEntity, type Predictor } from '../src/store.ts';
+import { diffLines, moveCaret, settled } from '../src/text-edit.tsx';
+
+const ME = '00000000-0000-4000-8000-00000000a1e0';
+const doc = (version: number, data: Record<string, unknown>): ClientEntity => ({ id: 'd1', type: 't.doc', module: 't', title: 'Doc', state: 'open', data, version });
+const patch: Predictor = (i: { id: string } & Record<string, unknown>, ctx) => {
+  const cur = ctx.get(i.id);
+  const { id: _, ...data } = i;
+  return cur ? [{ op: 'upsert', entity: { ...cur, data: { ...cur.data, ...data } } }] : [];
+};
+
+type Answer = { status: number; body: unknown };
+let sent: BatchStep[][] = [];
+let answers: Array<Answer | Promise<Answer>> = [];
+const realFetch = globalThis.fetch;
+const realRaf = globalThis.requestAnimationFrame;
+beforeEach(() => {
+  globalThis.requestAnimationFrame = () => 0;
+  sent = [];
+  answers = [];
+  globalThis.fetch = (async (_url: string, init: RequestInit) => {
+    sent.push((JSON.parse(init.body as string) as { steps: BatchStep[] }).steps);
+    const a = await answers.shift()!;
+    return new Response(JSON.stringify(a.body), { status: a.status });
+  }) as typeof fetch;
+});
+afterEach(() => {
+  globalThis.fetch = realFetch;
+  globalThis.requestAnimationFrame = realRaf;
+});
+
+const ok = (version: number, seq = version): Answer => ({ status: 200, body: { results: [{}], seq, versions: { d1: version } } });
+const refused = (version: number, current: Record<string, unknown>): Answer => ({
+  status: 409,
+  body: { error: { code: 'version_conflict', message: 'Someone changed it', details: { step: 0, details: { id: 'd1', type: 't.doc', expectedVersion: 1, currentVersion: version, fields: Object.keys(current), current } } } },
+});
+
+function open(version = 1, data: Record<string, unknown> = { text: 'one', title: 'Doc' }) {
+  const s = new SyncStore({ accountId: ME, tenantId: 't', space: 'acme' });
+  s.registerPredictors({ 't.update': patch, 't.touch': patch });
+  s.applyChanges(version, [{ seq: version, op: 'upsert', entity: doc(version, data) }]);
+  return s;
+}
+const edit = (s: SyncStore, text: string) => s.runBatch([{ command: 't.update', input: { id: 'd1', text }, expectedVersion: s.versionOf('d1', 'text') }]);
+const versions = () => sent.map((steps) => steps[0]!.expectedVersion);
+
+describe('the version an edit is sent with', () => {
+  it('is the one of the text it was made from; a step without one is sent without one', async () => {
+    const s = open(4);
+    answers = [ok(5), ok(6)];
+    await edit(s, 'two');
+    await s.runBatch([{ command: 't.touch', input: { id: 'd1', color: 'red' } }]);
+    expect(sent[0]).toEqual([{ command: 't.update', input: { id: 'd1', text: 'two' }, expectedVersion: 4 }]);
+    expect(sent[1]).toEqual([{ command: 't.touch', input: { id: 'd1', color: 'red' } }]);
+  });
+
+  it('a person does not run into their own edits: the next one goes out before the first is answered', async () => {
+    const s = open();
+    let answer!: (a: Answer) => void;
+    answers = [new Promise<Answer>((r) => (answer = r)), ok(3)];
+    const first = edit(s, 'two');
+    const second = edit(s, 'three');
+    answer(ok(2));
+    await Promise.all([first, second]);
+    expect(versions()).toEqual([1, 2]);
+  });
+
+  it('nor into their own change by another command (a tick, then an edit, both before the stream)', async () => {
+    const s = open();
+    answers = [ok(2), ok(3), ok(4)];
+    await s.runBatch([{ command: 't.touch', input: { id: 'd1', text: 'one, ticked' } }]);
+    await s.runBatch([{ command: 't.touch', input: { id: 'd1', color: 'red' } }]);
+    await edit(s, 'one, ticked, edited');
+    expect(versions()).toEqual([undefined, undefined, 3]);
+  });
+
+  it('but someone else’s change between their own is not skipped', async () => {
+    const s = open();
+    answers = [ok(3), refused(3, { text: 'theirs' })]; // version 2 is another person's
+    await s.runBatch([{ command: 't.touch', input: { id: 'd1', color: 'red' } }]);
+    await expect(edit(s, 'mine')).rejects.toThrow();
+    expect(versions()).toEqual([undefined, 1]);
+  });
+
+  it('an edit of another field on its way does not make the text older than it is', () => {
+    const s = open();
+    globalThis.fetch = () => new Promise(() => {});
+    void s.runBatch([{ command: 't.update', input: { id: 'd1', title: 'New' }, expectedVersion: 1 }]);
+    s.applyChanges(5, [{ seq: 5, op: 'upsert', entity: doc(5, { text: 'theirs', title: 'Doc' }) }]);
+    expect(s.versionOf('d1', 'text')).toBe(5);
+    expect(s.versionOf('d1', 'title')).toBe(1);
+  });
+
+  it('an object the server has not confirmed has none', () => {
+    expect(open().versionOf('nope', 'text')).toBeUndefined();
+  });
+});
+
+describe('a refused text', () => {
+  it('is kept with the one in its way; the caller hears why, and nothing else says it was rolled back', async () => {
+    const s = open();
+    answers = [refused(2, { text: 'theirs' })];
+    const e = await edit(s, 'mine').then(
+      () => null,
+      (x: unknown) => x as ApiError,
+    );
+    expect(e).toBeInstanceOf(ApiError);
+    expect(e).toMatchObject({ status: 409, code: 'version_conflict' });
+    expect(s.keptEdit('d1', 'text')).toMatchObject({ text: 'mine', theirs: { text: 'theirs', version: 2 } });
+    expect(s.errors).toEqual([]);
+    expect(s.pending).toEqual([]);
+    s.dropKept('d1', 'text');
+    expect(s.keptEdit('d1', 'text')).toBeUndefined();
+  });
+
+  it('two edits in a row, both refused: the later text is the one kept', async () => {
+    const s = open();
+    answers = [refused(2, { text: 'theirs' }), refused(2, { text: 'theirs' })];
+    await Promise.allSettled([edit(s, 'mine'), edit(s, 'mine, longer')]);
+    expect(s.keptEdit('d1', 'text')?.text).toBe('mine, longer');
+  });
+
+  it('a refusal with no text in it is an ordinary one', async () => {
+    const s = open();
+    answers = [refused(2, { size: 2 })];
+    await expect(s.runBatch([{ command: 't.update', input: { id: 'd1', size: 3 }, expectedVersion: 1 }])).rejects.toThrow();
+    expect(s.keptEdit('d1', 'size')).toBeUndefined();
+    expect(s.errors).toHaveLength(1);
+    expect(s.errors[0]!.kept).toBeUndefined();
+  });
+});
+
+describe('an open editor', () => {
+  it('follows the live text while nothing was typed', () => {
+    expect(settled({ text: 'one', base: 'one', version: 1 }, 'two', 2)).toEqual({ text: 'two', base: 'two', version: 2 });
+  });
+  it('keeps what was typed, and the version it was made from', () => {
+    const mine = { text: 'one, mine', base: 'one', version: 1 };
+    expect(settled(mine, 'two', 2)).toBe(mine);
+  });
+  it('another field changed: the text is as fresh as before', () => {
+    expect(settled({ text: 'one, mine', base: 'one', version: 1 }, 'one', 2)).toEqual({ text: 'one, mine', base: 'one', version: 2 });
+  });
+  it('both wrote the same: nothing to choose', () => {
+    expect(settled({ text: 'two', base: 'one', version: 1 }, 'two', 2)).toEqual({ text: 'two', base: 'two', version: 2 });
+  });
+
+  it('the caret stays at its place in the text', () => {
+    expect(moveCaret('hello world', 'hello big world', 3)).toBe(3); // before the change
+    expect(moveCaret('hello world', 'hello big world', 11)).toBe(15); // after it
+    expect(moveCaret('one XYZ three', 'one three', 6)).toBe(4); // inside what went
+    expect(moveCaret('', 'new', 0)).toBe(0);
+    expect(moveCaret('gone', '', 2)).toBe(0);
+  });
+});
+
+const show = (from: string, to: string) => diffLines(from, to).map((l) => l.op + l.text);
+const big = (c: string) => Array.from({ length: 5000 }, (_, i) => `${c}${i}`).join('\n');
+
+describe('the difference', () => {
+  it('lines of each side, the common ones once', () => {
+    expect(show('a\nb\nc', 'a\nB\nc')).toEqual(['=a', '-b', '+B', '=c']);
+    expect(show('a\nc', 'a\nb\nc')).toEqual(['=a', '+b', '=c']);
+    expect(show('x\na\ny\nb\nz', 'a\nq\nb\nw')).toEqual(['-x', '=a', '-y', '+q', '=b', '-z', '+w']);
+    expect(show('same', 'same')).toEqual(['=same']);
+  });
+  it('puts both texts back together, whatever they are', () => {
+    let n = 7;
+    const rnd = (k: number) => (n = (n * 48_271) % 2_147_483_647) % k;
+    for (let i = 0; i < 300; i++) {
+      const text = () => Array.from({ length: rnd(9) }, () => 'abc'[rnd(3)]).join('\n');
+      const [from, to] = [text(), text()];
+      const d = diffLines(from, to);
+      expect(d.filter((l) => l.op !== '+').map((l) => l.text).join('\n')).toBe(from);
+      expect(d.filter((l) => l.op !== '-').map((l) => l.text).join('\n')).toBe(to);
+    }
+  });
+  it('a very long pair is shown as replaced, not compared for seconds', () => {
+    const t0 = performance.now();
+    expect(diffLines(big('a'), big('b'))).toHaveLength(10_000);
+    expect(performance.now() - t0).toBeLessThan(500);
+  });
+});

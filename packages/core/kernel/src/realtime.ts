@@ -143,7 +143,10 @@ export class RealtimeHub {
       void this.listen().then(
         () => {
           this.retry = undefined;
-          if (this.stopped) return void this.stop();
+          if (this.stopped) {
+            void this.stop();
+            return;
+          }
           console.log('[realtime] listening again');
           for (const set of this.conns.values())
             for (const x of set) {

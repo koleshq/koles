@@ -11,6 +11,10 @@
  * A batch (`runBatch`, ADR 0017 §4) is ONE queue item of several commands: all predictions at once, one
  * `POST /v1/batch` with the client's txId (a resend replays, never runs twice), one rollback, one `undo`.
  * The cache carries the space's data epoch: a cache of another life of the data is dropped, not synced on.
+ *
+ * A step may name the version its text was made from (`expectedVersion`, docs/concurrent-edits.md). When the server refuses
+ * it because someone changed that text since, the person's text is not rolled back into nothing: it is kept (`keptEdit`)
+ * until they choose — text-edit.tsx shows both.
  */
 import { openDB, type IDBPDatabase } from 'idb';
 import { DISCUSSION_PREDICTORS } from './discussion/predictors.ts';
@@ -135,7 +139,29 @@ export type Predictor = (input: any, ctx: PredictContext) => Patch[];
 export interface BatchStep {
   command: string;
   input: unknown;
+  /** The version of the object (`input.id`) the change was made from: `SyncStore.versionOf`. */
+  expectedVersion?: number;
 }
+
+/** What a 409 `version_conflict` says (`VersionConflict` of `@koles/core`). */
+interface VersionConflict {
+  id: string;
+  currentVersion: number;
+  fields: string[];
+  current: Record<string, unknown>;
+}
+
+/** A text a person saved over someone else's newer one: not on the server, waiting here for their choice. */
+export interface KeptEdit {
+  id: string;
+  field: string;
+  text: string;
+  at: number;
+  /** The text on the server when it refused this one; the sync stream may bring it only a moment later. */
+  theirs?: { text: string; version: number };
+}
+
+const KEPT_MAX_AGE_MS = 30 * 86_400_000;
 
 export interface Pending {
   /** Idempotency key; for a batch — its txId. */
@@ -258,6 +284,10 @@ const CORE_PREDICTORS: Record<string, Predictor> = {
 
 type Waiter = { resolve: (v: any) => void; reject: (e: unknown) => void };
 
+const idOf = (st: BatchStep): string | undefined => (st.input as { id?: string } | null)?.id;
+/** Which fields of which object a step writes: two edits of the same ones follow each other. */
+const editKey = (st: BatchStep) => `${st.command} ${idOf(st)} ${Object.keys((st.input as object | null) ?? {}).toSorted().join()}`;
+
 const stepsOf = (p: Pending): BatchStep[] => (p.kind === 'batch' ? (p.input as { steps: BatchStep[] }).steps : p.kind === 'undo' ? [] : [{ command: p.command, input: p.input }]);
 
 export class SyncStore {
@@ -299,7 +329,14 @@ export class SyncStore {
   private waiters = new Map<string, Waiter>();
   pending: Pending[] = [];
   conn: ConnState = 'connecting';
-  errors: Array<{ at: number; command: string; message: string }> = [];
+  errors: Array<{ at: number; command: string; message: string; /** The text was not saved but is not lost either: `keptEdit`. */ kept?: true }> = [];
+  private kept = new Map<string, KeptEdit>();
+  /**
+   * The versions this tab's own changes made, by object, and by the fields they wrote (`editKey`): an edit made on top of
+   * them, before their answer or the stream was here, could not name them.
+   */
+  private ownVersions = new Map<string, Set<number>>();
+  private ownEdits = new Map<string, number>();
   metrics: Metrics = { lastOptimisticMs: null, lastServerMs: null, lastRoundTripMs: null, serverSamples: [] };
   lastRemoteChangeAt: number | null = null;
   private predictors: Record<string, Predictor> = { ...CORE_PREDICTORS };
@@ -491,7 +528,7 @@ export class SyncStore {
   async hydrate(): Promise<boolean> {
     this.idb = await openDB(this.dbName(), 1, { upgrade: (db) => db.createObjectStore('kv') });
     const saved = (await this.idb.get('kv', 'state')) as
-      | { cursor: number; epoch?: string | null; entities: ClientEntity[]; pending: Pending[]; relations?: ClientRelation[]; pages?: Array<{ query: PageQuery; state: PageState }> }
+      | { cursor: number; epoch?: string | null; entities: ClientEntity[]; pending: Pending[]; relations?: ClientRelation[]; pages?: Array<{ query: PageQuery; state: PageState }>; kept?: KeptEdit[] }
       | undefined;
     if (!saved) return false;
     this.cursor = saved.cursor;
@@ -504,6 +541,7 @@ export class SyncStore {
     // a cache written before may hold older entities in a head: they wait for their page, as the stream's would
     for (const { state: st } of this.pages.values()) st.head = st.head.filter((id) => !this.base.has(id) || this.joinsHead(st, this.base.get(id)!));
     this.pending = saved.pending.map((p) => ({ ...p, status: p.status === 'acked' ? 'acked' : 'queued' }));
+    this.kept = new Map((saved.kept ?? []).filter((e) => Date.now() - e.at < KEPT_MAX_AGE_MS).map((e) => [`${e.id} ${e.field}`, e]));
     this.emit();
     return true;
   }
@@ -517,7 +555,7 @@ export class SyncStore {
   }
 
   private save() {
-    return this.idb?.put('kv', { cursor: this.cursor, epoch: this.epoch, entities: [...this.base.values()], pending: this.pending, relations: [...this.relations.values()], pages: [...this.pages.values()] }, 'state');
+    return this.idb?.put('kv', { cursor: this.cursor, epoch: this.epoch, entities: [...this.base.values()], pending: this.pending, relations: [...this.relations.values()], pages: [...this.pages.values()], kept: [...this.kept.values()] }, 'state');
   }
 
   /**
@@ -567,6 +605,10 @@ export class SyncStore {
     const old = this.pending.filter((p) => p.status === 'acked');
     this.pending = this.pending.filter((p) => p.status !== 'acked');
     for (const p of old) if (p.kind === 'undo') this.settleWaiter(p.key, 'resolve', (p as Pending & { result?: unknown }).result);
+    // versions count anew; a text that waits for a choice is compared with whatever the server has now
+    this.ownVersions.clear();
+    this.ownEdits.clear();
+    for (const [k, { theirs: _, ...e }] of this.kept) this.kept.set(k, e);
   }
 
   /* ------------------------------------------------------------ server → client */
@@ -833,7 +875,7 @@ export class SyncStore {
     const t0 = performance.now();
     const done = new Promise<BatchDone>((resolve, reject) => this.waiters.set(txId, { resolve, reject }));
     done.catch(() => undefined); // the refusal also reaches `errors` (the shell's toast); an unawaited batch is not an unhandled rejection
-    this.pending.push({ key: txId, kind: 'batch', command: 'core.batch', input: { steps: steps.map((st) => ({ command: st.command, input: st.input })) }, at: Date.now(), status: 'queued' });
+    this.pending.push({ key: txId, kind: 'batch', command: 'core.batch', input: { steps: steps.map((st) => ({ command: st.command, input: st.input, ...(st.expectedVersion && { expectedVersion: st.expectedVersion }) })) }, at: Date.now(), status: 'queued' });
     this.emit();
     requestAnimationFrame(() => {
       this.metrics.lastOptimisticMs = performance.now() - t0;
@@ -902,7 +944,7 @@ export class SyncStore {
         p.status = 'sent';
         const t0 = performance.now();
         const kind = p.kind ?? 'command';
-        const [path, payload] = kind === 'batch' ? ['/v1/batch', { txId: p.key, steps: stepsOf(p) }] : kind === 'undo' ? ['/v1/undo', p.input] : [`/v1/commands/${p.command}`, { input: p.input }];
+        const [path, payload] = kind === 'batch' ? ['/v1/batch', { txId: p.key, steps: stepsOf(p).map((st) => this.afterOwn(st)) }] : kind === 'undo' ? ['/v1/undo', p.input] : [`/v1/commands/${p.command}`, { input: p.input }];
         let res: Response;
         try {
           res = await fetch(`${this.baseUrl}${path}`, {
@@ -921,7 +963,9 @@ export class SyncStore {
         if (!res.ok) {
           this.pending = this.pending.filter((x) => x !== p); // rollback = forget the prediction(s) — every step of a batch at once
           const message = body.error?.message ?? `HTTP ${res.status}`;
-          this.errors.push({ at: Date.now(), command: kind === 'command' ? p.command : kind === 'batch' ? `batch of ${stepsOf(p).length}` : 'undo', message });
+          const kept = body.error?.code === 'version_conflict' && this.keepRefused(p, (body.error.details as { details?: VersionConflict } | undefined)?.details);
+          // whoever waits for the answer says it (the undo toast); after a reload nobody does
+          if (!kept || !this.waiters.has(p.key)) this.errors.push({ at: Date.now(), command: kind === 'command' ? p.command : kind === 'batch' ? `batch of ${stepsOf(p).length}` : 'undo', message, ...(kept && { kept: true as const }) });
           this.settleWaiter(p.key, 'reject', new ApiError(res.status, body.error?.code ?? `http_${res.status}`, message, body.error?.details));
           this.emit();
           continue;
@@ -931,6 +975,13 @@ export class SyncStore {
         if (body.ms != null) this.metrics.serverSamples = [...this.metrics.serverSamples.slice(-199), body.ms];
         p.status = 'acked';
         p.ackSeq = body.seq ?? null;
+        for (const st of stepsOf(p)) {
+          const id = idOf(st);
+          const v = id && ((body.versions as Record<string, number> | undefined)?.[id] ?? (body.version as number | undefined));
+          if (!id || !v) continue;
+          this.ownVersions.set(id, (this.ownVersions.get(id) ?? new Set()).add(v));
+          if (st.expectedVersion) this.ownEdits.set(editKey(st), v);
+        }
         if (kind === 'batch') this.settleWaiter(p.key, 'resolve', { txId: p.key, results: body.results as unknown[], seq: body.seq ?? null, replayed: body.replayed === true || undefined });
         if (kind === 'undo') {
           (p as Pending & { result?: unknown }).result = body;
@@ -944,6 +995,50 @@ export class SyncStore {
     } finally {
       this.flushing = false;
     }
+  }
+
+  /* ------------------------------------------------------------ edits of a text (docs/concurrent-edits.md) */
+
+  /** The version an edit of the field as it is shown now is made from; undefined — the server has not confirmed the object yet. */
+  versionOf(id: string, field: string): number | undefined {
+    // an own edit still on its way covers what the server has: the next one is made from the same version as that one
+    const mine = this.pending.flatMap(stepsOf).findLast((st) => st.expectedVersion && idOf(st) === id && field in (st.input as object));
+    return mine?.expectedVersion ?? (this.base.get(id)?.version || undefined);
+  }
+
+  /**
+   * The step with the version it is really made from. An accepted edit of the same fields had nobody's newer text under it,
+   * and versions that are all this tab's own, one after another, hide nobody's change: past both it may go.
+   */
+  private afterOwn(st: BatchStep): BatchStep {
+    if (!st.expectedVersion) return st;
+    let v = Math.max(st.expectedVersion, this.ownEdits.get(editKey(st)) ?? 0);
+    const own = this.ownVersions.get(idOf(st)!);
+    while (own?.has(v + 1)) v++;
+    return { ...st, expectedVersion: v };
+  }
+
+  /** The texts of a refused edit are kept for the person to choose. False — it had none in the way: an ordinary refusal. */
+  private keepRefused(p: Pending, c: VersionConflict | undefined): boolean {
+    const steps = stepsOf(p);
+    const input = steps[0]?.input as Record<string, unknown> | undefined;
+    if (steps.length !== 1 || !c || input?.id !== c.id) return false;
+    const texts = c.fields.filter((f) => typeof input[f] === 'string' && typeof c.current[f] === 'string');
+    for (const f of texts) this.kept.set(`${c.id} ${f}`, { id: c.id, field: f, text: input[f] as string, at: Date.now(), theirs: { text: c.current[f] as string, version: c.currentVersion } });
+    return texts.length > 0;
+  }
+
+  keptEdit(id: string, field: string): KeptEdit | undefined {
+    return this.kept.get(`${id} ${field}`);
+  }
+
+  keepEdit(e: Omit<KeptEdit, 'at'>) {
+    this.kept.set(`${e.id} ${e.field}`, { ...e, at: Date.now() });
+    this.emit();
+  }
+
+  dropKept(id: string, field: string) {
+    if (this.kept.delete(`${id} ${field}`)) this.emit();
   }
 
   /* ------------------------------------------------------------ local values (drafts, ADR 0018 §2) */
