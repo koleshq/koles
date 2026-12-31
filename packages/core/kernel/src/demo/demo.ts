@@ -103,6 +103,8 @@ export async function requestReset(adminUrl: string, opts: { ms?: number; every?
   });
 }
 
+export const startingAfresh = () => new KolesError('unavailable', 'The demo is starting afresh. Try again in a minute.', { retryAfter: 30 });
+
 export class Demo {
   readonly budget: Budget;
   readonly entries: RateLimit;
@@ -119,6 +121,7 @@ export class Demo {
   private ticking?: Promise<void>;
   private filling?: Promise<void>;
   private stopped = false;
+  private wiping = false;
 
   /** `budget` is given to the kernel before the demo has one: its guard is the kernel's (`KernelOptions.guard`). */
   constructor(k: Kernel, adminUrl: string, mode: DemoMode, budget: Budget, { now = Date.now, spare = SPARE }: { now?: () => number; spare?: number } = {}) {
@@ -194,6 +197,7 @@ export class Demo {
     const t0 = performance.now();
     const now = this.now();
     this.closed = true;
+    this.wiping = true;
     try {
       await this.filling?.catch(() => {});
       const files = await demoFiles(this.k);
@@ -216,6 +220,7 @@ export class Demo {
       this.resetAt = now;
       if (files) for (const dir of FILES_WIPED) await fs.rm(path.join(files, dir), { recursive: true, force: true });
       this.budget.clear();
+      this.wiping = false;
       await this.fill(1);
       // measured once in a life: after a restart what has grown since still counts
       this.emptyBytes = await asAdmin(this.adminUrl, async (c) => Number((await c.query(`update koles_demo.state set requested_at = null, empty_bytes = pg_database_size(current_database()) returning empty_bytes`)).rows[0].empty_bytes));
@@ -241,10 +246,17 @@ export class Demo {
       await seedColleagues(this.k);
       for (;;) {
         const { ready, all } = await this.count();
-        if (this.stopped || ready >= spare || all >= this.mode.spaces) return;
+        if (this.stopped || this.wiping || ready >= spare || all >= this.mode.spaces) return;
         const p = placeOf(randomBytes(5).toString('hex'));
         await seedWorkspace(this.k, p, new Date(this.now()));
-        await this.k.db.systemTx((tx) => tx.query(`insert into koles_demo.workspace (tenant_id, account_id, slug, email, ready_at) values ($1, $2, $3, $4, now())`, [p.tenantId, p.accountId, p.slug, p.email]));
+        // only if it is still there: a reset may have come between
+        await this.k.db.systemTx((tx) =>
+          tx.query(
+            `insert into koles_demo.workspace (tenant_id, account_id, slug, email, ready_at)
+             select t.id, a.id, $3, $4, now() from core.tenant t, core.account a where t.id = $1 and a.id = $2`,
+            [p.tenantId, p.accountId, p.slug, p.email],
+          ),
+        );
       }
     })().finally(() => (this.filling = undefined)));
   }
@@ -260,6 +272,7 @@ export class Demo {
   async claim(): Promise<Place> {
     const until = performance.now() + ENTER_WAIT_MS;
     for (;;) {
+      if (this.closed) throw startingAfresh();
       const p = await this.k.db.systemTx(
         async (tx) =>
           (
@@ -271,8 +284,8 @@ export class Demo {
           ).rows[0] as Place | undefined,
       );
       if (p) {
-        // for the next one; the visitor does not wait for it
-        void this.fill().catch((e: unknown) => console.error('[demo] no new workspace:', e));
+        // for the next one, after the run that may be ending now; the visitor does not wait for it
+        void Promise.resolve(this.filling).then(() => this.fill()).catch((e: unknown) => console.error('[demo] no new workspace:', e));
         return p;
       }
       if ((await this.count()).all >= this.mode.spaces) {

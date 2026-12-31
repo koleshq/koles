@@ -6,7 +6,7 @@
 import type { Context, Hono } from 'hono';
 import type { Auth } from '../auth.ts';
 import { KolesError } from '../kernel.ts';
-import type { Demo } from './demo.ts';
+import { startingAfresh, type Demo } from './demo.ts';
 import { DEMO_LIMITS, networkOf, pictureOf } from './policy.ts';
 
 interface Deps {
@@ -22,7 +22,7 @@ export function mountDemo(app: Hono<any>, demo: Demo, { auth, clientIp }: Deps):
     if (data) demo.budget.address(clientIp(c));
     // whoever asks who they are is nobody by now: the app shows the door
     if (demo.closed && ['/v1/me', '/v1/accounts'].includes(c.req.path)) throw new KolesError('unauthenticated', 'the demo is starting afresh');
-    if (demo.closed && data) throw new KolesError('unavailable', 'The demo is starting afresh. Try again in a minute.', { retryAfter: 30 });
+    if (demo.closed && data) throw startingAfresh();
     await next();
   });
 
@@ -41,7 +41,11 @@ export function mountDemo(app: Hono<any>, demo: Demo, { auth, clientIp }: Deps):
     const place = await demo.claim();
     // without the cookies of earlier lives: they are of no use, and Better Auth would count them as other accounts
     const entered = await auth().enter(new Headers(), place.email);
-    if (!entered.ok) throw new Error(`the demo sign-in answered ${entered.status}`);
+    if (!entered.ok) {
+      // a reset took the workspace on the way from the list to the visitor
+      console.warn(`[demo] the sign-in answered ${entered.status}`);
+      throw startingAfresh();
+    }
     const headers = new Headers({ 'content-type': 'application/json', 'cache-control': 'no-store' });
     for (const line of entered.headers.getSetCookie()) headers.append('set-cookie', line);
     return new Response(JSON.stringify({ space: place.slug }), { status: 201, headers });

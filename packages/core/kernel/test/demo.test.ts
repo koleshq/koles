@@ -9,7 +9,7 @@ import type { AddressInfo } from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 import pg from 'pg';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { Budget, createAuth, createHttp, Demo, DEMO_COMMANDS, DEMO_LIMITS, demoPlace, FsBlobStore, Kernel, nextReset, networkOf, NoMailer, refuseDemoData, RealtimeHub, requestReset, seedColleagues, seedWorkspace, SPACE_HEADER, SYSTEM_ACTOR_ID, type DemoMode } from '../src/index.ts';
 import { pictureOf } from '../src/demo/policy.ts';
 import { boot, Jar, profileModules, until } from './harness.ts';
@@ -382,6 +382,35 @@ describe('the reset', () => {
     expect((await call(null, 'GET', '/v1/auth-config')).status).toBe(200);
     // an open tab goes to the door instead of an error
     for (const url of ['/v1/me', '/v1/accounts']) expect([url, (await call(null, 'GET', url)).status]).toEqual([url, 401]);
+    demo.closed = false;
+  });
+
+  it('a workspace it overtook between its filling and the list is never given out', async () => {
+    await demo.reset();
+    const other = new Demo(k, sys.cfg.adminUrl, MODE, new Budget(() => time), { now: () => time, spare: 1 });
+    const real = k.db.systemTx.bind(k.db);
+    let overtaken = false;
+    const spy = vi.spyOn(k.db, 'systemTx').mockImplementation(async (fn) => {
+      if (!overtaken && String(fn).includes('insert into koles_demo.workspace')) {
+        overtaken = true;
+        await other.reset();
+      }
+      return real(fn);
+    });
+    try {
+      // the second has to wait for a new one, which the reset then takes away
+      const [, second] = [await demo.claim(), await demo.claim()];
+      expect(overtaken).toBe(true);
+      expect((await sys.admin.query(`select 1 from core.account where id = $1`, [second.accountId])).rowCount).toBe(1);
+      await other.stop();
+    } finally {
+      spy.mockRestore();
+    }
+    const gone = await sys.admin.query(`select slug from koles_demo.workspace w where not exists (select 1 from core.account where id = w.account_id) or not exists (select 1 from core.tenant where id = w.tenant_id)`);
+    expect(gone.rows).toEqual([]);
+    // whoever is at the door when it begins is told to come again, and starts no new workspace under its hands
+    demo.closed = true;
+    await expect(demo.claim()).rejects.toMatchObject({ code: 'unavailable', details: { retryAfter: 30 } });
     demo.closed = false;
   });
 
