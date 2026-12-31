@@ -17,7 +17,7 @@
 <meta property="og:image" content="https://koles.app/assets/og-home.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="Koles: team chat and task tracker on your own server">
+<meta property="og:image:alt" content="Koles: team chat where messages become tasks, and your AI agent works with the team. A channel with its task cards.">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="/assets/icon.svg" type="image/svg+xml">
 <link rel="icon" href="/assets/koles-logo-32.png" type="image/png" sizes="32x32">
@@ -391,7 +391,7 @@ git pull</code></pre></div>
 docker compose pull
 pnpm kolesctl restore backups/koles-TIME --dir . --dry-run
 pnpm kolesctl restore backups/koles-TIME --dir . --yes</code></pre></div>
-<p>If you build the image yourself, check out the old commit and run <code>docker compose build</code> instead of <code>docker compose pull</code>.</p>
+<p>If you build the image yourself, check out the old commit and run <code>docker compose build</code> instead of <code>docker compose pull</code>. Before the next upgrade run <code>git switch main</code>, or <code>git pull</code> stops.</p>
 <p>For an installation made by <code>kolesctl</code>, set <code>KOLES_VERSION</code> in <code>/opt/koles/.env</code> to the old release. <code>upgrade</code> put its backup in <code>/opt/koles/backups</code>:</p>
 <div class="term cmp-code"><div class="term-b"><span>Terminal</span><button class="copy" type="button"><span class="copy-i"><svg class="i-copy" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5.5" y="5.5" width="8" height="8" rx="1.4"/><path d="M10.5 5.5v-2a1 1 0 0 0-1-1h-6a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2"/></svg><svg class="i-ok" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7"/></svg></span><span class="copy-l" aria-live="polite">Copy</span></button></div><pre tabindex="0" role="region" aria-label="Terminal, Go back to the older release, 2"><code>pnpm kolesctl restore /opt/koles/backups/koles-TIME --dir /opt/koles --yes</code></pre></div>
 </section>
