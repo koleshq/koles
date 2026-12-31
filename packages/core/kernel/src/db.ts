@@ -84,6 +84,18 @@ export const STATEMENT_TIMEOUT_MS = 15_000;
 /** One of a token's (ADR 0023): agents ask more and wait less than people. */
 export const TOKEN_STATEMENT_TIMEOUT_MS = 5_000;
 
+/**
+ * A connection the database closes (a restart, a failover, `pg_terminate_backend`) is an `error` event of its client, and an
+ * event nobody listens to stops the process. The query it interrupts fails on its own, and the pool drops the client and
+ * connects anew: here it only has to be heard — while it is idle (the pool's event) and while a request holds it (its own).
+ */
+export function surviveLostConnections(pool: pg.Pool, name: string): pg.Pool {
+  const log = (e: Error) => console.error(`[${name}] database connection lost: ${e.message}`);
+  pool.on('error', log);
+  pool.on('connect', (client) => client.on('error', () => {}));
+  return pool;
+}
+
 export class Db {
   readonly pool: pg.Pool;
   private readonly statementTimeout: string;
@@ -93,7 +105,7 @@ export class Db {
   constructor(url: string, max = 20, statementTimeoutMs = STATEMENT_TIMEOUT_MS) {
     this.statementTimeout = String(statementTimeoutMs);
     this.tokenTimeout = String(Math.min(statementTimeoutMs, TOKEN_STATEMENT_TIMEOUT_MS));
-    this.pool = new pg.Pool({ connectionString: url, max });
+    this.pool = surviveLostConnections(new pg.Pool({ connectionString: url, max }), 'db');
   }
 
   /**
