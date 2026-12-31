@@ -51,7 +51,7 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%;scroll-padding-top:88px
 body{margin:0;background:var(--bg);color:var(--ink);font:400 16px/1.6 var(--sans);-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;overflow-x:clip}
 h1,h2,h3,p,ul,ol,dl,dd,pre,figure{margin:0;padding:0}
 h1,h2,h3{font-weight:600;text-wrap:balance}
-p,dd,figcaption{text-wrap:pretty}
+p,dd{text-wrap:pretty}
 b,strong{font-weight:600}
 ul,ol{list-style:none}
 i{font-style:normal}
@@ -59,7 +59,7 @@ u{text-decoration:none}
 img,svg,video{display:block;flex:none}
 a{color:inherit;text-decoration:none}
 button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer}
-code,.mono{font-family:var(--mono);font-size:.9em}
+code{font-family:var(--mono);font-size:.9em}
 kbd{display:inline-block;padding:0 6px;border:1px solid var(--line-strong);border-radius:5px;background:var(--surface);font:500 12px/18px var(--sans);color:var(--ink)}
 :focus-visible{outline:2px solid var(--accent);outline-offset:3px}
 ::selection{background:var(--accent-fill);color:#fff}
@@ -166,13 +166,10 @@ h3{font-size:17px;line-height:1.4;letter-spacing:-.012em}
 .tour-v{position:relative;border:1px solid var(--line-strong);border-radius:var(--r-win);overflow:hidden;background:var(--card);box-shadow:var(--shadow)}
 .tour-v img{width:100%;height:auto}
 .tour video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;cursor:pointer}
-/* without the script the player hides the picture behind it, so the video shows the poster itself; fetched only when the rule applies */
-:root:not(.js) .tour video{background:url(/assets/video/tour-dark-poster.webp) center/cover}
-@media (prefers-color-scheme:light){:root:not(.js) .tour video{background-image:url(/assets/video/tour-light-poster.webp)}}
-@media (max-width:700px){:root:not(.js) .tour video{background-image:url(/assets/video/tour-phone-dark-poster.webp)}}
-@media (max-width:700px) and (prefers-color-scheme:light){:root:not(.js) .tour video{background-image:url(/assets/video/tour-phone-light-poster.webp)}}
+/* without the script the poster stays and a link leads to the film */
+:root:not(.js) .tour video{display:none}
 .tour-f{display:flex;align-items:center;gap:14px;margin-top:14px}
-.tour-f .note{margin:0}
+.tour-f .note{margin:0;color:var(--muted)}
 .tour-play{display:none;flex:none;width:36px;height:36px}
 .js .tour-play{display:grid}
 .chap{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:24px;margin-bottom:24px}
@@ -213,6 +210,7 @@ h3{font-size:17px;line-height:1.4;letter-spacing:-.012em}
 .panes{display:grid}
 .pane{grid-area:1/1;min-width:0;opacity:0;visibility:hidden;transition:opacity .28s,visibility 0s .28s}
 .pane.on{opacity:1;visibility:visible;transition-delay:0s}
+.term .pane:not(.on){display:none}
 .agent{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);gap:48px 80px;align-items:start}
 .agent-l>p,.sub{margin-top:16px;color:var(--muted);font-size:18px;line-height:1.55}
 .rules{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:24px 32px;margin-top:32px}
@@ -271,6 +269,8 @@ h3{font-size:17px;line-height:1.4;letter-spacing:-.012em}
 .steps li:not(:last-child)::after{content:"";position:absolute;top:38px;bottom:8px;left:15px;width:1px;background:var(--line-strong)}
 .steps p{color:var(--muted);font-size:15px}
 .steps p b{color:var(--ink)}
+.steps a{color:var(--ink);text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:3px;text-decoration-color:var(--line-strong)}
+.steps a:hover{text-decoration-color:var(--accent)}
 .steps .term{margin-top:12px}
 #fn-install{margin-top:32px}
 
@@ -447,6 +447,7 @@ h3{font-size:17px;line-height:1.4;letter-spacing:-.012em}
   .w7 .shot,.w5 .shot{height:190px}
   /* show the part that can be read, not the whole screen made small */
   .w7 .shot img,.w5 .shot img{width:auto;max-width:none;height:280px}
+  .w7 .shot img{height:200px}
   /* the small three say it in words: their pictures are too small to read here, and are not loaded */
   .mini .shot{display:none}
   .mini .cell-t{display:grid;grid-template-columns:20px minmax(0,1fr);gap:0 14px;padding:16px 20px}
@@ -473,7 +474,6 @@ h3{font-size:17px;line-height:1.4;letter-spacing:-.012em}
   .plan{display:none}
   .vs{gap:6px;margin-top:18px}
   .vs a{padding:6px 10px;font-size:13.5px}
-  .term .pane:not(.on){display:none}
   .steps li{padding-left:42px}
   .steps .term{margin-left:-42px}
   .steps li:first-child::after{display:none}
