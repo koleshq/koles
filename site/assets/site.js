@@ -1,4 +1,4 @@
-// Theme, menu, carousel, tour video, tabs, copy, appear on scroll. Nothing here makes a request to another site.
+// Theme, menu, live demo, tour video, tabs, copy, appear on scroll. Nothing here makes a request to another site.
 'use strict';
 
 const $ = (s, root = document) => root.querySelector(s);
@@ -63,112 +63,15 @@ if (menu) {
   });
 }
 
-/* ---------- carousel: a strip that scrolls and snaps, so a finger moves it natively */
+/* ---------- live demo: the button exists only while data-demo-url in index.html holds an https address */
 
-const car = $('.car');
-if (car) {
-  const EACH = 5000;
-  const track = $('.car-track', car);
-  const slides = $$('.slide', car);
-  const dots = $$('.dots button', car);
-  const cap = $('.car-cap', car);
-  const play = $('.car-play', car);
-  let at = 0;
-  let stopped = calm.matches; // by the person, or by their system
-  let seen = false;
-  let timer = 0;
-  let going = null; // the slide a scroll we started is on its way to
-  let landing = 0;
-  const holds = new Set(); // hover, focus, finger
-
-  const running = () => !stopped && seen && !holds.size && !document.hidden;
-  function schedule() {
-    clearTimeout(timer);
-    const on = running();
-    car.classList.toggle('running', on);
-    if (on) timer = setTimeout(() => go((at + 1) % slides.length), EACH);
-  }
-  function show(i) {
-    if (i === at) return;
-    at = i;
-    dots.forEach((d, n) => (n === i ? d.setAttribute('aria-current', 'true') : d.removeAttribute('aria-current')));
-    // spoken only when a person moves the slides
-    cap.setAttribute('aria-live', running() ? 'off' : 'polite');
-    $('b', cap).textContent = dots[i].getAttribute('aria-label');
-    $('span', cap).textContent = dots[i].dataset.cap;
-    schedule();
-  }
-  function go(i) {
-    going = i;
-    clearTimeout(landing);
-    landing = setTimeout(() => (going = null), 1200);
-    track.scrollTo({ left: slides[i].offsetLeft - slides[0].offsetLeft, behavior: calm.matches ? 'auto' : 'smooth' });
-    show(i);
-  }
-  track.addEventListener(
-    'scroll',
-    () => {
-      const i = Math.max(0, Math.min(slides.length - 1, Math.round(track.scrollLeft / track.clientWidth)));
-      if (going === null) show(i);
-      else if (Math.abs(track.scrollLeft - going * track.clientWidth) < 2) going = null;
-    },
-    { passive: true },
-  );
-  dots.forEach((d, i) => d.addEventListener('click', () => go(i)));
-  car.addEventListener('keydown', (e) => {
-    if (e.target === play) return;
-    const to = { ArrowRight: at + 1, ArrowLeft: at - 1, Home: 0, End: slides.length - 1 }[e.key];
-    if (to === undefined) return;
-    e.preventDefault();
-    const i = (to + slides.length) % slides.length;
-    go(i);
-    if (e.target.closest('.dots')) dots[i].focus();
-  });
-  const hold = (why, on) => {
-    if (on) holds.add(why);
-    else holds.delete(why);
-    schedule();
-  };
-  car.addEventListener('pointerenter', (e) => e.pointerType === 'mouse' && hold('hover', true));
-  car.addEventListener('pointerleave', () => hold('hover', false));
-  // a mouse click leaves the focus on a dot; only the keyboard's focus holds the slides
-  car.addEventListener('focusin', (e) => e.target !== play && e.target.matches(':focus-visible') && hold('focus', true));
-  car.addEventListener('focusout', (e) => !car.contains(e.relatedTarget) && hold('focus', false));
-  track.addEventListener(
-    'touchstart',
-    () => {
-      going = null;
-      hold('finger', true);
-    },
-    { passive: true },
-  );
-  for (const end of ['touchend', 'touchcancel']) track.addEventListener(end, () => hold('finger', false), { passive: true });
-  const label = () => {
-    car.classList.toggle('stopped', stopped);
-    play.setAttribute('aria-label', stopped ? 'Play the slides' : 'Pause the slides');
-  };
-  play.addEventListener('click', () => {
-    stopped = !stopped;
-    label();
-    schedule();
-  });
-  calm.addEventListener('change', () => {
-    stopped = calm.matches;
-    label();
-    schedule();
-  });
-  document.addEventListener('visibilitychange', schedule);
-  addEventListener('resize', () => track.scrollTo({ left: at * track.clientWidth, behavior: 'auto' }));
-  new IntersectionObserver(
-    ([e]) => {
-      seen = e.isIntersecting;
-      schedule();
-    },
-    { threshold: 0.3 },
-  ).observe(track);
-  label();
-  // the other slides, once the page itself has loaded
-  addEventListener('load', () => setTimeout(() => $$('img[loading=lazy]', track).forEach((img) => (img.loading = 'eager')), 1500));
+const cta = $('[data-demo-url]');
+if (cta?.dataset.demoUrl.startsWith('https://')) {
+  const demo = document.createElement('a');
+  demo.className = 'btn lg';
+  demo.href = cta.dataset.demoUrl;
+  demo.textContent = 'Live demo';
+  cta.firstElementChild.after(demo);
 }
 
 /* ---------- tour: plays while it is on the screen, unless the system asks for less motion */
@@ -180,7 +83,7 @@ if (tour) {
   const parts = $$('.chap button', tour);
   let off = calm.matches;
   let visible = false;
-  let near = -1;
+  let near = 0; // the chapter marked in the HTML
   let resume = null; // the second to go on from, while another file is loading
   const label = () => {
     tour.classList.toggle('playing', !video.paused);
@@ -210,7 +113,6 @@ if (tour) {
     const name = files.find((s) => !s.media || matchMedia(s.media).matches).getAttribute('src').replace(/\.\w+$/, '');
     if (name === file) return;
     file = name;
-    video.poster = `${name}-poster.webp`;
     const playing = !video.paused;
     if (!video.readyState && !playing && resume === null) return;
     resume ??= video.currentTime;
@@ -249,14 +151,18 @@ if (tour) {
       start();
     });
   }
-  new IntersectionObserver(
-    ([e]) => {
-      visible = e.isIntersecting;
-      if (visible && !off) start();
-      else if (!visible) video.pause();
-    },
-    { threshold: 0.35 },
-  ).observe(video);
+  // it stands on the first screen, so the page itself loads first
+  const watchTour = () =>
+    new IntersectionObserver(
+      ([e]) => {
+        visible = e.isIntersecting;
+        if (visible && !off) start();
+        else if (!visible) video.pause();
+      },
+      { threshold: 0.35 },
+    ).observe(video);
+  if (document.readyState === 'complete') watchTour();
+  else addEventListener('load', () => setTimeout(watchTour, 600));
   label();
 }
 

@@ -1,0 +1,211 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://static.cloudflareinsights.com; connect-src 'self' https://cloudflareinsights.com; style-src 'self'; img-src 'self'; font-src 'self'; media-src 'self'; base-uri 'none'; form-action 'none'">
+<title>Koles docs: after the install, agents, backups</title>
+<meta name="description" content="What to do after you install Koles: mail and HTTPS, connecting an agent over MCP, backups and updates, webhooks, import, and what the server uses.">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#FFFFFF" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0E0F12" media="(prefers-color-scheme: dark)">
+<link rel="canonical" href="https://koles.app/docs/">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://koles.app/docs/">
+<meta property="og:title" content="Koles docs: after the install, agents, backups">
+<meta property="og:description" content="What to do after you install Koles: mail and HTTPS, connecting an agent over MCP, backups and updates, webhooks, import, and what the server uses.">
+<meta property="og:image" content="https://koles.app/assets/og-home.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Koles: team chat where messages become tasks, and your AI agent works with the team. A channel with its task cards.">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="/assets/icon.svg" type="image/svg+xml">
+<link rel="icon" href="/assets/koles-logo-32.png" type="image/png" sizes="32x32">
+<link rel="apple-touch-icon" href="/assets/koles-logo-180.png" sizes="180x180">
+<link rel="preload" href="/assets/fonts/inter.woff2" as="font" type="font/woff2" crossorigin>
+<script src="/assets/theme.js"></script>
+<link rel="stylesheet" href="/assets/site.css">
+<script src="/assets/site.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="top">
+  <div class="wrap">
+    <a class="brand" href="/"><svg class="mark" width="19" height="22" viewBox="44 24 232 272" aria-hidden="true"><path fill="currentColor" d="M44 24h64v272H44zM190 24h86L124 176V90z"/><path class="fold" d="M124 166v64l66 66h86L135 155z"/></svg>Koles</a>
+    <nav class="nav" aria-label="Main">
+      <a href="/#features">Product</a>
+      <a href="/#mcp">AI agents</a>
+      <a href="/#spec">Self-hosting</a>
+      <a href="/vs/">Compare</a>
+      <a href="/#faq">FAQ</a>
+      <a href="/docs/">Docs</a>
+    </nav>
+    <button class="theme" type="button" aria-label="Switch between light and dark theme"><svg class="i-sun" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="8" r="2.8"/><path d="M8 1.5v1.3M8 13.2v1.3M1.5 8h1.3M13.2 8h1.3M3.4 3.4l.9.9M11.7 11.7l.9.9M3.4 12.6l.9-.9M11.7 4.3l.9-.9"/></svg><svg class="i-moon" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13.6 9.6A6 6 0 0 1 6.4 2.4a6 6 0 1 0 7.2 7.2z"/></svg></button>
+    <a class="gh" href="https://github.com/koleshq/koles"><svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 0a8 8 0 0 0-2.53 15.59c.4.07.55-.17.55-.38l-.01-1.49c-2.23.48-2.7-.95-2.7-.95-.36-.92-.89-1.17-.89-1.17-.73-.5.05-.49.05-.49.8.06 1.23.83 1.23.83.71 1.22 1.87.87 2.33.66.07-.52.28-.87.5-1.07-1.77-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.6 7.6 0 0 1 4 0c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48l-.01 2.2c0 .21.15.46.55.38A8 8 0 0 0 8 0Z"/></svg><span>GitHub</span></a>
+    <a class="btn pri" href="/#self-host">Install</a>
+    <details class="menu">
+      <summary aria-label="Menu"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 5.5h12M2 10.5h12"/></svg></summary>
+      <nav aria-label="Mobile">
+      <a href="/#features">Product</a>
+      <a href="/#mcp">AI agents</a>
+      <a href="/#spec">Self-hosting</a>
+      <a href="/vs/">Compare</a>
+      <a href="/#faq">FAQ</a>
+      <a href="/docs/">Docs</a>
+      <a href="https://github.com/koleshq/koles">GitHub</a>
+      </nav>
+    </details>
+  </div>
+</header>
+<main id="main">
+<div class="wrap doc">
+  <div class="doc-h">
+    <h1>Docs</h1>
+    <nav class="toc" aria-label="On this page"><a href="#install">Install</a><a href="#team">Open it to your team</a><a href="#agents">Connect an agent</a><a href="#mcp-size">How the tools were counted</a><a href="#backups">Back up and update</a><a href="#webhooks">Webhooks</a><a href="#notifications">Notifications</a><a href="#import">Import</a><a href="#platforms">Other platforms</a><a href="#resources">Memory and disk</a><a href="#reference">Reference</a></nav>
+  </div>
+  <article class="prose">
+<p>The short version of what you need to run Koles. The full text lives in the repository, next to the code it describes.</p>
+
+<h2 id="install">Install</h2>
+<p>You need a machine with Docker and Compose, <code>git</code> and <code>openssl</code>. The <a href="/#self-host">commands and the setup link</a> are on the front page. Without a mail server that is enough for one person in one browser. The setup link works once and for an hour, and a restart prints a new one.</p>
+
+<h2 id="team">Open it to your team</h2>
+<ul>
+<li><strong>Mail.</strong> Invites and sign-in codes go by email. Set <code>KOLES_SMTP_HOST</code>, <code>KOLES_SMTP_FROM</code> and, if your mail server asks for them, <code>KOLES_SMTP_USER</code> and <code>KOLES_SMTP_PASS</code>.</li>
+<li><strong>HTTPS.</strong> The app listens on 127.0.0.1 only. Put a reverse proxy with HTTPS in front and let WebSocket upgrades through. Then set <code>KOLES_PUBLIC_URL</code> to the https address and <code>KOLES_TRUST_PROXY=1</code>.</li>
+<li><strong>Who may join.</strong> By default only the administrator, invited people and mail domains a team space has opened. <code>KOLES_REGISTRATION_MODE=open</code> lets in anyone who can receive a code.</li>
+</ul>
+<p>Put the values into <code>.env</code> and run <code>docker compose up -d --no-build</code>. Every setting is described in <a href="https://github.com/koleshq/koles/blob/main/.env.example">.env.example</a>.</p>
+
+<h2 id="agents">Connect an agent</h2>
+<p>Every Koles server is an MCP server at <code>/mcp</code>, over Streamable HTTP. It needs no AI key. One connection is one person in one space, and it never has more rights than that person.</p>
+<h3>By address, with OAuth 2.1</h3>
+<p>Give the client the address of your server. It opens Koles, where you sign in, choose a space and decide what the app may do. The address has to be https, or <code>localhost</code> for a client on the same machine. In Claude Code:</p>
+<div class="term"><div class="term-b"><span>Terminal</span><button class="copy" type="button"><span class="copy-i"><svg class="i-copy" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5.5" y="5.5" width="8" height="8" rx="1.4"/><path d="M10.5 5.5v-2a1 1 0 0 0-1-1h-6a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2"/></svg><svg class="i-ok" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7"/></svg></span><span class="copy-l" aria-live="polite">Copy</span></button></div><pre tabindex="0" role="region" aria-label="Command that adds Koles to Claude Code"><code>claude mcp add --transport http koles https://koles.example.com/mcp</code></pre></div>
+<p>Then type <code>/mcp</code> to sign in.</p>
+<h3>With a personal token</h3>
+<p>Create one in the profile menu under API tokens and MCP, and keep it in the environment as <code>KOLES_TOKEN</code>. For Cursor, in <code>.cursor/mcp.json</code>:</p>
+<div class="term"><div class="term-b"><span>.cursor/mcp.json</span><button class="copy" type="button"><span class="copy-i"><svg class="i-copy" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5.5" y="5.5" width="8" height="8" rx="1.4"/><path d="M10.5 5.5v-2a1 1 0 0 0-1-1h-6a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2"/></svg><svg class="i-ok" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7"/></svg></span><span class="copy-l" aria-live="polite">Copy</span></button></div><pre tabindex="0" role="region" aria-label="Cursor configuration"><code>{
+  "mcpServers": {
+    "koles": {
+      "url": "https://koles.example.com/mcp",
+      "headers": { "Authorization": "Bearer ${env:KOLES_TOKEN}" }
+    }
+  }
+}</code></pre></div>
+<h3>What to know</h3>
+<ul>
+<li>A token lasts 30 days by default. Neither a token nor a connection lasts longer than 90 days, unless an owner or admin of the space changes the limit.</li>
+<li>Deleting and administering are separate switches, off by default. Guests cannot connect an agent.</li>
+<li>The limits are 120 calls and 30 changes per token in a minute, and 6,000 calls per space in an hour.</li>
+<li>Clients that support MCP Apps draw the digest, tasks, boards and threads as cards you can act on. The others get short text.</li>
+<li>Tasks and messages are written by people. Treat an agent that reads them and can also write like any automation, and give it the fewest rights that do.</li>
+</ul>
+<p>If a connection fails, the <a href="/support">support page</a> has a checklist.</p>
+
+<h2 id="mcp-size">How the tool definitions were counted</h2>
+<p>An agent carries the definitions of its tools in its context. Koles offers up to 11 tools and a catalog of 109 operations that the agent searches. We compared that with offering each operation as a tool of its own.</p>
+<div class="cmp-t"><table><thead><tr><th scope="col">Tool definitions</th><th scope="col">Tokens</th></tr></thead><tbody><tr><th scope="row">Koles, 11 tools</th><td>1,512</td></tr><tr><th scope="row">One tool per operation, 109 tools, schemas trimmed as Koles trims them</th><td>13,797</td></tr><tr><th scope="row">The same 109 tools with their full schemas</th><td>24,397</td></tr></tbody></table></div>
+<p>The front page says “about 9 times smaller”: 13,797 to 1,512 is 9.1 to 1. That is the like-for-like comparison, because both sides have their schemas trimmed the same way.</p>
+<ul>
+<li>Measured on Koles v0.5.0 on December 29, 2026, with a token that has every permission.</li>
+<li>Tokens are an estimate, the characters of the JSON divided by 4. A real tokenizer will give other numbers.</li>
+<li>For one tool per operation we counted the name, the description and the input schema.</li>
+<li>The Koles figure leaves out <code>_meta</code>, the field that links a tool to its card. With it the figure is 1,971, about 7 times smaller.</li>
+<li>When an agent looks up a command, the answer adds to its context. That is not in the Koles figure.</li>
+</ul>
+
+<h2 id="backups">Back up and update</h2>
+<p><code>kolesctl</code> needs Node 22.18 or later, <code>pnpm</code> and the folder you cloned. Run <code>pnpm install</code> there once.</p>
+<div class="term"><div class="term-b"><span>Terminal</span><button class="copy" type="button"><span class="copy-i"><svg class="i-copy" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5.5" y="5.5" width="8" height="8" rx="1.4"/><path d="M10.5 5.5v-2a1 1 0 0 0-1-1h-6a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2"/></svg><svg class="i-ok" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7"/></svg></span><span class="copy-l" aria-live="polite">Copy</span></button></div><pre tabindex="0" role="region" aria-label="Commands for a backup and a trial restore"><code>pnpm kolesctl backup --dir .
+pnpm kolesctl restore backups/koles-… --dir . --dry-run</code></pre></div>
+<p>A backup holds the database and the files, with checksums. It does not hold <code>.env</code>, so keep a copy of that apart. A restore keeps the data it replaces under another name.</p>
+<p>To update, make a backup first. Migrations run at start.</p>
+<div class="term"><div class="term-b"><span>Terminal</span><button class="copy" type="button"><span class="copy-i"><svg class="i-copy" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5.5" y="5.5" width="8" height="8" rx="1.4"/><path d="M10.5 5.5v-2a1 1 0 0 0-1-1h-6a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2"/></svg><svg class="i-ok" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7"/></svg></span><span class="copy-l" aria-live="polite">Copy</span></button></div><pre tabindex="0" role="region" aria-label="Command that updates Koles"><code>git pull &amp;&amp; docker compose pull &amp;&amp; docker compose up -d --no-build</code></pre></div>
+
+<h2 id="webhooks">Webhooks</h2>
+<p>Owners and admins find them in the profile menu. <strong>Outgoing</strong> events are signed by the Standard Webhooks scheme, and only what every member of the space can see is sent. <strong>Incoming</strong> addresses take the format of Slack’s incoming webhooks, so a tool that posts there can post here once you change its address:</p>
+<div class="term"><div class="term-b"><span>Terminal</span><button class="copy" type="button"><span class="copy-i"><svg class="i-copy" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5.5" y="5.5" width="8" height="8" rx="1.4"/><path d="M10.5 5.5v-2a1 1 0 0 0-1-1h-6a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2"/></svg><svg class="i-ok" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7"/></svg></span><span class="copy-l" aria-live="polite">Copy</span></button></div><pre tabindex="0" role="region" aria-label="Example of an incoming webhook"><code>curl -H 'content-type: application/json' \
+  -d '{"text":"Build *green* &lt;https://ci.example.com/1|log>"}' \
+  https://koles.example.com/v1/hooks/koles_hook_…</code></pre></div>
+<p>Events, headers and how to check a signature: <a href="https://github.com/koleshq/koles/blob/main/docs/webhooks.md">webhooks guide</a>.</p>
+
+<h2 id="notifications">Notifications</h2>
+<p>A person turns them on in the profile menu, for the browser they are using. They cover mentions and everything else that lands in the inbox. They need HTTPS, and an iPhone gives them only to an app installed from the browser. The text is encrypted for that browser and goes through its vendor’s push service. <code>KOLES_PUSH=0</code> switches them off for the server.</p>
+
+<h2 id="import">Import from Slack and Linear</h2>
+<p>A dry run counts everything and writes nothing. A report names what did not come over, and why. The importers were tested on synthetic data in the formats of Slack and Linear, not on a large real workspace.</p>
+<ul>
+<li><a href="/migrate/slack/">Moving from Slack</a>, step by step</li>
+<li><a href="/migrate/linear/">Moving from Linear</a>, step by step</li>
+</ul>
+
+<h2 id="platforms">Other platforms</h2>
+<p>There are templates for Coolify, Dokploy, Umbrel, CasaOS, Portainer, Unraid, TrueNAS, Runtipi, CapRover, Cosmos, Cloudron, Elestio, Railway, Render, Fly.io and a plain cloud server in <a href="https://github.com/koleshq/koles/tree/main/deploy">deploy/</a>. They follow the format of each platform, but none has been deployed on its platform yet.</p>
+
+<h2 id="resources">Memory and disk</h2>
+<p>Measured on v0.5.0, amd64, on three clean installs. This is what it used, not a tested minimum.</p>
+<div class="cmp-t"><table><thead><tr><th scope="col">What</th><th scope="col">Measured</th></tr></thead><tbody><tr><th scope="row">App, idle</th><td>158 MiB</td></tr><tr><th scope="row">App, short load: 10 clients, about 65 requests a second for 18 seconds</th><td>up to 313 MiB</td></tr><tr><th scope="row">App, for a moment at start</th><td>about 335 MiB</td></tr><tr><th scope="row">Postgres, empty database</th><td>59–62 MiB</td></tr><tr><th scope="row">Image, download</th><td>97 MB, amd64 and arm64</td></tr><tr><th scope="row">Image, unpacked</th><td>316 MB, amd64</td></tr></tbody></table></div>
+<p>Postgres grows with your data. There has been no load test for large teams.</p>
+
+<h2 id="reference">Reference</h2>
+<ul>
+<li><a href="https://github.com/koleshq/koles#readme">README</a>: everything above in more detail</li>
+<li><a href="https://github.com/koleshq/koles/blob/main/.env.example">.env.example</a>: every setting</li>
+<li><a href="https://github.com/koleshq/koles/blob/main/deploy/README.md">Deployment notes</a>: platforms, proxies, health checks</li>
+<li><a href="https://github.com/koleshq/koles/blob/main/docs/webhooks.md">Webhooks</a>, <a href="https://github.com/koleshq/koles/blob/main/docs/migrate/slack.md">Slack import</a>, <a href="https://github.com/koleshq/koles/blob/main/docs/migrate/linear.md">Linear import</a></li>
+<li><a href="https://github.com/koleshq/koles/blob/main/docs/open-core-model.md">Open-core model</a>: what is free, and what Pro will add</li>
+<li><a href="https://github.com/koleshq/koles/blob/main/SECURITY.md">Security policy</a> and <a href="https://github.com/koleshq/koles/releases">releases</a></li>
+</ul>
+<p>Something missing or wrong here? Tell us in <a href="https://github.com/koleshq/koles/discussions">Discussions</a>.</p>
+  </article>
+</div>
+</main>
+
+<footer class="foot">
+  <div class="wrap foot-g">
+    <div class="foot-a">
+      <a class="brand" href="/"><svg class="mark" width="19" height="22" viewBox="44 24 232 272" aria-hidden="true"><path fill="currentColor" d="M44 24h64v272H44zM190 24h86L124 176V90z"/><path class="fold" d="M124 166v64l66 66h86L135 155z"/></svg>Koles</a>
+      <p>Open-source team chat and task tracker for your own server.</p>
+    </div>
+    <nav aria-label="Product">
+      <h2>Product</h2>
+      <a href="/#features">Features</a>
+      <a href="/#mcp">AI agents</a>
+      <a href="/#self-host">Install</a>
+      <a href="/#pricing">Community and Pro</a>
+      <a href="/#roadmap">Roadmap</a>
+    </nav>
+    <nav aria-label="Switch">
+      <h2>Switch</h2>
+      <a href="/vs/">Comparisons</a>
+      <a href="/vs/slack/">Koles vs Slack</a>
+      <a href="/vs/linear/">Koles vs Linear</a>
+      <a href="/migrate/slack/">Move from Slack</a>
+      <a href="/migrate/linear/">Move from Linear</a>
+    </nav>
+    <nav aria-label="Project">
+      <h2>Project</h2>
+      <a href="/docs/">Docs</a>
+      <a href="https://github.com/koleshq/koles/releases">Releases</a>
+      <a href="https://github.com/koleshq/koles/discussions">Discussions</a>
+      <a href="/support">Support</a>
+      <a href="mailto:hello@koles.app">hello@koles.app</a>
+      <a href="mailto:security@koles.app">security@koles.app</a>
+    </nav>
+    <nav aria-label="Follow">
+      <h2>Follow</h2>
+      <a href="https://github.com/koleshq">GitHub</a>
+      <a href="https://bsky.app/profile/koleshq.bsky.social">Bluesky</a>
+      <a href="https://koles.hashnode.dev">Hashnode</a>
+      <a href="https://koleshq.substack.com">Substack</a>
+    </nav>
+  </div>
+  <div class="wrap foot-b">
+    <p>AGPL-3.0. This site sets no cookies.</p>
+    <p><a href="/privacy">Privacy</a><a href="/terms">Terms</a></p>
+    <p class="tm">Slack, Linear and the other product names here are trademarks of their owners. Koles is not affiliated with them.</p>
+  </div>
+</footer>
+</body>
+</html>
