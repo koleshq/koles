@@ -206,10 +206,11 @@ bearer_token_env_var = "KOLES_TOKEN"</code></pre></div>
 <div id="koles_admin"><dt><a class="h" href="#koles_admin"><code>koles_admin</code></a><span class="def">admin</span></dt><dd>Runs a command about people, roles, modules and settings.</dd></div>
 </dl>
 <p>Clients that support MCP Apps draw the digest, tasks, boards and threads as cards. Others get short text. There are also three ready prompts: <code>daily_brief</code>, <code>triage_inbox</code> and <code>thread_to_tasks</code>.</p>
+<p>An agent does not overwrite what a person has just written. To replace a task's description it must say which version it read. If somebody changed the text since, the change is refused, and the agent gets the text as it is now.</p>
 </section>
 <section>
 <h2 id="context"><a class="h" href="#context">Context it takes</a></h2>
-<p><strong>About 1,500 tokens</strong> for all 11 definitions. With the default permissions, read and write, there are 9 tools and about 1,300 tokens. Both are measured on the current code at 4 characters per token. Schemas the agent looks up and the answers it reads come on top. A test in the repository keeps the definitions under 1,600.</p>
+<p><strong>About 1,600 tokens</strong> for all 11 definitions. With the default permissions, read and write, there are 9 tools and about 1,300 tokens. Both are measured on the current code at 4 characters per token. Schemas the agent looks up and the answers it reads come on top. A test in the repository does not let the definitions grow past 1,600.</p>
 </section>
 <section>
 <h2 id="security"><a class="h" href="#security">Security</a></h2>
