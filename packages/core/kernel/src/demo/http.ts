@@ -7,7 +7,7 @@ import type { Context, Hono } from 'hono';
 import type { Auth } from '../auth.ts';
 import { KolesError } from '../kernel.ts';
 import type { Demo } from './demo.ts';
-import { DEMO_LIMITS, pictureOf } from './policy.ts';
+import { DEMO_LIMITS, networkOf, pictureOf } from './policy.ts';
 
 interface Deps {
   auth: () => Auth;
@@ -19,6 +19,7 @@ interface Deps {
 export function mountDemo(app: Hono<any>, demo: Demo, { auth, clientIp }: Deps): void {
   app.use('*', async (c, next) => {
     const data = /^\/(?:v1|api)\//.test(c.req.path) && !['/v1/health', '/v1/auth-config'].includes(c.req.path);
+    if (data) demo.budget.address(clientIp(c));
     // whoever asks who they are is nobody by now: the app shows the door
     if (demo.closed && ['/v1/me', '/v1/accounts'].includes(c.req.path)) throw new KolesError('unauthenticated', 'the demo is starting afresh');
     if (demo.closed && data) throw new KolesError('unavailable', 'The demo is starting afresh. Try again in a minute.', { retryAfter: 30 });
@@ -35,7 +36,7 @@ export function mountDemo(app: Hono<any>, demo: Demo, { auth, clientIp }: Deps):
     const here = await auth().device(c.req.raw.headers);
     const mine = await demo.placeOf(here.map((d) => d.accountId));
     if (mine) return c.json({ space: mine.slug });
-    const wait = demo.entries.take(clientIp(c) ?? 'unknown');
+    const wait = demo.entries.take(networkOf(clientIp(c)));
     if (wait) throw new KolesError('rate_limited', `Too many new workspaces from your address. Try again in ${Math.ceil(wait / 60)} min.`, { retryAfter: wait });
     const place = await demo.claim();
     // without the cookies of earlier lives: they are of no use, and Better Auth would count them as other accounts
@@ -47,11 +48,18 @@ export function mountDemo(app: Hono<any>, demo: Demo, { auth, clientIp }: Deps):
   });
 }
 
-/** An upload of the demo: a picture within its limits, with the type its bytes have. */
-export async function demoUpload(demo: Demo, tenantId: string, body: ReadableStream<Uint8Array> | null): Promise<{ body: ReadableStream<Uint8Array>; length: number; mime: string }> {
-  const { bytes, mime } = await pictureOf(body);
-  demo.budget.file(tenantId, bytes.byteLength);
-  return { body: new Response(bytes).body!, length: bytes.byteLength, mime };
+interface Upload {
+  body: Request['body'];
+  length: number | null;
+  mime: string | undefined;
+}
+/** An upload of the demo: a picture within its limits, stored with the type its bytes have. */
+export async function demoUpload<T>(demo: Demo, who: { tenantId: string; accountId: string }, file: Upload, store: (file: Upload) => Promise<T>): Promise<T> {
+  return demo.budget.upload(who, async (stored) => {
+    const { bytes, mime } = await pictureOf(file.body, file.length);
+    stored(bytes.byteLength);
+    return store({ body: new Response(bytes).body!, length: bytes.byteLength, mime });
+  });
 }
 
 export const demoBodyBytes = DEMO_LIMITS.bodyBytes;

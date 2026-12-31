@@ -17,7 +17,7 @@ import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import { as, CORE_ROLE, type Tx } from './db.ts';
 import { inModules, KolesError, UnknownField, modulesSql, visible, visibleSql, type Kernel, type TxChange } from './kernel.ts';
-import { type RelationTypeDef, type Role } from './manifest.ts';
+import { type RelationTypeDef, type Role, type Source } from './manifest.ts';
 import type { CoreCommandContext, CoreCommandDef } from './spaces.ts';
 import type { ClientEntity } from './sync.ts';
 import { editActionOf } from './files.ts';
@@ -51,6 +51,7 @@ export interface GraphWriter {
   kernel: Kernel;
   tenantId: string;
   actorId: string;
+  source: Source;
   /** The system actor on an internal entry point: ends need to exist, not to be visible (ADR 0017 §1). */
   system: boolean;
   journal?: TxChange[];
@@ -103,6 +104,7 @@ async function nextSeq(tx: Tx, tenantId: string): Promise<number> {
 }
 
 async function journalRelation(w: GraphWriter, r: RelationRow, op: 'upsert' | 'delete') {
+  w.kernel.metered(w, [{ data: r }]);
   const seq = await nextSeq(w.tx, w.tenantId);
   await w.tx.query(
     `insert into core.sync_log (tenant_id, seq, entity_id, type, module, op, audience, prev_audience, title, state, data, version, kind)

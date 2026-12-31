@@ -113,6 +113,37 @@ describe('the server gets the database password from every template, and mail wo
   });
 });
 
+describe('the public demo', () => {
+  const [service, ...others] = (yaml(read('demo/render.yaml')) as { services: Array<Record<string, unknown> & { envVars: Array<{ key: string; value?: string }> }> }).services;
+  const env = Object.fromEntries(service!.envVars.map((v) => [v.key, v.value ?? '']));
+
+  it('is one free service that is built from the files beside it', () => {
+    expect(others).toEqual([]);
+    expect(service).toMatchObject({ type: 'web', runtime: 'docker', plan: 'free', autoDeployTrigger: 'off', healthCheckPath: '/v1/health' });
+    for (const f of ['dockerfilePath', 'dockerContext']) expect([f, fs.existsSync(path.join(root, service![f] as string))]).toEqual([f, true]);
+    expect(service!.disk).toBeUndefined();
+  });
+
+  it('starts as a demo with what Render and start.sh give it, and tells visitors apart by a header a client cannot write', () => {
+    const cfg = serverConfig({ ...env, KOLES_DEMO: '1', KOLES_AUTH_SECRET: 'a'.repeat(64), RENDER_EXTERNAL_URL: 'https://koles-demo.onrender.com' });
+    expect(cfg).toMatchObject({ publicUrl: 'https://koles-demo.onrender.com', demoMode: { resetHours: 6 }, smtp: null, webhooks: null, mcp: null });
+    expect(env.KOLES_CLIENT_IP_HEADER).toBe('cf-connecting-ip');
+    expect(env.KOLES_TRUST_PROXY).toBeUndefined();
+    expect(read('demo/Dockerfile')).toContain('ENV KOLES_DEMO=1');
+    for (const name of Object.keys(env)) expect(read('demo/README.md')).toContain(`\`${name}\``);
+  });
+
+  // a release without the mode would start as an ordinary server, open to everyone
+  it('refuses an image that does not know the mode', () => {
+    const mark = /grep -q '(\w+)' \/app\/(\S+)/.exec(read('demo/Dockerfile'))!;
+    expect(fs.readFileSync(path.join(root, mark[2]!), 'utf8')).toContain(mark[1]);
+  });
+
+  it('its script is a shell script', () => {
+    expect(spawnSync('bash', ['-n', path.join(deploy, 'demo/start.sh')], { encoding: 'utf8' })).toMatchObject({ status: 0, stderr: '' });
+  });
+});
+
 /** `${A:-…}`, `${A:+…}` and `${A:?…}`, one inside the other. */
 const fill = (v: string, env: Record<string, string | undefined>): string => {
   const inner = /\$\{(\w+)(?::([-+?])([^${}]*))?\}/;

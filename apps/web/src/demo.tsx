@@ -46,7 +46,7 @@ export function DemoDoor({ demo }: { demo: DemoInfo }) {
       <ul className="mt-5 list-disc space-y-1 pl-4 text-[13px] text-zinc-500" data-testid="demo-terms">
         <li>Other visitors do not see what you write. Still, keep real data out of it.</li>
         <li>
-          Demo {resetText(demo)}: {nextText(demo, now)}.
+          Demo {resetText(demo)}: {nextText(demo, now)}, sometimes sooner.
         </li>
         <li>Email, webhooks, API tokens and AI are switched off.</li>
       </ul>

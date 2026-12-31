@@ -308,9 +308,15 @@ export interface KernelOptions {
   features?: readonly string[];
   /** A public demo (ADR 0028): looks at every command a person runs, before anything of it happens, and throws to refuse. */
   guard?: CommandGuard;
+  /** And at everything the commands of a space write into its journal: one short command may copy a thousand objects. */
+  meter?: WriteMeter;
 }
 
+/** An undo comes as the command `core.undo`; what it runs to take things back does not come again. */
 export type CommandGuard = (req: Pick<ExecuteRequest, 'tenantId' | 'actorId' | 'source' | 'command' | 'input'>) => void;
+
+/** `own` — the server does it on its own account. For the others a throw takes the whole command back. */
+export type WriteMeter = (write: { tenantId: string; own: boolean; rows: number; bytes: number }) => void;
 
 export type Edition = 'community' | 'pro';
 
@@ -380,6 +386,7 @@ export class Kernel {
   readonly license: License;
   readonly adminEmail: string | null;
   private readonly guard?: CommandGuard;
+  private readonly meter?: WriteMeter;
   readonly edition: Edition;
   /** Paid features this build has: those of its modules and `KernelOptions.features`. */
   readonly builtFeatures: ReadonlySet<string>;
@@ -412,6 +419,7 @@ export class Kernel {
     this.license = new License(opts.db, opts.license);
     this.adminEmail = opts.adminEmail?.trim().toLowerCase() || null;
     this.guard = opts.guard;
+    this.meter = opts.meter;
     this.edition = opts.edition ?? 'community';
     this.builtFeatures = new Set([...(opts.features ?? []), ...this.manifests().flatMap((m) => (m.license ? [m.license.feature] : []))]);
   }
@@ -759,6 +767,7 @@ export class Kernel {
    */
   async undo(req: { tenantId: string; actorId: string; txId: string; grant?: Grant; meta?: Record<string, unknown> }): Promise<UndoResult> {
     const t0 = performance.now();
+    this.guard?.({ tenantId: req.tenantId, actorId: req.actorId, source: 'undo', command: 'core.undo', input: { txId: req.txId } });
     const undoTxId = randomUUID();
     const acc: RunAcc = { events: [], after: [], journal: [], txId: undoTxId, meta: { ...req.meta, undoOf: req.txId }, touched: new Map() };
     const out = await this.db.tx(req.tenantId, req.actorId, async (tx) => {
@@ -1039,7 +1048,7 @@ export class Kernel {
     let result: unknown;
     let seq: number | null;
     let audited: unknown = input;
-    const graph: GraphWriter = { tx, kernel: this, tenantId: req.tenantId, actorId: req.actorId, system, journal: acc.journal, events: [], lastSeq: null, touched: acc.touched };
+    const graph: GraphWriter = { tx, kernel: this, tenantId: req.tenantId, actorId: req.actorId, source: req.source, system, journal: acc.journal, events: [], lastSeq: null, touched: acc.touched };
     if (target.kind === 'core') {
       const def = target.def;
       const entities: EntityChange[] = [];
@@ -1059,7 +1068,7 @@ export class Kernel {
       };
       result = (await def.handler(ctx, input)) ?? null;
       await as(tx, CORE_ROLE);
-      seq = maxSeq(await this.writeEntities(tx, req.tenantId, 'core', entities, acc.journal, req.actorId), graph.lastSeq);
+      seq = maxSeq(await this.writeEntities(tx, req.tenantId, req.source, 'core', entities, acc.journal, req.actorId), graph.lastSeq);
       if (def.audit) audited = def.audit(input);
     } else {
       const { module: moduleName, manifest, def } = target;
@@ -1150,7 +1159,7 @@ export class Kernel {
       await as(tx, CORE_ROLE);
       // D61: a person changes only the fields they read; the system actor is not checked.
       const writer = system ? undefined : { lens: lens!, actorId: req.actorId, restores: acc.restores };
-      seq = await this.writeEntities(tx, req.tenantId, moduleName, entities, acc.journal, req.actorId, { classes: lens!.classes, writer });
+      seq = await this.writeEntities(tx, req.tenantId, req.source, moduleName, entities, acc.journal, req.actorId, { classes: lens!.classes, writer });
       for (const r of relations) {
         if (r.op === 'link') await link(graph, r);
         else {
@@ -1202,6 +1211,7 @@ export class Kernel {
   private async writeEntities(
     tx: Tx,
     tenantId: string,
+    source: Source,
     module: string,
     entities: EntityChange[],
     journal?: TxChange[],
@@ -1215,6 +1225,7 @@ export class Kernel {
     } = {},
   ): Promise<number | null> {
     if (!entities.length) return null;
+    this.metered({ tenantId, source }, entities);
     const types = module === 'core' ? CORE_ENTITIES : (this.modules.get(module)?.local?.entities ?? {});
     // Field classes of this space (ADR 0018 §5): restricted fields never reach the journal, non-public ones never the index.
     const classes = module === 'core' ? null : (opts.classes ?? (await this.fieldClasses(tx, [...new Set(entities.map((e) => e.type))])));
@@ -1287,7 +1298,15 @@ export class Kernel {
     }
     // Files follow their parent; inbox items follow their subject and its root (ADR 0018 §3: re-read for their recipient).
     const follow = moved.length ? [...(await refreshAttachments(tx, moved)), ...(await inboxFollowing(tx, moved))] : [];
-    return follow.length ? ((await this.writeEntities(tx, tenantId, 'core', follow)) ?? last) : last;
+    return follow.length ? ((await this.writeEntities(tx, tenantId, source, 'core', follow)) ?? last) : last;
+  }
+
+  /** Counts journal records before they are written (`KernelOptions.meter`). */
+  metered(w: { tenantId: string; source: Source }, records: Array<{ title?: string; data?: unknown }>): void {
+    if (!this.meter) return;
+    let bytes = 0;
+    for (const r of records) bytes += (r.title?.length ?? 0) + JSON.stringify(r.data ?? null).length;
+    this.meter({ tenantId: w.tenantId, own: w.source !== 'undo' && OWN_SOURCES.has(w.source), rows: records.length, bytes });
   }
 
   /** These inbox items ask for attention: once their transaction commits, their recipients' browsers are told. */
@@ -1303,7 +1322,7 @@ export class Kernel {
   async writeCore(w: GraphWriter, entities: EntityChange[], opts: { derived?: boolean } = {}): Promise<void> {
     for (const e of entities) if (!e.type.startsWith('core.')) throw new Error(`writeCore writes core entity types only, got ${e.type}`);
     await as(w.tx, CORE_ROLE);
-    const seq = await this.writeEntities(w.tx, w.tenantId, 'core', entities, w.journal, w.actorId, { derived: opts.derived, touched: w.touched });
+    const seq = await this.writeEntities(w.tx, w.tenantId, w.source, 'core', entities, w.journal, w.actorId, { derived: opts.derived, touched: w.touched });
     w.lastSeq = maxSeq(w.lastSeq, seq);
   }
 

@@ -1,0 +1,27 @@
+# yaml-language-server: $schema=https://render.com/schema/render.yaml.json
+# A Render Blueprint of the public demo: one free web service, no database, no disk. Give this path in New → Blueprint:
+# deploy/demo/render.yaml
+services:
+  - type: web
+    name: koles-demo
+    runtime: docker
+    dockerfilePath: ./deploy/demo/Dockerfile
+    dockerContext: ./deploy/demo
+    plan: free
+    # cannot be changed later
+    region: frankfurt
+    # a deploy wipes the demo in the middle of somebody's visit: by hand, after a release
+    autoDeployTrigger: "off"
+    healthCheckPath: /v1/health
+    envVars:
+      - key: PORT
+        value: "8080"
+      # Render stands behind Cloudflare, which puts its own address last in X-Forwarded-For: with KOLES_TRUST_PROXY=1 all visitors
+      # would share one limit of new workspaces
+      - key: KOLES_CLIENT_IP_HEADER
+        value: cf-connecting-ip
+      - key: KOLES_DEMO_RESET_HOURS
+        value: "6"
+      # KOLES_PUBLIC_URL is asked for when the Blueprint is created. Empty, Koles takes the onrender.com address of the service.
+      - key: KOLES_PUBLIC_URL
+        sync: false

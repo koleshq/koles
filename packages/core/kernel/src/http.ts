@@ -384,9 +384,13 @@ export function createHttp(k: Kernel, hub: RealtimeHub | null, opts: HttpOptions
     await next();
   };
   const authed = async (c: Context, next: () => Promise<void>) => {
+    // `/x/*` stands for `/x` too: a request that comes here twice has its turn already
+    const again = !!c.get('session');
     const s = await inSpace(c.req.raw.headers, c.req.header(SPACE_HEADER));
     c.set('session', s);
-    await next();
+    // an upload waits for its sender, not for the database: it is counted by itself
+    if (demoMode && !again && c.req.path !== '/v1/files') await demoMode.budget.turn(s.accountId, next);
+    else await next();
   };
   // Hono middleware: return a Response to short-circuit, otherwise fall through to next().
   // eslint-disable-next-line typescript/consistent-return
@@ -878,17 +882,17 @@ export function createHttp(k: Kernel, hub: RealtimeHub | null, opts: HttpOptions
     const s = c.get('session');
     const len = c.req.header('content-length');
     const file = { mime: c.req.header('content-type'), length: len && /^\d+$/.test(len) ? Number(len) : null, body: c.req.raw.body };
-    const r = await uploadFile(k, s.tenantId, s.accountId, {
-      parent: c.req.query('parent'),
-      name: c.req.query('name'),
-      ...file,
-      ...(demoMode && (await demoUpload(demoMode, s.tenantId, file.body))),
-      source: c.req.header('x-koles-source') === 'ui' ? 'ui' : 'api',
-      key: clientKey(s.accountId, c.req.header('idempotency-key')),
-      // a recording's length (M4): its transcript job — `core.file.transcribe`, queued by the commit — says it
-      durationMs: durationOf(c.req.query('durationMs')),
-    });
-    return c.json(r, 201);
+    const store = (f: typeof file) =>
+      uploadFile(k, s.tenantId, s.accountId, {
+        parent: c.req.query('parent'),
+        name: c.req.query('name'),
+        ...f,
+        source: c.req.header('x-koles-source') === 'ui' ? 'ui' : 'api',
+        key: clientKey(s.accountId, c.req.header('idempotency-key')),
+        // a recording's length (M4): its transcript job — `core.file.transcribe`, queued by the commit — says it
+        durationMs: durationOf(c.req.query('durationMs')),
+      });
+    return c.json(await (demoMode ? demoUpload(demoMode, s, file, store) : store(file)), 201);
   });
   // A link from koles_query / koles_execute: it names who may do what, and everything about them is checked again.
   const byTicket = async (c: Context, op: 'get' | 'put') => {
@@ -1068,6 +1072,11 @@ export function createHttp(k: Kernel, hub: RealtimeHub | null, opts: HttpOptions
           },
           onMessage(e, ws) {
             if (!session || !counted) return;
+            try {
+              demoMode?.budget.request(session.accountId);
+            } catch {
+              return ws.close(1008, 'too many messages');
+            }
             // @hono/node-ws delivers text frames as a utf-8 string; a binary frame does not parse.
             // eslint-disable-next-line typescript/no-base-to-string
             const msg = parseMessage(String(e.data));

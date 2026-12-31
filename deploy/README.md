@@ -28,6 +28,8 @@ touches the Docker socket.
 | [Render](render/) | `render.yaml` | made by Render | Two paid services and two paid disks |
 | [Fly.io](fly/) | `fly.toml`, `postgres.toml`, `README.md` | you make two | Command line; two machines that stay on and two volumes, all paid |
 
+[`demo/`](demo/) is not for a Koles of your own: it is the public demo, which wipes its data on a schedule.
+
 On a server of your own the shortest way is [`kolesctl install`](../README.md#kolesctl), or the repository's `docker-compose.yml`.
 
 ## Settings

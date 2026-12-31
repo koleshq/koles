@@ -2,9 +2,9 @@
  * A public demo (KOLES_DEMO=1, ADR 0028): every visitor gets a workspace of their own, made in advance and full of life, and all
  * of it is wiped on a schedule.
  *
- * It destroys its database, so the database must be its own: the first start puts a mark there (the schema `koles_demo`), and
- * only on an empty one; without the mark nothing is ever wiped, and an ordinary server refuses to start on a database that has it
- * (`refuseDemoDatabase`). One process serves a demo: what a visitor has used up is counted in its memory.
+ * It destroys its database and its files, so both must be its own: the first start puts a mark there (the schema `koles_demo`, the
+ * file `.koles-demo`), and only where nothing is yet; without the marks nothing is ever wiped, and an ordinary server refuses to
+ * start on what has them (`refuseDemoData`). One process serves a demo: what a visitor has used up is counted in its memory.
  */
 import { randomBytes } from 'node:crypto';
 import fs from 'node:fs/promises';
@@ -39,16 +39,18 @@ async function asAdmin<T>(adminUrl: string, fn: (c: pg.Client) => Promise<T>): P
 
 /**
  * What was being written when the demo closed still holds its locks, in an order of its own: a wait that is too long or crosses
- * another one (`lock_not_available`, `deadlock_detected`) gives everything back and begins again. The end is near: nothing new is let in.
+ * another one (`lock_not_available`, `deadlock_detected`) gives everything back and begins again, and `push` ends what has been
+ * running all that time. The end is near: nothing new is let in.
  */
 const LOCK_WAIT_MS = 1500;
 const WIPE_MS = 60_000;
-async function patiently<T>(fn: () => Promise<T>): Promise<T> {
+async function patiently<T>(fn: () => Promise<T>, push: () => Promise<unknown>): Promise<T> {
   for (const until = performance.now() + WIPE_MS; ; ) {
     try {
       return await fn();
     } catch (e) {
       if (!['55P03', '40P01'].includes((e as { code?: string }).code ?? '') || performance.now() > until) throw e;
+      await push();
       await new Promise((r) => setTimeout(r, 100));
     }
   }
@@ -56,9 +58,32 @@ async function patiently<T>(fn: () => Promise<T>): Promise<T> {
 
 const marked = async (c: pg.Client | pg.Pool) => !!(await c.query(`select 1 from pg_namespace where nspname = 'koles_demo'`)).rowCount;
 
-/** For a server without KOLES_DEMO=1: a database that was a demo would be wiped if the demo ever came back to it. */
-export async function refuseDemoDatabase(k: Kernel): Promise<void> {
+/** Statements of visitors that outlived the wait; the younger ones (`kolesctl demo reset` asking how it goes) are not in the way. */
+const inTheWay = async (c: pg.Client) =>
+  c.query(`select pg_cancel_backend(pid) from pg_stat_activity where datname = current_database() and pid <> pg_backend_pid() and backend_type = 'client backend' and state = 'active' and xact_start < now() - interval '1 second'`);
+
+/** The mark of a demo in the folder of its files, and what it wipes there. */
+const FILES_MARK = '.koles-demo';
+const FILES_WIPED = ['t', 'tmp'];
+const exists = (file: string) => fs.access(file).then(() => true, () => false);
+
+/** The folder of a demo's files, marked as such; one that has files and no mark is somebody else's. null — there is no folder. */
+async function demoFiles(k: Kernel): Promise<string | null> {
+  if (!(k.blobs instanceof FsBlobStore)) return null;
+  const { root } = k.blobs;
+  if (!(await exists(path.join(root, FILES_MARK)))) {
+    for (const dir of FILES_WIPED)
+      if (await exists(path.join(root, dir))) throw new ConfigError(`KOLES_DEMO=1 wipes its files on a schedule, and the folder ${root} has files of another server in it: give the demo an empty KOLES_FILES_DIR of its own`);
+    await fs.mkdir(root, { recursive: true });
+    await fs.writeFile(path.join(root, FILES_MARK), 'The files of a Koles demo (KOLES_DEMO=1). It deletes them on a schedule.\n');
+  }
+  return root;
+}
+
+/** For a server without KOLES_DEMO=1: what was a demo's would be wiped if the demo ever came back to it. */
+export async function refuseDemoData(k: Kernel): Promise<void> {
   if (await marked(k.db.pool)) throw new ConfigError('this database belongs to a demo (KOLES_DEMO=1), which wipes it on a schedule: give the server another one');
+  if (k.blobs instanceof FsBlobStore && (await exists(path.join(k.blobs.root, FILES_MARK)))) throw new ConfigError(`the files folder ${k.blobs.root} belongs to a demo (KOLES_DEMO=1), which wipes it on a schedule: give the server another KOLES_FILES_DIR`);
 }
 
 /** The first multiple of `hours` of the UTC day after `from`. */
@@ -118,27 +143,29 @@ export class Demo {
   /** Marks the database, wipes it if a reset was missed while the server slept, and fills the first workspaces. */
   async start(opts: { tick?: boolean } = {}): Promise<void> {
     const last = await asAdmin(this.adminUrl, async (c) => {
-      if (!(await marked(c))) {
+      const mine = await marked(c);
+      if (!mine) {
         const used = (await c.query(`select exists (select 1 from core.account where kind = 'person') or exists (select 1 from core.tenant) as used`)).rows[0].used as boolean;
         if (used) throw new ConfigError('KOLES_DEMO=1 wipes its database on a schedule, and this one has people or spaces in it: give the demo an empty database of its own');
+      }
+      await demoFiles(this.k);
+      if (!mine)
         await c.query(`
           begin;
           create schema koles_demo;
-          create table koles_demo.state (one boolean primary key default true check (one), reset_at timestamptz, requested_at timestamptz);
+          create table koles_demo.state (one boolean primary key default true check (one), reset_at timestamptz, requested_at timestamptz, empty_bytes bigint not null default 0);
           create table koles_demo.workspace (tenant_id uuid primary key, account_id uuid not null unique, slug text not null, email text not null, ready_at timestamptz, claimed_at timestamptz);
           insert into koles_demo.state default values;
           grant usage on schema koles_demo to ${SYSTEM_ROLE};
           grant select, insert, update on koles_demo.workspace to ${SYSTEM_ROLE};
           commit`);
-      }
-      return (await c.query(`select reset_at from koles_demo.state`)).rows[0].reset_at as Date | null;
+      return (await c.query(`select reset_at as at, empty_bytes as bytes from koles_demo.state`)).rows[0] as { at: Date | null; bytes: string };
     });
-    if (!last || nextReset(last.getTime(), this.mode.resetHours) <= this.now()) await this.reset();
+    if (!last.at || nextReset(last.at.getTime(), this.mode.resetHours) <= this.now()) await this.reset();
     else {
-      this.resetAt = last.getTime();
-      this.emptyBytes = await this.size();
-      await this.fill();
-      this.closed = false;
+      this.resetAt = last.at.getTime();
+      this.emptyBytes = Number(last.bytes);
+      await this.open();
     }
     if (opts.tick === false) return;
     this.timer = setInterval(() => void this.tick(), TICK_MS);
@@ -154,15 +181,12 @@ export class Demo {
   /** Is it time? By the clock, because somebody asked (`kolesctl demo reset`), or because the disk is not endless. */
   tick(): Promise<void> {
     return (this.ticking ??= (async () => {
-      const asked = await asAdmin(this.adminUrl, async (c) => !!(await c.query(`select 1 from koles_demo.state where requested_at is not null`)).rowCount);
-      if (asked || this.nextResetAt.getTime() <= this.now() || (await this.size()) > this.emptyBytes + DEMO_LIMITS.databaseBytes) await this.reset();
+      // past the pool of the requests: visitors may have taken all of it
+      const s = await asAdmin(this.adminUrl, async (c) => (await c.query(`select requested_at is not null as asked, pg_database_size(current_database()) as bytes from koles_demo.state`)).rows[0] as { asked: boolean; bytes: string });
+      if (s.asked || this.nextResetAt.getTime() <= this.now() || Number(s.bytes) > this.emptyBytes + DEMO_LIMITS.databaseBytes) await this.reset();
     })()
       .catch((e: unknown) => console.error('[demo]', e))
       .finally(() => (this.ticking = undefined)));
-  }
-
-  private async size(): Promise<number> {
-    return Number((await this.k.db.pool.query(`select pg_database_size(current_database()) as n`)).rows[0].n);
   }
 
   /** Everything the visitors left goes, and new workspaces are filled. Whoever is inside is sent to the start page. */
@@ -172,6 +196,7 @@ export class Demo {
     this.closed = true;
     try {
       await this.filling?.catch(() => {});
+      const files = await demoFiles(this.k);
       const wipe = async (c: pg.Client) => {
         if (!(await marked(c))) throw new Error('the database has no mark of a demo: nothing is wiped');
         await c.query('begin');
@@ -187,15 +212,15 @@ export class Demo {
         for (const id of spaces) await c.query(`select pg_notify('koles_tenant', $1)`, [id]);
         await c.query('commit');
       };
-      await patiently(() => asAdmin(this.adminUrl, wipe));
+      await patiently(() => asAdmin(this.adminUrl, wipe), () => asAdmin(this.adminUrl, inTheWay));
       this.resetAt = now;
-      if (this.k.blobs instanceof FsBlobStore) for (const dir of ['t', 'tmp']) await fs.rm(path.join(this.k.blobs.root, dir), { recursive: true, force: true });
+      if (files) for (const dir of FILES_WIPED) await fs.rm(path.join(files, dir), { recursive: true, force: true });
       this.budget.clear();
-      await this.fill();
-      this.emptyBytes = await this.size();
-      await asAdmin(this.adminUrl, (c) => c.query(`update koles_demo.state set requested_at = null`));
+      await this.fill(1);
+      // measured once in a life: after a restart what has grown since still counts
+      this.emptyBytes = await asAdmin(this.adminUrl, async (c) => Number((await c.query(`update koles_demo.state set requested_at = null, empty_bytes = pg_database_size(current_database()) returning empty_bytes`)).rows[0].empty_bytes));
       console.log(`demo: reset in ${Math.round(performance.now() - t0)} ms, the next one at ${this.nextResetAt.toISOString()}`);
-      this.closed = false;
+      await this.open();
     } catch (e) {
       // stays closed: the next tick tries again
       this.resetAt = 0;
@@ -203,13 +228,20 @@ export class Demo {
     }
   }
 
-  /** Keeps a few workspaces ready, one after another: a small server fills one at a time. */
-  private fill(): Promise<void> {
+  /** Lets people in once there is one workspace; the others are made behind their backs. On a small server each takes seconds. */
+  private async open(): Promise<void> {
+    await this.fill(1);
+    this.closed = false;
+    void this.fill().catch((e: unknown) => console.error('[demo] no new workspace:', e));
+  }
+
+  /** Keeps `spare` workspaces ready, one after another. Called again while it runs, it is the run that goes on. */
+  private fill(spare = this.spare): Promise<void> {
     return (this.filling ??= (async () => {
       await seedColleagues(this.k);
       for (;;) {
         const { ready, all } = await this.count();
-        if (this.stopped || ready >= this.spare || all >= this.mode.spaces) return;
+        if (this.stopped || ready >= spare || all >= this.mode.spaces) return;
         const p = placeOf(randomBytes(5).toString('hex'));
         await seedWorkspace(this.k, p, new Date(this.now()));
         await this.k.db.systemTx((tx) => tx.query(`insert into koles_demo.workspace (tenant_id, account_id, slug, email, ready_at) values ($1, $2, $3, $4, now())`, [p.tenantId, p.accountId, p.slug, p.email]));
