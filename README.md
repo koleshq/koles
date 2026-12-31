@@ -12,6 +12,8 @@ A message can become a task, and both live under the same spaces and permissions
 
 ![Team chat in Koles: channels on the left, a conversation with live task cards, a thread on the right](docs/screenshots/messenger.webp)
 
+**Documentation: [koles.app/docs](https://koles.app/docs/)** — [install](https://koles.app/docs/install/), [MCP](https://koles.app/docs/mcp/), [import](https://koles.app/docs/import/), [backups](https://koles.app/docs/backups/), [webhooks](https://koles.app/docs/webhooks/), [FAQ](https://koles.app/docs/faq/)
+
 ## What is inside
 
 - **Chat** — channels, direct messages, threads, mentions, reactions, files
@@ -44,7 +46,7 @@ You need Docker with Compose, `git` and `openssl`.
 
 ```sh
 git clone https://github.com/koleshq/koles.git && cd koles
-cp .env.example .env   # fill in the "required" part
+cp .env.example .env && chmod 600 .env   # fill in the "required" part
 docker compose up -d
 ```
 
@@ -71,9 +73,9 @@ upgrades must pass), set `KOLES_PUBLIC_URL` to the HTTPS address and `KOLES_TRUS
 
 Back up two volumes: `koles_db` (Postgres) and `koles_files` (uploads), and keep `.env`.
 Update: `git pull && docker compose up -d --build`, or `git pull && docker compose pull && docker compose up -d --no-build` with the
-ready image; migrations run at start.
+ready image; migrations run at start. Back up first, and note the release you run: [how to go back](https://koles.app/docs/install/#go-back).
 
-Every setting is described in [`.env.example`](.env.example). For Coolify, Dokploy, Umbrel, CasaOS, Portainer, Railway, Render, Fly.io,
+Every setting is described in [`.env.example`](.env.example) and in the [documentation](https://koles.app/docs/install/#environment), with examples for Caddy, Traefik and nginx. For Coolify, Dokploy, Umbrel, CasaOS, Portainer, Railway, Render, Fly.io,
 Unraid, TrueNAS, Runtipi, CapRover, Cosmos, Cloudron, Elestio and a plain cloud server there are templates in [`deploy/`](deploy/README.md).
 
 ### kolesctl
@@ -174,6 +176,8 @@ Cursor, in `.cursor/mcp.json`:
   }
 }
 ```
+
+Claude Desktop, VS Code, Codex, Windsurf and Zed are in the [documentation](https://koles.app/docs/mcp/#clients).
 
 Then ask, for example: "What is on me in Koles this week?"
 

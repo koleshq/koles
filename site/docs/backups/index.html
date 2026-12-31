@@ -1,0 +1,243 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://static.cloudflareinsights.com; connect-src 'self' https://cloudflareinsights.com; style-src 'self'; img-src 'self'; font-src 'self'; media-src 'self'; base-uri 'none'; form-action 'none'">
+<title>Back up and restore Koles</title>
+<meta name="description" content="Back up the Koles database and files with kolesctl, restore them, use pg_dumpall or S3 storage, and prepare for losing the server.">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#FFFFFF" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0E0F12" media="(prefers-color-scheme: dark)">
+<link rel="canonical" href="https://koles.app/docs/backups/">
+<meta property="og:type" content="article">
+<meta property="og:url" content="https://koles.app/docs/backups/">
+<meta property="og:title" content="Back up and restore Koles">
+<meta property="og:description" content="Back up the Koles database and files with kolesctl, restore them, use pg_dumpall or S3 storage, and prepare for losing the server.">
+<meta property="og:image" content="https://koles.app/assets/og-home.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Koles: team chat where messages become tasks, and your AI agent works with the team. A channel with its task cards.">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="/assets/icon.svg" type="image/svg+xml">
+<link rel="icon" href="/assets/koles-logo-32.png" type="image/png" sizes="32x32">
+<link rel="apple-touch-icon" href="/assets/koles-logo-180.png" sizes="180x180">
+<link rel="preload" href="/assets/fonts/inter.woff2" as="font" type="font/woff2" crossorigin>
+<script src="/assets/theme.js"></script>
+<link rel="stylesheet" href="/assets/site.css">
+<link rel="stylesheet" href="/assets/compare.css">
+<link rel="stylesheet" href="/assets/docs.css">
+<script src="/assets/site.js" defer></script>
+<script src="/assets/docs.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="top">
+  <div class="wrap">
+    <a class="brand" href="/"><svg class="mark" width="19" height="22" viewBox="44 24 232 272" aria-hidden="true"><path fill="currentColor" d="M44 24h64v272H44zM190 24h86L124 176V90z"/><path class="fold" d="M124 166v64l66 66h86L135 155z"/></svg>Koles</a>
+    <nav class="nav" aria-label="Main">
+      <a href="/#features">Product</a>
+      <a href="/#mcp">AI agents</a>
+      <a href="/#spec">Self-hosting</a>
+      <a href="/vs/">Compare</a>
+      <a href="/#faq">FAQ</a>
+      <a href="/docs/">Docs</a>
+    </nav>
+    <button class="theme" type="button" aria-label="Switch between light and dark theme"><svg class="i-sun" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="8" r="2.8"/><path d="M8 1.5v1.3M8 13.2v1.3M1.5 8h1.3M13.2 8h1.3M3.4 3.4l.9.9M11.7 11.7l.9.9M3.4 12.6l.9-.9M11.7 4.3l.9-.9"/></svg><svg class="i-moon" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13.6 9.6A6 6 0 0 1 6.4 2.4a6 6 0 1 0 7.2 7.2z"/></svg></button>
+    <a class="gh" href="https://github.com/koleshq/koles"><svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 0a8 8 0 0 0-2.53 15.59c.4.07.55-.17.55-.38l-.01-1.49c-2.23.48-2.7-.95-2.7-.95-.36-.92-.89-1.17-.89-1.17-.73-.5.05-.49.05-.49.8.06 1.23.83 1.23.83.71 1.22 1.87.87 2.33.66.07-.52.28-.87.5-1.07-1.77-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.6 7.6 0 0 1 4 0c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48l-.01 2.2c0 .21.15.46.55.38A8 8 0 0 0 8 0Z"/></svg><span>GitHub</span></a>
+    <a class="btn pri" href="/#self-host">Install</a>
+    <details class="menu">
+      <summary aria-label="Menu"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 5.5h12M2 10.5h12"/></svg></summary>
+      <nav aria-label="Mobile">
+      <a href="/#features">Product</a>
+      <a href="/#mcp">AI agents</a>
+      <a href="/#spec">Self-hosting</a>
+      <a href="/vs/">Compare</a>
+      <a href="/#faq">FAQ</a>
+      <a href="/docs/">Docs</a>
+      <a href="https://github.com/koleshq/koles">GitHub</a>
+      </nav>
+    </details>
+  </div>
+</header>
+<div class="wrap docs">
+<nav class="docs-nav" aria-label="Documentation">
+  <ul>
+    <li><a href="/docs/">Overview</a></li>
+    <li><a href="/docs/install/">Install</a></li>
+    <li><a href="/docs/mcp/">MCP server</a></li>
+    <li><a href="/docs/import/">Import</a></li>
+    <li><a href="/docs/backups/" aria-current="page">Backups</a></li>
+    <li><a href="/docs/webhooks/">Webhooks</a></li>
+    <li><a href="/docs/faq/">FAQ</a></li>
+  </ul>
+</nav>
+<main id="main" class="cmp docs-b">
+<header class="cmp-h">
+<nav class="crumbs" aria-label="Breadcrumb"><ol itemscope itemtype="https://schema.org/BreadcrumbList"><li itemprop="itemListElement" itemscope itemtype="https://schema.org/ListItem"><a itemprop="item" href="/"><span itemprop="name">Koles</span></a><meta itemprop="position" content="1"></li><li itemprop="itemListElement" itemscope itemtype="https://schema.org/ListItem"><a itemprop="item" href="/docs/"><span itemprop="name">Docs</span></a><meta itemprop="position" content="2"></li><li itemprop="itemListElement" itemscope itemtype="https://schema.org/ListItem"><a itemprop="item" href="/docs/backups/" aria-current="page"><span itemprop="name">Backups</span></a><meta itemprop="position" content="3"></li></ol></nav>
+<h1>Back up and restore Koles</h1>
+<p>A complete backup has three parts: the database, the uploaded files, and the settings: <code>.env</code> and the Compose files beside it. <code>kolesctl backup</code> saves the first two. Keep the settings yourself.</p>
+</header>
+<details class="toc">
+  <summary>On this page</summary>
+  <nav aria-label="On this page">
+    <ul>
+      <li><a href="#backup">Back up</a></li>
+      <li><a href="#restore">Restore</a></li>
+      <li><a href="#files-dir">Where the files are</a></li>
+      <li><a href="#without-docker">Without Docker, or on a platform</a></li>
+      <li><a href="#s3">S3 storage</a></li>
+      <li><a href="#disaster-recovery">Disaster recovery</a></li>
+    </ul>
+  </nav>
+</details>
+<div class="docs-t">
+<section>
+<h2 id="backup"><a class="h" href="#backup">Back up</a></h2>
+<p><code>kolesctl</code> needs Node 22.18 or later, pnpm and the repository. Run it in the folder of the repository, after <code>pnpm install</code>. What <code>--dir</code> names depends on how you installed Koles:</p>
+<ul>
+<li><strong>The quick start:</strong> the repository is the installation, so it is <code>--dir .</code>, as on this page. The app service is called <code>app</code>.</li>
+<li><strong><code>kolesctl install</code>:</strong> the installation has a folder of its own. With the <a href="/docs/install/#kolesctl-install">paths of the install page</a> you run <code>kolesctl</code> in <code>/opt/koles-src</code> and write <code>--dir /opt/koles</code> where this page has <code>--dir .</code>. The app service is called <code>koles</code>: write that instead of <code>app</code> in the <code>docker compose</code> commands, and run them in <code>/opt/koles</code>.</li>
+</ul>
+<div class="term cmp-code"><div class="term-b"><span>Terminal</span><button class="copy" type="button"><span class="copy-i"><svg class="i-copy" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5.5" y="5.5" width="8" height="8" rx="1.4"/><path d="M10.5 5.5v-2a1 1 0 0 0-1-1h-6a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2"/></svg><svg class="i-ok" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7"/></svg></span><span class="copy-l" aria-live="polite">Copy</span></button></div><pre tabindex="0" role="region" aria-label="Terminal, Back up"><code>pnpm kolesctl backup --dir .</code></pre></div>
+<p>Koles can keep running. You get a folder <code>backups/koles-&lt;time&gt;</code> where you ran the command:</p>
+<div class="cmp-t" role="region" aria-label="Back up, table" tabindex="0"><table>
+<thead><tr><th scope="col">File</th><th scope="col">What it is</th></tr></thead>
+<tbody>
+<tr><th scope="row"><code>database.dump</code></th><td>The database, in the custom format of <code>pg_dump</code></td></tr>
+<tr><th scope="row"><code>roles.sql</code></th><td>The database roles, without passwords</td></tr>
+<tr><th scope="row"><code>files.tar.gz</code></th><td>Uploaded files. Absent with S3 storage or <code>--no-files</code></td></tr>
+<tr><th scope="row"><code>manifest.json</code></th><td>Size and SHA-256 of each part</td></tr>
+</tbody></table></div>
+<p><code>--to</code> names another folder, and <code>--dry-run</code> shows the commands without running them.</p>
+<p><strong><code>.env</code> is not in the backup</strong>, because it holds the secrets. Keep a copy in a password manager or another safe place. Keep <code>docker-compose.yml</code> with it, and <code>docker-compose.override.yml</code> if you made one, for example for Traefik. Copy the backup itself to another machine.</p>
+<h3 id="schedule"><a class="h" href="#schedule">Every night</a></h3>
+<p>A line for <code>crontab -e</code>, with the repository in <code>/opt/koles-src</code> and an installation made by <code>kolesctl</code> in <code>/opt/koles</code>. For the quick start write <code>--dir .</code> and the folder of your repository. <code>kolesctl</code> does not delete old backups.</p>
+<div class="term cmp-code"><div class="term-b"><span>crontab</span><button class="copy" type="button"><span class="copy-i"><svg class="i-copy" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5.5" y="5.5" width="8" height="8" rx="1.4"/><path d="M10.5 5.5v-2a1 1 0 0 0-1-1h-6a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2"/></svg><svg class="i-ok" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7"/></svg></span><span class="copy-l" aria-live="polite">Copy</span></button></div><pre tabindex="0" role="region" aria-label="crontab, Every night"><code>0 3 * * * cd /opt/koles-src &amp;&amp; node packages/cli/src/main.ts backup --dir /opt/koles --to /var/backups/koles</code></pre></div>
+<p>Cron has a short <code>PATH</code>: if it does not find <code>node</code>, write its full path. The user of this crontab must be able to use Docker and write to <code>/var/backups/koles</code>. Run the line once by hand, and look the next day whether there is a new backup.</p>
+</section>
+<section>
+<h2 id="restore"><a class="h" href="#restore">Restore</a></h2>
+<p><strong>Choose the release first.</strong> <code>restore</code> starts the one that <code>.env</code> names, in <code>KOLES_IMAGE</code> or, if <code>kolesctl</code> made the installation, in <code>KOLES_VERSION</code>. It must be the release that made the backup, or a newer one, which then migrates the database. To return to an older release, <a href="/docs/install/#go-back">set it before you restore</a>.</p>
+<p>Look at the steps, then repeat with <code>--yes</code>:</p>
+<div class="term cmp-code"><div class="term-b"><span>Terminal</span><button class="copy" type="button"><span class="copy-i"><svg class="i-copy" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5.5" y="5.5" width="8" height="8" rx="1.4"/><path d="M10.5 5.5v-2a1 1 0 0 0-1-1h-6a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2"/></svg><svg class="i-ok" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7"/></svg></span><span class="copy-l" aria-live="polite">Copy</span></button></div><pre tabindex="0" role="region" aria-label="Terminal, Restore"><code>pnpm kolesctl restore backups/koles-TIME --dir . --dry-run
+pnpm kolesctl restore backups/koles-TIME --dir . --yes</code></pre></div>
+<p>It checks every checksum and loads the backup beside the current data. Then it stops Koles, switches both over and starts it again. <strong>It replaces the data of the whole server.</strong> What was there stays under another name, <code>koles_before_&lt;time&gt;</code> for the database and <code>.before-&lt;time&gt;</code> for the files, until you delete it.</p>
+</section>
+<section>
+<h2 id="files-dir"><a class="h" href="#files-dir">Where the files are</a></h2>
+<p>Both bundled Compose files keep uploads in <code>/data/files</code>, inside the volume mounted at <code>/data</code>. If you change <code>KOLES_FILES_DIR</code>:</p>
+<ul>
+<li><strong>Keep it in a folder under <code>/data</code>.</strong> A folder outside every volume is lost with the container. <code>backup</code> finds that out and stops.</li>
+<li><strong>Do not make it a mount of its own.</strong> <code>restore</code> has to move the folder aside and cannot do that with a mount. Mount the folder above it.</li>
+<li>Without Docker, set <code>KOLES_FILES_DIR</code> for <code>kolesctl</code> too, or it cannot know where the files are.</li>
+</ul>
+</section>
+<section>
+<h2 id="without-docker"><a class="h" href="#without-docker">Without Docker, or on a platform</a></h2>
+<p>On a machine that reaches the database and the files, <code>kolesctl</code> works without <code>--dir</code>. It needs the client programs of Postgres 17 and reads <code>DATABASE_URL</code> and <code>KOLES_FILES_DIR</code> from the file you name:</p>
+<div class="term cmp-code"><div class="term-b"><span>Terminal</span><button class="copy" type="button"><span class="copy-i"><svg class="i-copy" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5.5" y="5.5" width="8" height="8" rx="1.4"/><path d="M10.5 5.5v-2a1 1 0 0 0-1-1h-6a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2"/></svg><svg class="i-ok" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7"/></svg></span><span class="copy-l" aria-live="polite">Copy</span></button></div><pre tabindex="0" role="region" aria-label="Terminal, Without Docker, or on a platform"><code>pnpm kolesctl backup --env-file .env</code></pre></div>
+<p>Here <code>restore</code> does not stop Koles for you: stop it first, and start it afterwards.</p>
+<h3 id="pg-dumpall"><a class="h" href="#pg-dumpall">With Postgres tools only</a></h3>
+<p><code>pg_dumpall</code> saves every database and the roles. Use it where <code>kolesctl</code> cannot run, and save <code>/data</code> as well. The first line makes a folder that only you can open:</p>
+<div class="term cmp-code"><div class="term-b"><span>Terminal</span><button class="copy" type="button"><span class="copy-i"><svg class="i-copy" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5.5" y="5.5" width="8" height="8" rx="1.4"/><path d="M10.5 5.5v-2a1 1 0 0 0-1-1h-6a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2"/></svg><svg class="i-ok" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7"/></svg></span><span class="copy-l" aria-live="polite">Copy</span></button></div><pre tabindex="0" role="region" aria-label="Terminal, With Postgres tools only"><code>mkdir -m 700 koles-dump
+docker compose exec -T db pg_dumpall -U koles &gt; koles-dump/koles.sql
+docker compose exec -T app tar -C /data -czf - . &gt; koles-dump/data.tar.gz</code></pre></div>
+<p>A dump of the database alone does not have the roles that its permissions name. <code>koles.sql</code> contains password hashes: keep it private wherever you copy it.</p>
+<h3 id="pg-restore"><a class="h" href="#pg-restore">Restore such a dump</a></h3>
+<p>Load it into an <strong>empty Postgres 17 that Koles has not started on yet</strong>. On a new machine, put your saved <code>.env</code> and Compose files in the folder, with the release that made the dump. The dump brings the old database password, so <code>POSTGRES_PASSWORD</code> must be the old one. Then start only the database, load both files, and start Koles last:</p>
+<div class="term cmp-code"><div class="term-b"><span>Terminal</span><button class="copy" type="button"><span class="copy-i"><svg class="i-copy" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5.5" y="5.5" width="8" height="8" rx="1.4"/><path d="M10.5 5.5v-2a1 1 0 0 0-1-1h-6a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2"/></svg><svg class="i-ok" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7"/></svg></span><span class="copy-l" aria-live="polite">Copy</span></button></div><pre tabindex="0" role="region" aria-label="Terminal, Restore such a dump"><code>docker compose pull
+docker compose up -d --wait db
+docker compose exec -T db psql -U koles -d postgres &lt; koles-dump/koles.sql
+docker compose run --rm --no-deps -T app tar -C /data -xzf - &lt; koles-dump/data.tar.gz
+docker compose up -d --no-build</code></pre></div>
+<p>Two errors are expected: the role <code>koles</code> and the database <code>koles</code> already exist. If you see any other error, do not start Koles. If you build the image yourself, the first line is <code>docker compose build</code>.</p>
+<p>On a platform the order is the same: Koles stopped, an empty Postgres 17, <code>psql -f koles.sql</code> with the address of its <code>postgres</code> database, the files back in <code>/data</code>, then Koles. If the user or database has another name there, the expected errors name that one.</p>
+</section>
+<section>
+<h2 id="s3"><a class="h" href="#s3">S3 storage</a></h2>
+<p>With <code>KOLES_BLOB=s3</code> uploads go to a bucket, and a backup holds the database only. Protect the bucket with your provider's versioning or replication.</p>
+<div class="term cmp-code"><div class="term-b"><span>.env</span><button class="copy" type="button"><span class="copy-i"><svg class="i-copy" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5.5" y="5.5" width="8" height="8" rx="1.4"/><path d="M10.5 5.5v-2a1 1 0 0 0-1-1h-6a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2"/></svg><svg class="i-ok" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7"/></svg></span><span class="copy-l" aria-live="polite">Copy</span></button></div><pre tabindex="0" role="region" aria-label=".env, S3 storage"><code>KOLES_BLOB=s3
+KOLES_S3_ENDPOINT=https://s3.example.com
+KOLES_S3_REGION=us-east-1
+KOLES_S3_BUCKET=koles
+KOLES_S3_ACCESS_KEY_ID=your-key-id
+KOLES_S3_SECRET_ACCESS_KEY=your-secret</code></pre></div>
+<ul>
+<li>Give the bucket a lifecycle rule that expires the prefix <code>tmp/</code> after a day.</li>
+<li>Keep deleted versions for longer than your oldest backup, or its database names files that are gone.</li>
+<li>Switching between disk and S3 does not move the files you already have.</li>
+</ul>
+</section>
+<section>
+<h2 id="disaster-recovery"><a class="h" href="#disaster-recovery">Disaster recovery</a></h2>
+<p><strong>Before anything happens:</strong></p>
+<ul>
+<li>A backup runs every night, and a copy is on another machine.</li>
+<li>A copy of <code>.env</code> and of the Compose files beside it is somewhere else, and you can open it without this server.</li>
+<li>You know which release you run, and how to change the DNS record.</li>
+<li>You have restored a backup on a spare machine at least once.</li>
+</ul>
+<p><strong>When the server is gone:</strong></p>
+<ol>
+<li>Prepare a new machine with Docker, Node, pnpm and the repository, and run <code>pnpm install</code> in it.</li>
+<li>Put your saved <code>.env</code> and Compose files in the folder of the installation: the repository for the quick start, <code>/opt/koles</code> for <code>kolesctl install</code>. With the same <code>KOLES_AUTH_SECRET</code> people stay signed in. If an override file names a network of Traefik, make that network first.</li>
+<li>Check that <code>.env</code> names the release that made the backup, or a newer one. In the folder of the installation run <code>docker compose up -d</code>, with <code>--no-build</code> for the ready image.</li>
+<li>In the folder of the repository run <a href="#restore"><code>restore</code></a> with <code>--dry-run</code>, then with <code>--yes</code>.</li>
+<li>Run <code>pnpm kolesctl doctor</code> there, with the same <code>--dir</code>.</li>
+<li>Point the DNS record to the new machine. Check sign-in, a file and a search.</li>
+</ol>
+<p>If <code>.env</code> is lost, make new secrets for the new server and restore into it. Everybody signs in again.</p>
+</section>
+</div>
+<nav class="pager" aria-label="Previous and next page"><a class="prev" rel="prev" href="/docs/import/"><span>Previous</span><b>Import</b></a><a class="next" rel="next" href="/docs/webhooks/"><span>Next</span><b>Webhooks</b></a></nav>
+<p class="docs-e">Something wrong or missing here? Tell us in <a href="https://github.com/koleshq/koles/issues">Issues</a>, or ask in <a href="https://github.com/koleshq/koles/discussions">Discussions</a>.</p>
+</main>
+</div>
+<footer class="foot">
+  <div class="wrap foot-g">
+    <div class="foot-a">
+      <a class="brand" href="/"><svg class="mark" width="19" height="22" viewBox="44 24 232 272" aria-hidden="true"><path fill="currentColor" d="M44 24h64v272H44zM190 24h86L124 176V90z"/><path class="fold" d="M124 166v64l66 66h86L135 155z"/></svg>Koles</a>
+      <p>Open-source team chat and task tracker for your own server.</p>
+    </div>
+    <nav aria-label="Product">
+      <h2>Product</h2>
+      <a href="/#features">Features</a>
+      <a href="/#mcp">AI agents</a>
+      <a href="/#self-host">Install</a>
+      <a href="/#pricing">Community and Pro</a>
+      <a href="/#roadmap">Roadmap</a>
+    </nav>
+    <nav aria-label="Switch">
+      <h2>Switch</h2>
+      <a href="/vs/">Comparisons</a>
+      <a href="/vs/slack/">Koles vs Slack</a>
+      <a href="/vs/linear/">Koles vs Linear</a>
+      <a href="/migrate/slack/">Move from Slack</a>
+      <a href="/migrate/linear/">Move from Linear</a>
+    </nav>
+    <nav aria-label="Project">
+      <h2>Project</h2>
+      <a href="/docs/">Docs</a>
+      <a href="https://github.com/koleshq/koles/releases">Releases</a>
+      <a href="https://github.com/koleshq/koles/discussions">Discussions</a>
+      <a href="/support">Support</a>
+      <a href="mailto:hello@koles.app">hello@koles.app</a>
+      <a href="mailto:security@koles.app">security@koles.app</a>
+    </nav>
+    <nav aria-label="Follow">
+      <h2>Follow</h2>
+      <a href="https://github.com/koleshq">GitHub</a>
+      <a href="https://bsky.app/profile/koleshq.bsky.social">Bluesky</a>
+      <a href="https://koles.hashnode.dev">Hashnode</a>
+      <a href="https://koleshq.substack.com">Substack</a>
+    </nav>
+  </div>
+  <div class="wrap foot-b">
+    <p>AGPL-3.0. This site sets no cookies.</p>
+    <p><a href="/privacy">Privacy</a><a href="/terms">Terms</a></p>
+    <p class="tm">Slack, Linear and the other product names here are trademarks of their owners. Koles is not affiliated with them.</p>
+  </div>
+</footer>
+</body>
+</html>

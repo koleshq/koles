@@ -79,7 +79,10 @@ kbd{display:inline-block;padding:0 6px;border:1px solid var(--line-strong);borde
 a:hover>.arrow,h3:hover>.arrow,.go:hover .arrow{transform:translateX(4px)}
 .cta{display:flex;flex-wrap:wrap;gap:12px}
 /* with a demo address on a phone the button takes a row of its own; the room is there before the script runs */
-@media (max-width:480px){.cta[data-demo-url^=https]{min-height:104px}}
+/* the place of "Live demo" is kept from the first paint: site.js adds the button a moment later, and nothing moves */
+.js .cta[data-demo-url^=https]{display:grid;grid-template-columns:auto 124px auto}
+.js .cta[data-demo-url^=https]>:last-child{grid-column:3;grid-row:1}
+@media (max-width:480px){.js .cta[data-demo-url^=https]{grid-template-columns:1fr 1fr}.js .cta[data-demo-url^=https]>:last-child{grid-column:1/-1;grid-row:2}}
 .round{display:grid;place-items:center;width:32px;height:32px;border:1px solid var(--line-strong);border-radius:50%;background:var(--card);color:var(--muted);transition:color .16s,border-color .16s}
 .round:hover{color:var(--ink);border-color:var(--faint)}
 .round svg{grid-area:1/1}
@@ -137,7 +140,6 @@ h1{font-size:clamp(38px,4.5vw,60px);line-height:1.06;letter-spacing:-.038em}
 .term pre{padding:14px 16px 16px;overflow-x:auto;font:400 12.5px/1.65 var(--mono);scrollbar-width:thin;scrollbar-color:#454852 transparent}
 .term pre code{font-size:inherit}
 .term i{color:var(--code-accent)}
-.term u{color:var(--code-muted)}
 .copy{display:inline-flex;align-items:center;gap:6px;height:30px;padding:0 10px;border-radius:6px;font-size:13px;font-weight:500;color:var(--code-ink);transition:background-color .16s,color .2s}
 .copy:hover{background:rgba(255,255,255,.08)}
 .copy-i{display:grid}
@@ -375,15 +377,6 @@ h3{font-size:17px;line-height:1.4;letter-spacing:-.012em}
 .chan em{font-style:normal;font-size:14px;color:var(--accent)}
 .chan span{grid-column:1/-1;color:var(--muted);font-size:15px}
 
-.toc{margin-top:24px;font-size:15px}
-.toc a{display:block;width:fit-content;padding:5px 0;color:var(--muted);transition:color .16s}
-.toc a:hover{color:var(--accent)}
-.prose h3{margin:28px 0 6px;color:var(--ink)}
-.prose .term,.prose .cmp-t{margin-top:16px}
-.prose .term+p,.prose .cmp-t+p{margin-top:16px}
-.prose .term code{padding:0;background:none;color:inherit;font-size:inherit;overflow-wrap:normal}
-.prose .cmp-t table{min-width:0}
-.prose .cmp-t td{font-variant-numeric:tabular-nums}
 
 /* ---------- smaller screens */
 @media (max-width:1079px){
@@ -486,7 +479,6 @@ h3{font-size:17px;line-height:1.4;letter-spacing:-.012em}
   .q summary{padding:15px 0}
   .a{padding-right:0}
   .foot-g{grid-template-columns:repeat(2,minmax(0,1fr));gap:28px 32px;padding-block:40px 28px}
-  .toc{display:flex;flex-wrap:wrap;gap:2px 18px;margin-top:16px}
   .doc{padding-block:40px}
   .doc-h h1{font-size:36px}
 }

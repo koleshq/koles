@@ -1,0 +1,227 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://static.cloudflareinsights.com; connect-src 'self' https://cloudflareinsights.com; style-src 'self'; img-src 'self'; font-src 'self'; media-src 'self'; base-uri 'none'; form-action 'none'">
+<title>Import from Slack and Linear | Koles</title>
+<meta name="description" content="Move a Slack export or a Linear workspace into Koles with kolesctl import: commands, flags, what transfers, what is lost, and how to run it again.">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#FFFFFF" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0E0F12" media="(prefers-color-scheme: dark)">
+<link rel="canonical" href="https://koles.app/docs/import/">
+<meta property="og:type" content="article">
+<meta property="og:url" content="https://koles.app/docs/import/">
+<meta property="og:title" content="Import from Slack and Linear | Koles">
+<meta property="og:description" content="Move a Slack export or a Linear workspace into Koles with kolesctl import: commands, flags, what transfers, what is lost, and how to run it again.">
+<meta property="og:image" content="https://koles.app/assets/og-home.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Koles: team chat where messages become tasks, and your AI agent works with the team. A channel with its task cards.">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="/assets/icon.svg" type="image/svg+xml">
+<link rel="icon" href="/assets/koles-logo-32.png" type="image/png" sizes="32x32">
+<link rel="apple-touch-icon" href="/assets/koles-logo-180.png" sizes="180x180">
+<link rel="preload" href="/assets/fonts/inter.woff2" as="font" type="font/woff2" crossorigin>
+<script src="/assets/theme.js"></script>
+<link rel="stylesheet" href="/assets/site.css">
+<link rel="stylesheet" href="/assets/compare.css">
+<link rel="stylesheet" href="/assets/docs.css">
+<script src="/assets/site.js" defer></script>
+<script src="/assets/docs.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="top">
+  <div class="wrap">
+    <a class="brand" href="/"><svg class="mark" width="19" height="22" viewBox="44 24 232 272" aria-hidden="true"><path fill="currentColor" d="M44 24h64v272H44zM190 24h86L124 176V90z"/><path class="fold" d="M124 166v64l66 66h86L135 155z"/></svg>Koles</a>
+    <nav class="nav" aria-label="Main">
+      <a href="/#features">Product</a>
+      <a href="/#mcp">AI agents</a>
+      <a href="/#spec">Self-hosting</a>
+      <a href="/vs/">Compare</a>
+      <a href="/#faq">FAQ</a>
+      <a href="/docs/">Docs</a>
+    </nav>
+    <button class="theme" type="button" aria-label="Switch between light and dark theme"><svg class="i-sun" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="8" r="2.8"/><path d="M8 1.5v1.3M8 13.2v1.3M1.5 8h1.3M13.2 8h1.3M3.4 3.4l.9.9M11.7 11.7l.9.9M3.4 12.6l.9-.9M11.7 4.3l.9-.9"/></svg><svg class="i-moon" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13.6 9.6A6 6 0 0 1 6.4 2.4a6 6 0 1 0 7.2 7.2z"/></svg></button>
+    <a class="gh" href="https://github.com/koleshq/koles"><svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 0a8 8 0 0 0-2.53 15.59c.4.07.55-.17.55-.38l-.01-1.49c-2.23.48-2.7-.95-2.7-.95-.36-.92-.89-1.17-.89-1.17-.73-.5.05-.49.05-.49.8.06 1.23.83 1.23.83.71 1.22 1.87.87 2.33.66.07-.52.28-.87.5-1.07-1.77-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.6 7.6 0 0 1 4 0c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48l-.01 2.2c0 .21.15.46.55.38A8 8 0 0 0 8 0Z"/></svg><span>GitHub</span></a>
+    <a class="btn pri" href="/#self-host">Install</a>
+    <details class="menu">
+      <summary aria-label="Menu"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 5.5h12M2 10.5h12"/></svg></summary>
+      <nav aria-label="Mobile">
+      <a href="/#features">Product</a>
+      <a href="/#mcp">AI agents</a>
+      <a href="/#spec">Self-hosting</a>
+      <a href="/vs/">Compare</a>
+      <a href="/#faq">FAQ</a>
+      <a href="/docs/">Docs</a>
+      <a href="https://github.com/koleshq/koles">GitHub</a>
+      </nav>
+    </details>
+  </div>
+</header>
+<div class="wrap docs">
+<nav class="docs-nav" aria-label="Documentation">
+  <ul>
+    <li><a href="/docs/">Overview</a></li>
+    <li><a href="/docs/install/">Install</a></li>
+    <li><a href="/docs/mcp/">MCP server</a></li>
+    <li><a href="/docs/import/" aria-current="page">Import</a></li>
+    <li><a href="/docs/backups/">Backups</a></li>
+    <li><a href="/docs/webhooks/">Webhooks</a></li>
+    <li><a href="/docs/faq/">FAQ</a></li>
+  </ul>
+</nav>
+<main id="main" class="cmp docs-b">
+<header class="cmp-h">
+<nav class="crumbs" aria-label="Breadcrumb"><ol itemscope itemtype="https://schema.org/BreadcrumbList"><li itemprop="itemListElement" itemscope itemtype="https://schema.org/ListItem"><a itemprop="item" href="/"><span itemprop="name">Koles</span></a><meta itemprop="position" content="1"></li><li itemprop="itemListElement" itemscope itemtype="https://schema.org/ListItem"><a itemprop="item" href="/docs/"><span itemprop="name">Docs</span></a><meta itemprop="position" content="2"></li><li itemprop="itemListElement" itemscope itemtype="https://schema.org/ListItem"><a itemprop="item" href="/docs/import/" aria-current="page"><span itemprop="name">Import</span></a><meta itemprop="position" content="3"></li></ol></nav>
+<h1>Import from Slack and Linear</h1>
+<p><code>kolesctl import</code> brings people, conversations and issues into a team space of your own server. A dry run counts everything first, and a report names every loss.</p>
+</header>
+<details class="toc">
+  <summary>On this page</summary>
+  <nav aria-label="On this page">
+    <ul>
+      <li><a href="#before">Before you start</a></li>
+      <li><a href="#slack">Slack</a></li>
+      <li><a href="#linear">Linear</a></li>
+      <li><a href="#flags">Flags</a></li>
+      <li><a href="#again">Running it again</a></li>
+      <li><a href="#full">The full lists</a></li>
+    </ul>
+  </nav>
+</details>
+<div class="docs-t">
+<section>
+<h2 id="before"><a class="h" href="#before">Before you start</a></h2>
+<ul>
+<li><strong>The importers were tested on synthetic data</strong> in the formats of Slack and Linear, not on a large real workspace. Start with <code>--dry-run</code>, read the report, and <a href="/docs/backups/">make a backup</a> before the import.</li>
+<li>You need a team space, with Messages switched on for Slack or Tasks for Linear.</li>
+<li><code>kolesctl</code> needs Node 22.18 or later, pnpm and the repository. Run it in that folder, after <code>pnpm install</code>.</li>
+<li><code>--dir</code> is the folder of your Compose project: <code>.</code> for the <a href="/docs/install/#quick-start">quick start</a>. A server without Docker uses <code>--env-file .env</code>.</li>
+</ul>
+<p>Nobody gets a letter or a notification about imported data.</p>
+</section>
+<section>
+<h2 id="slack"><a class="h" href="#slack">Slack</a></h2>
+<p>In Slack, open the workspace settings, then <strong>Import/Export Data</strong> → <strong>Export</strong>. Do not unpack the <code>.zip</code>. Import it soon: the links to files in it stop working after a while.</p>
+<div class="term cmp-code"><div class="term-b"><span>Terminal</span><button class="copy" type="button"><span class="copy-i"><svg class="i-copy" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5.5" y="5.5" width="8" height="8" rx="1.4"/><path d="M10.5 5.5v-2a1 1 0 0 0-1-1h-6a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2"/></svg><svg class="i-ok" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7"/></svg></span><span class="copy-l" aria-live="polite">Copy</span></button></div><pre tabindex="0" role="region" aria-label="Terminal, Slack"><code>pnpm kolesctl import slack export.zip --dir . --dry-run
+pnpm kolesctl backup --dir .
+pnpm kolesctl import slack export.zip --dir .</code></pre></div>
+<div class="cmp-t" role="region" aria-label="Slack, table" tabindex="0"><table>
+<thead><tr><th scope="col">Transfers</th><th scope="col">Lost</th></tr></thead>
+<tbody>
+<tr><th scope="row">Active people, matched by email. Guests stay guests</th><td>Accounts of deactivated people, bots and other companies. Their messages stay under their name</td></tr>
+<tr><th scope="row">Public channels, and private ones if the export has them</th><td>Private channels in which nobody has a full account here</td></tr>
+<tr><th scope="row">Direct and group messages, up to 9 people</th><td>Direct messages with somebody who has no account here</td></tr>
+<tr><th scope="row">Threads, times, edited marks, reactions, mentions</th><td>Pins, canvases, lists, link previews, app logs</td></tr>
+<tr><th scope="row">Files, while their links work and up to the size limit</th><td>Files deleted in Slack or hidden by its free plan</td></tr>
+</tbody></table></div>
+<p>A standard export has public channels only. The step-by-step page is <a href="/migrate/slack/">Move from Slack</a>.</p>
+</section>
+<section>
+<h2 id="linear"><a class="h" href="#linear">Linear</a></h2>
+<p>Use an API key if you can: a CSV has no comments, relations, links or files, and does not say which teams are private. Make a personal API key with the right to read in Linear's settings, and delete it after the import.</p>
+<div class="term cmp-code"><div class="term-b"><span>Terminal</span><button class="copy" type="button"><span class="copy-i"><svg class="i-copy" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5.5" y="5.5" width="8" height="8" rx="1.4"/><path d="M10.5 5.5v-2a1 1 0 0 0-1-1h-6a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2"/></svg><svg class="i-ok" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7"/></svg></span><span class="copy-l" aria-live="polite">Copy</span></button></div><pre tabindex="0" role="region" aria-label="Terminal, Linear"><code>read -rs LINEAR_API_KEY &amp;&amp; export LINEAR_API_KEY
+pnpm kolesctl import linear --token-env LINEAR_API_KEY --dir . --dry-run
+pnpm kolesctl backup --dir .
+pnpm kolesctl import linear --token-env LINEAR_API_KEY --dir .</code></pre></div>
+<p><code>read</code> waits for you to paste the key and does not show it. <code>--token-env</code> takes the name of the variable, not the key. With a CSV instead:</p>
+<div class="term cmp-code"><div class="term-b"><span>Terminal</span><button class="copy" type="button"><span class="copy-i"><svg class="i-copy" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5.5" y="5.5" width="8" height="8" rx="1.4"/><path d="M10.5 5.5v-2a1 1 0 0 0-1-1h-6a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2"/></svg><svg class="i-ok" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7"/></svg></span><span class="copy-l" aria-live="polite">Copy</span></button></div><pre tabindex="0" role="region" aria-label="Terminal, Linear, 2"><code>pnpm kolesctl import linear export.csv --dir . --dry-run</code></pre></div>
+<p class="warn"><strong>From a CSV alone every team becomes a project that everyone in the space can read.</strong> The dry run names them. For private teams use the API key.</p>
+<div class="cmp-t" role="region" aria-label="Linear, table" tabindex="0"><table>
+<thead><tr><th scope="col">Transfers</th><th scope="col">Lost</th></tr></thead>
+<tbody>
+<tr><th scope="row">Teams as projects. ENG-123 stays ENG-123 when the key is free</th><td>Cycles and milestones. The issues themselves come</td></tr>
+<tr><th scope="row">Issues with state, priority, dates, assignee, labels</th><td>Estimates that are not 1, 2, 3, 5, 8 or 13</td></tr>
+<tr><th scope="row">Subtasks, up to three levels</th><td>Initiatives, documents, project descriptions</td></tr>
+<tr><th scope="row">Comments, threads, reactions, with the key</th><td>Issues in the trash</td></tr>
+<tr><th scope="row">Relations, links and files, with the key</th><td>"Similar" relations</td></tr>
+</tbody></table></div>
+<p>Issue history, project updates, subscribers, views and templates are not read, so the report does not list them. The step-by-step page is <a href="/migrate/linear/">Move from Linear</a>.</p>
+</section>
+<section>
+<h2 id="flags"><a class="h" href="#flags">Flags</a></h2>
+<dl class="defs">
+<div id="--dry-run"><dt><a class="h" href="#--dry-run"><code>--dry-run</code></a><span class="def">both</span></dt><dd>Count everything and write nothing.</dd></div>
+<div id="--dir"><dt><a class="h" href="#--dir"><code>--dir</code></a><span class="def">both</span></dt><dd>The folder of the Docker Compose installation.</dd></div>
+<div id="--env-file"><dt><a class="h" href="#--env-file"><code>--env-file</code></a><span class="def">both</span></dt><dd>Settings of a server without Docker. Not together with <code>--dir</code>.</dd></div>
+<div id="--space"><dt><a class="h" href="#--space"><code>--space</code></a><span class="def">both</span></dt><dd>The address of the team space, when there are several.</dd></div>
+<div id="--as"><dt><a class="h" href="#--as"><code>--as</code></a><span class="def">both</span></dt><dd>The email of the owner or admin it runs as. An owner by default.</dd></div>
+<div id="--people"><dt><a class="h" href="#--people"><code>--people</code></a><span class="def">both</span></dt><dd><code>create</code> makes an account for everyone who has none, and is the default. <code>match</code> makes no accounts and matches only people already in the space.</dd></div>
+<div id="--no-files"><dt><a class="h" href="#--no-files"><code>--no-files</code></a><span class="def">both</span></dt><dd>Leave the files out.</dd></div>
+<div id="--report"><dt><a class="h" href="#--report"><code>--report</code></a><span class="def">both</span></dt><dd>Where to write the full report. By default a <code>koles-import-….json</code> in the current folder.</dd></div>
+<div id="--token-env"><dt><a class="h" href="#--token-env"><code>--token-env</code></a><span class="def">Linear</span></dt><dd>The name of the variable that holds the API key.</dd></div>
+<div id="--workspace"><dt><a class="h" href="#--workspace"><code>--workspace</code></a><span class="def">Linear</span></dt><dd>A short name that tells two Linear workspaces apart. Use the same one each time you repeat an import.</dd></div>
+<div id="--public-teams"><dt><a class="h" href="#--public-teams"><code>--public-teams</code></a><span class="def">Linear</span></dt><dd>With a key and a CSV together: teams the key does not see that everyone may read, such as <code>ENG,WEB</code>.</dd></div>
+<div id="--private-teams"><dt><a class="h" href="#--private-teams"><code>--private-teams</code></a><span class="def">Linear</span></dt><dd>Needs the key. Makes the projects of these teams private and leaves in them only the people of the team who have an account here.</dd></div>
+</dl>
+</section>
+<section>
+<h2 id="again"><a class="h" href="#again">Running it again</a></h2>
+<p><strong>If an import stops, run the same command again.</strong> What is here is skipped and the rest is added. A later export adds what is new.</p>
+<ul>
+<li>Edits made in Slack or Linear since the first import are not carried over.</li>
+<li>What you deleted in Koles stays deleted.</li>
+<li>Private data keeps its readers. A private channel or team gets nothing new while people read it here who are not in it there. The report names each case.</li>
+<li>If you imported a private team from a CSV, repeat the import with the key and <code>--private-teams</code>:</li>
+</ul>
+<div class="term cmp-code"><div class="term-b"><span>Terminal</span><button class="copy" type="button"><span class="copy-i"><svg class="i-copy" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5.5" y="5.5" width="8" height="8" rx="1.4"/><path d="M10.5 5.5v-2a1 1 0 0 0-1-1h-6a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2"/></svg><svg class="i-ok" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7"/></svg></span><span class="copy-l" aria-live="polite">Copy</span></button></div><pre tabindex="0" role="region" aria-label="Terminal, Running it again"><code>pnpm kolesctl import linear --token-env LINEAR_API_KEY --private-teams ENG,SEC --dir . --dry-run</code></pre></div>
+<p>No command removes only what was imported. To take an import back, <a href="/docs/backups/#restore">restore the backup</a>: that replaces the data of the whole server.</p>
+</section>
+<section>
+<h2 id="full"><a class="h" href="#full">The full lists</a></h2>
+<p>Every rule and known loss is in the repository: <a href="https://github.com/koleshq/koles/blob/main/docs/migrate/slack.md">Slack</a>, <a href="https://github.com/koleshq/koles/blob/main/docs/migrate/linear.md">Linear</a>. Delete the export and keep the report private: it may hold names and ids of your old workspace.</p>
+</section>
+</div>
+<nav class="pager" aria-label="Previous and next page"><a class="prev" rel="prev" href="/docs/mcp/"><span>Previous</span><b>MCP server</b></a><a class="next" rel="next" href="/docs/backups/"><span>Next</span><b>Backups</b></a></nav>
+<p class="docs-e">Something wrong or missing here? Tell us in <a href="https://github.com/koleshq/koles/issues">Issues</a>, or ask in <a href="https://github.com/koleshq/koles/discussions">Discussions</a>.</p>
+</main>
+</div>
+<footer class="foot">
+  <div class="wrap foot-g">
+    <div class="foot-a">
+      <a class="brand" href="/"><svg class="mark" width="19" height="22" viewBox="44 24 232 272" aria-hidden="true"><path fill="currentColor" d="M44 24h64v272H44zM190 24h86L124 176V90z"/><path class="fold" d="M124 166v64l66 66h86L135 155z"/></svg>Koles</a>
+      <p>Open-source team chat and task tracker for your own server.</p>
+    </div>
+    <nav aria-label="Product">
+      <h2>Product</h2>
+      <a href="/#features">Features</a>
+      <a href="/#mcp">AI agents</a>
+      <a href="/#self-host">Install</a>
+      <a href="/#pricing">Community and Pro</a>
+      <a href="/#roadmap">Roadmap</a>
+    </nav>
+    <nav aria-label="Switch">
+      <h2>Switch</h2>
+      <a href="/vs/">Comparisons</a>
+      <a href="/vs/slack/">Koles vs Slack</a>
+      <a href="/vs/linear/">Koles vs Linear</a>
+      <a href="/migrate/slack/">Move from Slack</a>
+      <a href="/migrate/linear/">Move from Linear</a>
+    </nav>
+    <nav aria-label="Project">
+      <h2>Project</h2>
+      <a href="/docs/">Docs</a>
+      <a href="https://github.com/koleshq/koles/releases">Releases</a>
+      <a href="https://github.com/koleshq/koles/discussions">Discussions</a>
+      <a href="/support">Support</a>
+      <a href="mailto:hello@koles.app">hello@koles.app</a>
+      <a href="mailto:security@koles.app">security@koles.app</a>
+    </nav>
+    <nav aria-label="Follow">
+      <h2>Follow</h2>
+      <a href="https://github.com/koleshq">GitHub</a>
+      <a href="https://bsky.app/profile/koleshq.bsky.social">Bluesky</a>
+      <a href="https://koles.hashnode.dev">Hashnode</a>
+      <a href="https://koleshq.substack.com">Substack</a>
+    </nav>
+  </div>
+  <div class="wrap foot-b">
+    <p>AGPL-3.0. This site sets no cookies.</p>
+    <p><a href="/privacy">Privacy</a><a href="/terms">Terms</a></p>
+    <p class="tm">Slack, Linear and the other product names here are trademarks of their owners. Koles is not affiliated with them.</p>
+  </div>
+</footer>
+</body>
+</html>

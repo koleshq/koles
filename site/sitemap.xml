@@ -72,4 +72,28 @@
     <loc>https://koles.app/migrate/linear/</loc>
     <lastmod>2026-12-29</lastmod>
   </url>
+  <url>
+    <loc>https://koles.app/docs/install/</loc>
+    <lastmod>2026-12-31</lastmod>
+  </url>
+  <url>
+    <loc>https://koles.app/docs/mcp/</loc>
+    <lastmod>2026-12-31</lastmod>
+  </url>
+  <url>
+    <loc>https://koles.app/docs/import/</loc>
+    <lastmod>2026-12-31</lastmod>
+  </url>
+  <url>
+    <loc>https://koles.app/docs/backups/</loc>
+    <lastmod>2026-12-31</lastmod>
+  </url>
+  <url>
+    <loc>https://koles.app/docs/webhooks/</loc>
+    <lastmod>2026-12-31</lastmod>
+  </url>
+  <url>
+    <loc>https://koles.app/docs/faq/</loc>
+    <lastmod>2026-12-31</lastmod>
+  </url>
 </urlset>

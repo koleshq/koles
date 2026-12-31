@@ -4,16 +4,16 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://static.cloudflareinsights.com; connect-src 'self' https://cloudflareinsights.com; style-src 'self'; img-src 'self'; font-src 'self'; media-src 'self'; base-uri 'none'; form-action 'none'">
-<title>Koles docs: HTTPS and mail, agents, backups</title>
-<meta name="description" content="What to do after you install Koles: mail and HTTPS, connecting an agent over MCP, backups and updates, webhooks, import, and what the server uses.">
+<title>Koles documentation</title>
+<meta name="description" content="Install Koles on your own server, connect AI agents over MCP, import from Slack and Linear, set up webhooks and backups.">
 <meta name="color-scheme" content="light dark">
 <meta name="theme-color" content="#FFFFFF" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#0E0F12" media="(prefers-color-scheme: dark)">
 <link rel="canonical" href="https://koles.app/docs/">
-<meta property="og:type" content="website">
+<meta property="og:type" content="article">
 <meta property="og:url" content="https://koles.app/docs/">
-<meta property="og:title" content="Koles docs: HTTPS and mail, agents, backups">
-<meta property="og:description" content="What to do after you install Koles: mail and HTTPS, connecting an agent over MCP, backups and updates, webhooks, import, and what the server uses.">
+<meta property="og:title" content="Koles documentation">
+<meta property="og:description" content="Install Koles on your own server, connect AI agents over MCP, import from Slack and Linear, set up webhooks and backups.">
 <meta property="og:image" content="https://koles.app/assets/og-home.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
@@ -25,7 +25,10 @@
 <link rel="preload" href="/assets/fonts/inter.woff2" as="font" type="font/woff2" crossorigin>
 <script src="/assets/theme.js"></script>
 <link rel="stylesheet" href="/assets/site.css">
+<link rel="stylesheet" href="/assets/compare.css">
+<link rel="stylesheet" href="/assets/docs.css">
 <script src="/assets/site.js" defer></script>
+<script src="/assets/docs.js" defer></script>
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
@@ -57,111 +60,75 @@
     </details>
   </div>
 </header>
-<main id="main">
-<div class="wrap doc">
-  <div class="doc-h">
-    <h1>Docs</h1>
-    <nav class="toc" aria-label="On this page"><a href="#install">Install</a><a href="#team">Open it to your team</a><a href="#agents">Connect an agent</a><a href="#mcp-size">How the tools were counted</a><a href="#backups">Back up and update</a><a href="#webhooks">Webhooks</a><a href="#notifications">Notifications</a><a href="#import">Import</a><a href="#platforms">Other platforms</a><a href="#resources">Memory and disk</a><a href="#reference">Reference</a></nav>
-  </div>
-  <article class="prose">
-<p>The short version of what you need to run Koles. The full text lives in the repository, next to the code it describes.</p>
-
-<h2 id="install">Install</h2>
-<p>You need a machine with Docker and Compose, <code>git</code> and <code>openssl</code>. The <a href="/#self-host">commands and the setup link</a> are on the front page. With them Koles opens at <code>localhost:8080</code>, on the machine you install on, and the setup link points there. For a remote server, set its address first, as in the next section. Without a mail server that is enough for one person in one browser. The setup link works once and for an hour, and a restart prints a new one.</p>
-
-<h2 id="team">Open it to your team</h2>
-<ul>
-<li><strong>Mail.</strong> Invites and sign-in codes go by email. Set <code>KOLES_SMTP_HOST</code>, <code>KOLES_SMTP_FROM</code> and, if your mail server asks for them, <code>KOLES_SMTP_USER</code> and <code>KOLES_SMTP_PASS</code>.</li>
-<li><strong>HTTPS.</strong> The app listens on 127.0.0.1 only. Put a reverse proxy with HTTPS in front and let WebSocket upgrades through. Then set <code>KOLES_PUBLIC_URL</code> to the https address and <code>KOLES_TRUST_PROXY=1</code>. The setup link uses that address too.</li>
-<li><strong>Who may join.</strong> By default only the administrator, invited people and mail domains a team space has opened. <code>KOLES_REGISTRATION_MODE=open</code> lets in anyone who can receive a code.</li>
+<div class="wrap docs">
+<nav class="docs-nav" aria-label="Documentation">
+  <ul>
+    <li><a href="/docs/" aria-current="page">Overview</a></li>
+    <li><a href="/docs/install/">Install</a></li>
+    <li><a href="/docs/mcp/">MCP server</a></li>
+    <li><a href="/docs/import/">Import</a></li>
+    <li><a href="/docs/backups/">Backups</a></li>
+    <li><a href="/docs/webhooks/">Webhooks</a></li>
+    <li><a href="/docs/faq/">FAQ</a></li>
+  </ul>
+</nav>
+<main id="main" class="cmp docs-b">
+<header class="cmp-h">
+<nav class="crumbs" aria-label="Breadcrumb"><ol itemscope itemtype="https://schema.org/BreadcrumbList"><li itemprop="itemListElement" itemscope itemtype="https://schema.org/ListItem"><a itemprop="item" href="/"><span itemprop="name">Koles</span></a><meta itemprop="position" content="1"></li><li itemprop="itemListElement" itemscope itemtype="https://schema.org/ListItem"><a itemprop="item" href="/docs/" aria-current="page"><span itemprop="name">Docs</span></a><meta itemprop="position" content="2"></li></ol></nav>
+<h1>Koles documentation</h1>
+<p>Koles is team chat and a task tracker in one self-hosted server: one app container next to Postgres 17. These pages cover running it, connecting agents and moving your data in.</p>
+</header>
+<details class="toc">
+  <summary>On this page</summary>
+  <nav aria-label="On this page">
+    <ul>
+      <li><a href="#start">Start here</a></li>
+      <li><a href="#quick-links">Find it quickly</a></li>
+      <li><a href="#scope">What these pages describe</a></li>
+    </ul>
+  </nav>
+</details>
+<div class="docs-t">
+<section>
+<h2 id="start"><a class="h" href="#start">Start here</a></h2>
+<ul class="cards">
+<li><a href="/docs/install/"><b>Install</b>Docker Compose, the setup link, HTTPS, every setting, upgrades</a></li>
+<li><a href="/docs/mcp/"><b>MCP server</b>Connect Claude, Cursor, VS Code, Codex and other agents</a></li>
+<li><a href="/docs/import/"><b>Import</b>Bring people, conversations and issues from Slack and Linear</a></li>
+<li><a href="/docs/backups/"><b>Backups</b>Save the database and the files, and get them back</a></li>
+<li><a href="/docs/webhooks/"><b>Webhooks</b>Signed events out, Slack-format messages in</a></li>
+<li><a href="/docs/faq/"><b>FAQ</b>License, privacy, memory, mobile, SSO</a></li>
 </ul>
-<p>Put the values into <code>.env</code> and run <code>docker compose up -d --no-build</code>. Every setting is described in <a href="https://github.com/koleshq/koles/blob/main/.env.example">.env.example</a>.</p>
-
-<h2 id="agents">Connect an agent</h2>
-<p>Every Koles server is an MCP server at <code>/mcp</code>, over Streamable HTTP. It needs no AI key. One connection is one person in one space, and it never has more rights than that person.</p>
-<h3>By address, with OAuth 2.1</h3>
-<p>Give the client the address of your server with <code>/mcp</code> at the end. It opens Koles, where you sign in, choose a space and decide what the app may do. The address has to be https, or <code>localhost</code> for a client on the same machine. In Claude Code:</p>
-<div class="term"><div class="term-b"><span>Terminal</span><button class="copy" type="button"><span class="copy-i"><svg class="i-copy" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5.5" y="5.5" width="8" height="8" rx="1.4"/><path d="M10.5 5.5v-2a1 1 0 0 0-1-1h-6a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2"/></svg><svg class="i-ok" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7"/></svg></span><span class="copy-l" aria-live="polite">Copy</span></button></div><pre tabindex="0" role="region" aria-label="Command that adds Koles to Claude Code"><code>claude mcp add --transport http koles https://koles.example.com/mcp</code></pre></div>
-<p>Then type <code>/mcp</code> to sign in.</p>
-<h3>With a personal token</h3>
-<p>Create one in the profile menu under API tokens and MCP, and keep it in the environment as <code>KOLES_TOKEN</code>. For Cursor, in <code>.cursor/mcp.json</code>:</p>
-<div class="term"><div class="term-b"><span>.cursor/mcp.json</span><button class="copy" type="button"><span class="copy-i"><svg class="i-copy" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5.5" y="5.5" width="8" height="8" rx="1.4"/><path d="M10.5 5.5v-2a1 1 0 0 0-1-1h-6a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2"/></svg><svg class="i-ok" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7"/></svg></span><span class="copy-l" aria-live="polite">Copy</span></button></div><pre tabindex="0" role="region" aria-label="Cursor configuration"><code>{
-  "mcpServers": {
-    "koles": {
-      "url": "https://koles.example.com/mcp",
-      "headers": { "Authorization": "Bearer ${env:KOLES_TOKEN}" }
-    }
-  }
-}</code></pre></div>
-<h3>What to know</h3>
-<ul>
-<li>A token lasts 30 days by default. Neither a token nor a connection lasts longer than 90 days, unless an owner or admin of the space changes the limit.</li>
-<li>Deleting and administering are separate switches, off by default. Guests cannot connect an agent.</li>
-<li>The limits are 120 calls and 30 changes per token in a minute, and 6,000 calls per space in an hour.</li>
-<li>Clients that support MCP Apps draw the digest, tasks, boards and threads as cards you can act on. The others get short text.</li>
-<li>Tasks and messages are written by people. Treat an agent that can read them and also write as you would any automation, and give it only the rights it needs.</li>
-</ul>
-<p>If a connection fails, the <a href="/support">support page</a> has a checklist.</p>
-
-<h2 id="mcp-size">How the tool definitions were counted</h2>
-<p>An agent carries the definitions of its tools in its context. Koles offers up to 11 tools and a catalog of 109 operations that the agent searches. We compared that with offering each operation as a tool of its own.</p>
-<div class="cmp-t"><table><thead><tr><th scope="col">Tool definitions</th><th scope="col">Tokens</th></tr></thead><tbody><tr><th scope="row">Koles, 11 tools</th><td>1,512</td></tr><tr><th scope="row">One tool per operation, 109 tools, schemas trimmed as Koles trims them</th><td>13,797</td></tr><tr><th scope="row">The same 109 tools with their full schemas</th><td>24,397</td></tr></tbody></table></div>
-<p>The front page says “about 9 times smaller”: 13,797 to 1,512 is 9.1 to 1. That is the like-for-like comparison, because both sides have their schemas trimmed the same way.</p>
-<ul>
-<li>Measured on Koles v0.5.0 on December 29, 2026, with a token that has every permission.</li>
-<li>Tokens are an estimate, the characters of the JSON divided by 4. A real tokenizer will give other numbers.</li>
-<li>For one tool per operation we counted the name, the description and the input schema.</li>
-<li>The Koles figure leaves out <code>_meta</code>, the field that links a tool to its card. With it the figure is 1,971, about 7 times smaller.</li>
-<li>When an agent looks up a command, the answer adds to its context. That is not in the Koles figure.</li>
-</ul>
-
-<h2 id="backups">Back up and update</h2>
-<p><code>kolesctl</code> needs Node 22.18 or later, <code>pnpm</code> and the folder you cloned. Run <code>pnpm install</code> there once.</p>
-<div class="term"><div class="term-b"><span>Terminal</span><button class="copy" type="button"><span class="copy-i"><svg class="i-copy" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5.5" y="5.5" width="8" height="8" rx="1.4"/><path d="M10.5 5.5v-2a1 1 0 0 0-1-1h-6a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2"/></svg><svg class="i-ok" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7"/></svg></span><span class="copy-l" aria-live="polite">Copy</span></button></div><pre tabindex="0" role="region" aria-label="Commands for a backup and a trial restore"><code>pnpm kolesctl backup --dir .
-pnpm kolesctl restore backups/koles-… --dir . --dry-run</code></pre></div>
-<p>A backup holds the database and the files, with checksums. It does not hold <code>.env</code>, so keep a copy of that apart. A restore keeps the data it replaces under another name.</p>
-<p>To update, make a backup first. Migrations run at start.</p>
-<div class="term"><div class="term-b"><span>Terminal</span><button class="copy" type="button"><span class="copy-i"><svg class="i-copy" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5.5" y="5.5" width="8" height="8" rx="1.4"/><path d="M10.5 5.5v-2a1 1 0 0 0-1-1h-6a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2"/></svg><svg class="i-ok" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7"/></svg></span><span class="copy-l" aria-live="polite">Copy</span></button></div><pre tabindex="0" role="region" aria-label="Command that updates Koles"><code>git pull &amp;&amp; docker compose pull &amp;&amp; docker compose up -d --no-build</code></pre></div>
-
-<h2 id="webhooks">Webhooks</h2>
-<p>Owners and admins find them in the profile menu. <strong>Outgoing</strong> events are signed with the Standard Webhooks scheme, and only what every member of the space can see is sent. <strong>Incoming</strong> addresses take the format of Slack’s incoming webhooks, so a tool that posts there can post here once you change its address:</p>
-<div class="term"><div class="term-b"><span>Terminal</span><button class="copy" type="button"><span class="copy-i"><svg class="i-copy" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5.5" y="5.5" width="8" height="8" rx="1.4"/><path d="M10.5 5.5v-2a1 1 0 0 0-1-1h-6a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2"/></svg><svg class="i-ok" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7"/></svg></span><span class="copy-l" aria-live="polite">Copy</span></button></div><pre tabindex="0" role="region" aria-label="Example of an incoming webhook"><code>curl -H 'content-type: application/json' \
-  -d '{"text":"Build *green* &lt;https://ci.example.com/1|log>"}' \
-  https://koles.example.com/v1/hooks/koles_hook_…</code></pre></div>
-<p>Events, headers and how to check a signature: <a href="https://github.com/koleshq/koles/blob/main/docs/webhooks.md">webhooks guide</a>.</p>
-
-<h2 id="notifications">Notifications</h2>
-<p>A person turns them on in the profile menu, for the browser they are using. They cover mentions and everything else that lands in the inbox. They need HTTPS, and an iPhone gives them only to an app installed from the browser. The text is encrypted for that browser and goes through its vendor’s push service. <code>KOLES_PUSH=0</code> switches them off for the server.</p>
-
-<h2 id="import">Import from Slack and Linear</h2>
-<p>A dry run counts everything and writes nothing. A report names what did not come over, and why. The importers were tested on synthetic data in the formats of Slack and Linear, not on a real workspace.</p>
-<ul>
-<li><a href="/migrate/slack/">Moving from Slack</a>, step by step</li>
-<li><a href="/migrate/linear/">Moving from Linear</a>, step by step</li>
-</ul>
-
-<h2 id="platforms">Other platforms</h2>
-<p>There are templates for Coolify, Dokploy, Umbrel, CasaOS, Portainer, Unraid, TrueNAS, Runtipi, CapRover, Cosmos, Cloudron, Elestio, Railway, Render, Fly.io and a plain cloud server in <a href="https://github.com/koleshq/koles/tree/main/deploy">deploy/</a>. They follow the format of each platform, but none has been deployed on its platform yet.</p>
-
-<h2 id="resources">Memory and disk</h2>
-<p>Measured on v0.5.0, amd64, on three clean installs. This is what it used, not a tested minimum.</p>
-<div class="cmp-t"><table><thead><tr><th scope="col">What</th><th scope="col">Measured</th></tr></thead><tbody><tr><th scope="row">App, idle</th><td>158 MiB</td></tr><tr><th scope="row">App, short load: 10 clients, about 65 requests a second for 18 seconds</th><td>up to 313 MiB</td></tr><tr><th scope="row">App, for a moment at start</th><td>about 335 MiB</td></tr><tr><th scope="row">Postgres, empty database</th><td>59–62 MiB</td></tr><tr><th scope="row">Image, download</th><td>97 MB, amd64 and arm64</td></tr><tr><th scope="row">Image, unpacked</th><td>316 MB, amd64</td></tr></tbody></table></div>
-<p>Postgres grows with your data. There has been no load test for large teams.</p>
-
-<h2 id="reference">Reference</h2>
-<ul>
-<li><a href="https://github.com/koleshq/koles#readme">README</a>: everything above in more detail</li>
-<li><a href="https://github.com/koleshq/koles/blob/main/.env.example">.env.example</a>: every setting</li>
-<li><a href="https://github.com/koleshq/koles/blob/main/deploy/README.md">Deployment notes</a>: platforms, proxies, health checks</li>
-<li><a href="https://github.com/koleshq/koles/blob/main/docs/webhooks.md">Webhooks</a>, <a href="https://github.com/koleshq/koles/blob/main/docs/migrate/slack.md">Slack import</a>, <a href="https://github.com/koleshq/koles/blob/main/docs/migrate/linear.md">Linear import</a></li>
-<li><a href="https://github.com/koleshq/koles/blob/main/docs/open-core-model.md">Open-core model</a>: what is free, and what Pro will add</li>
-<li><a href="https://github.com/koleshq/koles/blob/main/SECURITY.md">Security policy</a> and <a href="https://github.com/koleshq/koles/releases">releases</a></li>
-</ul>
-<p>Something missing or wrong here? Tell us in <a href="https://github.com/koleshq/koles/discussions">Discussions</a>.</p>
-  </article>
+</section>
+<section>
+<h2 id="quick-links"><a class="h" href="#quick-links">Find it quickly</a></h2>
+<div class="cmp-t" role="region" aria-label="Find it quickly, table" tabindex="0"><table>
+<thead><tr><th scope="col">I want to</th><th scope="col">Go to</th></tr></thead>
+<tbody>
+<tr><th scope="row">Start Koles on my machine</th><td><a href="/docs/install/#quick-start">Quick start</a></td></tr>
+<tr><th scope="row">Get the first administrator in</th><td><a href="/docs/install/#setup">The setup link</a></td></tr>
+<tr><th scope="row">Send invites and sign-in codes</th><td><a href="/docs/install/#mail">Mail</a></td></tr>
+<tr><th scope="row">Put it on a domain with HTTPS</th><td><a href="/docs/install/#proxy">HTTPS and reverse proxy</a></td></tr>
+<tr><th scope="row">Look up a variable</th><td><a href="/docs/install/#environment">Environment variables</a></td></tr>
+<tr><th scope="row">Move to a new release</th><td><a href="/docs/install/#upgrade">Upgrade</a></td></tr>
+<tr><th scope="row">Connect an agent</th><td><a href="/docs/mcp/#clients">Clients</a></td></tr>
+<tr><th scope="row">See what an agent can call</th><td><a href="/docs/mcp/#tools">The 11 tools</a></td></tr>
+<tr><th scope="row">Import a Slack export</th><td><a href="/docs/import/#slack">Slack</a></td></tr>
+<tr><th scope="row">Import a Linear workspace</th><td><a href="/docs/import/#linear">Linear</a></td></tr>
+<tr><th scope="row">Recover a lost server</th><td><a href="/docs/backups/#disaster-recovery">Disaster recovery</a></td></tr>
+<tr><th scope="row">Check a webhook signature</th><td><a href="/docs/webhooks/#signatures">Signatures</a></td></tr>
+</tbody></table></div>
+</section>
+<section>
+<h2 id="scope"><a class="h" href="#scope">What these pages describe</a></h2>
+<p>The current release of <strong>Self-Hosted Community</strong>, the free AGPL-3.0 edition. <strong>Self-Hosted Pro</strong> is planned and not on sale yet. What belongs to it is marked <span class="tag">Pro</span>.</p>
+<p>Koles is early software, version 0.x. Keep <a href="/docs/backups/">backups</a>, and read the <a href="https://github.com/koleshq/koles/releases">release notes</a> before you upgrade.</p>
+</section>
 </div>
+<nav class="pager" aria-label="Previous and next page"><a class="next" rel="next" href="/docs/install/"><span>Next</span><b>Install</b></a></nav>
+<p class="docs-e">Something wrong or missing here? Tell us in <a href="https://github.com/koleshq/koles/issues">Issues</a>, or ask in <a href="https://github.com/koleshq/koles/discussions">Discussions</a>.</p>
 </main>
-
+</div>
 <footer class="foot">
   <div class="wrap foot-g">
     <div class="foot-a">

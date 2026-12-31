@@ -1,0 +1,311 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://static.cloudflareinsights.com; connect-src 'self' https://cloudflareinsights.com; style-src 'self'; img-src 'self'; font-src 'self'; media-src 'self'; base-uri 'none'; form-action 'none'">
+<title>Connect AI agents to Koles over MCP</title>
+<meta name="description" content="The built-in MCP server of Koles: OAuth and personal tokens, all 11 tools, and setup for Claude, Cursor, VS Code, Codex, Windsurf and Zed.">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#FFFFFF" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0E0F12" media="(prefers-color-scheme: dark)">
+<link rel="canonical" href="https://koles.app/docs/mcp/">
+<meta property="og:type" content="article">
+<meta property="og:url" content="https://koles.app/docs/mcp/">
+<meta property="og:title" content="Connect AI agents to Koles over MCP">
+<meta property="og:description" content="The built-in MCP server of Koles: OAuth and personal tokens, all 11 tools, and setup for Claude, Cursor, VS Code, Codex, Windsurf and Zed.">
+<meta property="og:image" content="https://koles.app/assets/og-home.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Koles: team chat where messages become tasks, and your AI agent works with the team. A channel with its task cards.">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="/assets/icon.svg" type="image/svg+xml">
+<link rel="icon" href="/assets/koles-logo-32.png" type="image/png" sizes="32x32">
+<link rel="apple-touch-icon" href="/assets/koles-logo-180.png" sizes="180x180">
+<link rel="preload" href="/assets/fonts/inter.woff2" as="font" type="font/woff2" crossorigin>
+<script src="/assets/theme.js"></script>
+<link rel="stylesheet" href="/assets/site.css">
+<link rel="stylesheet" href="/assets/compare.css">
+<link rel="stylesheet" href="/assets/docs.css">
+<script src="/assets/site.js" defer></script>
+<script src="/assets/docs.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="top">
+  <div class="wrap">
+    <a class="brand" href="/"><svg class="mark" width="19" height="22" viewBox="44 24 232 272" aria-hidden="true"><path fill="currentColor" d="M44 24h64v272H44zM190 24h86L124 176V90z"/><path class="fold" d="M124 166v64l66 66h86L135 155z"/></svg>Koles</a>
+    <nav class="nav" aria-label="Main">
+      <a href="/#features">Product</a>
+      <a href="/#mcp">AI agents</a>
+      <a href="/#spec">Self-hosting</a>
+      <a href="/vs/">Compare</a>
+      <a href="/#faq">FAQ</a>
+      <a href="/docs/">Docs</a>
+    </nav>
+    <button class="theme" type="button" aria-label="Switch between light and dark theme"><svg class="i-sun" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="8" r="2.8"/><path d="M8 1.5v1.3M8 13.2v1.3M1.5 8h1.3M13.2 8h1.3M3.4 3.4l.9.9M11.7 11.7l.9.9M3.4 12.6l.9-.9M11.7 4.3l.9-.9"/></svg><svg class="i-moon" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13.6 9.6A6 6 0 0 1 6.4 2.4a6 6 0 1 0 7.2 7.2z"/></svg></button>
+    <a class="gh" href="https://github.com/koleshq/koles"><svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 0a8 8 0 0 0-2.53 15.59c.4.07.55-.17.55-.38l-.01-1.49c-2.23.48-2.7-.95-2.7-.95-.36-.92-.89-1.17-.89-1.17-.73-.5.05-.49.05-.49.8.06 1.23.83 1.23.83.71 1.22 1.87.87 2.33.66.07-.52.28-.87.5-1.07-1.77-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.6 7.6 0 0 1 4 0c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48l-.01 2.2c0 .21.15.46.55.38A8 8 0 0 0 8 0Z"/></svg><span>GitHub</span></a>
+    <a class="btn pri" href="/#self-host">Install</a>
+    <details class="menu">
+      <summary aria-label="Menu"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 5.5h12M2 10.5h12"/></svg></summary>
+      <nav aria-label="Mobile">
+      <a href="/#features">Product</a>
+      <a href="/#mcp">AI agents</a>
+      <a href="/#spec">Self-hosting</a>
+      <a href="/vs/">Compare</a>
+      <a href="/#faq">FAQ</a>
+      <a href="/docs/">Docs</a>
+      <a href="https://github.com/koleshq/koles">GitHub</a>
+      </nav>
+    </details>
+  </div>
+</header>
+<div class="wrap docs">
+<nav class="docs-nav" aria-label="Documentation">
+  <ul>
+    <li><a href="/docs/">Overview</a></li>
+    <li><a href="/docs/install/">Install</a></li>
+    <li><a href="/docs/mcp/" aria-current="page">MCP server</a></li>
+    <li><a href="/docs/import/">Import</a></li>
+    <li><a href="/docs/backups/">Backups</a></li>
+    <li><a href="/docs/webhooks/">Webhooks</a></li>
+    <li><a href="/docs/faq/">FAQ</a></li>
+  </ul>
+</nav>
+<main id="main" class="cmp docs-b">
+<header class="cmp-h">
+<nav class="crumbs" aria-label="Breadcrumb"><ol itemscope itemtype="https://schema.org/BreadcrumbList"><li itemprop="itemListElement" itemscope itemtype="https://schema.org/ListItem"><a itemprop="item" href="/"><span itemprop="name">Koles</span></a><meta itemprop="position" content="1"></li><li itemprop="itemListElement" itemscope itemtype="https://schema.org/ListItem"><a itemprop="item" href="/docs/"><span itemprop="name">Docs</span></a><meta itemprop="position" content="2"></li><li itemprop="itemListElement" itemscope itemtype="https://schema.org/ListItem"><a itemprop="item" href="/docs/mcp/" aria-current="page"><span itemprop="name">MCP server</span></a><meta itemprop="position" content="3"></li></ol></nav>
+<h1>Connect AI agents to Koles over MCP</h1>
+<p>Every Koles server is also an MCP server. An agent you connect reads and changes what you can in one space, and never more. It is part of the free edition and needs no AI key on the server.</p>
+</header>
+<details class="toc">
+  <summary>On this page</summary>
+  <nav aria-label="On this page">
+    <ul>
+      <li><a href="#endpoint">Endpoint</a></li>
+      <li><a href="#clients">Set up your client</a></li>
+      <li><a href="#tools">The 11 tools</a></li>
+      <li><a href="#context">Context it takes</a></li>
+      <li><a href="#security">Security</a></li>
+      <li><a href="#troubleshooting">If it does not connect</a></li>
+    </ul>
+  </nav>
+</details>
+<div class="docs-t">
+<section>
+<h2 id="endpoint"><a class="h" href="#endpoint">Endpoint</a></h2>
+<div class="term cmp-code"><div class="term-b"><span>Address</span><button class="copy" type="button"><span class="copy-i"><svg class="i-copy" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5.5" y="5.5" width="8" height="8" rx="1.4"/><path d="M10.5 5.5v-2a1 1 0 0 0-1-1h-6a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2"/></svg><svg class="i-ok" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7"/></svg></span><span class="copy-l" aria-live="polite">Copy</span></button></div><pre tabindex="0" role="region" aria-label="Address, Endpoint"><code>https://koles.example.com/mcp</code></pre></div>
+<p>It is your <code>KOLES_PUBLIC_URL</code> with <code>/mcp</code>. The transport is Streamable HTTP, by <code>POST</code>. An answer comes as JSON or as an event stream, and there is no session to keep.</p>
+<div class="cmp-t" role="region" aria-label="Endpoint, table" tabindex="0"><table>
+<thead><tr><td></td><th scope="col">Sign in with OAuth</th><th scope="col">Personal token</th></tr></thead>
+<tbody>
+<tr><th scope="row">What the client needs</th><td>The address</td><td>The address and a header</td></tr>
+<tr><th scope="row">Needs <code>https</code></th><td>Yes, except on <code>localhost</code></td><td>Use it, or the token travels in the clear</td></tr>
+<tr><th scope="row">Lasts</th><td>Up to 90 days, or 30 days without use</td><td>30 days by default, up to 90</td></tr>
+<tr><th scope="row">Good for</th><td>Apps with a browser at hand</td><td>Scripts, servers, clients without OAuth</td></tr>
+</tbody></table></div>
+<p>An owner or admin of the space can change the 90-day limit, or allow fewer permissions. Guests cannot connect agents.</p>
+<h3 id="tokens"><a class="h" href="#tokens">Create a token</a></h3>
+<ol>
+<li>Open the profile menu → <strong>API tokens and MCP</strong>. On a phone the menu is called <strong>You</strong>.</li>
+<li>Name the token, choose how long it lasts and what it may do. Reading is always on, creating and changing is on by default, deleting and administering are off.</li>
+<li>Copy the token. It is shown once. Put it in your environment, not in a file you commit:</li>
+</ol>
+<div class="term cmp-code"><div class="term-b"><span>Terminal</span><button class="copy" type="button"><span class="copy-i"><svg class="i-copy" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5.5" y="5.5" width="8" height="8" rx="1.4"/><path d="M10.5 5.5v-2a1 1 0 0 0-1-1h-6a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2"/></svg><svg class="i-ok" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7"/></svg></span><span class="copy-l" aria-live="polite">Copy</span></button></div><pre tabindex="0" role="region" aria-label="Terminal, Create a token"><code>export KOLES_TOKEN='koles_pat_…'</code></pre></div>
+<p>A desktop app sees this variable only if it starts from that shell or your system sets it.</p>
+</section>
+<section>
+<h2 id="clients"><a class="h" href="#clients">Set up your client</a></h2>
+<p>Put the address of your server in place of <code>koles.example.com</code>. These formats were checked against the documentation of each client on December 31, 2026, except the one for Windsurf, which we could not confirm there. We have not tried every client with Koles.</p>
+<h3 id="claude-code"><a class="h" href="#claude-code">Claude Code</a></h3>
+<div class="term cmp-code"><div class="term-b"><span>Terminal</span><button class="copy" type="button"><span class="copy-i"><svg class="i-copy" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5.5" y="5.5" width="8" height="8" rx="1.4"/><path d="M10.5 5.5v-2a1 1 0 0 0-1-1h-6a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2"/></svg><svg class="i-ok" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7"/></svg></span><span class="copy-l" aria-live="polite">Copy</span></button></div><pre tabindex="0" role="region" aria-label="Terminal, Claude Code"><code>claude mcp add --transport http koles https://koles.example.com/mcp</code></pre></div>
+<p>Then type <code>/mcp</code> in Claude Code to sign in. With a token instead:</p>
+<div class="term cmp-code"><div class="term-b"><span>Terminal</span><button class="copy" type="button"><span class="copy-i"><svg class="i-copy" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5.5" y="5.5" width="8" height="8" rx="1.4"/><path d="M10.5 5.5v-2a1 1 0 0 0-1-1h-6a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2"/></svg><svg class="i-ok" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7"/></svg></span><span class="copy-l" aria-live="polite">Copy</span></button></div><pre tabindex="0" role="region" aria-label="Terminal, Claude Code, 2"><code>claude mcp add --transport http koles https://koles.example.com/mcp --header "Authorization: Bearer $KOLES_TOKEN"</code></pre></div>
+<h3 id="claude-desktop"><a class="h" href="#claude-desktop">Claude Desktop</a></h3>
+<ol>
+<li>Open <a href="https://claude.ai/customize/connectors">the connectors page</a> and choose <strong>Add</strong> → <strong>Add custom connector</strong>. In a Team or Enterprise plan an owner adds it in the organization settings.</li>
+<li>Enter <code>https://koles.example.com/mcp</code>, continue, and choose <strong>OAuth</strong>.</li>
+<li>Sign in to Koles, choose the space and what Claude may do.</li>
+</ol>
+<p>Claude connects <strong>from Anthropic's cloud</strong>, not from your computer. The server must be reachable from the internet over <code>https</code> on port 443. For a server on your own network use Claude Code.</p>
+<h3 id="cursor"><a class="h" href="#cursor">Cursor</a></h3>
+<p>In <code>.cursor/mcp.json</code> of a project, or <code>~/.cursor/mcp.json</code> for all of them:</p>
+<div class="term cmp-code"><div class="term-b"><span>.cursor/mcp.json</span><button class="copy" type="button"><span class="copy-i"><svg class="i-copy" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5.5" y="5.5" width="8" height="8" rx="1.4"/><path d="M10.5 5.5v-2a1 1 0 0 0-1-1h-6a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2"/></svg><svg class="i-ok" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7"/></svg></span><span class="copy-l" aria-live="polite">Copy</span></button></div><pre tabindex="0" role="region" aria-label=".cursor/mcp.json, Cursor"><code>{
+  "mcpServers": {
+    "koles": {
+      "url": "https://koles.example.com/mcp",
+      "headers": { "Authorization": "Bearer ${env:KOLES_TOKEN}" }
+    }
+  }
+}</code></pre></div>
+<p>To sign in with OAuth, leave out <code>headers</code>.</p>
+<h3 id="vs-code"><a class="h" href="#vs-code">VS Code and GitHub Copilot</a></h3>
+<p>In <code>.mcp.json</code> in the root of the workspace, or <code>~/.copilot/mcp-config.json</code> for all of them:</p>
+<div class="term cmp-code"><div class="term-b"><span>.mcp.json</span><button class="copy" type="button"><span class="copy-i"><svg class="i-copy" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5.5" y="5.5" width="8" height="8" rx="1.4"/><path d="M10.5 5.5v-2a1 1 0 0 0-1-1h-6a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2"/></svg><svg class="i-ok" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7"/></svg></span><span class="copy-l" aria-live="polite">Copy</span></button></div><pre tabindex="0" role="region" aria-label=".mcp.json, VS Code and GitHub Copilot"><code>{
+  "mcpServers": {
+    "koles": {
+      "type": "http",
+      "url": "https://koles.example.com/mcp",
+      "headers": { "Authorization": "Bearer ${KOLES_TOKEN}" },
+      "tools": ["*"]
+    }
+  }
+}</code></pre></div>
+<p>To sign in with OAuth, leave out <code>headers</code>. VS Code no longer recommends the older <code>.vscode/mcp.json</code> for new setups.</p>
+<h3 id="codex"><a class="h" href="#codex">Codex CLI</a></h3>
+<p>In <code>~/.codex/config.toml</code>:</p>
+<div class="term cmp-code"><div class="term-b"><span>~/.codex/config.toml</span><button class="copy" type="button"><span class="copy-i"><svg class="i-copy" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5.5" y="5.5" width="8" height="8" rx="1.4"/><path d="M10.5 5.5v-2a1 1 0 0 0-1-1h-6a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2"/></svg><svg class="i-ok" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7"/></svg></span><span class="copy-l" aria-live="polite">Copy</span></button></div><pre tabindex="0" role="region" aria-label="~/.codex/config.toml, Codex CLI"><code>[mcp_servers.koles]
+url = "https://koles.example.com/mcp"
+bearer_token_env_var = "KOLES_TOKEN"</code></pre></div>
+<p>To sign in with OAuth, leave out the last line and run <code>codex mcp login koles</code>.</p>
+<h3 id="windsurf"><a class="h" href="#windsurf">Windsurf</a></h3>
+<p>The documentation of Windsurf now leads to Devin Desktop. Its file is <code>~/.config/devin/mcp_config.json</code>, or <code>.devin/mcp_config.json</code> in a project:</p>
+<div class="term cmp-code"><div class="term-b"><span>~/.config/devin/mcp_config.json</span><button class="copy" type="button"><span class="copy-i"><svg class="i-copy" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5.5" y="5.5" width="8" height="8" rx="1.4"/><path d="M10.5 5.5v-2a1 1 0 0 0-1-1h-6a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2"/></svg><svg class="i-ok" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7"/></svg></span><span class="copy-l" aria-live="polite">Copy</span></button></div><pre tabindex="0" role="region" aria-label="~/.config/devin/mcp_config.json, Windsurf"><code>{
+  "mcpServers": {
+    "koles": {
+      "url": "https://koles.example.com/mcp",
+      "transport": "http"
+    }
+  }
+}</code></pre></div>
+<p>The documentation confirms the two paths, but we did not find the fields of a server entry in it. If this one does not work, follow the current documentation. It signs in with OAuth: use <strong>Authenticate</strong> beside the server. Older versions of Windsurf, also not confirmed, read <code>~/.codeium/windsurf/mcp_config.json</code> and call the field <code>serverUrl</code>.</p>
+<h3 id="zed"><a class="h" href="#zed">Zed</a></h3>
+<p>In the settings file, which <strong>zed: open settings file</strong> opens:</p>
+<div class="term cmp-code"><div class="term-b"><span>settings.json</span><button class="copy" type="button"><span class="copy-i"><svg class="i-copy" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5.5" y="5.5" width="8" height="8" rx="1.4"/><path d="M10.5 5.5v-2a1 1 0 0 0-1-1h-6a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2"/></svg><svg class="i-ok" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7"/></svg></span><span class="copy-l" aria-live="polite">Copy</span></button></div><pre tabindex="0" role="region" aria-label="settings.json, Zed"><code>{
+  "context_servers": {
+    "koles": {
+      "url": "https://koles.example.com/mcp"
+    }
+  }
+}</code></pre></div>
+<p>Without an <code>Authorization</code> header Zed asks you to sign in.</p>
+<h3 id="http"><a class="h" href="#http">Anything else over HTTP</a></h3>
+<p>Any client that speaks Streamable HTTP works with the address and a header. This lists the tools your token may use:</p>
+<div class="term cmp-code"><div class="term-b"><span>Terminal</span><button class="copy" type="button"><span class="copy-i"><svg class="i-copy" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5.5" y="5.5" width="8" height="8" rx="1.4"/><path d="M10.5 5.5v-2a1 1 0 0 0-1-1h-6a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2"/></svg><svg class="i-ok" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7"/></svg></span><span class="copy-l" aria-live="polite">Copy</span></button></div><pre tabindex="0" role="region" aria-label="Terminal, Anything else over HTTP"><code>curl https://koles.example.com/mcp \
+  -H "Authorization: Bearer $KOLES_TOKEN" \
+  -H 'Content-Type: application/json' \
+  -H 'Accept: application/json, text/event-stream' \
+  -H 'MCP-Protocol-Version: 2025-11-25' \
+  -d '{"jsonrpc":"2.0","id":1,"method":"tools/list"}'</code></pre></div>
+<p>Then ask your agent, for example: "What is on me in Koles this week?"</p>
+</section>
+<section>
+<h2 id="tools"><a class="h" href="#tools">The 11 tools</a></h2>
+<p>A few tools cover everything. The agent looks up a command and its schema when it needs one, so there is no tool for every operation. An agent sees only the tools its permissions allow.</p>
+<dl class="defs">
+<div id="koles_context"><dt><a class="h" href="#koles_context"><code>koles_context</code></a><span class="def">read</span></dt><dd>Where the agent is: the space, who it acts for, what it may do, the modules.</dd></div>
+<div id="koles_discover"><dt><a class="h" href="#koles_discover"><code>koles_discover</code></a><span class="def">read</span></dt><dd>Finds commands, queries and object types, with their schemas and examples.</dd></div>
+<div id="koles_query"><dt><a class="h" href="#koles_query"><code>koles_query</code></a><span class="def">read</span></dt><dd>Reads data: search, lists with filters, objects by id, and ready queries.</dd></div>
+<div id="koles_digest"><dt><a class="h" href="#koles_digest"><code>koles_digest</code></a><span class="def">read</span></dt><dd>What needs the person now and what is new: inbox, unread, tasks due, decisions.</dd></div>
+<div id="koles_task"><dt><a class="h" href="#koles_task"><code>koles_task</code></a><span class="def">read</span></dt><dd>One task by its key or id.</dd></div>
+<div id="koles_board"><dt><a class="h" href="#koles_board"><code>koles_board</code></a><span class="def">read</span></dt><dd>Tasks by status, filtered by project, person and status.</dd></div>
+<div id="koles_thread"><dt><a class="h" href="#koles_thread"><code>koles_thread</code></a><span class="def">read</span></dt><dd>A message with its replies, and the tasks made from it.</dd></div>
+<div id="koles_execute"><dt><a class="h" href="#koles_execute"><code>koles_execute</code></a><span class="def">write, delete or admin</span></dt><dd>Runs one command that creates or changes something. It can preview first. With a personal token that may delete or administer, it runs those commands too.</dd></div>
+<div id="koles_batch"><dt><a class="h" href="#koles_batch"><code>koles_batch</code></a><span class="def">write, delete or admin</span></dt><dd>Runs up to 25 commands as one: all or none, with one undo. A personal token can delete and administer with it too, if it may.</dd></div>
+<div id="koles_delete"><dt><a class="h" href="#koles_delete"><code>koles_delete</code></a><span class="def">delete</span></dt><dd>Runs a command that deletes or takes away.</dd></div>
+<div id="koles_admin"><dt><a class="h" href="#koles_admin"><code>koles_admin</code></a><span class="def">admin</span></dt><dd>Runs a command about people, roles, modules and settings.</dd></div>
+</dl>
+<p>Clients that support MCP Apps draw the digest, tasks, boards and threads as cards. Others get short text. There are also three ready prompts: <code>daily_brief</code>, <code>triage_inbox</code> and <code>thread_to_tasks</code>.</p>
+</section>
+<section>
+<h2 id="context"><a class="h" href="#context">Context it takes</a></h2>
+<p><strong>About 1,500 tokens</strong> for all 11 definitions. With the default permissions, read and write, there are 9 tools and about 1,300 tokens. Both are measured on the current code at 4 characters per token. Schemas the agent looks up and the answers it reads come on top. A test in the repository keeps the definitions under 1,600.</p>
+<h3 id="counted"><a class="h" href="#counted">How the front page counts</a></h3>
+<p>The front page says “about 9 times smaller”. It compares these definitions with offering each of the 109 operations as a tool of its own. Both sides are v0.5.0, measured on December 29, 2026, with every permission on:</p>
+<div class="cmp-t" role="region" aria-label="How the front page counts, table" tabindex="0"><table>
+<thead><tr><th scope="col">Tool definitions</th><th scope="col">Tokens</th></tr></thead>
+<tbody>
+<tr><th scope="row">Koles, 11 tools</th><td>1,512</td></tr>
+<tr><th scope="row">One tool per operation, 109 tools, schemas trimmed as Koles trims them</th><td>13,797</td></tr>
+<tr><th scope="row">The same 109 tools with their full schemas</th><td>24,397</td></tr>
+</tbody></table></div>
+<p>13,797 to 1,512 is 9.1 to 1. That is the like-for-like comparison, because the schemas on both sides are trimmed the same way. Know its limits:</p>
+<ul>
+<li>Tokens are an estimate, the characters of the JSON divided by 4. A real tokenizer gives other numbers.</li>
+<li>The Koles figure leaves out <code>_meta</code>, the field that links a tool to its card. With it the figure is 1,971, about 7 times smaller.</li>
+<li>When an agent looks up a command, the answer adds to its context. The Koles figure does not count that.</li>
+</ul>
+</section>
+<section>
+<h2 id="security"><a class="h" href="#security">Security</a></h2>
+<ul>
+<li><strong>Your rights at most.</strong> A connection is one person in one space. What you cannot see is not there for the agent either.</li>
+<li><strong>Restricted fields stay closed</strong> to every agent, even when you can read them.</li>
+<li><strong>Give the fewest permissions that do.</strong> Leave deleting and administering off unless you need them.</li>
+<li><strong>With a personal token, asking before <code>koles_delete</code> is not enough.</strong> If the token may delete or administer, <code>koles_execute</code> and <code>koles_batch</code> do that too: have your client ask before these as well. An app connected with OAuth can delete only with <code>koles_delete</code> and administer only with <code>koles_admin</code>.</li>
+<li><strong>Text in messages and tasks is written by people.</strong> It can hold instructions meant to trick an agent. Be careful with an agent that reads Koles and can also act elsewhere.</li>
+<li><strong>What the agent reads goes to its model provider.</strong> Koles does not control that.</li>
+<li>An agent can preview a command, and undo its own changes for 30 minutes.</li>
+<li><strong>Revoke</strong> a token or <strong>Disconnect</strong> an app under API tokens and MCP. It stops at once.</li>
+</ul>
+<div class="cmp-t" role="region" aria-label="Security, table" tabindex="0"><table>
+<thead><tr><th scope="col">Limit</th><th scope="col">Default</th></tr></thead>
+<tbody>
+<tr><th scope="row">Calls by one token in a minute</th><td>120</td></tr>
+<tr><th scope="row">Changes among them</th><td>30</td></tr>
+<tr><th scope="row">Calls in one space in an hour</th><td>6,000</td></tr>
+</tbody></table></div>
+<p>The <a href="/docs/install/#env-mcp">MCP variables</a> change these. <code>KOLES_MCP=0</code> switches the server off, <code>KOLES_OAUTH=0</code> leaves tokens only.</p>
+</section>
+<section>
+<h2 id="troubleshooting"><a class="h" href="#troubleshooting">If it does not connect</a></h2>
+<ul>
+<li><strong>404 at <code>/mcp</code>:</strong> the server has <code>KOLES_MCP=0</code>.</li>
+<li><strong>401:</strong> the token is wrong, expired or revoked, or the header does not reach Koles.</li>
+<li><strong>No sign-in page:</strong> <code>KOLES_PUBLIC_URL</code> must be the <code>https</code> address you use, and <code>KOLES_OAUTH=0</code> must not be set.</li>
+<li><strong>"Not found" for a command:</strong> your role, the token or the space does not allow it.</li>
+<li><strong>429:</strong> too many calls. Wait as long as <code>Retry-After</code> says.</li>
+</ul>
+</section>
+</div>
+<nav class="pager" aria-label="Previous and next page"><a class="prev" rel="prev" href="/docs/install/"><span>Previous</span><b>Install</b></a><a class="next" rel="next" href="/docs/import/"><span>Next</span><b>Import</b></a></nav>
+<p class="docs-e">Something wrong or missing here? Tell us in <a href="https://github.com/koleshq/koles/issues">Issues</a>, or ask in <a href="https://github.com/koleshq/koles/discussions">Discussions</a>.</p>
+</main>
+</div>
+<footer class="foot">
+  <div class="wrap foot-g">
+    <div class="foot-a">
+      <a class="brand" href="/"><svg class="mark" width="19" height="22" viewBox="44 24 232 272" aria-hidden="true"><path fill="currentColor" d="M44 24h64v272H44zM190 24h86L124 176V90z"/><path class="fold" d="M124 166v64l66 66h86L135 155z"/></svg>Koles</a>
+      <p>Open-source team chat and task tracker for your own server.</p>
+    </div>
+    <nav aria-label="Product">
+      <h2>Product</h2>
+      <a href="/#features">Features</a>
+      <a href="/#mcp">AI agents</a>
+      <a href="/#self-host">Install</a>
+      <a href="/#pricing">Community and Pro</a>
+      <a href="/#roadmap">Roadmap</a>
+    </nav>
+    <nav aria-label="Switch">
+      <h2>Switch</h2>
+      <a href="/vs/">Comparisons</a>
+      <a href="/vs/slack/">Koles vs Slack</a>
+      <a href="/vs/linear/">Koles vs Linear</a>
+      <a href="/migrate/slack/">Move from Slack</a>
+      <a href="/migrate/linear/">Move from Linear</a>
+    </nav>
+    <nav aria-label="Project">
+      <h2>Project</h2>
+      <a href="/docs/">Docs</a>
+      <a href="https://github.com/koleshq/koles/releases">Releases</a>
+      <a href="https://github.com/koleshq/koles/discussions">Discussions</a>
+      <a href="/support">Support</a>
+      <a href="mailto:hello@koles.app">hello@koles.app</a>
+      <a href="mailto:security@koles.app">security@koles.app</a>
+    </nav>
+    <nav aria-label="Follow">
+      <h2>Follow</h2>
+      <a href="https://github.com/koleshq">GitHub</a>
+      <a href="https://bsky.app/profile/koleshq.bsky.social">Bluesky</a>
+      <a href="https://koles.hashnode.dev">Hashnode</a>
+      <a href="https://koleshq.substack.com">Substack</a>
+    </nav>
+  </div>
+  <div class="wrap foot-b">
+    <p>AGPL-3.0. This site sets no cookies.</p>
+    <p><a href="/privacy">Privacy</a><a href="/terms">Terms</a></p>
+    <p class="tm">Slack, Linear and the other product names here are trademarks of their owners. Koles is not affiliated with them.</p>
+  </div>
+</footer>
+</body>
+</html>

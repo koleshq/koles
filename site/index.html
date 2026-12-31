@@ -99,8 +99,8 @@
     <div class="head rv"><h2 id="h-feat">Chat and tasks that know about each other</h2><p>One database, one search, one inbox and one set of permissions. There is no integration to set up or repair.</p></div>
     <ul class="bento">
       <li class="cell w7 rv">
-        <div class="cell-t"><svg width="20" height="20" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="2.5" width="11" height="11" rx="2"/><path d="M5.2 8.2l2 2 3.6-4"/></svg><h3>The task keeps its context</h3><p>It remembers the message it came from, next to its relations and discussion.</p></div>
-        <div class="shot"><picture><source media="(prefers-color-scheme: light)" srcset="/assets/shots/f-taskpage-light.webp"><img src="/assets/shots/f-taskpage-dark.webp" width="1240" height="541" alt="Part of a task page: under Linked context stands the chat message it came from, with a link to open it" loading="lazy" decoding="async"></picture></div>
+        <div class="cell-t"><svg width="20" height="20" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="2.5" width="11" height="11" rx="2"/><path d="M5.2 8.2l2 2 3.6-4"/></svg><h3>The task keeps its context</h3><p>Linked messages, relations and the discussion are on its page.</p></div>
+        <div class="shot"><picture><source media="(prefers-color-scheme: light)" srcset="/assets/shots/f-taskpage-light.webp"><img src="/assets/shots/f-taskpage-dark.webp" width="1240" height="517" alt="Part of a task page: the task it blocks and, under Linked context, a chat message linked to it, with a link to open the message" loading="lazy" decoding="async"></picture></div>
       </li>
       <li class="cell w5 rv">
         <div class="cell-t"><svg width="20" height="20" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="2.5" width="3" height="11" rx="1"/><rect x="6.5" y="2.5" width="3" height="7" rx="1"/><rect x="10.5" y="2.5" width="3" height="9" rx="1"/></svg><h3>One project, five views</h3><p>List, board, calendar, timeline and cycles show the same tasks.</p></div>
@@ -115,15 +115,15 @@
         <div class="shot"><picture><source media="(prefers-color-scheme: light)" srcset="/assets/shots/f-search-light.webp"><img src="/assets/shots/f-search-dark.webp" width="900" height="525" alt="Search results that mix tasks and messages" loading="lazy" decoding="async"></picture></div>
       </li>
       <li class="cell w4 mini rv">
-        <div class="cell-t"><svg width="20" height="20" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 2.5v11M5 13.5h6M3 5h10M3 5L1.5 9h3zM13 5l-1.5 4h3z"/></svg><h3>A log of decisions</h3><p>What was decided and by whom, linked to the message.</p></div>
+        <div class="cell-t"><svg width="20" height="20" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 2.5v11M5 13.5h6M3 5h10M3 5L1.5 9h3zM13 5l-1.5 4h3z"/></svg><h3>A log of decisions</h3><p>What was decided and by whom. It can link to the message behind it.</p></div>
         <div class="shot"><picture><source media="(prefers-color-scheme: light)" srcset="/assets/shots/f-decisions-light.webp"><img src="/assets/shots/f-decisions-dark.webp" width="900" height="525" alt="A list of three decisions with their channels and sources" loading="lazy" decoding="async"></picture></div>
       </li>
     </ul>
     <dl class="also rv">
       <div><dt>In chat</dt><dd>Channels, direct messages, threads, reactions, files and voice messages.</dd></div>
       <div><dt>In tasks</dt><dd>Recurring tasks, milestones, saved views, story points and cycles.</dd></div>
-      <div><dt>Webhooks</dt><dd>Signed events go out. Incoming ones take Slack’s webhook format. <a href="/docs/#webhooks">How they work</a></dd></div>
-      <div><dt>On a phone</dt><dd>Installs from the browser, with Web Push. <a href="/docs/#notifications">What it needs</a></dd></div>
+      <div><dt>Webhooks</dt><dd>Signed events go out. Incoming ones take Slack’s webhook format. <a href="/docs/webhooks/">How they work</a></dd></div>
+      <div><dt>On a phone</dt><dd>Installs from the browser, with Web Push. <a href="/docs/faq/#push">What it needs</a></dd></div>
     </dl>
   </div>
 </section>
@@ -168,7 +168,7 @@
       <div class="cost-b">
         <div class="cost-r us"><p>Koles, up to 11 tools</p><p class="cost-n">~<span data-count="1500">1,500</span> tokens</p><div class="bar"><i></i></div></div>
         <div class="cost-r them"><p>One tool per operation, 109 tools</p><p class="cost-n">~<span data-count="13800">13,800</span> tokens</p><div class="bar"><i></i></div></div>
-        <p class="note">Koles v0.5.0 with every permission on, at 4 characters per token, with the schemas trimmed the same way on both sides. Looking up a command adds to the Koles figure. <a href="/docs/#mcp-size">How it was counted</a></p>
+        <p class="note">Koles v0.5.0 with every permission on, at 4 characters per token, with the schemas trimmed the same way on both sides. Looking up a command adds to the Koles figure. <a href="/docs/mcp/#counted">How it was counted</a></p>
       </div>
     </div>
     <div class="term rv">
@@ -181,7 +181,7 @@
 } } }</code></pre>
       </div>
     </div>
-    <p class="note">In Claude Code, type <code>/mcp</code> to sign in. Other clients use OAuth 2.1 or a personal token. <a href="/docs/#agents">Connect an agent</a></p>
+    <p class="note">In Claude Code, type <code>/mcp</code> to sign in with OAuth 2.1. Other clients use that too, or a personal token. <a href="/docs/mcp/#clients">Connect an agent</a></p>
   </div>
 </section>
 
@@ -204,7 +204,7 @@
         <ol class="steps">
           <li><p><b>Paste the commands</b> with your own email in place of <code>you@example.com</code>.</p>
             <div class="term" id="c-docker"><div class="term-b"><span>Terminal</span><button class="copy" type="button"><span class="copy-i"><svg class="i-copy" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5.5" y="5.5" width="8" height="8" rx="1.4"/><path d="M10.5 5.5v-2a1 1 0 0 0-1-1h-6a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2"/></svg><svg class="i-ok" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7"/></svg></span><span class="copy-l" aria-live="polite">Copy</span></button></div><pre tabindex="0" role="region" aria-label="Install commands"><code>git clone https://github.com/koleshq/koles.git &amp;&amp; cd koles
-cp .env.example .env
+cp .env.example .env &amp;&amp; chmod 600 .env
 cat &gt;&gt; .env &lt;&lt;EOF
 <i>KOLES_AUTH_SECRET</i>=$(openssl rand -hex 32)
 <i>POSTGRES_PASSWORD</i>=$(openssl rand -hex 24)
@@ -212,7 +212,7 @@ cat &gt;&gt; .env &lt;&lt;EOF
 <i>KOLES_IMAGE</i>=ghcr.io/koleshq/koles:latest
 EOF
 docker compose pull &amp;&amp; docker compose up -d --no-build</code></pre></div></li>
-          <li><p><b>Open the setup link.</b> <code>docker compose logs app</code> shows a one-time link a few seconds later. It opens at <code>localhost:8080</code>, on the machine you install on. For a remote server, <a href="/docs/#team">set its address</a> first.</p></li>
+          <li><p><b>Open the setup link.</b> <code>docker compose logs app</code> shows a one-time link a few seconds later. It opens at <code>localhost:8080</code>, on the machine you install on. For a remote server, <a href="/docs/install/#proxy">set its address</a> first.</p></li>
           <li><p><b>Name your space.</b> You are signed in. To invite people or sign in on another device, add a mail server and an address other devices can reach.</p></li>
         </ol>
         <p class="more">You need Docker with Compose, <code>git</code> and <code>openssl</code>. HTTPS, mail, backups and templates for other platforms are in the <a href="/docs/">docs</a>.</p>
@@ -220,7 +220,7 @@ docker compose pull &amp;&amp; docker compose up -d --no-build</code></pre></div
     </div>
     <dl class="nums rv">
       <div><dt>0</dt><dd><b>Telemetry</b>The server reports nothing to us. <a href="#faq-data">What can leave it</a></dd></div>
-      <div><dt>~158 MiB</dt><dd><b>App memory at idle</b>Up to 313 MiB in a short load test. Postgres comes on top. <a href="/docs/#resources">Details</a></dd></div>
+      <div><dt>~158 MiB</dt><dd><b>App memory at idle</b>Up to 313 MiB in a short load test. Postgres comes on top. <a href="/docs/faq/#memory">Details</a></dd></div>
       <div><dt>97 MB</dt><dd><b>Image to download</b>For amd64 and arm64, 316 MB unpacked on amd64.</dd></div>
       <div><dt>AGPL-3.0</dt><dd><b>License</b>The code that runs on your server is the code on GitHub.</dd></div>
     </dl>
@@ -292,7 +292,7 @@ docker compose pull &amp;&amp; docker compose up -d --no-build</code></pre></div
       </details>
       <details class="q" itemscope itemprop="mainEntity" itemtype="https://schema.org/Question">
         <summary><h3 itemprop="name">Which MCP clients work with it?</h3><svg class="plus" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3v10M3 8h10"/></svg></summary>
-        <div itemscope itemprop="acceptedAnswer" itemtype="https://schema.org/Answer"><div class="a" itemprop="text"><p>Clients that support remote MCP servers over Streamable HTTP. The <a href="/docs/#agents">docs</a> have the steps for Claude Code and Cursor. The server itself needs no AI key.</p></div></div>
+        <div itemscope itemprop="acceptedAnswer" itemtype="https://schema.org/Answer"><div class="a" itemprop="text"><p>Clients that support remote MCP servers over Streamable HTTP. The <a href="/docs/mcp/">docs</a> have the steps for Claude, Cursor, VS Code, Codex, Windsurf and Zed. The server itself needs no AI key.</p></div></div>
       </details>
     </div>
   </div>
