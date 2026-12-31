@@ -9,7 +9,7 @@ overwrite somebody else's work without noticing.
 - What you typed is never replaced. If the text was changed meanwhile, both are there: **Keep my text**, **Take theirs**, **View the
   difference**. Nothing is saved until you choose. From that moment your text is also kept on the device, with every letter you
   add: the choice waits for you after a reload, the browser's Back or a time offline, for as long as it takes.
-- A text the server refuses for any other reason (it failed, or your rights changed) is kept the same way: **Save it again** or
+- A text the server refuses for any other reason (it failed, or your rights changed) is kept the same way: correct it, **Save it again** or
   **Discard mine**. If the task was deleted meanwhile, what you wrote is shown with a **Copy** button.
 - Leaving a page with a text typed and nothing in its way saves it, like leaving the field.
 - Ticking a checklist item, putting a label on and following a task send only that. Two people doing it at the same moment both

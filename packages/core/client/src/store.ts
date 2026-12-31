@@ -163,6 +163,8 @@ export interface KeptEdit {
   theirs?: { text: string; version: number };
   /** The server's word, when it refused the text for another reason than someone's newer one. */
   refused?: string;
+  /** The version a refused text was made from. Saved again with it, the text does not go over what someone wrote since. */
+  version?: number;
   /** The open editor this is a copy of, in case the page goes away: not a second text beside the one in it. */
   by?: string;
 }
@@ -1064,7 +1066,7 @@ export class SyncStore {
     const texts = Object.entries(st.input as Record<string, unknown>).flatMap(([field, text]) => (field !== 'id' && typeof text === 'string' ? [{ field, text }] : []));
     for (const { field, text } of texts) {
       const now = c?.id === id ? c.current[field] : undefined;
-      this.putKept({ id, field, text, at: Date.now(), of: this.base.get(id)?.title, ...(typeof now === 'string' && { theirs: { text: now, version: c!.currentVersion } }), ...(e.code !== 'version_conflict' && { refused: e.message }) });
+      this.putKept({ id, field, text, at: Date.now(), of: this.base.get(id)?.title, ...(typeof now === 'string' && { theirs: { text: now, version: c!.currentVersion } }), ...(e.code !== 'version_conflict' && { refused: e.message, version: st.expectedVersion }) });
     }
     return texts.length > 0;
   }

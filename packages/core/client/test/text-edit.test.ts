@@ -142,7 +142,7 @@ describe('a refused text', () => {
     expect(restored.kept!.theirs).toBeUndefined();
     expect(restored.said).toBe(NOT_SAVED);
     const failed = await answered(500, 'internal');
-    expect(failed.kept).toMatchObject({ text: 'mine', refused: 'no' });
+    expect(failed.kept).toMatchObject({ text: 'mine', refused: 'no', version: 1 }); // to be saved again from what it was made from
     expect(failed.said).toBe('Not saved: no. Your text is kept.');
     const gone = await answered(404, 'not_found');
     expect(gone.kept).toMatchObject({ text: 'mine', refused: 'no' });

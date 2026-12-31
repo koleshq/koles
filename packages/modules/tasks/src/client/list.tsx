@@ -113,11 +113,13 @@ function RenameInput({ task, onDone }: { task: Task; onDone: () => void }) {
   const open = useRef(edit.open);
   useEffect(() => open.current(), []);
   const done = useRef(false);
-  const save = () => {
+  const save = (enter = false) => {
     if (done.current) return;
     done.current = true;
+    const refused = edit.conflict?.refused;
+    if (enter && refused) edit.keepMine(); // no button in a row to save it again
     // no room in a row for two titles side by side: the task's page shows them
-    if (edit.commit() === 'conflict') say(NOT_SAVED);
+    else if (edit.commit() === 'conflict') say(refused ? `Not saved: ${refused}. Your text is kept.` : NOT_SAVED);
     onDone();
   };
   return (
@@ -129,10 +131,10 @@ function RenameInput({ task, onDone }: { task: Task; onDone: () => void }) {
       onChange={(e) => edit.change(e.target.value)}
       onClick={(e) => e.stopPropagation()}
       onPointerDown={(e) => e.stopPropagation()}
-      onBlur={save}
+      onBlur={() => save()}
       onKeyDown={(e) => {
         e.stopPropagation();
-        if (e.key === 'Enter') save();
+        if (e.key === 'Enter') save(true);
         if (e.key === 'Escape') {
           done.current = true;
           edit.cancel();

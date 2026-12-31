@@ -30,7 +30,7 @@ export interface TextEdit {
   conflict: { mine: string; theirs: string; refused?: string } | null;
   open: () => void;
   change: (text: string) => void;
-  /** Save and close. With a conflict nothing is sent: the text is kept, the editor stays open. */
+  /** Save and close. With a conflict nothing is sent: the text is kept, the editor stays open. A refused text that was corrected is sent. */
   commit: () => 'closed' | 'conflict';
   /** Close without saving; a text that waits for a choice stays. */
   cancel: () => void;
@@ -46,6 +46,7 @@ export function useTextEdit(o: { id: string; field: string; now: string; save: (
   const kept = useSyncExternalStore(store.subscribe, () => store.keptEdit(id, field), () => undefined);
   const live = useSyncExternalStore(store.subscribe, () => store.versionOf(id, field), () => undefined);
   const [draft, setDraft] = useState<Draft | null>(null);
+  const [corrected, setCorrected] = useState(false); // a refused text was changed: leaving the field saves it, as any other
   // the copy of what is in the open editor is not a second text
   const waiting = kept && !(draft && kept.by === me) ? kept : undefined;
 
@@ -106,21 +107,38 @@ export function useTextEdit(o: { id: string; field: string; now: string; save: (
   };
   const choose = () => {
     copied.current = null;
+    setCorrected(false);
     close();
     store.dropKept(id, field);
   };
+  const keepMine = () => {
+    if (text === null) return;
+    // the server has not compared a refused text with what others wrote since: it still has to
+    const from = conflict?.refused ? (waiting?.version ?? version) : version;
+    choose();
+    const t = tidy(text);
+    if (t !== theirs) save(t, from);
+  };
   const keep = (t: string) => {
     copied.current = null;
-    store.keepEdit({ id, field, text: t, theirs: kept?.theirs, refused: waiting?.refused });
+    store.keepEdit({ id, field, text: t, theirs: kept?.theirs, refused: waiting?.refused, version: waiting?.version });
   };
   return {
     text: settledItself ? null : text,
     opened: draft !== null,
     conflict,
     open: () => setDraft({ text: theirs, base: theirs, version }),
-    change: (t) => (waiting && !d ? keep(t) : setDraft({ ...(d ?? { base: theirs, version }), text: t })),
+    change: (t) => {
+      if (!waiting || d) return setDraft({ ...(d ?? { base: theirs, version }), text: t });
+      keep(t);
+      setCorrected(true);
+    },
     commit: () => {
       if (text === null) return 'closed';
+      if (conflict?.refused && corrected) {
+        keepMine();
+        return 'closed';
+      }
       if (conflict) {
         keep(text);
         close();
@@ -136,12 +154,7 @@ export function useTextEdit(o: { id: string; field: string; now: string; save: (
       uncopy();
       close();
     },
-    keepMine: () => {
-      if (text === null) return;
-      choose();
-      const t = tidy(text);
-      if (t !== theirs) save(t, version);
-    },
+    keepMine,
     takeTheirs: choose,
   };
 }

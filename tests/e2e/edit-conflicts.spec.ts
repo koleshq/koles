@@ -38,6 +38,9 @@ async function mariaWrites(id: string, text: string) {
   await expect.poll(() => description(alex, id)).toBe(text);
 }
 
+/** Whatever this page writes gets a 500, until `unrouteAll`. */
+const failWrites = (p: Page) => p.route(/\/v1\/(commands\/|batch)/, (r) => r.fulfill({ status: 500, json: { error: { code: 'internal', message: 'the disk is full' } } }));
+
 const lost = (p: Page) => p.getByTestId('lost-text');
 /** The texts that wait for a choice are on the device (not only on the screen). */
 const keptOnDevice = (p: Page, id: string, field = 'description') =>
@@ -235,6 +238,37 @@ test('Escape drops what was typed; so does typing back what was there: then the 
   await expect(conflict(alex)).toHaveCount(0);
   await expect.poll(() => keptOnDevice(alex, id)).toBeUndefined();
   await alex.keyboard.press('Escape');
+});
+
+test('a text the server failed to save, and Maria wrote another since: “Save it again” does not go over hers', async () => {
+  const id = await together('Refused, then changed', 'old');
+  await failWrites(alex);
+  await shown(alex).click();
+  await editor(alex).fill('Alex’s text');
+  await alex.keyboard.press('ControlOrMeta+Enter');
+  await expect(conflict(alex)).toContainText('could not be saved: the disk is full');
+  await alex.unrouteAll();
+  await mariaWrites(id, 'Maria’s text');
+  await alex.getByTestId('conflict-keep').click();
+  await expect(conflict(alex)).toContainText('Someone else changed this text');
+  await expect(editor(alex)).toHaveValue('Alex’s text');
+  expect(await description(maria, id)).toBe('Maria’s text');
+  await alex.getByTestId('conflict-take').click();
+  await expect(shown(alex)).toHaveText('Maria’s text');
+});
+
+test('a text the server failed to save, corrected: leaving the field saves it', async () => {
+  const id = await together('Refused, then corrected', 'old');
+  await failWrites(alex);
+  await shown(alex).click();
+  await editor(alex).fill('Alex’s text');
+  await alex.keyboard.press('ControlOrMeta+Enter');
+  await expect(conflict(alex)).toContainText('could not be saved');
+  await alex.unrouteAll();
+  await editor(alex).fill('Alex’s text, shorter');
+  await editor(alex).blur();
+  await expect.poll(() => description(maria, id)).toBe('Alex’s text, shorter');
+  await expect(conflict(alex)).toHaveCount(0);
 });
 
 test('the task is deleted while Alex writes in it: the text is shown with a Copy button until they let it go', async () => {
