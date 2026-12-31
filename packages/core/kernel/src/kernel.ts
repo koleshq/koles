@@ -76,7 +76,8 @@ export type KolesErrorCode =
   | 'ai_disabled'
   | 'rate_limited'
   | 'body_too_large'
-  | 'mail_failed';
+  | 'mail_failed'
+  | 'unavailable';
 
 export class KolesError extends Error {
   readonly code: KolesErrorCode;
@@ -234,6 +235,8 @@ interface Allowed {
 
 /** Who runs a paid module's commands without asking for the license. A person's request is `ui`, `api` or `ai`. */
 const FREE_SOURCES: ReadonlySet<Source> = new Set(['system', 'event', 'undo']);
+/** What the server runs on its own account: a guard is for everything else. */
+const OWN_SOURCES: ReadonlySet<Source> = new Set(['system', 'event', 'undo', 'import']);
 
 /** Every id in an input, however deep. */
 function idsIn(v: unknown, out = new Set<string>()): Set<string> {
@@ -303,7 +306,11 @@ export interface KernelOptions {
   edition?: Edition;
   /** Paid features of this build that are not modules (sign-in through a company's provider). */
   features?: readonly string[];
+  /** A public demo (ADR 0028): looks at every command a person runs, before anything of it happens, and throws to refuse. */
+  guard?: CommandGuard;
 }
+
+export type CommandGuard = (req: Pick<ExecuteRequest, 'tenantId' | 'actorId' | 'source' | 'command' | 'input'>) => void;
 
 export type Edition = 'community' | 'pro';
 
@@ -372,6 +379,7 @@ export class Kernel {
   /** The license of this server (ADR 0025); asked only for paid modules. */
   readonly license: License;
   readonly adminEmail: string | null;
+  private readonly guard?: CommandGuard;
   readonly edition: Edition;
   /** Paid features this build has: those of its modules and `KernelOptions.features`. */
   readonly builtFeatures: ReadonlySet<string>;
@@ -403,6 +411,7 @@ export class Kernel {
     }
     this.license = new License(opts.db, opts.license);
     this.adminEmail = opts.adminEmail?.trim().toLowerCase() || null;
+    this.guard = opts.guard;
     this.edition = opts.edition ?? 'community';
     this.builtFeatures = new Set([...(opts.features ?? []), ...this.manifests().flatMap((m) => (m.license ? [m.license.feature] : []))]);
   }
@@ -943,7 +952,8 @@ export class Kernel {
    * Whether the actor may run this command at all: role, module switch, action, source and — through a token — scope. Knows
    * nothing of the input. The rights are read now, in the caller's transaction. Core role afterwards.
    */
-  private async allow(tx: Tx, target: Target, req: Pick<ExecuteRequest, 'actorId' | 'source' | 'command' | 'grant'>, system: boolean): Promise<Allowed> {
+  private async allow(tx: Tx, target: Target, req: ExecuteRequest, system: boolean): Promise<Allowed> {
+    if (this.guard && !OWN_SOURCES.has(req.source)) this.guard(req);
     const role = await this.roleOf(tx, req.actorId);
     const scoped = (effect: CoreCommandDef['effect']) => {
       if (req.grant && !req.grant.scopes.includes(scopeOf(effect))) throw new KolesError('forbidden', `this token may not ${req.command}`);

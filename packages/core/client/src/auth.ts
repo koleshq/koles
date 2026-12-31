@@ -16,6 +16,14 @@ export interface AuthConfig {
   setup?: { /** `fixed`: the address is the server's setting; `ask`: the form asks for it. */ email: 'fixed' | 'ask'; /** The link is older than an hour: a restart prints a new one. */ expired?: true };
   /** A public stand: its demo account signs in by a password (ADR 0024). */
   demo?: true;
+  /** A public demo (KOLES_DEMO=1, ADR 0028): one click gives a workspace of one's own, and there is no other way in. */
+  demoMode?: DemoInfo;
+}
+
+/** A demo wipes everything at every multiple of `resetHours` of the UTC day. */
+export interface DemoInfo {
+  resetHours: number;
+  nextResetAt: string;
 }
 
 export interface SpaceRef {
@@ -77,6 +85,13 @@ export const claimSetup = (input: { token: string; name: string; space: string; 
 
 /** The demo account of a public stand; anywhere else there is no such endpoint. */
 export const demoSignIn = (email: string, password: string) => api<{ user: { id: string; email: string } }>('POST', '/v1/demo/sign-in', { email: email.trim(), password });
+
+/** Into the public demo: the workspace this browser has there, or a new one. Answers its slug. */
+export async function enterDemo(): Promise<string> {
+  // what earlier visits left on this device belongs to accounts that were wiped
+  if (!(await listAccounts()).accounts.length) await forgetDevice();
+  return (await api<{ space: string }>('POST', '/v1/demo/enter')).space;
+}
 
 /** Starts the Google redirect; the browser comes back to `callbackURL` signed in. */
 export async function signInWithGoogle(callbackURL: string) {
@@ -148,8 +163,19 @@ export async function syncTimeZone(stored: string | null | undefined, accountId?
 export const spacePath = (slug: string) => (slug.startsWith('p-') ? `/p/${slug.slice(2)}` : `/${slug}`);
 
 /** Every local cache of an account on this device. */
-export async function deleteCaches(accountId: string): Promise<string[]> {
-  const prefix = cacheName(accountId, '');
+export const deleteCaches = (accountId: string) => deleteDatabases(cacheName(accountId, ''));
+
+/** The caches of every account, and where each of them was. */
+async function forgetDevice(): Promise<void> {
+  await deleteDatabases('koles:').catch(() => undefined);
+  try {
+    for (const key of Object.keys(localStorage)) if (/^koles(:offline:|\.lastSpace)/.test(key)) localStorage.removeItem(key);
+  } catch {
+    /* storage unavailable */
+  }
+}
+
+async function deleteDatabases(prefix: string): Promise<string[]> {
   const names = (await indexedDB.databases()).map((d) => d.name ?? '').filter((n) => n.startsWith(prefix));
   await Promise.all(
     names.map(

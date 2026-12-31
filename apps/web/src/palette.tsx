@@ -198,7 +198,7 @@ function Palette({ modules, base, slug, accounts, openSpace, askAi, onClose }: P
       const navigation: PaletteItem[] = [
         ...Object.values(modules).map((m): PaletteItem => ({ id: `nav.module.${m.name}`, title: m.title, group: 'navigation', icon: m.icon, hint: 'Module', keywords: [m.name], run: (c) => c.openModule(m.name) })),
         { id: 'nav.settings', title: 'Space settings', group: 'navigation', icon: 'settings', hint: 'Space', keywords: ['settings', 'domain', 'join', 'requests', 'members', 'team', 'personal'], run: (c) => c.navigate('/settings') },
-        ...(me.role !== 'guest' ? [{ id: 'nav.tokens', title: 'API tokens and MCP', group: 'navigation', icon: 'key', hint: 'You', keywords: ['mcp', 'api', 'token', 'claude', 'cursor', 'agent'], run: (c) => c.navigate('/settings/tokens') } satisfies PaletteItem] : []),
+        ...(me.role !== 'guest' && !me.demo ? [{ id: 'nav.tokens', title: 'API tokens and MCP', group: 'navigation', icon: 'key', hint: 'You', keywords: ['mcp', 'api', 'token', 'claude', 'cursor', 'agent'], run: (c) => c.navigate('/settings/tokens') } satisfies PaletteItem] : []),
         ...(me.role === 'owner' || me.role === 'admin' ? [{ id: 'nav.webhooks', title: 'Webhooks', group: 'navigation', icon: 'webhook', hint: 'Space', keywords: ['webhook', 'integration', 'slack', 'api', 'events'], run: (c) => c.navigate('/settings/webhooks') } satisfies PaletteItem] : []),
         ...(me.tenant.kind === 'team' ? [{ id: 'nav.members', title: 'Members', group: 'navigation', icon: 'users', hint: 'Space', keywords: ['people', 'invite', 'team', 'settings'], run: (c) => c.navigate('/settings/members') } satisfies PaletteItem] : []),
         { id: 'nav.dev', title: 'API · metrics', group: 'navigation', icon: 'activity', hint: 'Space', keywords: ['openapi', 'developer', 'sync'], run: (c) => c.navigate('/dev') },
@@ -245,7 +245,7 @@ function Palette({ modules, base, slug, accounts, openSpace, askAi, onClose }: P
       // Only what the caller's role may run; the server checks again on execute.
       return [...navigation, ...people, ...workspace, ...contributed, ...generic].filter((i) => !i.command || can(i.command));
     },
-    [ctxFor, accounts, modules, me.tenant.kind, me.role, me.commands, me.members, me.account.id, slug, openSpace, can, ws, wsState, ui],
+    [ctxFor, accounts, modules, me.tenant.kind, me.role, me.demo, me.commands, me.members, me.account.id, slug, openSpace, can, ws, wsState, ui],
   );
 
   const rows = useMemo((): Row[] => {

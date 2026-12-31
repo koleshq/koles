@@ -18,7 +18,7 @@ const def = <I extends z.ZodType>(d: CoreCommandDef<I>) => d;
 const MANAGERS: readonly Role[] = ['owner', 'admin'];
 const importer = { scope: 'space', roles: MANAGERS, effect: 'admin', token: false } as const;
 
-export const ImportSource = z.string().regex(/^(?:slack|linear):[\w-]{1,80}$/);
+export const ImportSource = z.string().regex(/^(?:slack|linear|demo):[\w-]{1,80}$/);
 const ExternalId = z.string().min(1).max(300);
 export const PEOPLE_BATCH = 200;
 export const MESSAGES_BATCH = 100;

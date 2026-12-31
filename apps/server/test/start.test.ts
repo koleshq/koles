@@ -49,6 +49,9 @@ async function start(entry: string, port: number, env: Record<string, string>, n
 /** As the browser asks the server of the setup test. */
 const call = (method: string, url: string, body?: unknown, cookie = '') => fetch(`http://127.0.0.1:4055${url}`, { method, headers: { origin: 'http://localhost:4055', 'content-type': 'application/json', cookie }, ...(body !== undefined && { body: JSON.stringify(body) }) });
 
+/** As the browser asks the demo. */
+const ask = (method: string, url: string, cookie = '', space = '') => fetch(`http://127.0.0.1:4058${url}`, { method, headers: { origin: 'http://localhost:4058', cookie, ...(space && { 'x-koles-space': space }) } });
+
 describe('a server starts', () => {
   it('Community with the demo data: no key, not a word about licenses', async () => {
     const s = await start('apps/server/src/main.ts', 4041, { KOLES_SEED: '1' });
@@ -99,5 +102,25 @@ describe('a server starts', () => {
     expect(await fetch('http://127.0.0.1:4057/v1/health').then((r) => r.status)).toBe(200);
     expect(await s.stop()).toBe(0);
     expect(s.out()).not.toMatch(/waiting for Postgres/);
+  });
+
+  it('KOLES_DEMO=1: one request and a visitor is in; nothing sends, and an ordinary server refuses that database afterwards', async () => {
+    const name = 'koles_test_start_4058';
+    const env = { KOLES_DEV: '', KOLES_ADMIN_EMAIL: '', KOLES_PUBLIC_URL: 'http://localhost:4058', KOLES_AUTH_SECRET: 's'.repeat(32), KOLES_HOST: '127.0.0.1' };
+    const s = await start('apps/server/src/main.ts', 4058, { ...env, KOLES_DEMO: '1' }, name);
+    expect(await (await ask('GET', '/v1/auth-config')).json()).toMatchObject({ emailCode: false, google: false, demoMode: { resetHours: 6 } });
+    const entered = await ask('POST', '/v1/demo/enter');
+    expect(entered.status).toBe(201);
+    const { space } = (await entered.json()) as { space: string };
+    const cookie = entered.headers.getSetCookie().map((c) => c.split(';')[0]).join('; ');
+    expect(await (await ask('GET', '/v1/me', cookie, space)).json()).toMatchObject({ role: 'member', ai: { enabled: false }, demo: { resetHours: 6 } });
+    for (const url of ['/mcp', '/v1/push/vapid-public-key', '/v1/webhooks', '/.well-known/oauth-authorization-server']) expect([url, (await ask('GET', url, cookie, space)).status]).toEqual([url, 404]);
+    expect(await s.stop()).toBe(0);
+    expect(s.out()).toMatch(/KOLES_DEMO=1: a demo open to everyone; all of its data is wiped every 6 h/);
+    expect(s.out()).not.toMatch(/\/setup#token|\[mail\]/);
+
+    const real = await start('apps/server/src/main.ts', 4059, { ...env, KOLES_PUBLIC_URL: 'http://localhost:4059' }, name, false);
+    expect(await real.stop()).toBe(1);
+    expect(real.out()).toMatch(/^koles: this database belongs to a demo/m);
   });
 });

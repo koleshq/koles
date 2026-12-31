@@ -134,18 +134,20 @@ export function MembersPanel() {
             </li>
           ))}
         </ul>
-        <button
-          className="mt-2 rounded px-2 py-1 text-xs text-zinc-500 hover:bg-zinc-100"
-          disabled={busy}
-          onClick={() =>
-            void run('core.space.leave', {}, 'You left the space').then(async (ok) => {
-              if (ok) await nav({ to: '/' });
-            })
-          }
-          data-testid="space-leave"
-        >
-          Leave this space
-        </button>
+        {!me.demo && (
+          <button
+            className="mt-2 rounded px-2 py-1 text-xs text-zinc-500 hover:bg-zinc-100"
+            disabled={busy}
+            onClick={() =>
+              void run('core.space.leave', {}, 'You left the space').then(async (ok) => {
+                if (ok) await nav({ to: '/' });
+              })
+            }
+            data-testid="space-leave"
+          >
+            Leave this space
+          </button>
+        )}
       </section>
 
       <GroupsSection />

@@ -20,6 +20,8 @@
  *   KOLES_MCP=0   switches off MCP for agents at /mcp (ADR 0023); KOLES_MCP_* are its limits
  *   KOLES_OAUTH=0   leaves /mcp with personal tokens only (ADR 0024); KOLES_DEMO_LOGIN=1 with KOLES_DEMO_EMAIL and
  *     KOLES_DEMO_PASSWORD   a password for one demo account of a public stand; off unless all three are set
+ *   KOLES_DEMO=1   a public demo on a database of its own: a workspace for every visitor, everything wiped every
+ *     KOLES_DEMO_RESET_HOURS (ADR 0028)
  *   KOLES_LICENSE_KEY, KOLES_LICENSE_REFRESH   Self-Hosted Pro (ADR 0025); Community needs neither and does not change with them
  *   Files (ADR 0016 §1): KOLES_BLOB=fs|s3. Jobs (ADR 0017 §1): the jobs of the modules hosted here are scheduled in pg-boss
  *     (UTC cron) and run as the system actor in every space where the module is enabled; a bad job declaration stops the start.
@@ -32,11 +34,14 @@ import {
   authEnv,
   authSecretOf,
   blobStoreFromEnv,
+  Budget,
   ConfigError,
   createAuth,
   createHttp,
   Db,
   dbConfigFromEnv,
+  Demo,
+  DEMO_LIMITS,
   DevMailer,
   EventBus,
   fileLimitsFromEnv,
@@ -50,6 +55,7 @@ import {
   pickProvider,
   Push,
   RealtimeHub,
+  refuseDemoDatabase,
   seedDev,
   serverConfig,
   setupNotice,
@@ -104,7 +110,7 @@ export interface StartOptions {
 /** Starts the server from the environment; a wrong setting is a `ConfigError`. */
 export async function startServer(opts: StartOptions = {}): Promise<{ kernel: Kernel; stop: () => Promise<void> }> {
   const known: Record<string, Load> = { ...KNOWN, ...opts.modules };
-  const { dev, seed, publicUrl, host, port, modules: hosted, remotes: remoteSpec, internalSecret, smtp, mcp, oauth, push, webhooks, demo, adminEmail, license } = serverConfig(process.env, Object.keys(opts.modules ?? {}));
+  const { dev, seed, publicUrl, host, port, modules: hosted, remotes: remoteSpec, internalSecret, smtp, mcp, oauth, push, webhooks, demo, demoMode, adminEmail, license } = serverConfig(process.env, Object.keys(opts.modules ?? {}));
   const cfg = dbConfigFromEnv();
 
   const modules: ModuleManifest[] = [];
@@ -135,13 +141,15 @@ export async function startServer(opts: StartOptions = {}): Promise<{ kernel: Ke
   const db = new Db(cfg.appUrl);
   const undoMinutes = Math.max(30, Number(process.env.KOLES_UNDO_MINUTES) || 30);
   const mailer = smtp ? new SmtpMailer(smtp) : dev ? new DevMailer() : new NoMailer();
-  const k = new Kernel({ db, modules, remotes, internalSecret, mailer, publicUrl, blobs, files: fileLimitsFromEnv(), undoWindowMs: undoMinutes * 60_000, inviteRate: inviteRateFromEnv(), adminEmail, edition: opts.edition, features: opts.features, license: { ...license, publicKeys: opts.licenseKeys } });
+  const budget = demoMode && new Budget(Date.now);
+  const k = new Kernel({ db, modules, remotes, internalSecret, mailer, publicUrl, blobs, files: demoMode ? { maxBytes: DEMO_LIMITS.fileBytes } : fileLimitsFromEnv(), ...(budget && { guard: budget.guard }), undoWindowMs: undoMinutes * 60_000, inviteRate: inviteRateFromEnv(), adminEmail, edition: opts.edition, features: opts.features, license: { ...license, publicKeys: opts.licenseKeys } });
   const mail = dev || !!smtp;
+  if (!demoMode) await refuseDemoDatabase(k);
   if (push) k.push = new Push(k, { ...push, mail }); // before the events and the endpoints, which look for it once
   if (webhooks) k.webhooks = new Webhooks(k, webhooks);
   await k.license.fresh();
-  k.license.start();
-  const ai = pickProvider();
+  if (!demoMode) k.license.start();
+  const ai = demoMode ? null : pickProvider();
   const env = authEnv(dev);
   const { mayRegister } = opts;
   const auth = createAuth({
@@ -154,8 +162,9 @@ export async function startServer(opts: StartOptions = {}): Promise<{ kernel: Ke
     plugins: opts.authPlugins?.(k),
   });
   const events = new EventBus(k, cfg.queueUrl);
-  // Events of every module + the schedules of the jobs of the modules hosted here (ADR 0017 §1).
-  await events.start({ jobs: true });
+  // Events of every module + the schedules of the jobs of the modules hosted here (ADR 0017 §1). A demo has none: they walk every
+  // workspace every minute, which is more than the smallest servers can do, and nothing in a demo lives long enough to need them.
+  await events.start({ jobs: !demoMode });
   const hub = new RealtimeHub(k, cfg.appUrl);
   await hub.start();
   if (seed) {
@@ -164,11 +173,17 @@ export async function startServer(opts: StartOptions = {}): Promise<{ kernel: Ke
     if (hosted.includes('messenger')) await (await import('@koles/mod-messenger/seed')).seedMessenger(k);
   }
 
+  const publicDemo = demoMode && budget ? new Demo(k, cfg.adminUrl, demoMode, budget) : null;
+  await publicDemo?.start();
+  // accounts come and go with every reset: an administrator's link would hand the demo to whoever reads the log
+  const setupLink = auth.setupLink && !demoMode;
+
   const webDist = process.env.KOLES_WEB_DIST ?? path.resolve(here, '../../web/dist');
-  const http = createHttp(k, hub, { dev, auth, ai, aiLimits: aiLimitsFromEnv(), aiRate: dev ? null : aiRateFromEnv(), mcp, oauth, demo, setup: auth.setupLink ? { adminEmail: auth.registration.adminEmail } : null, clientIpHeader: process.env.KOLES_CLIENT_IP_HEADER?.trim() || undefined, ticketKey: ticketKeyFrom(authSecretOf()), trustProxy: process.env.KOLES_TRUST_PROXY === '1', webDist: process.env.KOLES_SERVE_WEB === '1' ? webDist : undefined });
+  const http = createHttp(k, hub, { dev, auth, ai, aiLimits: aiLimitsFromEnv(), aiRate: dev ? null : aiRateFromEnv(), mcp, oauth, demo, demoMode: publicDemo, setup: setupLink ? { adminEmail: auth.registration.adminEmail } : null, clientIpHeader: process.env.KOLES_CLIENT_IP_HEADER?.trim() || undefined, ticketKey: ticketKeyFrom(authSecretOf()), trustProxy: process.env.KOLES_TRUST_PROXY === '1', webDist: process.env.KOLES_SERVE_WEB === '1' ? webDist : undefined });
   // Before the first answer: whoever sees the server up may stop it, or look for the link in the log.
   const stop = async () => {
     k.license.stop();
+    await publicDemo?.stop();
     await events.stop();
     await hub.stop();
     await auth.close();
@@ -177,15 +192,16 @@ export async function startServer(opts: StartOptions = {}): Promise<{ kernel: Ke
   const exit = () => void stop().then(() => process.exit(0));
   process.on('SIGINT', exit);
   process.on('SIGTERM', exit);
-  const setupToken = auth.setupLink ? await issueSetupToken(k) : null;
+  const setupToken = setupLink ? await issueSetupToken(k) : null;
   http.listen(port, host);
   console.log(`koles server ${host}:${port} hosts [${hosted.join(', ')}] remote [${Object.keys(remoteSpec).join(', ')}] files [${blobs.kind}] ai [${ai ? `${ai.name}/${ai.model}` : 'off'}] registration [${auth.registration.mode}]${k.edition === 'pro' ? ` license [${k.license.state()}]` : ''}`);
   if (mcp && (await tenantBySlug(k, 'mcp'))) console.warn('a space has the address /mcp, which now belongs to MCP: its pages open from inside the app but not by a direct link; KOLES_MCP=0 gives the address back');
   if (mcp && oauth && !publicUrl.startsWith('https://') && !isLoopbackUrl(publicUrl)) console.warn('OAuth for /mcp is off: KOLES_PUBLIC_URL is not https; personal tokens work');
   if (webhooks?.allowPrivate) console.warn('KOLES_WEBHOOKS_ALLOW_PRIVATE=1: owners and admins of every space can make this server send requests into its private network, over http too; this machine and its containers have private addresses too; loopback, link-local and cloud metadata addresses stay closed');
   if (demo) console.warn(`demo sign-in by a password is ON for ${demo.email}: only for a stand without real data`);
+  if (publicDemo) console.warn(`KOLES_DEMO=1: a demo open to everyone; all of its data is wiped every ${demoMode!.resetHours} h, next at ${publicDemo.nextResetAt.toISOString()}`);
   if (dev) console.warn('development mode: sign-in codes are printed here and served at /v1/dev/mail — never expose this server');
-  if (auth.setupLink) {
+  if (setupLink) {
     // the only time this token is shown: the database keeps its hash
     if (setupToken) console.log(setupNotice(publicUrl, setupToken, mail));
     else if (!mail) console.warn('no mail server (KOLES_SMTP_HOST): people who are signed in stay so, but nobody can sign in with a code or be invited');

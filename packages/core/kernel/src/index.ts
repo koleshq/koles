@@ -4,7 +4,7 @@ export { cronError, checkJobs, jobQueue, tickOf } from './jobs.ts';
 export { Db, dbConfigFromEnv, as, moduleRole, CORE_ROLE, type DbConfig, type Tx } from './db.ts';
 export { installCore, installModule, rollback, waitForDb, CORE_MIGRATIONS } from './migrate.ts';
 export * as coreSchema from './schema.ts';
-export { Kernel, KolesError, visible, visibleSql, audienceSql, memberSql, inModules, modulesSql, CORE_JOBS, MAX_BATCH_STEPS, UNDO_WINDOW_MS, type KernelCommandContext, type ExecuteRequest, type ExecuteResult, type RemoteModule, type BatchRequest, type BatchResult, type BatchStep, type TxChange, type UndoResult, type UndoEntry, type JobRun, type Edition, type KernelOptions } from './kernel.ts';
+export { Kernel, KolesError, visible, visibleSql, audienceSql, memberSql, inModules, modulesSql, CORE_JOBS, MAX_BATCH_STEPS, UNDO_WINDOW_MS, type KernelCommandContext, type ExecuteRequest, type ExecuteResult, type RemoteModule, type BatchRequest, type BatchResult, type BatchStep, type TxChange, type UndoResult, type UndoEntry, type JobRun, type Edition, type KernelOptions, type CommandGuard } from './kernel.ts';
 export { exportManifest, type ManifestJson } from './export.ts';
 export { bootstrap, changes, syncHead, needsReset, type Change, type ClientEntity, type SyncHead } from './sync.ts';
 export { page, entityById, link, unlink, pageLimit, Sight, CORE_RELATIONS, GRAPH_COMMANDS, PAGE_DEFAULT, PAGE_MAX, type ClientRelation, type Page, type PageQuery, type GraphWriter } from './graph.ts';
@@ -82,7 +82,10 @@ export { checkVapidKeys, newVapidKeys, storedVapidKeys, vapidFromEnv, vapidHeade
 export { Webhooks, FAILURES_MAX, KEEP_DAYS as WEBHOOK_KEEP_DAYS, RETRY_S, WEBHOOK_LIMITS, type WebhookLimits } from './webhooks/outgoing.ts';
 export { newWebhookSecret, signatureHeaders, verifyWebhook } from './webhooks/sign.ts';
 export { DevMailer, NoMailer, SmtpMailer, smtpFromEnv, escapeHtml, type Mail, type Mailer, type SentMail, type SmtpConfig } from './mailer.ts';
-export { serverConfig, isDev, isLoopbackUrl, internalSecretOf, authSecretOf, adminEmailOf, licenseOf, mcpOf, oauthOf, demoOf, pushOf, webhooksOf, ConfigError, DEFAULT_MODULES, type DemoLogin, type ServerConfig } from './config.ts';
+export { serverConfig, isDev, isLoopbackUrl, internalSecretOf, authSecretOf, adminEmailOf, licenseOf, mcpOf, oauthOf, demoOf, demoModeOf, pushOf, webhooksOf, ConfigError, DEFAULT_MODULES, type DemoLogin, type DemoMode, type ServerConfig } from './config.ts';
+export { Demo, nextReset, refuseDemoDatabase, requestReset } from './demo/demo.ts';
+export { Budget, DEMO_COMMANDS, DEMO_LIMITS, pictureType } from './demo/policy.ts';
+export { demoId, placeOf as demoPlace, seedColleagues, seedWorkspace, type Place as DemoPlace } from './demo/seed.ts';
 export { mayRegister, hasPeople, type Registration, type RegistrationMode } from './registration.ts';
 export { RateLimit, AI_RATE, INVITE_RATE, MCP_RATE, Gate, aiRateFromEnv, inviteRateFromEnv, mcpRateFromEnv, type AiRate, type InviteRate, type McpRate } from './rate-limit.ts';
 export {

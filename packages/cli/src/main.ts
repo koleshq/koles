@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 /**
- * kolesctl — looks after a Koles of your own: doctor, backup, restore, install, upgrade, import. Node and `pg`, nothing else; the
- * rest is done by the programs that are there anyway (Docker Compose, the Postgres client, tar). `import` alone works through
- * the server's own code, which it loads only then.
+ * kolesctl — looks after a Koles of your own: doctor, backup, restore, install, upgrade, import, demo. Node and `pg`, nothing else;
+ * the rest is done by the programs that are there anyway (Docker Compose, the Postgres client, tar). `import` and `demo` alone work
+ * through the server's own code, which they load only then.
  *
  * Exit codes: 0 — done, or healthy; 1 — it did not work, or something needs fixing; 2 — the command was typed wrong.
  */
@@ -42,6 +42,9 @@ const USAGE = `kolesctl ${VERSION} — looks after a Koles server
       everything and writes nothing. --token-env names the variable that holds the Linear API key.
       --public-teams names the teams only the CSV has that everyone in the space may read. --private-teams leaves only the
       people of these private teams in their projects here, whoever is in them now.
+
+  kolesctl demo reset   [--dir <folder>] [--env-file <file>]
+      A public demo (KOLES_DEMO=1) alone: its server wipes everything and fills new workspaces now, and not at the next hour.
 
 --dir is an installation with Docker Compose. Without it doctor, backup and restore use the environment (DATABASE_URL,
 KOLES_FILES_DIR …) or --env-file; backup and restore then need the Postgres 17 client programs (PG_BIN: their folder).`;
@@ -124,6 +127,20 @@ export async function main(argv: string[], w: World): Promise<number> {
       const { values: o, positionals } = args(rest, { ...where, space: text, as: text, people: text, files: flag, 'dry-run': flag, report: text, workspace: text, 'token-env': text, 'public-teams': text, 'private-teams': text }, 2);
       const { importFrom } = await import('./import/index.ts');
       await importFrom({ from: positionals[0], file: positionals[1], dir: o.dir, envFile: o['env-file'], space: o.space, as: o.as, people: o.people ?? 'create', files: o.files ?? true, dryRun: !!o['dry-run'], report: o.report, workspace: o.workspace, tokenEnv: o['token-env'], publicTeams: o['public-teams'], privateTeams: o['private-teams'] }, w);
+      return 0;
+    }
+    case 'demo': {
+      const { values: o, positionals } = args(rest, where, 1);
+      if (positionals[0] !== 'reset') throw new Fail('what about the demo? kolesctl demo reset', 2);
+      if (o.dir) {
+        // as doctor: the database of a Compose project is reached from its own network
+        if (o['env-file']) throw new Fail('--dir and --env-file do not go together: the folder has its own .env', 2);
+        const dir = path.resolve(o.dir);
+        await w.run({ ...compose(dir, 'exec', '-T', await appService(dir, w.run), 'kolesctl', 'demo', 'reset'), show: true });
+        return 0;
+      }
+      const { resetDemo } = await import('./demo.ts');
+      await resetDemo(o['env-file'] ? { ...w.env, ...readEnv(o['env-file']) } : w.env, w.say);
       return 0;
     }
     default:

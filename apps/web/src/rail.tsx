@@ -201,14 +201,18 @@ export function SpaceMenu({ shell, onDone }: { shell: ShellApi; onDone: () => vo
         }}
       />
       <div className="mt-1.5 flex flex-col border-t border-line pt-1.5">
-        <button className="rounded px-2 py-1.5 text-left hover:bg-hover" onClick={() => void nav({ href: `/new?account=${me.account.id}` })} data-testid="space-new">
-          <Icon name="plus" size={14} /> Create a space
-        </button>
-        <button className="rounded px-2 py-1.5 text-left hover:bg-hover" onClick={() => void nav({ href: '/login?add=1' })} data-testid="account-add">
-          <Icon name="plus" size={14} /> Add an account
-        </button>
+        {!me.demo && (
+          <>
+            <button className="rounded px-2 py-1.5 text-left hover:bg-hover" onClick={() => void nav({ href: `/new?account=${me.account.id}` })} data-testid="space-new">
+              <Icon name="plus" size={14} /> Create a space
+            </button>
+            <button className="rounded px-2 py-1.5 text-left hover:bg-hover" onClick={() => void nav({ href: '/login?add=1' })} data-testid="account-add">
+              <Icon name="plus" size={14} /> Add an account
+            </button>
+          </>
+        )}
         <button className="rounded px-2 py-1.5 text-left text-muted hover:bg-hover" onClick={() => void signOutAll()} data-testid="logout">
-          {several ? 'Sign out of all accounts' : 'Sign out'}
+          {me.demo ? 'Leave the demo' : several ? 'Sign out of all accounts' : 'Sign out'}
         </button>
       </div>
     </>

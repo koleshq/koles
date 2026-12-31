@@ -28,6 +28,7 @@
  *   GET|PUT /v1/files/ticket/:ticket   (a file's bytes by a link an agent got, 5 minutes)
  *   /.well-known/oauth-*  /oauth/*  /v1/oauth/*  GET /v1/space/oauth-grants   (OAuth 2.1 for MCP — ADR 0024, oauth/http.ts)
  *   POST /v1/demo/sign-in     (KOLES_DEMO_LOGIN=1 only: the one demo account of a public stand, by a password — ADR 0024)
+ *   POST /v1/demo/enter       (KOLES_DEMO=1 only: a workspace of the demo for this browser — ADR 0028, demo/http.ts)
  *   POST /v1/auth/bootstrap   (a server without accounts, and without SMTP or KOLES_ADMIN_EMAIL: the first administrator, by the link it printed — ADR 0026)
  *   GET  /v1/push/vapid-public-key  POST|DELETE /v1/push/subscribe   (web push of the caller's account in this browser — ADR 0026)
  *   /v1/webhooks*  /v1/incoming-webhooks*  POST /v1/hooks/:token   (webhooks, outgoing and incoming — ADR 0027, webhooks/http.ts)
@@ -70,6 +71,8 @@ import { actionsOf, type Role, type Source } from './manifest.ts';
 import { declaredGroups, fieldReads, groupActions, readRestricted, sessionIdOf, typeDef } from './fields.ts';
 import { guardUpgrades } from './upgrade.ts';
 import { isLoopbackUrl, type DemoLogin } from './config.ts';
+import type { Demo } from './demo/demo.ts';
+import { demoBodyBytes, demoSockets, demoUpload, mountDemo } from './demo/http.ts';
 import { AI_RATE, RateLimit, type AiRate, type McpRate } from './rate-limit.ts';
 import { openInvites } from './core-queries.ts';
 import { apiPolicyOf, authenticate, callerOf, listTokens, newToken, TOKEN_PROOF_MS, tokenHash, TokenRequest, type TokenCaller } from './tokens.ts';
@@ -112,7 +115,7 @@ export const SPACE_HEADER = 'x-koles-space';
 /** Optional: which of the device's signed-in accounts a tab works as (ADR 0012 §6 — a tab lives in one space). */
 export const ACCOUNT_HEADER = 'x-koles-account';
 
-const STATUS: Record<KolesError['code'], 400 | 401 | 402 | 403 | 404 | 409 | 410 | 413 | 429 | 502> = {
+const STATUS: Record<KolesError['code'], 400 | 401 | 402 | 403 | 404 | 409 | 410 | 413 | 429 | 502 | 503> = {
   bad_input: 400,
   unauthenticated: 401,
   reauth_required: 401,
@@ -132,6 +135,7 @@ const STATUS: Record<KolesError['code'], 400 | 401 | 402 | 403 | 404 | 409 | 410
   body_too_large: 413,
   rate_limited: 429,
   mail_failed: 502,
+  unavailable: 503,
 };
 
 export interface HttpOptions {
@@ -155,6 +159,8 @@ export interface HttpOptions {
   oauth?: OAuthOptions | null;
   /** The demo account of a public stand (KOLES_DEMO_LOGIN=1); absent — there is no such way in. */
   demo?: DemoLogin | null;
+  /** A public demo (KOLES_DEMO=1, ADR 0028); absent — an ordinary server. */
+  demoMode?: Demo | null;
   /** The setup link of a server without a mail server or without KOLES_ADMIN_EMAIL (bootstrap.ts); absent — there is no such way in. */
   setup?: { adminEmail: string | null } | null;
   /** The header in which the operator's platform names the client (KOLES_CLIENT_IP_HEADER); wins over `trustProxy`. */
@@ -273,7 +279,7 @@ export function createHttp(k: Kernel, hub: RealtimeHub | null, opts: HttpOptions
   const auth = () => opts.auth ?? (ownAuth ??= createAuth({ kernel: k, mailer: k.mailer, publicUrl: k.publicUrl, ...authEnv(!!opts.dev) }));
 
   app.onError((err, c) => {
-    if (err instanceof KolesError && err.code === 'rate_limited') c.header('retry-after', String((err.details as { retryAfter?: number } | undefined)?.retryAfter ?? 60));
+    if (err instanceof KolesError && (err.code === 'rate_limited' || err.code === 'unavailable')) c.header('retry-after', String((err.details as { retryAfter?: number } | undefined)?.retryAfter ?? 60));
     if (err instanceof KolesError) return c.json({ error: { code: err.code, message: err.message, details: err.details } }, STATUS[err.code]);
     // Metadata without bytes (storage lost the object) reads as a missing file, not as a server fault.
     if (err instanceof BlobError && err.code === 'not_found') return c.json({ error: { code: 'not_found', message: 'file not found' } }, 404);
@@ -317,7 +323,8 @@ export function createHttp(k: Kernel, hub: RealtimeHub | null, opts: HttpOptions
     }
   });
 
-  const apiBody = limitBody(BODY_MAX_BYTES.api);
+  const { demoMode } = opts;
+  const apiBody = limitBody(demoMode ? demoBodyBytes : BODY_MAX_BYTES.api);
   app.use('/api/*', limitBody(BODY_MAX_BYTES.auth));
   app.use('/v1/*', (c, next) => (c.req.path === '/v1/files' || c.req.path.startsWith('/v1/files/ticket/') ? next() : apiBody(c, next)));
   app.use('/v1/hooks/*', limitBody(HOOK_BODY_MAX));
@@ -368,6 +375,7 @@ export function createHttp(k: Kernel, hub: RealtimeHub | null, opts: HttpOptions
     if (!t || !members.length) throw new KolesError('not_a_member', 'none of your accounts is a member of this space', { accounts: cands.map((d) => d.email) });
     const d = members.find((m) => !stale(m, t.kind));
     if (!d) throw new KolesError('reauth_required', 'confirm it is you: enter the code we email you', { accountId: members[0]!.accountId, email: members[0]!.email });
+    demoMode?.budget.request(d.accountId);
     return { accountId: d.accountId, tenantId: t.id, slug: t.slug, role: roles.get(d.accountId)!, sid: d.token ? sessionIdOf(d.token) : '', email: d.email, verifiedAt: d.verifiedAt };
   }
 
@@ -404,6 +412,7 @@ export function createHttp(k: Kernel, hub: RealtimeHub | null, opts: HttpOptions
     const forwarded = opts.trustProxy ? c.req.header('x-forwarded-for')?.split(',').at(-1)?.trim() : undefined;
     return forwarded || ((c.env as Partial<HttpBindings> | undefined)?.incoming?.socket.remoteAddress ?? null);
   };
+  if (demoMode) mountDemo(app, demoMode, { auth, clientIp });
   app.on(['GET', 'POST'], '/api/auth/*', (c) => auth().handler(c.req.raw, clientIp(c)));
   const { demo, setup } = opts;
   /** Nobody is here yet: how the first administrator comes in. After an hour the link is dead, and a sign-in form would still help nobody. */
@@ -421,6 +430,7 @@ export function createHttp(k: Kernel, hub: RealtimeHub | null, opts: HttpOptions
       dev: !!opts.dev,
       registration: auth().registration.mode,
       ...(demo && { demo: true }),
+      ...(demoMode && { demoMode: demoMode.view() }),
       // says that a link waits and whether the address is set already — not which one
       ...(first && { setup: first }),
     });
@@ -572,7 +582,7 @@ export function createHttp(k: Kernel, hub: RealtimeHub | null, opts: HttpOptions
         .flatMap((m) => Object.entries(m.entities).map(([t, d]) => ({ type: `${m.name}.${t}`, title: d.title, declared: d.fields ?? {} }))),
       overrides: overrides.filter((o) => typeDef(k, o.type)),
     };
-    return c.json({ ...view, ...rest, role: s.role, ai: { enabled: !!provider, transcripts: !!k.transcriber }, commands, groups, ...(fields ? { fields } : {}), ...(license ? { license } : {}), ...(s.role === 'owner' || s.role === 'admin' ? { installed: k.manifests().map((m) => ({ name: m.name, title: m.title })) } : {}) });
+    return c.json({ ...view, ...rest, role: s.role, ai: { enabled: !!provider, transcripts: !!k.transcriber }, commands, groups, ...(fields ? { fields } : {}), ...(license ? { license } : {}), ...(demoMode ? { demo: demoMode.view() } : {}), ...(s.role === 'owner' || s.role === 'admin' ? { installed: k.manifests().map((m) => ({ name: m.name, title: m.title })) } : {}) });
   });
 
   // The account's time zone (ADR 0017 §2): an account-level core command — there is no space, so it is journalled under
@@ -867,12 +877,12 @@ export function createHttp(k: Kernel, hub: RealtimeHub | null, opts: HttpOptions
   app.post('/v1/files', async (c) => {
     const s = c.get('session');
     const len = c.req.header('content-length');
+    const file = { mime: c.req.header('content-type'), length: len && /^\d+$/.test(len) ? Number(len) : null, body: c.req.raw.body };
     const r = await uploadFile(k, s.tenantId, s.accountId, {
       parent: c.req.query('parent'),
       name: c.req.query('name'),
-      mime: c.req.header('content-type'),
-      length: len && /^\d+$/.test(len) ? Number(len) : null,
-      body: c.req.raw.body,
+      ...file,
+      ...(demoMode && (await demoUpload(demoMode, s.tenantId, file.body))),
       source: c.req.header('x-koles-source') === 'ui' ? 'ui' : 'api',
       key: clientKey(s.accountId, c.req.header('idempotency-key')),
       // a recording's length (M4): its transcript job — `core.file.transcribe`, queued by the commit — says it
@@ -1028,6 +1038,7 @@ export function createHttp(k: Kernel, hub: RealtimeHub | null, opts: HttpOptions
 
   if (hub) {
     const sockets = new Map<string, number>();
+    const most = demoMode ? demoSockets : WS_PER_ACCOUNT;
     app.use('/v1/ws', async (c, next) => {
       checkOrigin(c);
       await next();
@@ -1051,7 +1062,7 @@ export function createHttp(k: Kernel, hub: RealtimeHub | null, opts: HttpOptions
           onOpen(_e, ws) {
             if (!session) return ws.close(4001, 'unauthorized');
             const open = sockets.get(session.accountId) ?? 0;
-            if (open >= WS_PER_ACCOUNT) return ws.close(1013, 'too many connections');
+            if (open >= most) return ws.close(1013, 'too many connections');
             counted = true;
             sockets.set(session.accountId, open + 1);
           },
