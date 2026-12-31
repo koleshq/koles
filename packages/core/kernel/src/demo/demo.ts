@@ -4,13 +4,14 @@
  *
  * It destroys its database and its files, so both must be its own: the first start puts a mark there (the schema `koles_demo`, the
  * file `.koles-demo`), and only where nothing is yet; without the marks nothing is ever wiped, and an ordinary server refuses to
- * start on what has them (`refuseDemoData`). One process serves a demo: what a visitor has used up is counted in its memory.
+ * start on what has them. Both look before they change anything (`refuseRealData`, `refuseDemoData`). One process serves a demo: what
+ * a visitor has used up is counted in its memory.
  */
 import { randomBytes } from 'node:crypto';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import pg from 'pg';
-import { FsBlobStore } from '../blob/index.ts';
+import { FsBlobStore, type BlobStore } from '../blob/index.ts';
 import { ConfigError, type DemoMode } from '../config.ts';
 import { ident, SYSTEM_ROLE } from '../db.ts';
 import { KolesError, type Kernel } from '../kernel.ts';
@@ -26,9 +27,11 @@ const ENTER_WAIT_MS = 45_000;
 /** What outlives a reset: what the installation is, and the accounts, of which only the people go. */
 const KEPT = ['module_migration', 'module_install', 'push_vapid', 'account'];
 const HOUR = 3_600_000;
+/** Closed for longer than this, it does not get well by itself: a reset takes seconds and is tried again and again. */
+const STUCK_MS = 5 * 60_000;
 
-async function asAdmin<T>(adminUrl: string, fn: (c: pg.Client) => Promise<T>): Promise<T> {
-  const c = new pg.Client({ connectionString: adminUrl });
+async function asAdmin<T>(url: string, fn: (c: pg.Client) => Promise<T>): Promise<T> {
+  const c = new pg.Client({ connectionString: url });
   await c.connect();
   try {
     return await fn(c);
@@ -56,7 +59,7 @@ async function patiently<T>(fn: () => Promise<T>, push: () => Promise<unknown>):
   }
 }
 
-const marked = async (c: pg.Client | pg.Pool) => !!(await c.query(`select 1 from pg_namespace where nspname = 'koles_demo'`)).rowCount;
+const marked = async (c: pg.Client) => !!(await c.query(`select 1 from pg_namespace where nspname = 'koles_demo'`)).rowCount;
 
 /** Statements of visitors that outlived the wait; the younger ones (`kolesctl demo reset` asking how it goes) are not in the way. */
 const inTheWay = async (c: pg.Client) =>
@@ -67,23 +70,46 @@ const FILES_MARK = '.koles-demo';
 const FILES_WIPED = ['t', 'tmp'];
 const exists = (file: string) => fs.access(file).then(() => true, () => false);
 
-/** The folder of a demo's files, marked as such; one that has files and no mark is somebody else's. null — there is no folder. */
-async function demoFiles(k: Kernel): Promise<string | null> {
-  if (!(k.blobs instanceof FsBlobStore)) return null;
-  const { root } = k.blobs;
-  if (!(await exists(path.join(root, FILES_MARK)))) {
-    for (const dir of FILES_WIPED)
-      if (await exists(path.join(root, dir))) throw new ConfigError(`KOLES_DEMO=1 wipes its files on a schedule, and the folder ${root} has files of another server in it: give the demo an empty KOLES_FILES_DIR of its own`);
-    await fs.mkdir(root, { recursive: true });
-    await fs.writeFile(path.join(root, FILES_MARK), 'The files of a Koles demo (KOLES_DEMO=1). It deletes them on a schedule.\n');
-  }
-  return root;
+/** The folder of a demo's files; one that has files and no mark is somebody else's. null — there is no folder. */
+async function ownFiles(blobs: BlobStore | null): Promise<{ root: string; marked: boolean } | null> {
+  if (!(blobs instanceof FsBlobStore)) return null;
+  const { root } = blobs;
+  if (await exists(path.join(root, FILES_MARK))) return { root, marked: true };
+  for (const dir of FILES_WIPED)
+    if (await exists(path.join(root, dir))) throw new ConfigError(`KOLES_DEMO=1 wipes its files on a schedule, and the folder ${root} has files of another server in it: give the demo an empty KOLES_FILES_DIR of its own`);
+  return { root, marked: false };
 }
 
-/** For a server without KOLES_DEMO=1: what was a demo's would be wiped if the demo ever came back to it. */
-export async function refuseDemoData(k: Kernel): Promise<void> {
-  if (await marked(k.db.pool)) throw new ConfigError('this database belongs to a demo (KOLES_DEMO=1), which wipes it on a schedule: give the server another one');
-  if (k.blobs instanceof FsBlobStore && (await exists(path.join(k.blobs.root, FILES_MARK)))) throw new ConfigError(`the files folder ${k.blobs.root} belongs to a demo (KOLES_DEMO=1), which wipes it on a schedule: give the server another KOLES_FILES_DIR`);
+/** The same folder, marked from now on. */
+async function demoFiles(k: Kernel): Promise<string | null> {
+  const files = await ownFiles(k.blobs);
+  if (!files) return null;
+  if (!files.marked) {
+    await fs.mkdir(files.root, { recursive: true });
+    await fs.writeFile(path.join(files.root, FILES_MARK), 'The files of a Koles demo (KOLES_DEMO=1). It deletes them on a schedule.\n');
+  }
+  return files.root;
+}
+
+/** Whether the database is a demo's already; one with people or spaces in it is somebody else's. It may have no tables yet. */
+async function ownDatabase(c: pg.Client): Promise<boolean> {
+  if (await marked(c)) return true;
+  const { rows } = await c.query(`select to_regclass('core.account') is not null and to_regclass('core.tenant') is not null as made`);
+  const used = rows[0].made && (await c.query(`select exists (select 1 from core.account where kind = 'person') or exists (select 1 from core.tenant) as used`)).rows[0].used;
+  if (used) throw new ConfigError('KOLES_DEMO=1 wipes its database on a schedule, and this one has people or spaces in it: give the demo an empty database of its own');
+  return false;
+}
+
+/** For a server with KOLES_DEMO=1, before it migrates or handles anything: what is not a demo's stays as it was. */
+export async function refuseRealData(adminUrl: string, blobs: BlobStore | null): Promise<void> {
+  await asAdmin(adminUrl, ownDatabase);
+  await ownFiles(blobs);
+}
+
+/** For a server without it, as early: what was a demo's would be wiped if the demo ever came back to it. `url` — of any role. */
+export async function refuseDemoData(url: string, blobs: BlobStore | null): Promise<void> {
+  if (await asAdmin(url, marked)) throw new ConfigError('this database belongs to a demo (KOLES_DEMO=1), which wipes it on a schedule: give the server another one');
+  if (blobs instanceof FsBlobStore && (await exists(path.join(blobs.root, FILES_MARK)))) throw new ConfigError(`the files folder ${blobs.root} belongs to a demo (KOLES_DEMO=1), which wipes it on a schedule: give the server another KOLES_FILES_DIR`);
 }
 
 /** The first multiple of `hours` of the UTC day after `from`. */
@@ -109,8 +135,8 @@ export class Demo {
   readonly budget: Budget;
   readonly entries: RateLimit;
   readonly mode: DemoMode;
-  /** Between two lives: nobody is let in, and nothing is written. */
-  closed = true;
+  private shut = true;
+  private shutAt: number;
   private readonly k: Kernel;
   private readonly adminUrl: string;
   private readonly now: () => number;
@@ -130,8 +156,23 @@ export class Demo {
     this.mode = mode;
     this.budget = budget;
     this.now = now;
+    this.shutAt = now();
     this.spare = spare;
     this.entries = new RateLimit(DEMO_LIMITS.entriesPerHour, HOUR, now);
+  }
+
+  /** Between two lives: nobody is let in, and nothing is written. */
+  get closed(): boolean {
+    return this.shut;
+  }
+  set closed(v: boolean) {
+    if (v && !this.shut) this.shutAt = this.now();
+    this.shut = v;
+  }
+
+  /** The resets fail one after another: a restart is what is left. */
+  get stuck(): boolean {
+    return this.shut && this.now() - this.shutAt > STUCK_MS;
   }
 
   get nextResetAt(): Date {
@@ -146,11 +187,7 @@ export class Demo {
   /** Marks the database, wipes it if a reset was missed while the server slept, and fills the first workspaces. */
   async start(opts: { tick?: boolean } = {}): Promise<void> {
     const last = await asAdmin(this.adminUrl, async (c) => {
-      const mine = await marked(c);
-      if (!mine) {
-        const used = (await c.query(`select exists (select 1 from core.account where kind = 'person') or exists (select 1 from core.tenant) as used`)).rows[0].used as boolean;
-        if (used) throw new ConfigError('KOLES_DEMO=1 wipes its database on a schedule, and this one has people or spaces in it: give the demo an empty database of its own');
-      }
+      const mine = await ownDatabase(c);
       await demoFiles(this.k);
       if (!mine)
         await c.query(`

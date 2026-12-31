@@ -10,7 +10,14 @@ PGPORT="${KOLES_DEMO_PGPORT:-5432}"
 as() { local user="$1"; shift; [ "$(id -u)" != 0 ] || exec setpriv --reuid="$user" --regid="$user" --init-groups "$@"; exec "$@"; }
 random() { od -An -N32 -tx1 /dev/urandom | tr -d ' \n'; }
 
+# What is in the folder is deleted here on every start, so it must be a demo's: made empty, and marked from then on.
+MARK="$DIR/.koles-demo-container"
 mkdir -p "$DIR"
+if [ ! -e "$MARK" ] && [ -n "$(ls -A "$DIR")" ]; then
+  echo "koles-demo: $DIR has files in it that are not a demo's, and a demo deletes what is there: give it an empty KOLES_DEMO_DIR" >&2
+  exit 1
+fi
+echo "The container of a Koles demo deletes what is in this folder on every start." > "$MARK"
 rm -rf "$DIR/pg" "$DIR/files"
 mkdir "$DIR/files"
 [ "$(id -u)" != 0 ] || { chown postgres:postgres "$DIR"; chown node:node "$DIR/files"; }

@@ -61,6 +61,8 @@ export interface DemoMode {
   resetHours: number;
   /** Workspaces given out between two resets. */
   spaces: number;
+  /** What it may send in a UTC day, in MB. */
+  trafficMb: number;
 }
 
 export class ConfigError extends Error {
@@ -212,12 +214,15 @@ export function demoModeOf(env: Env = process.env): DemoMode | null {
   const resetHours = checked(() => limitFromEnv(env, 'KOLES_DEMO_RESET_HOURS', 6));
   if (!DEMO_RESET_HOURS.includes(resetHours)) throw new ConfigError(`KOLES_DEMO_RESET_HOURS must be one of ${DEMO_RESET_HOURS.join(', ')}, got ${resetHours}`);
   const spaces = checked(() => limitFromEnv(env, 'KOLES_DEMO_SPACES', 200));
+  const trafficMb = checked(() => limitFromEnv(env, 'KOLES_DEMO_TRAFFIC_MB', 1000));
   if (isDev(env)) throw new ConfigError('KOLES_DEMO=1 cannot run with KOLES_DEV=1: development mode opens test endpoints to every visitor');
   if (env.KOLES_DEMO_LOGIN?.trim() === '1') throw new ConfigError('KOLES_DEMO=1 lets everyone in without a password: unset KOLES_DEMO_LOGIN');
   if (env.KOLES_MIGRATE?.trim() === '0') throw new ConfigError('KOLES_DEMO=1 wipes its database as its administrator: unset KOLES_MIGRATE');
+  // the sign-in would make an account without a workspace for whoever a reset has just sent away
+  if (registrationModeOf(env) === 'open') throw new ConfigError('KOLES_DEMO=1 registers nobody: unset KOLES_REGISTRATION_MODE');
   const found = NOT_IN_DEMO.find((name) => env[name]?.trim());
   if (found) throw new ConfigError(`KOLES_DEMO=1 is a demo open to everyone and does not use ${found}: unset it`);
-  return { resetHours, spaces };
+  return { resetHours, spaces, trafficMb };
 }
 
 function checked<T>(read: () => T): T {

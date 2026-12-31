@@ -42,6 +42,8 @@ export const DEMO_LIMITS = {
   requestsPerMinute: 600,
   /** Requests of one visitor at the same time, the others wait: each may hold a connection to the database, and there are twenty. */
   atOnce: 3,
+  /** And how many may wait: each keeps the first part of its body in memory. */
+  waiting: 50,
   /** Between two resets, of one workspace: what a person types is far below. */
   commands: 3000,
   inputBytes: 2 * MiB,
@@ -56,12 +58,85 @@ export const DEMO_LIMITS = {
   /** Attempts, successful or not; at the same time by one visitor and by all, because each is held in memory; and how long one may take. */
   uploadsPerTenMinutes: 30,
   uploadsAtOnce: 2,
+  addressUploadsAtOnce: 3,
   allUploadsAtOnce: 8,
   uploadMs: 30_000,
+  /** How long a request may take to arrive; an upload's own time is over a little earlier, and it says so. */
+  requestMs: 35_000,
+  headersMs: 10_000,
+  /** Connections beside the sockets of all visitors. */
+  connections: 200,
   /** Files of all visitors together, and by how much the database may grow, until everything is wiped ahead of time. */
   allFileBytes: 512 * MiB,
   databaseBytes: 1024 * MiB,
+  /**
+   * What goes out in a UTC day (KOLES_DEMO_TRAFFIC_MB): a host gives so much and then switches the demo off or sends a bill. The shares of
+   * one visitor and of one address, and the one after which there are no more pictures, so that the rest lasts longer.
+   */
+  trafficMb: 1000,
+  visitorShare: 0.1,
+  addressShare: 0.25,
+  picturesShare: 0.75,
+  /** An answer without its body: the line, the headers and what carries them. */
+  answerBytes: 500,
 } as const;
+
+const DAY = 86_400_000;
+/** Addresses and visitors remembered with what they took; above it those who took little are forgotten. */
+const REMEMBERED = 10_000;
+
+/** What went out today. A reset does not begin it anew: the host goes on counting too. A restart does. */
+class Traffic {
+  private day = 0;
+  private all = 0;
+  private readonly by = new Map<string, number>();
+  private readonly max: number;
+  private readonly now: () => number;
+  constructor(max: number, now: () => number) {
+    this.max = max;
+    this.now = now;
+  }
+
+  private today(): void {
+    const day = Math.floor(this.now() / DAY);
+    if (day === this.day) return;
+    this.day = day;
+    this.all = 0;
+    this.by.clear();
+  }
+
+  /** Throws when these have had their share, or everybody together. */
+  ask(who: { visitor?: string; address: string }, picture = false): void {
+    this.today();
+    const retryAfter = Math.ceil(((this.day + 1) * DAY - this.now()) / 1000);
+    const back = `Come back after midnight UTC, in about ${Math.ceil(retryAfter / 3600)} h.`;
+    if (this.all >= this.max) throw new KolesError('unavailable', `The demo has sent all it may send in a day. ${back}`, { retryAfter });
+    if (picture && this.all >= this.max * DEMO_LIMITS.picturesShare) throw new KolesError('rate_limited', `The demo shows no more pictures today. ${back}`, { retryAfter });
+    if (this.took(who.address) >= this.max * DEMO_LIMITS.addressShare || (who.visitor && this.took(who.visitor) >= this.max * DEMO_LIMITS.visitorShare))
+      throw new KolesError('rate_limited', `This is as much as the demo sends to one visitor in a day. ${back}`, { retryAfter });
+  }
+
+  sent(bytes: number, who: { visitor?: string; address: string }): void {
+    this.today();
+    const before = this.all;
+    this.all += bytes;
+    for (const [share, what] of [[DEMO_LIMITS.picturesShare, 'no more pictures'], [1, 'closed']] as const)
+      if (before < this.max * share && this.all >= this.max * share) console.warn(`[demo] ${Math.round(this.all / MiB)} MB sent today, the limit is ${Math.round(this.max / MiB)} (KOLES_DEMO_TRAFFIC_MB): ${what} until midnight UTC`);
+    for (const key of [who.address, who.visitor]) if (key) this.by.set(key, this.took(key) + bytes);
+    if (this.by.size > REMEMBERED) for (const [key, n] of this.by) if (n < this.max / 1000) this.by.delete(key);
+  }
+
+  private took(key: string): number {
+    return this.by.get(key) ?? 0;
+  }
+}
+
+/** Who asks: the account, once it is known, and the address. */
+export interface Visitor {
+  accountId?: string;
+  ip: string | null;
+}
+const keysOf = (v: Visitor) => ({ visitor: v.accountId, address: networkOf(v.ip) });
 
 const full = () => new KolesError('quota_exceeded', 'This demo workspace is full. It starts afresh at the next reset.');
 
@@ -77,6 +152,13 @@ export function networkOf(ip: string | null): string {
   return `${[...groups(left), ...Array<string>(zeros).fill('0'), ...groups(right)].slice(0, 4).join(':')}::/64`;
 }
 
+/** One fewer of these; none is no entry. */
+function release(counts: Map<string, number>, key: string): void {
+  const left = counts.get(key)! - 1;
+  if (left) counts.set(key, left);
+  else counts.delete(key);
+}
+
 /** Counts of one life of the demo: `clear` begins the next. */
 export class Budget {
   private readonly perMinute: RateLimit;
@@ -84,11 +166,16 @@ export class Budget {
   private readonly addresses: RateLimit;
   private readonly attempts: RateLimit;
   private readonly gate = new Gate(DEMO_LIMITS.atOnce, Number.POSITIVE_INFINITY);
+  private readonly traffic: Traffic;
+  /** Requests that have their turn or wait for it, by account; uploads that are on their way, by address. */
+  private readonly here = new Map<string, number>();
+  private readonly sending = new Map<string, number>();
   private used = new Map<string, { commands: number; bytes: number; files: number; uploads: number; records: number; recordBytes: number }>();
   private fileBytes = 0;
   private uploads = 0;
 
-  constructor(now: () => number) {
+  constructor(now: () => number, trafficBytes: number = DEMO_LIMITS.trafficMb * MiB) {
+    this.traffic = new Traffic(trafficBytes, now);
     this.perMinute = new RateLimit(DEMO_LIMITS.commandsPerMinute, 60_000, now);
     this.requests = new RateLimit(DEMO_LIMITS.requestsPerMinute, 60_000, now);
     this.addresses = new RateLimit(DEMO_LIMITS.addressPerMinute, 60_000, now);
@@ -106,7 +193,7 @@ export class Budget {
     if (req.command.startsWith('core.') && !DEMO_COMMANDS.has(req.command)) throw new KolesError('forbidden', 'This is switched off in the demo.');
     this.wait(this.perMinute.take(req.actorId));
     const u = this.of(req.tenantId);
-    const bytes = JSON.stringify(req.input ?? null).length;
+    const bytes = Buffer.byteLength(JSON.stringify(req.input ?? null));
     if (u.commands >= DEMO_LIMITS.commands || u.bytes + bytes > DEMO_LIMITS.inputBytes) throw full();
     u.commands++;
     u.bytes += bytes;
@@ -127,27 +214,53 @@ export class Budget {
     this.wait(this.requests.take(accountId));
   }
 
-  address(ip: string | null): void {
+  /** Before anything else of a request; `picture` — it asks for one. */
+  address(ip: string | null, picture = false): void {
     this.wait(this.addresses.take(networkOf(ip)));
+    this.traffic.ask(keysOf({ ip }), picture);
   }
 
-  /** The visitor's turn, a few requests at a time. */
-  turn<T>(accountId: string, fn: () => Promise<T>): Promise<T> {
-    return this.gate.run(accountId, fn);
+  /** The visitor's turn, a few requests at a time. What was sent while this one waited counts for it. */
+  async turn<T>(who: Visitor & { accountId: string }, fn: () => Promise<T>): Promise<T> {
+    const { accountId } = who;
+    const n = this.here.get(accountId) ?? 0;
+    if (n >= DEMO_LIMITS.atOnce + DEMO_LIMITS.waiting) this.wait(1);
+    this.here.set(accountId, n + 1);
+    try {
+      return await this.gate.run(accountId, async () => {
+        this.allow(who);
+        return fn();
+      });
+    } finally {
+      release(this.here, accountId);
+    }
+  }
+
+  /** Throws when the visitor, their address or the whole demo has sent enough today. */
+  allow(who: Visitor): void {
+    this.traffic.ask(keysOf(who));
+  }
+
+  /** Counts the body of an answer or a message of a socket, before it goes: how much of it arrives is not known. */
+  sent(bytes: number, who: Visitor): void {
+    this.traffic.sent(bytes + DEMO_LIMITS.answerBytes, keysOf(who));
   }
 
   /**
    * One upload, from before its first byte is read: the place is taken at once and given back when nothing came of it. A file that was
    * stored is counted for good: deleting it gives nothing back until the reset.
    */
-  async upload<T>(who: { tenantId: string; accountId: string }, fn: (stored: (bytes: number) => void) => Promise<T>): Promise<T> {
+  async upload<T>(who: { tenantId: string; accountId: string; ip: string | null }, fn: (stored: (bytes: number) => void) => Promise<T>): Promise<T> {
     this.wait(this.attempts.take(who.accountId));
     const u = this.of(who.tenantId);
     if (u.files >= DEMO_LIMITS.files) throw new KolesError('quota_exceeded', `The demo takes ${DEMO_LIMITS.files} pictures per workspace.`);
-    if (u.uploads >= DEMO_LIMITS.uploadsAtOnce || this.uploads >= DEMO_LIMITS.allUploadsAtOnce) throw new KolesError('unavailable', 'Too many pictures at once for the demo. Try again in a moment.', { retryAfter: 5 });
+    const address = networkOf(who.ip);
+    const sending = this.sending.get(address) ?? 0;
+    if (u.uploads >= DEMO_LIMITS.uploadsAtOnce || sending >= DEMO_LIMITS.addressUploadsAtOnce || this.uploads >= DEMO_LIMITS.allUploadsAtOnce) throw new KolesError('unavailable', 'Too many pictures at once for the demo. Try again in a moment.', { retryAfter: 5 });
     u.files++;
     u.uploads++;
     this.uploads++;
+    this.sending.set(address, sending + 1);
     let bytes = 0;
     try {
       return await fn((n) => {
@@ -163,6 +276,7 @@ export class Budget {
     } finally {
       u.uploads--;
       this.uploads--;
+      release(this.sending, address);
     }
   }
 

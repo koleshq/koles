@@ -76,6 +76,7 @@ export type KolesErrorCode =
   | 'ai_disabled'
   | 'rate_limited'
   | 'body_too_large'
+  | 'length_required'
   | 'mail_failed'
   | 'unavailable';
 
@@ -1305,7 +1306,7 @@ export class Kernel {
   metered(w: { tenantId: string; source: Source }, records: Array<{ title?: string; data?: unknown }>): void {
     if (!this.meter) return;
     let bytes = 0;
-    for (const r of records) bytes += (r.title?.length ?? 0) + JSON.stringify(r.data ?? null).length;
+    for (const r of records) bytes += Buffer.byteLength(r.title ?? '') + Buffer.byteLength(JSON.stringify(r.data ?? null));
     this.meter({ tenantId: w.tenantId, own: w.source !== 'undo' && OWN_SOURCES.has(w.source), rows: records.length, bytes });
   }
 

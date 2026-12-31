@@ -56,6 +56,7 @@ import {
   Push,
   RealtimeHub,
   refuseDemoData,
+  refuseRealData,
   seedDev,
   serverConfig,
   setupNotice,
@@ -122,7 +123,12 @@ export async function startServer(opts: StartOptions = {}): Promise<{ kernel: Ke
 
   const migrates = process.env.KOLES_MIGRATE !== '0';
   // a server that does not migrate may have no administrator's address at all
-  await waitForDb(migrates || seed ? cfg.adminUrl : cfg.appUrl, { onWait: (why) => console.log(`waiting for Postgres (${why})`) });
+  const dbUrl = migrates || seed ? cfg.adminUrl : cfg.appUrl;
+  await waitForDb(dbUrl, { onWait: (why) => console.log(`waiting for Postgres (${why})`) });
+  // before anything is written: a refused server leaves the database and the files of the other one as they were
+  const here = path.dirname(fileURLToPath(import.meta.url));
+  const blobs = blobStoreFromEnv(path.resolve(here, '../../../.local/files'));
+  await (demoMode ? refuseRealData : refuseDemoData)(dbUrl, blobs);
   if (migrates) {
     await installCore(cfg.adminUrl, cfg);
     for (const m of modules) await installModule(cfg.adminUrl, m);
@@ -136,15 +142,12 @@ export async function startServer(opts: StartOptions = {}): Promise<{ kernel: Ke
     remotes.push({ url, manifest });
   }
 
-  const here = path.dirname(fileURLToPath(import.meta.url));
-  const blobs = blobStoreFromEnv(path.resolve(here, '../../../.local/files'));
   const db = new Db(cfg.appUrl);
   const undoMinutes = Math.max(30, Number(process.env.KOLES_UNDO_MINUTES) || 30);
   const mailer = smtp ? new SmtpMailer(smtp) : dev ? new DevMailer() : new NoMailer();
-  const budget = demoMode && new Budget(Date.now);
+  const budget = demoMode && new Budget(Date.now, demoMode.trafficMb * 1024 * 1024);
   const k = new Kernel({ db, modules, remotes, internalSecret, mailer, publicUrl, blobs, files: demoMode ? { maxBytes: DEMO_LIMITS.fileBytes } : fileLimitsFromEnv(), ...(budget && { guard: budget.guard, meter: budget.meter }), undoWindowMs: undoMinutes * 60_000, inviteRate: inviteRateFromEnv(), adminEmail, edition: opts.edition, features: opts.features, license: { ...license, publicKeys: opts.licenseKeys } });
   const mail = dev || !!smtp;
-  if (!demoMode) await refuseDemoData(k);
   if (push) k.push = new Push(k, { ...push, mail }); // before the events and the endpoints, which look for it once
   if (webhooks) k.webhooks = new Webhooks(k, webhooks);
   await k.license.fresh();

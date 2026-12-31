@@ -72,7 +72,7 @@ import { declaredGroups, fieldReads, groupActions, readRestricted, sessionIdOf, 
 import { guardUpgrades } from './upgrade.ts';
 import { isLoopbackUrl, type DemoLogin } from './config.ts';
 import type { Demo } from './demo/demo.ts';
-import { demoBodyBytes, demoSockets, demoUpload, mountDemo } from './demo/http.ts';
+import { demoBodyBytes, demoConnections, demoServer, demoSockets, demoUpload, mountDemo } from './demo/http.ts';
 import { AI_RATE, RateLimit, type AiRate, type McpRate } from './rate-limit.ts';
 import { openInvites } from './core-queries.ts';
 import { apiPolicyOf, authenticate, callerOf, listTokens, newToken, TOKEN_PROOF_MS, tokenHash, TokenRequest, type TokenCaller } from './tokens.ts';
@@ -115,7 +115,7 @@ export const SPACE_HEADER = 'x-koles-space';
 /** Optional: which of the device's signed-in accounts a tab works as (ADR 0012 §6 — a tab lives in one space). */
 export const ACCOUNT_HEADER = 'x-koles-account';
 
-const STATUS: Record<KolesError['code'], 400 | 401 | 402 | 403 | 404 | 409 | 410 | 413 | 429 | 502 | 503> = {
+const STATUS: Record<KolesError['code'], 400 | 401 | 402 | 403 | 404 | 409 | 410 | 411 | 413 | 429 | 502 | 503> = {
   bad_input: 400,
   unauthenticated: 401,
   reauth_required: 401,
@@ -133,6 +133,7 @@ const STATUS: Record<KolesError['code'], 400 | 401 | 402 | 403 | 404 | 409 | 410
   file_too_large: 413,
   quota_exceeded: 413,
   body_too_large: 413,
+  length_required: 411,
   rate_limited: 429,
   mail_failed: 502,
   unavailable: 503,
@@ -258,7 +259,7 @@ const toAccount = (d: DeviceSession): Account => ({ id: d.accountId, email: d.em
 const digest = (v: string) => createHash('sha256').update(v).digest();
 
 export function createHttp(k: Kernel, hub: RealtimeHub | null, opts: HttpOptions = {}) {
-  const app = new Hono<{ Variables: { session: Session; account: Account } }>();
+  const app = new Hono<{ Variables: { session: Session; account: Account; visitor?: string } }>();
   // Closures returned by @hono/node-ws, not `this`-bound methods.
   // eslint-disable-next-line typescript/unbound-method
   const { injectWebSocket, upgradeWebSocket, wss } = createNodeWebSocket({ app });
@@ -323,7 +324,21 @@ export function createHttp(k: Kernel, hub: RealtimeHub | null, opts: HttpOptions
     }
   });
 
+  /** The socket's peer; the header is read only when the operator says a proxy of theirs sets it. */
+  let warned = false;
+  const clientIp = (c: Context): string | null => {
+    const named = opts.clientIpHeader && c.req.header(opts.clientIpHeader)?.trim();
+    if (named) return named;
+    if (!opts.trustProxy && !opts.clientIpHeader && !opts.dev && !warned && c.req.header('x-forwarded-for')) {
+      warned = true;
+      console.warn('requests come through a proxy (X-Forwarded-For), but KOLES_TRUST_PROXY is not 1: the sign-in limit per client address counts everyone behind it as one');
+    }
+    const forwarded = opts.trustProxy ? c.req.header('x-forwarded-for')?.split(',').at(-1)?.trim() : undefined;
+    return forwarded || ((c.env as Partial<HttpBindings> | undefined)?.incoming?.socket.remoteAddress ?? null);
+  };
+
   const { demoMode } = opts;
+  if (demoMode) mountDemo(app, demoMode, { auth, clientIp });
   const apiBody = limitBody(demoMode ? demoBodyBytes : BODY_MAX_BYTES.api);
   app.use('/api/*', limitBody(BODY_MAX_BYTES.auth));
   app.use('/v1/*', (c, next) => (c.req.path === '/v1/files' || c.req.path.startsWith('/v1/files/ticket/') ? next() : apiBody(c, next)));
@@ -383,15 +398,27 @@ export function createHttp(k: Kernel, hub: RealtimeHub | null, opts: HttpOptions
     c.set('account', toAccount(await signedIn(c.req.raw.headers)));
     await next();
   };
-  const authed = async (c: Context, next: () => Promise<void>) => {
+  /** A visitor of a demo waits for their turn; an ordinary server has none. */
+  const inTurn = async (c: Context, accountId: string, next: () => Promise<void>) => {
     // `/x/*` stands for `/x` too: a request that comes here twice has its turn already
-    const again = !!c.get('session');
+    if (!demoMode || c.get('visitor')) return next();
+    c.set('visitor', accountId);
+    // an upload waits for its sender, not for the database: it is counted by itself
+    if (c.req.path === '/v1/files') return next();
+    await demoMode.budget.turn({ accountId, ip: clientIp(c) }, next);
+  };
+  const authed = async (c: Context, next: () => Promise<void>) => {
     const s = await inSpace(c.req.raw.headers, c.req.header(SPACE_HEADER));
     c.set('session', s);
-    // an upload waits for its sender, not for the database: it is counted by itself
-    if (demoMode && !again && c.req.path !== '/v1/files') await demoMode.budget.turn(s.accountId, next);
-    else await next();
+    await inTurn(c, s.accountId, next);
   };
+  // these find out for themselves who asks
+  if (demoMode)
+    for (const p of ['/v1/me', '/v1/accounts', '/v1/files/:id'])
+      app.use(p, async (c, next) => {
+        const d = await auth().active(c.req.raw.headers);
+        await (d ? inTurn(c, d.accountId, next) : next());
+      });
   // Hono middleware: return a Response to short-circuit, otherwise fall through to next().
   // eslint-disable-next-line typescript/consistent-return
   const internal = async (c: Context, next: () => Promise<void>) => {
@@ -404,19 +431,6 @@ export function createHttp(k: Kernel, hub: RealtimeHub | null, opts: HttpOptions
 
   /* ------------------------------------------------------------ sign-in */
 
-  /** The socket's peer; the header is read only when the operator says a proxy of theirs sets it. */
-  let warned = false;
-  const clientIp = (c: Context): string | null => {
-    const named = opts.clientIpHeader && c.req.header(opts.clientIpHeader)?.trim();
-    if (named) return named;
-    if (!opts.trustProxy && !opts.clientIpHeader && !opts.dev && !warned && c.req.header('x-forwarded-for')) {
-      warned = true;
-      console.warn('requests come through a proxy (X-Forwarded-For), but KOLES_TRUST_PROXY is not 1: the sign-in limit per client address counts everyone behind it as one');
-    }
-    const forwarded = opts.trustProxy ? c.req.header('x-forwarded-for')?.split(',').at(-1)?.trim() : undefined;
-    return forwarded || ((c.env as Partial<HttpBindings> | undefined)?.incoming?.socket.remoteAddress ?? null);
-  };
-  if (demoMode) mountDemo(app, demoMode, { auth, clientIp });
   app.on(['GET', 'POST'], '/api/auth/*', (c) => auth().handler(c.req.raw, clientIp(c)));
   const { demo, setup } = opts;
   /** Nobody is here yet: how the first administrator comes in. After an hour the link is dead, and a sign-in form would still help nobody. */
@@ -499,7 +513,8 @@ export function createHttp(k: Kernel, hub: RealtimeHub | null, opts: HttpOptions
 
   /* ------------------------------------------------------------ public API */
 
-  app.get('/v1/health', (c) => c.json({ ok: true }));
+  // a demo that cannot begin its next life needs a restart, and the platform gives one to a server that is not well
+  app.get('/v1/health', (c) => (demoMode?.stuck ? c.json({ ok: false }, 503) : c.json({ ok: true })));
   // Only what the caller may use here (ADR 0023): neither a stranger nor a member learns of a module that is not theirs.
   app.use('/v1/openapi.json', authed);
   app.get('/v1/openapi.json', async (c) => {
@@ -892,7 +907,7 @@ export function createHttp(k: Kernel, hub: RealtimeHub | null, opts: HttpOptions
         // a recording's length (M4): its transcript job — `core.file.transcribe`, queued by the commit — says it
         durationMs: durationOf(c.req.query('durationMs')),
       });
-    return c.json(await (demoMode ? demoUpload(demoMode, s, file, store) : store(file)), 201);
+    return c.json(await (demoMode ? demoUpload(demoMode, { ...s, ip: clientIp(c) }, file, store) : store(file)), 201);
   });
   // A link from koles_query / koles_execute: it names who may do what, and everything about them is checked again.
   const byTicket = async (c: Context, op: 'get' | 'put') => {
@@ -1082,12 +1097,26 @@ export function createHttp(k: Kernel, hub: RealtimeHub | null, opts: HttpOptions
             const msg = parseMessage(String(e.data));
             if (!msg) return ws.close(1003, 'bad message');
             const s = session;
+            /** A demo counts what goes out here too: a `hello` with an old cursor is answered with everything since. */
+            const say = (d: string) => {
+              if (demoMode) {
+                const who = { accountId: s.accountId, ip: clientIp(c) };
+                try {
+                  demoMode.budget.allow(who);
+                } catch {
+                  detach?.();
+                  return ws.close(1013, 'enough for today');
+                }
+                demoMode.budget.sent(Buffer.byteLength(d), who);
+              }
+              ws.send(d);
+            };
             // A membership change (e.g. this person was removed) arrives as `resync`: re-check before anything else flows.
             const send = (d: string) => {
               if (d.includes('"resync"')) {
                 void stillMember(s).then(
                   (ok) => {
-                    if (ok) return ws.send(d);
+                    if (ok) return say(d);
                     detach?.();
                     return ws.close(4003, 'not_a_member');
                   },
@@ -1098,7 +1127,7 @@ export function createHttp(k: Kernel, hub: RealtimeHub | null, opts: HttpOptions
                     ws.close(1011, 'internal');
                   },
                 );
-              } else ws.send(d);
+              } else say(d);
             };
             // hello(cursor, epoch): a cache of another life of the data (new epoch, or a cursor ahead of the journal after a
             // restore) is told to reset — the client bootstraps and says hello again; nothing streams to it before that.
@@ -1108,7 +1137,7 @@ export function createHttp(k: Kernel, hub: RealtimeHub | null, opts: HttpOptions
                 (head) => {
                   greeting = false;
                   if (detach) return;
-                  if (needsReset(head, msg)) return ws.send(JSON.stringify({ type: 'reset', epoch: head.epoch, cursor: head.cursor }));
+                  if (needsReset(head, msg)) return say(JSON.stringify({ type: 'reset', epoch: head.epoch, cursor: head.cursor }));
                   detach = hub.attach(s.tenantId, s.accountId, msg.cursor ?? 0, { send, close: () => ws.close() });
                 },
                 (err: unknown) => {
@@ -1117,7 +1146,7 @@ export function createHttp(k: Kernel, hub: RealtimeHub | null, opts: HttpOptions
                 },
               );
             }
-            if (msg.type === 'ping') ws.send(JSON.stringify({ type: 'pong' }));
+            if (msg.type === 'ping') say(JSON.stringify({ type: 'pong' }));
           },
           onClose() {
             detach?.();
@@ -1188,7 +1217,8 @@ export function createHttp(k: Kernel, hub: RealtimeHub | null, opts: HttpOptions
 
   if (opts.webDist && fs.existsSync(opts.webDist)) {
     const root = path.relative(process.cwd(), opts.webDist);
-    app.use('/*', serveStatic({ root }));
+    // the image of the demo has its files compressed beside them: a third of the traffic
+    app.use('/*', serveStatic({ root, precompressed: !!demoMode }));
     app.get('*', serveStatic({ path: path.join(root, 'index.html') }));
   }
 
@@ -1196,7 +1226,8 @@ export function createHttp(k: Kernel, hub: RealtimeHub | null, opts: HttpOptions
     app,
     auth,
     listen(port: number, hostname?: string) {
-      const server = serve({ fetch: app.fetch, port, hostname });
+      const server = serve({ fetch: app.fetch, port, hostname, ...(demoMode && { serverOptions: demoServer }) });
+      if (demoMode) (server as Server).maxConnections = demoConnections(demoMode);
       guardUpgrades(server as Server, injectWebSocket);
       return server;
     },

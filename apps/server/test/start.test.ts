@@ -7,7 +7,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
-import { dbConfigFromEnv } from '../../../packages/core/kernel/src/index.ts';
+import { Db, dbConfigFromEnv } from '../../../packages/core/kernel/src/index.ts';
 import { freshDatabase } from '../../../packages/core/kernel/test/harness.ts';
 import { licenseKey } from '../../../packages/core/kernel/test/license-kit.ts';
 
@@ -132,4 +132,22 @@ describe('a server starts', () => {
     fs.rmSync(files, { recursive: true, force: true });
     // three servers, one after another
   }, 90_000);
+
+  it('KOLES_DEMO=1 on the database of a real server: refused before a migration or an event touches it', async () => {
+    const name = 'koles_test_start_4061';
+    const db = new Db((await freshDatabase(name)).adminUrl);
+    try {
+      // as much of a server as the check looks at; what a start writes would be seen beside it
+      await db.pool.query(`create schema core; create table core.account (kind text); create table core.tenant (id int); insert into core.account values ('person')`);
+      const files = path.join(os.tmpdir(), `koles-start-none-${process.pid}`);
+      const s = await start('apps/server/src/main.ts', 4061, { KOLES_FILES_DIR: files, KOLES_DEV: '', KOLES_ADMIN_EMAIL: '', KOLES_PUBLIC_URL: 'http://localhost:4061', KOLES_AUTH_SECRET: 's'.repeat(32), KOLES_HOST: '127.0.0.1', KOLES_DEMO: '1' }, name, false);
+      expect(await s.stop()).toBe(1);
+      expect(s.out()).toMatch(/^koles: KOLES_DEMO=1 wipes its database on a schedule, and this one has people or spaces in it/m);
+      const made = await db.pool.query(`select schemaname || '.' || tablename as t from pg_tables where schemaname not in ('pg_catalog', 'information_schema') order by 1`);
+      expect(made.rows.map((r) => r.t as string)).toEqual(['core.account', 'core.tenant']);
+      expect(fs.existsSync(files)).toBe(false);
+    } finally {
+      await db.close();
+    }
+  });
 });

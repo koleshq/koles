@@ -10,6 +10,8 @@ RUN apt-get update && apt-get install -y --no-install-recommends postgresql-comm
   && /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y \
   && apt-get install -y --no-install-recommends postgresql-17 \
   && rm -rf /var/lib/apt/lists/*
+# Koles sends these instead when it is a demo: a third of the traffic, which a free host counts
+RUN find /app/apps/web/dist -type f \( -name '*.js' -o -name '*.css' -o -name '*.html' -o -name '*.svg' -o -name '*.txt' \) -exec gzip -9 -k {} +
 COPY start.sh /usr/local/bin/koles-demo
 ENV KOLES_DEMO=1
 ENTRYPOINT ["koles-demo"]

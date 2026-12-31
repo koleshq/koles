@@ -44,6 +44,16 @@ for i in 1 2 3 4 5; do test "$(enter "more$i")" = 201; done
 docker stats --no-stream --format 'memory: {{.MemUsage}}' "$NAME"
 test "$(docker inspect -f '{{.State.OOMKilled}} {{.RestartCount}}' "$NAME")" = "false 0"
 
+say "a body without a length is refused at once; the app goes out compressed"
+test "$(curl -sS -m 10 -o /dev/null -w '%{http_code}' -H "origin: $AT" -H 'transfer-encoding: chunked' -d '{}' "$AT/v1/commands/x")" = 411
+JS="$(curl -fsS "$AT/" | grep -oE '/assets/[^"]+\.js' | head -1)"
+curl -fsS -o /dev/null -D - -H 'accept-encoding: gzip' "$AT$JS" | tee "$WORK/js"
+grep -qi '^content-encoding: gzip' "$WORK/js"
+grep -qi '^cache-control: .*immutable' "$WORK/js"
+
+say "a folder with somebody's files is left alone"
+docker run --rm --entrypoint bash -e KOLES_DEMO_DIR=/data koles-demo:ci -c 'mkdir -p /data/files/t && echo real > /data/files/t/x && ! koles-demo && grep -q real /data/files/t/x'
+
 say "kolesctl demo reset"
 docker exec "$NAME" kolesctl demo reset --env-file /var/lib/koles-demo/env
 test "$(me ann)" = 401

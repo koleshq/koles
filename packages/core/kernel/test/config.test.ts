@@ -93,13 +93,15 @@ describe('start-up configuration', () => {
   it('KOLES_DEMO=1: a demo open to everyone, without a way out of the server and without the settings of a real one', () => {
     const { KOLES_SMTP_HOST: _host, KOLES_SMTP_FROM: _from, ...bare } = PROD;
     const demo = { ...bare, KOLES_DEMO: '1' };
-    expect(serverConfig(demo)).toMatchObject({ demoMode: { resetHours: 6, spaces: 200 }, smtp: null, mcp: null, oauth: null, push: null, webhooks: null, demo: null });
+    expect(serverConfig(demo)).toMatchObject({ demoMode: { resetHours: 6, spaces: 200, trafficMb: 1000 }, smtp: null, mcp: null, oauth: null, push: null, webhooks: null, demo: null });
     // what is on by default stays off, even when somebody asks for it
-    expect(serverConfig({ ...demo, KOLES_MCP: '1', KOLES_OAUTH: '1', KOLES_PUSH: '1', KOLES_WEBHOOKS: '1', KOLES_DEMO_RESET_HOURS: '24', KOLES_DEMO_SPACES: '50' })).toMatchObject({ demoMode: { resetHours: 24, spaces: 50 }, mcp: null, oauth: null, push: null, webhooks: null });
+    expect(serverConfig({ ...demo, KOLES_MCP: '1', KOLES_OAUTH: '1', KOLES_PUSH: '1', KOLES_WEBHOOKS: '1', KOLES_DEMO_RESET_HOURS: '24', KOLES_DEMO_SPACES: '50', KOLES_DEMO_TRAFFIC_MB: '160', KOLES_REGISTRATION_MODE: 'invite_only' })).toMatchObject({ demoMode: { resetHours: 24, spaces: 50, trafficMb: 160 }, mcp: null, oauth: null, push: null, webhooks: null });
     for (const off of [undefined, '', '0']) expect(serverConfig({ ...PROD, KOLES_DEMO: off })).toMatchObject({ demoMode: null, mcp: expect.anything() });
     refuses({ ...demo, KOLES_DEMO: 'true' }, /KOLES_DEMO is 1 or 0/);
     for (const hours of ['0', '5', '48', 'six']) refuses({ ...demo, KOLES_DEMO_RESET_HOURS: hours }, /KOLES_DEMO_RESET_HOURS/);
     refuses({ ...demo, KOLES_DEMO_SPACES: '0' }, /KOLES_DEMO_SPACES/);
+    refuses({ ...demo, KOLES_DEMO_TRAFFIC_MB: '0' }, /KOLES_DEMO_TRAFFIC_MB/);
+    refuses({ ...demo, KOLES_REGISTRATION_MODE: 'open' }, /registers nobody: unset KOLES_REGISTRATION_MODE/);
     refuses({ KOLES_DEV: '1', KOLES_DEMO: '1' }, /cannot run with KOLES_DEV=1/);
     refuses({ ...demo, KOLES_DEMO_LOGIN: '1', KOLES_DEMO_EMAIL: 'r@example.com', KOLES_DEMO_PASSWORD: 'p'.repeat(16) }, /unset KOLES_DEMO_LOGIN/);
     refuses({ ...demo, KOLES_MIGRATE: '0' }, /unset KOLES_MIGRATE/);
