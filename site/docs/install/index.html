@@ -1,0 +1,457 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://static.cloudflareinsights.com; connect-src 'self' https://cloudflareinsights.com; style-src 'self'; img-src 'self'; font-src 'self'; media-src 'self'; base-uri 'none'; form-action 'none'">
+<title>Install Koles with Docker Compose</title>
+<meta name="description" content="Run Koles on your own server: Docker Compose quick start, the setup link, HTTPS with Caddy, Traefik or nginx, every environment variable, upgrades.">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#FFFFFF" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0E0F12" media="(prefers-color-scheme: dark)">
+<link rel="canonical" href="https://koles.app/docs/install/">
+<meta property="og:type" content="article">
+<meta property="og:url" content="https://koles.app/docs/install/">
+<meta property="og:title" content="Install Koles with Docker Compose">
+<meta property="og:description" content="Run Koles on your own server: Docker Compose quick start, the setup link, HTTPS with Caddy, Traefik or nginx, every environment variable, upgrades.">
+<meta property="og:image" content="https://koles.app/assets/og-home.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Koles: team chat and task tracker on your own server">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="/assets/icon.svg" type="image/svg+xml">
+<link rel="icon" href="/assets/koles-logo-32.png" type="image/png" sizes="32x32">
+<link rel="apple-touch-icon" href="/assets/koles-logo-180.png" sizes="180x180">
+<link rel="preload" href="/assets/fonts/inter.woff2" as="font" type="font/woff2" crossorigin>
+<script src="/assets/theme.js"></script>
+<link rel="stylesheet" href="/assets/site.css">
+<link rel="stylesheet" href="/assets/compare.css">
+<link rel="stylesheet" href="/assets/docs.css">
+<script src="/assets/site.js" defer></script>
+<script src="/assets/docs.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="top">
+  <div class="wrap">
+    <a class="brand" href="/"><svg class="mark" width="19" height="22" viewBox="44 24 232 272" aria-hidden="true"><path fill="currentColor" d="M44 24h64v272H44zM190 24h86L124 176V90z"/><path class="fold" d="M124 166v64l66 66h86L135 155z"/></svg>Koles</a>
+    <nav class="nav" aria-label="Main">
+      <a href="/#features">Product</a>
+      <a href="/#mcp">AI agents</a>
+      <a href="/#spec">Self-hosting</a>
+      <a href="/vs/">Compare</a>
+      <a href="/#faq">FAQ</a>
+      <a href="/docs/">Docs</a>
+    </nav>
+    <button class="theme" type="button" aria-label="Switch between light and dark theme"><svg class="i-sun" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="8" r="2.8"/><path d="M8 1.5v1.3M8 13.2v1.3M1.5 8h1.3M13.2 8h1.3M3.4 3.4l.9.9M11.7 11.7l.9.9M3.4 12.6l.9-.9M11.7 4.3l.9-.9"/></svg><svg class="i-moon" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13.6 9.6A6 6 0 0 1 6.4 2.4a6 6 0 1 0 7.2 7.2z"/></svg></button>
+    <a class="gh" href="https://github.com/koleshq/koles"><svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 0a8 8 0 0 0-2.53 15.59c.4.07.55-.17.55-.38l-.01-1.49c-2.23.48-2.7-.95-2.7-.95-.36-.92-.89-1.17-.89-1.17-.73-.5.05-.49.05-.49.8.06 1.23.83 1.23.83.71 1.22 1.87.87 2.33.66.07-.52.28-.87.5-1.07-1.77-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.6 7.6 0 0 1 4 0c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48l-.01 2.2c0 .21.15.46.55.38A8 8 0 0 0 8 0Z"/></svg><span>GitHub</span></a>
+    <a class="btn pri" href="/#self-host">Install</a>
+    <details class="menu">
+      <summary aria-label="Menu"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 5.5h12M2 10.5h12"/></svg></summary>
+      <nav aria-label="Mobile">
+      <a href="/#features">Product</a>
+      <a href="/#mcp">AI agents</a>
+      <a href="/#spec">Self-hosting</a>
+      <a href="/vs/">Compare</a>
+      <a href="/#faq">FAQ</a>
+      <a href="/docs/">Docs</a>
+      <a href="https://github.com/koleshq/koles">GitHub</a>
+      </nav>
+    </details>
+  </div>
+</header>
+<div class="wrap docs">
+<nav class="docs-nav" aria-label="Documentation">
+  <ul>
+    <li><a href="/docs/">Overview</a></li>
+    <li><a href="/docs/install/" aria-current="page">Install</a></li>
+    <li><a href="/docs/mcp/">MCP server</a></li>
+    <li><a href="/docs/import/">Import</a></li>
+    <li><a href="/docs/backups/">Backups</a></li>
+    <li><a href="/docs/webhooks/">Webhooks</a></li>
+    <li><a href="/docs/faq/">FAQ</a></li>
+  </ul>
+</nav>
+<main id="main" class="cmp docs-b">
+<header class="cmp-h">
+<nav class="crumbs" aria-label="Breadcrumb"><ol itemscope itemtype="https://schema.org/BreadcrumbList"><li itemprop="itemListElement" itemscope itemtype="https://schema.org/ListItem"><a itemprop="item" href="/"><span itemprop="name">Koles</span></a><meta itemprop="position" content="1"></li><li itemprop="itemListElement" itemscope itemtype="https://schema.org/ListItem"><a itemprop="item" href="/docs/"><span itemprop="name">Docs</span></a><meta itemprop="position" content="2"></li><li itemprop="itemListElement" itemscope itemtype="https://schema.org/ListItem"><a itemprop="item" href="/docs/install/" aria-current="page"><span itemprop="name">Install</span></a><meta itemprop="position" content="3"></li></ol></nav>
+<h1>Install Koles with Docker Compose</h1>
+<p>Koles runs as one app container and Postgres 17. You can start without a mail server and without a domain, and add both later.</p>
+</header>
+<details class="toc">
+  <summary>On this page</summary>
+  <nav aria-label="On this page">
+    <ul>
+      <li><a href="#requirements">Requirements</a></li>
+      <li><a href="#quick-start">Quick start</a></li>
+      <li><a href="#setup">The setup link</a></li>
+      <li><a href="#mail">Mail</a></li>
+      <li><a href="#proxy">HTTPS and reverse proxy</a></li>
+      <li><a href="#platforms">Platforms and stores</a></li>
+      <li><a href="#environment">Environment variables</a></li>
+      <li><a href="#upgrade">Upgrade</a></li>
+      <li><a href="#uninstall">Uninstall</a></li>
+    </ul>
+  </nav>
+</details>
+<div class="docs-t">
+<section>
+<h2 id="requirements"><a class="h" href="#requirements">Requirements</a></h2>
+<ul>
+<li>Docker with Compose</li>
+<li><code>git</code> and <code>openssl</code>, for the commands below</li>
+<li>An amd64 or arm64 machine. Koles used about 158 MiB of memory when idle, and Postgres about 60 MiB more with an empty database: see <a href="/docs/faq/#resources">the measurements</a></li>
+</ul>
+</section>
+<section>
+<h2 id="quick-start"><a class="h" href="#quick-start">Quick start</a></h2>
+<p>Put your own address in place of <code>you@example.com</code>. The commands write it and two new secrets to <code>.env</code>, then start the app and Postgres.</p>
+<div class="term cmp-code"><div class="term-b"><span>Terminal</span><button class="copy" type="button"><span class="copy-i"><svg class="i-copy" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5.5" y="5.5" width="8" height="8" rx="1.4"/><path d="M10.5 5.5v-2a1 1 0 0 0-1-1h-6a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2"/></svg><svg class="i-ok" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7"/></svg></span><span class="copy-l" aria-live="polite">Copy</span></button></div><pre tabindex="0" role="region" aria-label="Terminal, Quick start"><code>git clone https://github.com/koleshq/koles.git &amp;&amp; cd koles
+cp .env.example .env &amp;&amp; chmod 600 .env
+cat &gt;&gt; .env &lt;&lt;EOF
+KOLES_AUTH_SECRET=$(openssl rand -hex 32)
+POSTGRES_PASSWORD=$(openssl rand -hex 24)
+KOLES_ADMIN_EMAIL=you@example.com
+KOLES_IMAGE=ghcr.io/koleshq/koles:latest
+EOF
+docker compose pull &amp;&amp; docker compose up -d --no-build</code></pre></div>
+<p>Then show the log, find the <a href="#setup">setup link</a> in it and open it:</p>
+<div class="term cmp-code"><div class="term-b"><span>Terminal</span><button class="copy" type="button"><span class="copy-i"><svg class="i-copy" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5.5" y="5.5" width="8" height="8" rx="1.4"/><path d="M10.5 5.5v-2a1 1 0 0 0-1-1h-6a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2"/></svg><svg class="i-ok" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7"/></svg></span><span class="copy-l" aria-live="polite">Copy</span></button></div><pre tabindex="0" role="region" aria-label="Terminal, Quick start, 2"><code>docker compose logs app</code></pre></div>
+<p>Koles now answers at <code>http://localhost:8080</code>, on this machine only. For other people, <a href="#proxy">put HTTPS in front of it</a>.</p>
+<p><code>KOLES_IMAGE</code> selects the ready image. Without that line Compose builds the image from your checkout: start it with <code>docker compose up -d</code>. <strong>On a server with real data, name an exact release</strong>, such as <code>ghcr.io/koleshq/koles:v0.5.1</code>, instead of <code>latest</code>: you then know which one to <a href="#go-back">go back to</a>.</p>
+<h3 id="kolesctl-install"><a class="h" href="#kolesctl-install">Or let kolesctl make the folder</a></h3>
+<p><code>kolesctl</code> writes a Compose file and a <code>.env</code> with new secrets, starts Koles and prints the setup link. It needs Node 22.18 or later, pnpm and a checkout of the repository.</p>
+<div class="term cmp-code"><div class="term-b"><span>Terminal</span><button class="copy" type="button"><span class="copy-i"><svg class="i-copy" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5.5" y="5.5" width="8" height="8" rx="1.4"/><path d="M10.5 5.5v-2a1 1 0 0 0-1-1h-6a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2"/></svg><svg class="i-ok" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7"/></svg></span><span class="copy-l" aria-live="polite">Copy</span></button></div><pre tabindex="0" role="region" aria-label="Terminal, Or let kolesctl make the folder"><code>git clone https://github.com/koleshq/koles.git /opt/koles-src &amp;&amp; cd /opt/koles-src
+pnpm install
+pnpm kolesctl install --url https://koles.example.com --dir /opt/koles</code></pre></div>
+<p>Here the repository is in <code>/opt/koles-src</code> and the installation in <code>/opt/koles</code>; your user must be able to write to both. Run <code>kolesctl</code> in the first and name the second with <code>--dir</code>. Add <code>--dry-run</code> to see what it would do. In such an installation the app service is called <code>koles</code>, not <code>app</code>.</p>
+</section>
+<section>
+<h2 id="setup"><a class="h" href="#setup">The setup link</a></h2>
+<p>While nobody has an account, Koles prints a one-time link if it has no mail server, or if <code>KOLES_ADMIN_EMAIL</code> is empty:</p>
+<div class="term cmp-code"><div class="term-b"><span>Log</span><button class="copy" type="button"><span class="copy-i"><svg class="i-copy" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5.5" y="5.5" width="8" height="8" rx="1.4"/><path d="M10.5 5.5v-2a1 1 0 0 0-1-1h-6a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2"/></svg><svg class="i-ok" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7"/></svg></span><span class="copy-l" aria-live="polite">Copy</span></button></div><pre tabindex="0" role="region" aria-label="Log, The setup link"><code>Open this link to create the first administrator:
+
+  http://localhost:8080/setup#token=…</code></pre></div>
+<ol>
+<li>Open it. It works once and for an hour. Restart Koles for a new one.</li>
+<li>Enter your name and the name of your first space. If <code>KOLES_ADMIN_EMAIL</code> is empty, enter your email address too.</li>
+<li>You are signed in as the administrator.</li>
+</ol>
+<p>Whoever can read the log can use the link until then. Being the first to sign in never makes anybody an administrator.</p>
+<p>With a mail server and <code>KOLES_ADMIN_EMAIL</code> both set there is no link: open Koles and sign in with a code sent to that address.</p>
+</section>
+<section>
+<h2 id="mail"><a class="h" href="#mail">Mail</a></h2>
+<p><span class="tag">Optional</span> Without mail Koles works for one person on one device. To invite people, or to sign in anywhere else with a code, it needs an SMTP server. Add to <code>.env</code>:</p>
+<div class="term cmp-code"><div class="term-b"><span>.env</span><button class="copy" type="button"><span class="copy-i"><svg class="i-copy" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5.5" y="5.5" width="8" height="8" rx="1.4"/><path d="M10.5 5.5v-2a1 1 0 0 0-1-1h-6a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2"/></svg><svg class="i-ok" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7"/></svg></span><span class="copy-l" aria-live="polite">Copy</span></button></div><pre tabindex="0" role="region" aria-label=".env, Mail"><code>KOLES_SMTP_HOST=smtp.example.com
+KOLES_SMTP_FROM="Koles &lt;koles@example.com&gt;"
+KOLES_SMTP_USER=koles@example.com
+KOLES_SMTP_PASS='your password'</code></pre></div>
+<p>Apply it, and check it. <code>doctor</code> connects to the mail server without sending a letter:</p>
+<div class="term cmp-code"><div class="term-b"><span>Terminal</span><button class="copy" type="button"><span class="copy-i"><svg class="i-copy" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5.5" y="5.5" width="8" height="8" rx="1.4"/><path d="M10.5 5.5v-2a1 1 0 0 0-1-1h-6a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2"/></svg><svg class="i-ok" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7"/></svg></span><span class="copy-l" aria-live="polite">Copy</span></button></div><pre tabindex="0" role="region" aria-label="Terminal, Mail"><code>docker compose up -d
+docker compose exec app kolesctl doctor</code></pre></div>
+<p>The port is 587 with STARTTLS unless you set <code>KOLES_SMTP_PORT</code>. Port 465 uses TLS from the first byte.</p>
+<p><strong>Stay signed in until mail works.</strong> A session ends after 30 days without use, and without mail or Google sign-in nobody can start a new one.</p>
+</section>
+<section>
+<h2 id="proxy"><a class="h" href="#proxy">HTTPS and reverse proxy</a></h2>
+<p>The app listens on <code>127.0.0.1:8080</code>. Put a reverse proxy in front of it and tell Koles the address people open:</p>
+<div class="term cmp-code"><div class="term-b"><span>.env</span><button class="copy" type="button"><span class="copy-i"><svg class="i-copy" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5.5" y="5.5" width="8" height="8" rx="1.4"/><path d="M10.5 5.5v-2a1 1 0 0 0-1-1h-6a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2"/></svg><svg class="i-ok" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7"/></svg></span><span class="copy-l" aria-live="polite">Copy</span></button></div><pre tabindex="0" role="region" aria-label=".env, HTTPS and reverse proxy"><code>KOLES_PUBLIC_URL=https://koles.example.com
+KOLES_TRUST_PROXY=1</code></pre></div>
+<p>Run <code>docker compose up -d</code> to apply it. Three things matter, whichever proxy you use:</p>
+<ul>
+<li><strong>One address.</strong> Sign-in works only at <code>KOLES_PUBLIC_URL</code>, without a path.</li>
+<li><strong>WebSocket upgrades must pass.</strong> Live updates use <code>/v1/ws</code>.</li>
+<li><strong><code>KOLES_TRUST_PROXY=1</code> is right behind exactly one proxy</strong> that adds the client to <code>X-Forwarded-For</code>. If clients can also reach Koles directly, leave it off: they could choose their own address.</li>
+</ul>
+<h3 id="caddy"><a class="h" href="#caddy">Caddy</a></h3>
+<p>Caddy gets the certificate and passes WebSockets by itself.</p>
+<div class="term cmp-code"><div class="term-b"><span>Caddyfile</span><button class="copy" type="button"><span class="copy-i"><svg class="i-copy" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5.5" y="5.5" width="8" height="8" rx="1.4"/><path d="M10.5 5.5v-2a1 1 0 0 0-1-1h-6a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2"/></svg><svg class="i-ok" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7"/></svg></span><span class="copy-l" aria-live="polite">Copy</span></button></div><pre tabindex="0" role="region" aria-label="Caddyfile, Caddy"><code>koles.example.com {
+    reverse_proxy 127.0.0.1:8080
+}</code></pre></div>
+<h3 id="traefik"><a class="h" href="#traefik">Traefik</a></h3>
+<p>For a Traefik that runs in Docker, with a network <code>traefik</code>, an entry point <code>websecure</code> and a certificate resolver <code>letsencrypt</code>. Change the names to yours. Save this beside <code>docker-compose.yml</code>:</p>
+<div class="term cmp-code"><div class="term-b"><span>docker-compose.override.yml</span><button class="copy" type="button"><span class="copy-i"><svg class="i-copy" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5.5" y="5.5" width="8" height="8" rx="1.4"/><path d="M10.5 5.5v-2a1 1 0 0 0-1-1h-6a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2"/></svg><svg class="i-ok" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7"/></svg></span><span class="copy-l" aria-live="polite">Copy</span></button></div><pre tabindex="0" role="region" aria-label="docker-compose.override.yml, Traefik"><code>services:
+  app: # koles, if kolesctl made the folder
+    networks: [default, traefik]
+    labels:
+      traefik.enable: "true"
+      traefik.docker.network: traefik
+      traefik.http.routers.koles.rule: Host(`koles.example.com`)
+      traefik.http.routers.koles.entrypoints: websecure
+      traefik.http.routers.koles.tls.certresolver: letsencrypt
+      traefik.http.services.koles.loadbalancer.server.port: "8080"
+
+networks:
+  traefik:
+    external: true</code></pre></div>
+<h3 id="nginx"><a class="h" href="#nginx">nginx</a></h3>
+<p>Get the certificate first, for example with certbot. The body limit matches the largest file Koles takes by default.</p>
+<div class="term cmp-code"><div class="term-b"><span>nginx</span><button class="copy" type="button"><span class="copy-i"><svg class="i-copy" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5.5" y="5.5" width="8" height="8" rx="1.4"/><path d="M10.5 5.5v-2a1 1 0 0 0-1-1h-6a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2"/></svg><svg class="i-ok" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7"/></svg></span><span class="copy-l" aria-live="polite">Copy</span></button></div><pre tabindex="0" role="region" aria-label="nginx, nginx"><code>map $http_upgrade $connection_upgrade {
+    default upgrade;
+    ''      close;
+}
+
+server {
+    listen 443 ssl;
+    server_name koles.example.com;
+    ssl_certificate     /etc/letsencrypt/live/koles.example.com/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/koles.example.com/privkey.pem;
+
+    client_max_body_size 100m;
+
+    location / {
+        proxy_pass http://127.0.0.1:8080;
+        proxy_http_version 1.1;
+        proxy_request_buffering off;
+        proxy_set_header Host $host;
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection $connection_upgrade;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+    }
+}</code></pre></div>
+</section>
+<section>
+<h2 id="platforms"><a class="h" href="#platforms">Platforms and stores</a></h2>
+<p>There are templates for these platforms. Each brings its own Postgres 17. They follow the format of each platform and are checked in CI, but <strong>have not been tried on the platforms themselves yet</strong>, and none is in an official marketplace.</p>
+<div class="cmp-t" role="region" aria-label="Platforms and stores, table" tabindex="0"><table>
+<thead><tr><th scope="col">Platform</th><th scope="col">How</th><th scope="col">What to know first</th></tr></thead>
+<tbody>
+<tr><th scope="row"><a href="https://github.com/koleshq/koles/tree/main/deploy/coolify">Coolify</a></th><td>Paste the file into <strong>Docker Compose Empty</strong></td><td>Coolify makes the secrets</td></tr>
+<tr><th scope="row"><a href="https://github.com/koleshq/koles/tree/main/deploy/dokploy">Dokploy</a></th><td>Compose file and template</td><td>Set <code>KOLES_PUBLIC_URL</code> to <code>https://…</code> once the domain has a certificate</td></tr>
+<tr><th scope="row"><a href="https://github.com/koleshq/koles/tree/main/deploy/umbrel">Umbrel</a></th><td>App package</td><td>The setup link is only in the app's log</td></tr>
+<tr><th scope="row"><a href="https://github.com/koleshq/koles/tree/main/deploy/casaos">CasaOS, ZimaOS</a></th><td>Compose file</td><td>Set <code>KOLES_PUBLIC_URL</code> to the address you open</td></tr>
+<tr><th scope="row"><a href="https://github.com/koleshq/koles/tree/main/deploy/portainer">Portainer</a></th><td>Stack or template</td><td>You make two secrets. Listens on 127.0.0.1 until you change <code>KOLES_BIND</code></td></tr>
+<tr><th scope="row"><a href="https://github.com/koleshq/koles/tree/main/deploy/unraid">Unraid</a></th><td>Two templates</td><td>Install the database first</td></tr>
+<tr><th scope="row"><a href="https://github.com/koleshq/koles/tree/main/deploy/truenas">TrueNAS</a></th><td><strong>Install via YAML</strong></td><td>Set <code>KOLES_PUBLIC_URL</code> in the file first</td></tr>
+<tr><th scope="row"><a href="https://github.com/koleshq/koles/tree/main/deploy/runtipi">Runtipi</a></th><td>App folder</td><td>Sign-in works at one address: the domain, or the local one</td></tr>
+<tr><th scope="row"><a href="https://github.com/koleshq/koles/tree/main/deploy/caprover">CapRover</a></th><td><strong>One-Click Apps → Template</strong></td><td>Enable HTTPS before you open Koles</td></tr>
+<tr><th scope="row"><a href="https://github.com/koleshq/koles/tree/main/deploy/cosmos">Cosmos</a></th><td>Compose file</td><td>Leave the login of Cosmos off for Koles, or MCP clients cannot pass</td></tr>
+<tr><th scope="row"><a href="https://github.com/koleshq/koles/tree/main/deploy/cloudron">Cloudron</a></th><td>An image you build</td><td>Has its own Postgres inside, and uses Cloudron's mail</td></tr>
+<tr><th scope="row"><a href="https://github.com/koleshq/koles/tree/main/deploy/elestio">Elestio</a></th><td>From a Git repository</td><td>The two files go in its root</td></tr>
+<tr><th scope="row"><a href="https://github.com/koleshq/koles/tree/main/deploy/cloud">A cloud server</a></th><td>cloud-init for Ubuntu 24.04, with Caddy</td><td>You need a domain. Works for Hetzner, DigitalOcean and others</td></tr>
+<tr><th scope="row"><a href="https://github.com/koleshq/koles/tree/main/deploy/railway">Railway</a></th><td>Set up by the guide</td><td>Do not start from <code>railway.toml</code>: Railway is retiring that file</td></tr>
+<tr><th scope="row"><a href="https://github.com/koleshq/koles/tree/main/deploy/render">Render</a></th><td>Blueprint</td><td>Two paid services and two paid disks</td></tr>
+<tr><th scope="row"><a href="https://github.com/koleshq/koles/tree/main/deploy/fly">Fly.io</a></th><td>Command line</td><td>Two machines that stay on and two volumes, all paid</td></tr>
+</tbody></table></div>
+<p>The <a href="https://github.com/koleshq/koles/blob/main/deploy/README.md">deploy guide</a> has the details and says what was checked.</p>
+</section>
+<section>
+<h2 id="environment"><a class="h" href="#environment">Environment variables</a></h2>
+<p>Set them in <code>.env</code> beside the Compose file, then run <code>docker compose up -d</code>. The bundled Compose files pass every <code>KOLES_*</code> variable of <code>.env</code> to the server. The platform templates pass only the variables they list, so add others to their <code>environment</code>.</p>
+<h3 id="env-required"><a class="h" href="#env-required">Required</a></h3>
+<dl class="defs">
+<div id="KOLES_PUBLIC_URL"><dt><a class="h" href="#KOLES_PUBLIC_URL"><code>KOLES_PUBLIC_URL</code></a><span class="def"><code>http://localhost:8080</code> in <code>.env.example</code></span></dt><dd>The one address people open: scheme and host, without a path. Anything but <code>localhost</code> needs <code>https</code> for OAuth. On Render it may stay empty: Koles then uses <code>RENDER_EXTERNAL_URL</code>.</dd></div>
+<div id="KOLES_AUTH_SECRET"><dt><a class="h" href="#KOLES_AUTH_SECRET"><code>KOLES_AUTH_SECRET</code></a><span class="def">required</span></dt><dd>Signs the sessions. At least 32 characters: <code>openssl rand -hex 32</code>. Changing it signs everybody out.</dd></div>
+<div id="KOLES_AUTH_SECRET_FILE"><dt><a class="h" href="#KOLES_AUTH_SECRET_FILE"><code>KOLES_AUTH_SECRET_FILE</code></a></dt><dd>A file that holds the value of <code>KOLES_AUTH_SECRET</code>. The variable wins unless it is empty. The user Koles runs as, 1000, must be able to read the file. The repository's Compose file asks for the variable itself.</dd></div>
+<div id="POSTGRES_PASSWORD"><dt><a class="h" href="#POSTGRES_PASSWORD"><code>POSTGRES_PASSWORD</code></a><span class="def">required</span></dt><dd>The password of the bundled Postgres: <code>openssl rand -hex 24</code>. It is set when the database volume is first made. To change it later, change it in Postgres too.</dd></div>
+<div id="KOLES_ADMIN_EMAIL"><dt><a class="h" href="#KOLES_ADMIN_EMAIL"><code>KOLES_ADMIN_EMAIL</code></a><span class="def">required by the repository's Compose file</span></dt><dd>The first administrator. This address may register without an invite. Where it may be empty, the setup link asks for an address.</dd></div>
+</dl>
+<h3 id="env-mail"><a class="h" href="#env-mail">Mail</a></h3>
+<dl class="defs">
+<div id="KOLES_SMTP_HOST"><dt><a class="h" href="#KOLES_SMTP_HOST"><code>KOLES_SMTP_HOST</code></a></dt><dd>The mail server. Without it no letters are sent.</dd></div>
+<div id="KOLES_SMTP_FROM"><dt><a class="h" href="#KOLES_SMTP_FROM"><code>KOLES_SMTP_FROM</code></a></dt><dd>The sender, such as <code>Koles &lt;koles@example.com&gt;</code>. Required with a host.</dd></div>
+<div id="KOLES_SMTP_PORT"><dt><a class="h" href="#KOLES_SMTP_PORT"><code>KOLES_SMTP_PORT</code></a><span class="def"><code>587</code></span></dt><dd>With STARTTLS. <code>465</code> means TLS from the first byte.</dd></div>
+<div id="KOLES_SMTP_SECURE"><dt><a class="h" href="#KOLES_SMTP_SECURE"><code>KOLES_SMTP_SECURE</code></a><span class="def">by the port</span></dt><dd><code>1</code> for TLS from the first byte on another port, <code>0</code> for STARTTLS on 465.</dd></div>
+<div id="KOLES_SMTP_USER"><dt><a class="h" href="#KOLES_SMTP_USER"><code>KOLES_SMTP_USER</code></a></dt><dd>The login. Set it together with the password, or neither.</dd></div>
+<div id="KOLES_SMTP_PASS"><dt><a class="h" href="#KOLES_SMTP_PASS"><code>KOLES_SMTP_PASS</code></a></dt><dd>The password. It is never sent over a connection without TLS.</dd></div>
+</dl>
+<h3 id="env-compose"><a class="h" href="#env-compose">Docker Compose</a></h3>
+<dl class="defs">
+<div id="KOLES_IMAGE"><dt><a class="h" href="#KOLES_IMAGE"><code>KOLES_IMAGE</code></a><span class="def">built from the checkout</span></dt><dd>The image to run, such as <code>ghcr.io/koleshq/koles:v0.5.1</code>. <code>latest</code> follows the newest release. For the repository's Compose file.</dd></div>
+<div id="KOLES_VERSION"><dt><a class="h" href="#KOLES_VERSION"><code>KOLES_VERSION</code></a><span class="def">set by kolesctl</span></dt><dd>The release to run, in an installation made by <code>kolesctl install</code>. Change it with <code>kolesctl upgrade</code>.</dd></div>
+<div id="KOLES_BIND"><dt><a class="h" href="#KOLES_BIND"><code>KOLES_BIND</code></a><span class="def"><code>127.0.0.1</code></span></dt><dd>Where Docker publishes the app. <code>0.0.0.0</code> opens it to the network without HTTPS, usually even where a firewall such as <code>ufw</code> blocks the port, because Docker sets its own rules. Better: keep the default and use a <a href="#proxy">reverse proxy</a>.</dd></div>
+<div id="KOLES_PORT"><dt><a class="h" href="#KOLES_PORT"><code>KOLES_PORT</code></a><span class="def"><code>8080</code></span></dt><dd>The port Docker publishes on your machine.</dd></div>
+<div id="COMPOSE_PROFILES"><dt><a class="h" href="#COMPOSE_PROFILES"><code>COMPOSE_PROFILES</code></a></dt><dd><code>mailpit</code> starts a local mailbox for a trial. Set <code>KOLES_SMTP_HOST=mailpit</code> and <code>KOLES_SMTP_PORT=1025</code> too, and read the letters at <code>http://localhost:8025</code>.</dd></div>
+<div id="COMPOSE_PROJECT_NAME"><dt><a class="h" href="#COMPOSE_PROJECT_NAME"><code>COMPOSE_PROJECT_NAME</code></a><span class="def">set by kolesctl</span></dt><dd>The name of this installation in Docker. Never change it: Koles would start with empty volumes.</dd></div>
+</dl>
+<h3 id="env-sign-in"><a class="h" href="#env-sign-in">Sign-in and limits</a></h3>
+<dl class="defs">
+<div id="KOLES_REGISTRATION_MODE"><dt><a class="h" href="#KOLES_REGISTRATION_MODE"><code>KOLES_REGISTRATION_MODE</code></a><span class="def"><code>invite_only</code></span></dt><dd><code>invite_only</code>: the administrator, invited people, and mail domains a team space has opened. <code>open</code>: anyone who can receive a code.</dd></div>
+<div id="KOLES_GOOGLE_CLIENT_ID"><dt><a class="h" href="#KOLES_GOOGLE_CLIENT_ID"><code>KOLES_GOOGLE_CLIENT_ID</code></a></dt><dd>"Continue with Google". Needs the secret too. Redirect address: <code>&lt;KOLES_PUBLIC_URL&gt;/api/auth/callback/google</code>.</dd></div>
+<div id="KOLES_GOOGLE_CLIENT_SECRET"><dt><a class="h" href="#KOLES_GOOGLE_CLIENT_SECRET"><code>KOLES_GOOGLE_CLIENT_SECRET</code></a></dt><dd>The secret of that Google client.</dd></div>
+<div id="KOLES_LOGIN_CODES_PER_EMAIL"><dt><a class="h" href="#KOLES_LOGIN_CODES_PER_EMAIL"><code>KOLES_LOGIN_CODES_PER_EMAIL</code></a><span class="def"><code>5</code></span></dt><dd>Sign-in codes for one address in 15 minutes.</dd></div>
+<div id="KOLES_LOGIN_CODES_PER_IP"><dt><a class="h" href="#KOLES_LOGIN_CODES_PER_IP"><code>KOLES_LOGIN_CODES_PER_IP</code></a><span class="def"><code>30</code></span></dt><dd>Sign-in codes for one client IP in 15 minutes.</dd></div>
+<div id="KOLES_INVITES_PER_PERSON_PER_HOUR"><dt><a class="h" href="#KOLES_INVITES_PER_PERSON_PER_HOUR"><code>KOLES_INVITES_PER_PERSON_PER_HOUR</code></a><span class="def"><code>50</code></span></dt><dd>Invite letters by one person in an hour.</dd></div>
+<div id="KOLES_INVITES_PER_SPACE_PER_HOUR"><dt><a class="h" href="#KOLES_INVITES_PER_SPACE_PER_HOUR"><code>KOLES_INVITES_PER_SPACE_PER_HOUR</code></a><span class="def"><code>100</code></span></dt><dd>Invite letters from one space in an hour.</dd></div>
+</dl>
+<h3 id="env-network"><a class="h" href="#env-network">Network</a></h3>
+<dl class="defs">
+<div id="KOLES_TRUST_PROXY"><dt><a class="h" href="#KOLES_TRUST_PROXY"><code>KOLES_TRUST_PROXY</code></a><span class="def">off</span></dt><dd><code>1</code> behind exactly one proxy that sets <code>X-Forwarded-For</code>. The limits then see the real client address.</dd></div>
+<div id="KOLES_CLIENT_IP_HEADER"><dt><a class="h" href="#KOLES_CLIENT_IP_HEADER"><code>KOLES_CLIENT_IP_HEADER</code></a></dt><dd>Instead of it: the header in which your platform names the client, if clients cannot set it themselves. On Fly.io <code>fly-client-ip</code>.</dd></div>
+<div id="KOLES_HOST"><dt><a class="h" href="#KOLES_HOST"><code>KOLES_HOST</code></a><span class="def"><code>0.0.0.0</code></span></dt><dd>The address the server listens on. The Compose files set it.</dd></div>
+<div id="PORT"><dt><a class="h" href="#PORT"><code>PORT</code></a><span class="def"><code>4010</code>, in the image <code>8080</code></span></dt><dd>The port the server listens on. The Compose files expect 8080.</dd></div>
+</dl>
+<h3 id="env-files"><a class="h" href="#env-files">Files</a></h3>
+<dl class="defs">
+<div id="KOLES_BLOB"><dt><a class="h" href="#KOLES_BLOB"><code>KOLES_BLOB</code></a><span class="def"><code>fs</code></span></dt><dd><code>fs</code> keeps uploads on disk, <code>s3</code> in a bucket. See <a href="/docs/backups/#s3">S3 storage</a>.</dd></div>
+<div id="KOLES_FILES_DIR"><dt><a class="h" href="#KOLES_FILES_DIR"><code>KOLES_FILES_DIR</code></a><span class="def"><code>/data/files</code> in the image</span></dt><dd>The folder of uploads. <a href="/docs/backups/#files-dir">Keep it under <code>/data</code></a>.</dd></div>
+<div id="KOLES_S3_ENDPOINT"><dt><a class="h" href="#KOLES_S3_ENDPOINT"><code>KOLES_S3_ENDPOINT</code></a></dt><dd>The address of the S3-compatible storage.</dd></div>
+<div id="KOLES_S3_REGION"><dt><a class="h" href="#KOLES_S3_REGION"><code>KOLES_S3_REGION</code></a><span class="def"><code>us-east-1</code></span></dt><dd>The region of the bucket.</dd></div>
+<div id="KOLES_S3_BUCKET"><dt><a class="h" href="#KOLES_S3_BUCKET"><code>KOLES_S3_BUCKET</code></a></dt><dd>The name of the bucket.</dd></div>
+<div id="KOLES_S3_ACCESS_KEY_ID"><dt><a class="h" href="#KOLES_S3_ACCESS_KEY_ID"><code>KOLES_S3_ACCESS_KEY_ID</code></a></dt><dd>The access key.</dd></div>
+<div id="KOLES_S3_SECRET_ACCESS_KEY"><dt><a class="h" href="#KOLES_S3_SECRET_ACCESS_KEY"><code>KOLES_S3_SECRET_ACCESS_KEY</code></a></dt><dd>The secret of that key.</dd></div>
+<div id="KOLES_FILE_MAX_BYTES"><dt><a class="h" href="#KOLES_FILE_MAX_BYTES"><code>KOLES_FILE_MAX_BYTES</code></a><span class="def"><code>104857600</code></span></dt><dd>The largest file, in bytes: 100 MiB.</dd></div>
+<div id="KOLES_FILE_QUOTA_BYTES"><dt><a class="h" href="#KOLES_FILE_QUOTA_BYTES"><code>KOLES_FILE_QUOTA_BYTES</code></a><span class="def"><code>1073741824</code></span></dt><dd>All files of one space, in bytes: 1 GiB. Deleted files are kept for 30 days outside this limit.</dd></div>
+</dl>
+<h3 id="env-ai"><a class="h" href="#env-ai">AI with your own key</a></h3>
+<dl class="defs">
+<div id="KOLES_ANTHROPIC_API_KEY"><dt><a class="h" href="#KOLES_ANTHROPIC_API_KEY"><code>KOLES_ANTHROPIC_API_KEY</code></a></dt><dd>Turns AI on. Without it the app shows no AI controls.</dd></div>
+<div id="KOLES_ANTHROPIC_MODEL"><dt><a class="h" href="#KOLES_ANTHROPIC_MODEL"><code>KOLES_ANTHROPIC_MODEL</code></a><span class="def"><code>claude-sonnet-5</code></span></dt><dd>The model.</dd></div>
+<div id="KOLES_ANTHROPIC_BASE_URL"><dt><a class="h" href="#KOLES_ANTHROPIC_BASE_URL"><code>KOLES_ANTHROPIC_BASE_URL</code></a><span class="def"><code>https://api.anthropic.com</code></span></dt><dd>Another address of the same API.</dd></div>
+<div id="KOLES_AI_CONTEXT_TOKENS"><dt><a class="h" href="#KOLES_AI_CONTEXT_TOKENS"><code>KOLES_AI_CONTEXT_TOKENS</code></a><span class="def"><code>8000</code></span></dt><dd>How much context a request may carry.</dd></div>
+<div id="KOLES_AI_CONTEXT_CANDIDATES"><dt><a class="h" href="#KOLES_AI_CONTEXT_CANDIDATES"><code>KOLES_AI_CONTEXT_CANDIDATES</code></a><span class="def"><code>20</code></span></dt><dd>How many objects are considered for it.</dd></div>
+<div id="KOLES_AI_MAX_STEPS"><dt><a class="h" href="#KOLES_AI_MAX_STEPS"><code>KOLES_AI_MAX_STEPS</code></a><span class="def"><code>20</code></span></dt><dd>Steps in one AI plan. 20 is also the most.</dd></div>
+<div id="KOLES_AI_PER_PERSON_PER_MINUTE"><dt><a class="h" href="#KOLES_AI_PER_PERSON_PER_MINUTE"><code>KOLES_AI_PER_PERSON_PER_MINUTE</code></a><span class="def"><code>20</code></span></dt><dd>AI requests by one person in a minute.</dd></div>
+<div id="KOLES_AI_PER_SPACE_PER_HOUR"><dt><a class="h" href="#KOLES_AI_PER_SPACE_PER_HOUR"><code>KOLES_AI_PER_SPACE_PER_HOUR</code></a><span class="def"><code>600</code></span></dt><dd>AI requests from one space in an hour.</dd></div>
+<div id="KOLES_UNDO_MINUTES"><dt><a class="h" href="#KOLES_UNDO_MINUTES"><code>KOLES_UNDO_MINUTES</code></a><span class="def"><code>30</code></span></dt><dd>How long an applied AI plan or an agent's change can be undone. At least 30.</dd></div>
+</dl>
+<h3 id="env-mcp"><a class="h" href="#env-mcp">MCP</a></h3>
+<dl class="defs">
+<div id="KOLES_MCP"><dt><a class="h" href="#KOLES_MCP"><code>KOLES_MCP</code></a><span class="def"><code>1</code></span></dt><dd><code>0</code> switches the <a href="/docs/mcp/">MCP server</a> off.</dd></div>
+<div id="KOLES_OAUTH"><dt><a class="h" href="#KOLES_OAUTH"><code>KOLES_OAUTH</code></a><span class="def"><code>1</code></span></dt><dd><code>0</code> leaves personal tokens only.</dd></div>
+<div id="KOLES_MCP_PER_TOKEN_PER_MINUTE"><dt><a class="h" href="#KOLES_MCP_PER_TOKEN_PER_MINUTE"><code>KOLES_MCP_PER_TOKEN_PER_MINUTE</code></a><span class="def"><code>120</code></span></dt><dd>Calls by one token in a minute.</dd></div>
+<div id="KOLES_MCP_WRITES_PER_MINUTE"><dt><a class="h" href="#KOLES_MCP_WRITES_PER_MINUTE"><code>KOLES_MCP_WRITES_PER_MINUTE</code></a><span class="def"><code>30</code></span></dt><dd>Changes among them. Every step of a batch counts.</dd></div>
+<div id="KOLES_MCP_PER_SPACE_PER_HOUR"><dt><a class="h" href="#KOLES_MCP_PER_SPACE_PER_HOUR"><code>KOLES_MCP_PER_SPACE_PER_HOUR</code></a><span class="def"><code>6000</code></span></dt><dd>Calls in one space in an hour.</dd></div>
+<div id="KOLES_MCP_MAX_CHARS"><dt><a class="h" href="#KOLES_MCP_MAX_CHARS"><code>KOLES_MCP_MAX_CHARS</code></a><span class="def"><code>16000</code></span></dt><dd>The longest answer to an agent, in characters: 4000 to 40000.</dd></div>
+</dl>
+<h3 id="env-notify"><a class="h" href="#env-notify">Notifications and webhooks</a></h3>
+<dl class="defs">
+<div id="KOLES_PUSH"><dt><a class="h" href="#KOLES_PUSH"><code>KOLES_PUSH</code></a><span class="def"><code>1</code></span></dt><dd><code>0</code> switches notifications in the browser off.</dd></div>
+<div id="KOLES_VAPID_PUBLIC_KEY"><dt><a class="h" href="#KOLES_VAPID_PUBLIC_KEY"><code>KOLES_VAPID_PUBLIC_KEY</code></a><span class="def">made on first use</span></dt><dd>Your own key pair for notifications, in base64url. Set both halves or neither.</dd></div>
+<div id="KOLES_VAPID_PRIVATE_KEY"><dt><a class="h" href="#KOLES_VAPID_PRIVATE_KEY"><code>KOLES_VAPID_PRIVATE_KEY</code></a><span class="def">made on first use</span></dt><dd>The private half.</dd></div>
+<div id="KOLES_VAPID_SUBJECT"><dt><a class="h" href="#KOLES_VAPID_SUBJECT"><code>KOLES_VAPID_SUBJECT</code></a><span class="def"><code>KOLES_PUBLIC_URL</code></span></dt><dd>Whom a push service may write to about this server: <code>mailto:you@example.com</code> or an <code>https</code> address.</dd></div>
+<div id="KOLES_WEBHOOKS"><dt><a class="h" href="#KOLES_WEBHOOKS"><code>KOLES_WEBHOOKS</code></a><span class="def"><code>1</code></span></dt><dd><code>0</code> switches <a href="/docs/webhooks/">webhooks</a> off, both kinds.</dd></div>
+<div id="KOLES_WEBHOOKS_ALLOW_PRIVATE"><dt><a class="h" href="#KOLES_WEBHOOKS_ALLOW_PRIVATE"><code>KOLES_WEBHOOKS_ALLOW_PRIVATE</code></a><span class="def"><code>0</code></span></dt><dd><code>1</code> lets outgoing webhooks reach <a href="/docs/webhooks/#private">your private network</a>.</dd></div>
+</dl>
+<h3 id="env-database"><a class="h" href="#env-database">Database</a></h3>
+<p>The Compose files set these for the bundled Postgres. For your own server, Koles needs a <strong>superuser</strong> of Postgres 17, because it creates its roles. Managed databases often have none.</p>
+<dl class="defs">
+<div id="DATABASE_URL"><dt><a class="h" href="#DATABASE_URL"><code>DATABASE_URL</code></a></dt><dd><code>postgres://koles@db.example.com:5432/koles</code>. A password in it wins over the next variable and must be percent-encoded.</dd></div>
+<div id="KOLES_PG_PASSWORD"><dt><a class="h" href="#KOLES_PG_PASSWORD"><code>KOLES_PG_PASSWORD</code></a></dt><dd>The password as it is, for an address without one.</dd></div>
+<div id="KOLES_PG_PASSWORD_FILE"><dt><a class="h" href="#KOLES_PG_PASSWORD_FILE"><code>KOLES_PG_PASSWORD_FILE</code></a></dt><dd>A file that holds the value of <code>KOLES_PG_PASSWORD</code>. The variable wins unless it is empty.</dd></div>
+<div id="KOLES_PG_HOST"><dt><a class="h" href="#KOLES_PG_HOST"><code>KOLES_PG_HOST</code></a><span class="def"><code>localhost</code></span></dt><dd>The parts of the address, if there is no <code>DATABASE_URL</code>.</dd></div>
+<div id="KOLES_PG_PORT"><dt><a class="h" href="#KOLES_PG_PORT"><code>KOLES_PG_PORT</code></a><span class="def"><code>54329</code></span></dt><dd>The port. The Compose file sets 5432.</dd></div>
+<div id="KOLES_PG_USER"><dt><a class="h" href="#KOLES_PG_USER"><code>KOLES_PG_USER</code></a><span class="def"><code>postgres</code></span></dt><dd>The superuser.</dd></div>
+<div id="KOLES_DB_NAME"><dt><a class="h" href="#KOLES_DB_NAME"><code>KOLES_DB_NAME</code></a><span class="def"><code>koles</code></span></dt><dd>The database.</dd></div>
+<div id="KOLES_DB_APP_PASSWORD"><dt><a class="h" href="#KOLES_DB_APP_PASSWORD"><code>KOLES_DB_APP_PASSWORD</code></a><span class="def">derived</span></dt><dd>The password of <code>koles_app</code>, the login without superuser rights that serves requests.</dd></div>
+<div id="KOLES_DB_QUEUE_PASSWORD"><dt><a class="h" href="#KOLES_DB_QUEUE_PASSWORD"><code>KOLES_DB_QUEUE_PASSWORD</code></a><span class="def">derived</span></dt><dd>The password of <code>koles_queue</code>, the login of the job queue.</dd></div>
+<div id="KOLES_DB_ADMIN_URL"><dt><a class="h" href="#KOLES_DB_ADMIN_URL"><code>KOLES_DB_ADMIN_URL</code></a></dt><dd>The full address of the superuser. Wins over everything above.</dd></div>
+<div id="KOLES_DB_URL"><dt><a class="h" href="#KOLES_DB_URL"><code>KOLES_DB_URL</code></a></dt><dd>The full address for <code>koles_app</code>.</dd></div>
+<div id="KOLES_QUEUE_URL"><dt><a class="h" href="#KOLES_QUEUE_URL"><code>KOLES_QUEUE_URL</code></a></dt><dd>The full address for <code>koles_queue</code>.</dd></div>
+<div id="KOLES_MIGRATE"><dt><a class="h" href="#KOLES_MIGRATE"><code>KOLES_MIGRATE</code></a><span class="def"><code>1</code></span></dt><dd><code>0</code>: do not run migrations at start.</dd></div>
+</dl>
+<h3 id="env-other"><a class="h" href="#env-other">Modules, license and processes</a></h3>
+<dl class="defs">
+<div id="KOLES_MODULES"><dt><a class="h" href="#KOLES_MODULES"><code>KOLES_MODULES</code></a><span class="def"><code>tasks,messenger</code></span></dt><dd>The modules this server runs.</dd></div>
+<div id="KOLES_LICENSE_KEY"><dt><a class="h" href="#KOLES_LICENSE_KEY"><code>KOLES_LICENSE_KEY</code></a></dt><dd><span class="tag">Pro</span> The license key. Community needs none, and one does not change it.</dd></div>
+<div id="KOLES_LICENSE_REFRESH"><dt><a class="h" href="#KOLES_LICENSE_REFRESH"><code>KOLES_LICENSE_REFRESH</code></a><span class="def"><code>0</code></span></dt><dd><span class="tag">Pro</span> <code>1</code>: ask license.koles.app once a day whether the license was renewed. Only the key is sent.</dd></div>
+<div id="KOLES_SERVE_WEB"><dt><a class="h" href="#KOLES_SERVE_WEB"><code>KOLES_SERVE_WEB</code></a><span class="def"><code>1</code> in the image</span></dt><dd>Serve the web app from the API server.</dd></div>
+<div id="KOLES_WEB_DIST"><dt><a class="h" href="#KOLES_WEB_DIST"><code>KOLES_WEB_DIST</code></a><span class="def"><code>apps/web/dist</code></span></dt><dd>The folder of the built web app.</dd></div>
+<div id="KOLES_REMOTE"><dt><a class="h" href="#KOLES_REMOTE"><code>KOLES_REMOTE</code></a></dt><dd>Modules in another process, such as <code>messenger=http://localhost:4011</code>.</dd></div>
+<div id="KOLES_INTERNAL_SECRET"><dt><a class="h" href="#KOLES_INTERNAL_SECRET"><code>KOLES_INTERNAL_SECRET</code></a></dt><dd>The secret both processes share, at least 16 characters. Required with <code>KOLES_REMOTE</code>.</dd></div>
+</dl>
+<h3 id="env-dev"><a class="h" href="#env-dev">Demo and development</a></h3>
+<p>Never use these on a server with real data.</p>
+<dl class="defs">
+<div id="KOLES_DEMO_LOGIN"><dt><a class="h" href="#KOLES_DEMO_LOGIN"><code>KOLES_DEMO_LOGIN</code></a><span class="def"><code>0</code></span></dt><dd><code>1</code> lets strangers into one account by a password, for a public demo. Needs the next two.</dd></div>
+<div id="KOLES_DEMO_EMAIL"><dt><a class="h" href="#KOLES_DEMO_EMAIL"><code>KOLES_DEMO_EMAIL</code></a></dt><dd>The demo account. It cannot be <code>KOLES_ADMIN_EMAIL</code>.</dd></div>
+<div id="KOLES_DEMO_PASSWORD"><dt><a class="h" href="#KOLES_DEMO_PASSWORD"><code>KOLES_DEMO_PASSWORD</code></a></dt><dd>Its password, at least 16 characters.</dd></div>
+<div id="KOLES_DEV"><dt><a class="h" href="#KOLES_DEV"><code>KOLES_DEV</code></a><span class="def">off</span></dt><dd>Development on this machine only: prints sign-in codes. The server refuses to start with it on a public address or with <code>NODE_ENV=production</code>.</dd></div>
+<div id="KOLES_SEED"><dt><a class="h" href="#KOLES_SEED"><code>KOLES_SEED</code></a><span class="def">off</span></dt><dd>Demo accounts and data, with <code>KOLES_DEV=1</code>.</dd></div>
+<div id="KOLES_AI_FAKE"><dt><a class="h" href="#KOLES_AI_FAKE"><code>KOLES_AI_FAKE</code></a><span class="def">off</span></dt><dd>A stand-in for AI in tests, with <code>KOLES_DEV=1</code>.</dd></div>
+</dl>
+</section>
+<section>
+<h2 id="upgrade"><a class="h" href="#upgrade">Upgrade</a></h2>
+<p>Migrations run when the new version starts. The database only moves forward, so make a backup first. The way back to an older release is to choose that release and then restore the backup, <a href="#go-back">in this order</a>.</p>
+<h3 id="upgrade-kolesctl"><a class="h" href="#upgrade-kolesctl">An installation made by kolesctl</a></h3>
+<p><code>upgrade</code> makes a backup, moves to the release you name and checks that it answers. If it does not, it prints the way back. In the folder of the repository, <code>/opt/koles-src</code>:</p>
+<div class="term cmp-code"><div class="term-b"><span>Terminal</span><button class="copy" type="button"><span class="copy-i"><svg class="i-copy" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5.5" y="5.5" width="8" height="8" rx="1.4"/><path d="M10.5 5.5v-2a1 1 0 0 0-1-1h-6a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2"/></svg><svg class="i-ok" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7"/></svg></span><span class="copy-l" aria-live="polite">Copy</span></button></div><pre tabindex="0" role="region" aria-label="Terminal, An installation made by kolesctl"><code>pnpm kolesctl upgrade --dir /opt/koles --version vX.Y.Z --dry-run
+pnpm kolesctl upgrade --dir /opt/koles --version vX.Y.Z</code></pre></div>
+<h3 id="upgrade-compose"><a class="h" href="#upgrade-compose">The quick start</a></h3>
+<p><code>kolesctl upgrade</code> does not manage this one. In the folder of the repository:</p>
+<ol>
+<li>See which release runs now, and write it down: <code>docker compose exec app kolesctl --version</code>.</li>
+<li>If <code>KOLES_IMAGE</code> in <code>.env</code> says <code>latest</code>, put that release there instead, such as <code>ghcr.io/koleshq/koles:v0.5.1</code>. The backup then records it too.</li>
+<li>Get that image under its own name, make a backup, and get the new files:</li>
+</ol>
+<div class="term cmp-code"><div class="term-b"><span>Terminal</span><button class="copy" type="button"><span class="copy-i"><svg class="i-copy" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5.5" y="5.5" width="8" height="8" rx="1.4"/><path d="M10.5 5.5v-2a1 1 0 0 0-1-1h-6a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2"/></svg><svg class="i-ok" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7"/></svg></span><span class="copy-l" aria-live="polite">Copy</span></button></div><pre tabindex="0" role="region" aria-label="Terminal, The quick start"><code>docker compose pull
+pnpm install
+pnpm kolesctl backup --dir .
+git pull</code></pre></div>
+<p>Now set <code>KOLES_IMAGE</code> to the new release, and start it:</p>
+<div class="term cmp-code"><div class="term-b"><span>Terminal</span><button class="copy" type="button"><span class="copy-i"><svg class="i-copy" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5.5" y="5.5" width="8" height="8" rx="1.4"/><path d="M10.5 5.5v-2a1 1 0 0 0-1-1h-6a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2"/></svg><svg class="i-ok" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7"/></svg></span><span class="copy-l" aria-live="polite">Copy</span></button></div><pre tabindex="0" role="region" aria-label="Terminal, The quick start, 2"><code>docker compose pull &amp;&amp; docker compose up -d --no-build</code></pre></div>
+<p>If you build the image yourself, there is no <code>KOLES_IMAGE</code> to change. Write down the commit too (<code>git rev-parse HEAD</code>), leave out <code>docker compose pull</code>, and start with <code>docker compose up -d --build</code>.</p>
+<h3 id="go-back"><a class="h" href="#go-back">Go back to the older release</a></h3>
+<p class="warn"><strong>Choose the old release before you restore.</strong> <code>restore</code> starts the release that <code>.env</code> names. If that is still the new one, it migrates the restored database again. What people added after the backup is not in it.</p>
+<p>For the quick start, set <code>KOLES_IMAGE</code> in <code>.env</code> to the old release. Do not start Koles yet. Then:</p>
+<div class="term cmp-code"><div class="term-b"><span>Terminal</span><button class="copy" type="button"><span class="copy-i"><svg class="i-copy" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5.5" y="5.5" width="8" height="8" rx="1.4"/><path d="M10.5 5.5v-2a1 1 0 0 0-1-1h-6a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2"/></svg><svg class="i-ok" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7"/></svg></span><span class="copy-l" aria-live="polite">Copy</span></button></div><pre tabindex="0" role="region" aria-label="Terminal, Go back to the older release"><code>pnpm install
+docker compose pull
+pnpm kolesctl restore backups/koles-TIME --dir . --dry-run
+pnpm kolesctl restore backups/koles-TIME --dir . --yes</code></pre></div>
+<p>If you build the image yourself, check out the old commit and run <code>docker compose build</code> instead of <code>docker compose pull</code>.</p>
+<p>For an installation made by <code>kolesctl</code>, set <code>KOLES_VERSION</code> in <code>/opt/koles/.env</code> to the old release. <code>upgrade</code> put its backup in <code>/opt/koles/backups</code>:</p>
+<div class="term cmp-code"><div class="term-b"><span>Terminal</span><button class="copy" type="button"><span class="copy-i"><svg class="i-copy" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5.5" y="5.5" width="8" height="8" rx="1.4"/><path d="M10.5 5.5v-2a1 1 0 0 0-1-1h-6a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2"/></svg><svg class="i-ok" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7"/></svg></span><span class="copy-l" aria-live="polite">Copy</span></button></div><pre tabindex="0" role="region" aria-label="Terminal, Go back to the older release, 2"><code>pnpm kolesctl restore /opt/koles/backups/koles-TIME --dir /opt/koles --yes</code></pre></div>
+</section>
+<section>
+<h2 id="uninstall"><a class="h" href="#uninstall">Uninstall</a></h2>
+<p>Stop Koles and keep its data:</p>
+<div class="term cmp-code"><div class="term-b"><span>Terminal</span><button class="copy" type="button"><span class="copy-i"><svg class="i-copy" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5.5" y="5.5" width="8" height="8" rx="1.4"/><path d="M10.5 5.5v-2a1 1 0 0 0-1-1h-6a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2"/></svg><svg class="i-ok" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7"/></svg></span><span class="copy-l" aria-live="polite">Copy</span></button></div><pre tabindex="0" role="region" aria-label="Terminal, Uninstall"><code>docker compose down</code></pre></div>
+<p class="warn"><strong>The next command deletes every message, task and file for good.</strong> Make a backup first and copy it to another machine if you may want them back.</p>
+<div class="term cmp-code"><div class="term-b"><span>Terminal</span><button class="copy" type="button"><span class="copy-i"><svg class="i-copy" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5.5" y="5.5" width="8" height="8" rx="1.4"/><path d="M10.5 5.5v-2a1 1 0 0 0-1-1h-6a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2"/></svg><svg class="i-ok" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7"/></svg></span><span class="copy-l" aria-live="polite">Copy</span></button></div><pre tabindex="0" role="region" aria-label="Terminal, Uninstall, 2"><code>docker compose down --volumes</code></pre></div>
+<p>Then delete the folder. It holds <code>.env</code> with the secrets.</p>
+</section>
+</div>
+<nav class="pager" aria-label="Previous and next page"><a class="prev" rel="prev" href="/docs/"><span>Previous</span><b>Overview</b></a><a class="next" rel="next" href="/docs/mcp/"><span>Next</span><b>MCP server</b></a></nav>
+<p class="docs-e">Something wrong or missing here? Tell us in <a href="https://github.com/koleshq/koles/issues">Issues</a>, or ask in <a href="https://github.com/koleshq/koles/discussions">Discussions</a>.</p>
+</main>
+</div>
+<footer class="foot">
+  <div class="wrap foot-g">
+    <div class="foot-a">
+      <a class="brand" href="/"><svg class="mark" width="19" height="22" viewBox="44 24 232 272" aria-hidden="true"><path fill="currentColor" d="M44 24h64v272H44zM190 24h86L124 176V90z"/><path class="fold" d="M124 166v64l66 66h86L135 155z"/></svg>Koles</a>
+      <p>Open-source team chat and task tracker for your own server.</p>
+    </div>
+    <nav aria-label="Product">
+      <h2>Product</h2>
+      <a href="/#features">Features</a>
+      <a href="/#mcp">AI agents</a>
+      <a href="/#self-host">Install</a>
+      <a href="/#pricing">Community and Pro</a>
+      <a href="/#roadmap">Roadmap</a>
+    </nav>
+    <nav aria-label="Switch">
+      <h2>Switch</h2>
+      <a href="/vs/">Comparisons</a>
+      <a href="/vs/slack/">Koles vs Slack</a>
+      <a href="/vs/linear/">Koles vs Linear</a>
+      <a href="/migrate/slack/">Move from Slack</a>
+      <a href="/migrate/linear/">Move from Linear</a>
+    </nav>
+    <nav aria-label="Project">
+      <h2>Project</h2>
+      <a href="/docs/">Docs</a>
+      <a href="https://github.com/koleshq/koles/releases">Releases</a>
+      <a href="https://github.com/koleshq/koles/discussions">Discussions</a>
+      <a href="/support">Support</a>
+      <a href="mailto:hello@koles.app">hello@koles.app</a>
+      <a href="mailto:security@koles.app">security@koles.app</a>
+    </nav>
+    <nav aria-label="Follow">
+      <h2>Follow</h2>
+      <a href="https://github.com/koleshq">GitHub</a>
+      <a href="https://bsky.app/profile/koleshq.bsky.social">Bluesky</a>
+      <a href="https://koles.hashnode.dev">Hashnode</a>
+      <a href="https://koleshq.substack.com">Substack</a>
+    </nav>
+  </div>
+  <div class="wrap foot-b">
+    <p>AGPL-3.0. This site sets no cookies.</p>
+    <p><a href="/privacy">Privacy</a><a href="/terms">Terms</a></p>
+    <p class="tm">Slack, Linear and the other product names here are trademarks of their owners. Koles is not affiliated with them.</p>
+  </div>
+</footer>
+</body>
+</html>
