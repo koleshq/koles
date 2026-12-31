@@ -69,7 +69,7 @@ export function useTextEdit(o: { id: string; field: string; now: string; save: (
     opened: draft !== null,
     conflict,
     open: () => setDraft({ text: theirs, base: theirs, version }),
-    change: (t) => (d ? setDraft({ ...d, text: t }) : keep(t)),
+    change: (t) => (kept && !d ? keep(t) : setDraft({ ...(d ?? { base: theirs, version }), text: t })),
     commit: () => {
       if (text === null) return 'closed';
       if (conflict) {

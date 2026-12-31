@@ -601,7 +601,7 @@ function Description({ task }: { task: Task }) {
           data-testid="task-description-input"
           aria-label="Description"
           value={edit.text}
-            onChange={(e) => {
+          onChange={(e) => {
             typed();
             edit.change(e.target.value);
           }}
