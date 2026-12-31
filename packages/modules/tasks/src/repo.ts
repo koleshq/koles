@@ -73,8 +73,14 @@ export const uuids = (ids: readonly string[]) => sql`${sql.param([...ids])}::uui
 
 /* ---------------------------------------------------------------- loaders */
 
-export async function taskRow(ctx: CommandContext, id: string, opts: { deleted?: boolean } = {}): Promise<TaskRow> {
-  const [r] = await ctx.db.select().from(task).where(eq(task.id, id));
+/**
+ * `lock` — for a command that writes back what it derives from the row (dates, a checklist line, a status): the row as the
+ * last commit left it, held until this command commits. Without it, two people changing different things of one task at
+ * the same moment read the same row, and the second writes the first one's change away.
+ */
+export async function taskRow(ctx: CommandContext, id: string, opts: { deleted?: boolean; lock?: boolean } = {}): Promise<TaskRow> {
+  const q = ctx.db.select().from(task).where(eq(task.id, id));
+  const [r] = await (opts.lock ? q.for('no key update') : q);
   if (!r || (!opts.deleted && r.deletedAt)) throw notFound();
   return r;
 }
@@ -210,6 +216,12 @@ export async function setWatchers(ctx: CommandContext, taskId: string, people: r
 export async function addWatchers(ctx: CommandContext, taskId: string, people: ReadonlyArray<string | null | undefined>) {
   const uniq = [...new Set(people.filter((x): x is string => !!x))];
   if (uniq.length) await ctx.db.insert(taskWatcher).values(uniq.map((personId) => ({ tenantId: ctx.tenantId, taskId, personId }))).onConflictDoNothing();
+}
+
+/** The labels of a task after `add` and `remove`. */
+export async function labelsWith(ctx: CommandContext, taskId: string, add: readonly string[], remove: readonly string[]): Promise<string[]> {
+  const have = (await ctx.db.select({ id: taskLabel.labelId }).from(taskLabel).where(eq(taskLabel.taskId, taskId))).map((r) => r.id);
+  return [...new Set([...have, ...add])].filter((x) => !remove.includes(x));
 }
 
 /** Replace a task's labels; returns what changed (the activity names it). */
@@ -623,8 +635,12 @@ export class Publisher {
 
   async flush() {
     const ids = (k: string) => this.order.filter((o) => o.kind === k).map((o) => o.id);
+    // A snapshot is the whole task, also what this command did not touch (its followers, labels, links): read under the
+    // rows' lock, or it would put back what someone else changed a moment ago.
+    const mine = ids('task');
+    if (mine.length) await this.ctx.db.execute(sql`select 1 from mod_tasks.task where id = any(${uuids(mine)}) order by id for no key update`);
     const snaps: Record<Kind, Map<string, EntityChange>> = {
-      task: await taskSnapshots(this.ctx.db, ids('task')),
+      task: await taskSnapshots(this.ctx.db, mine),
       project: await projectSnapshots(this.ctx.db, ids('project')),
       label: await labelSnapshots(this.ctx.db, ids('label')),
       reminder: await reminderSnapshots(this.ctx.db, ids('reminder')),

@@ -53,6 +53,7 @@ import {
   type FieldLens,
 } from './fields.ts';
 import type { BlobStore } from './blob/index.ts';
+import { changedFields, conflictingFields, fieldVersionsAfter, TxVersions, type Before, type Expectation, type FieldVersions } from './versions.ts';
 import { INVITE_RATE, RateLimit, type InviteRate } from './rate-limit.ts';
 
 const digest = (v: string) => createHash('sha256').update(v).digest();
@@ -68,6 +69,7 @@ export type KolesErrorCode =
   | 'license_required'
   | 'unknown_command'
   | 'conflict'
+  | 'version_conflict'
   | 'last_owner'
   | 'invite_email_mismatch'
   | 'invite_invalid'
@@ -86,6 +88,18 @@ export class KolesError extends Error {
     this.code = code;
     this.details = details;
   }
+}
+
+/** What a `version_conflict` tells (docs/concurrent-edits.md): enough to show both texts, or to try again. */
+export interface VersionConflict {
+  id: string;
+  type: string;
+  expectedVersion: number;
+  currentVersion: number;
+  /** The fields that were changed since `expectedVersion` and stand in the way. Empty: not known which. */
+  fields: string[];
+  /** Their values now, as the caller may read them. */
+  current: Record<string, unknown>;
 }
 
 /** A field that is not there — or is closed, which must sound the same. It repeats the caller's own word and nothing else. */
@@ -107,10 +121,17 @@ export interface ExecuteRequest {
   grant?: Grant;
   /** Attribution written to the audit. */
   meta?: Record<string, unknown>;
+  /**
+   * The version of the object the change was made from: refused with `version_conflict` when a field it changes was changed
+   * since (docs/concurrent-edits.md). Without it the last write wins.
+   */
+  expectedVersion?: number;
 }
 
 export interface ExecuteResult {
   result: unknown;
+  /** The version of the object the command changed, for the next `expectedVersion`; absent when it changed none and in a replay. */
+  version?: number;
   /** Sync journal position after this command (null if it changed no entity). The client drops its optimistic layer at this cursor. */
   seq: number | null;
   replayed?: boolean;
@@ -129,6 +150,8 @@ export interface JobRun {
 export interface BatchStep {
   command: string;
   input: unknown;
+  /** As in `ExecuteRequest`. What earlier steps of the same batch changed is not a conflict. */
+  expectedVersion?: number;
 }
 
 export interface BatchRequest {
@@ -157,6 +180,8 @@ export interface BatchResult {
   txId: string;
   /** Each step's result, in order. */
   results: unknown[];
+  /** The versions of the objects the steps changed, by id: for the next `expectedVersion`. */
+  versions?: Record<string, number>;
   seq: number | null;
   ms: number;
   /** The batch had already been applied (a retry of the same txId): nothing ran, this is the stored result. */
@@ -244,6 +269,7 @@ function idsIn(v: unknown, out = new Set<string>()): Set<string> {
 }
 
 interface RunAcc {
+  versions: TxVersions;
   events: Array<{ name: string; payload: unknown }>;
   after: Array<() => Promise<void>>;
   /**
@@ -261,9 +287,39 @@ interface RunAcc {
   restores?: Map<string, Record<string, unknown>>;
 }
 
+const beforeOf = (row: { version: number; field_versions: FieldVersions } | undefined): Before => ({ version: row?.version ?? 0, fields: row?.field_versions ?? {} });
+
+/** The object a command is about: `id` of its input, else its declared target; with the result — the one it made, too. */
+function targetIds(target: Exclude<Target, { kind: 'remote' }>, input: unknown, result?: unknown): string[] {
+  const idOf = (v: unknown) => (v && typeof v === 'object' && typeof (v as { id?: unknown }).id === 'string' ? (v as { id: string }).id : undefined);
+  const declared = target.kind === 'local' ? target.def.target?.(input) : undefined;
+  return [idOf(input), declared, idOf(result)].filter((x): x is string => !!x);
+}
+
 function stepError(e: unknown, i: number, command: string): KolesError {
   if (e instanceof KolesError) return new KolesError(e.code, `step ${i + 1} (${command}): ${e.message}`, { step: i, details: e.details });
-  return new KolesError('conflict', `step ${i + 1} (${command}) failed: ${(e as Error).message}`, { step: i });
+  const err = new KolesError('conflict', `step ${i + 1} (${command}) failed: ${(e as Error).message}`, { step: i });
+  err.cause = e;
+  return err;
+}
+
+const DEADLOCK = '40P01';
+const DEADLOCK_RETRIES = 3;
+
+/**
+ * Two commands may wait for each other: a bulk edit holds the space's sync counter and wants a task that someone's single
+ * edit holds, and that one waits for the counter. Postgres rolls one of them back whole; nobody has to hear of it — it runs
+ * again. `attempt` keeps nothing of a failed run.
+ */
+async function pastDeadlocks<T>(attempt: () => Promise<T>): Promise<T> {
+  for (let i = 0; ; i++) {
+    try {
+      return await attempt();
+    } catch (e) {
+      const { code, cause } = e as { code?: string; cause?: { code?: string } };
+      if (i === DEADLOCK_RETRIES || (code !== DEADLOCK && cause?.code !== DEADLOCK)) throw e;
+    }
+  }
 }
 
 export interface RemoteModule {
@@ -617,10 +673,14 @@ export class Kernel {
     }
     const system = how.system === true && req.actorId === SYSTEM_ACTOR_ID;
     const input = await this.parseFor(target, req, system);
-    const acc: RunAcc = { events: [], after: [], system, meta: how.meta ?? req.meta, touched: new Map() };
-    const out = await this.db.tx(req.tenantId, req.actorId, (tx) => this.runIn(tx, target, req, input, req.key ?? randomUUID(), acc), req.grant?.modules);
+    const key = req.key ?? randomUUID();
+    const { acc, out } = await pastDeadlocks(async () => {
+      const fresh: RunAcc = { versions: new TxVersions(), events: [], after: [], system, meta: how.meta ?? req.meta, touched: new Map() };
+      return { acc: fresh, out: await this.db.tx(req.tenantId, req.actorId, (tx) => this.runIn(tx, target, req, input, key, fresh), req.grant?.modules) };
+    });
     await this.afterCommit(acc, !!out.replayed);
-    return { ...out, ms: performance.now() - t0 };
+    const version = targetIds(target, input, out.result).map((id) => acc.versions.now.get(id)).find((v) => v !== undefined);
+    return { ...out, ...(version !== undefined && { version }), ms: performance.now() - t0 };
   }
 
   /**
@@ -683,8 +743,9 @@ export class Kernel {
     }
     const meta = req.fingerprint ? { ...req.meta, fingerprint: req.fingerprint } : (req.meta ?? null);
     const txId = req.txId ?? randomUUID();
-    const acc: RunAcc = { events: [], after: [], journal: [], txId, meta: req.meta ?? null, touched: new Map() };
-    const work = async (tx: Tx): Promise<{ results: unknown[]; seq: number | null; replayed?: boolean }> => {
+    const work = async (tx: Tx, acc: RunAcc): Promise<{ results: unknown[]; seq: number | null; versions: Record<string, number>; replayed?: boolean }> => {
+      const versionsOf = (results: unknown[], now: ReadonlyMap<string, number>) =>
+        Object.fromEntries(prepared.flatMap((st, i) => targetIds(st.target, st.input, results[i])).flatMap((id) => (now.has(id) ? [[id, now.get(id)!] as const] : [])));
       await as(tx, CORE_ROLE);
       const fresh = await tx.query(`insert into core.command_tx (id, tenant_id, actor_id, source, meta) values ($1, $2, $3, $4, $5) on conflict (id) do nothing returning id`, [
         txId,
@@ -696,13 +757,13 @@ export class Kernel {
       if (!fresh.rowCount) {
         const prior = req.replay ? await this.priorBatch(tx, txId, req) : null;
         if (!prior) throw new KolesError('conflict', 'this batch has already been applied');
-        return { ...prior, replayed: true };
+        return { results: prior.results, seq: prior.seq, versions: versionsOf(prior.results, prior.versions), replayed: true };
       }
       const results: unknown[] = [];
       let seq: number | null = null;
       for (const [i, st] of prepared.entries()) {
         try {
-          const r = await this.runIn(tx, st.target, { ...who, command: st.command, input: st.input }, st.input, `${txId}:${i}`, acc);
+          const r = await this.runIn(tx, st.target, { ...who, command: st.command, input: st.input, expectedVersion: req.steps[i]!.expectedVersion }, st.input, `${txId}:${i}`, acc);
           results.push(r.result);
           if (r.seq !== null) seq = r.seq;
         } catch (e) {
@@ -715,11 +776,15 @@ export class Kernel {
         throw new DryRun({ results, changes: acc.journal!.map((c) => (gone.has(c.id) ? { ...c, deleted: true } : c)) });
       }
       await tx.query(`update core.command_tx set changes = $2 where id = $1`, [txId, JSON.stringify(acc.journal)]);
-      return { results, seq };
+      return { results, seq, versions: versionsOf(results, acc.versions.now) };
     };
+    let acc: RunAcc;
     let out: Awaited<ReturnType<typeof work>>;
     try {
-      out = await this.db.tx(req.tenantId, req.actorId, work, req.grant?.modules);
+      ({ acc, out } = await pastDeadlocks(async () => {
+        const fresh: RunAcc = { versions: new TxVersions(), events: [], after: [], journal: [], txId, meta: req.meta ?? null, touched: new Map() };
+        return { acc: fresh, out: await this.db.tx(req.tenantId, req.actorId, (tx) => work(tx, fresh), req.grant?.modules) };
+      }));
     } catch (e) {
       if (e instanceof DryRun) return { txId, ...e.outcome, seq: null, ms: performance.now() - t0 };
       throw e;
@@ -729,15 +794,15 @@ export class Kernel {
   }
 
   /** The stored result of an applied batch of this actor (its steps' command_log rows `${txId}:${i}`), or null. */
-  private async priorBatch(tx: Tx, txId: string, req: BatchRequest): Promise<{ results: unknown[]; seq: number | null } | null> {
-    const row = (await tx.query(`select actor_id, meta from core.command_tx where id = $1`, [txId])).rows[0] as { actor_id: string; meta: { tokenId?: string; fingerprint?: string } | null } | undefined;
+  private async priorBatch(tx: Tx, txId: string, req: BatchRequest): Promise<{ results: unknown[]; seq: number | null; versions: Map<string, number> } | null> {
+    const row = (await tx.query(`select actor_id, meta, changes from core.command_tx where id = $1`, [txId])).rows[0] as { actor_id: string; meta: { tokenId?: string; fingerprint?: string } | null; changes: TxChange[] | null } | undefined;
     // another space's, another person's or another token's transaction: never replayed to them
     if (!row || row.actor_id !== req.actorId || (req.grant && row.meta?.tokenId !== req.grant.tokenId)) return null;
     if (req.fingerprint && row.meta?.fingerprint !== req.fingerprint) throw new KolesError('conflict', 'this transaction id was used for other commands');
     const rows = (await tx.query(`select key, result, seq from core.command_log where key like $1 || ':%'`, [txId])).rows as Array<{ key: string; result: unknown; seq: string | number | null }>;
     const byStep = rows.map((r) => ({ i: Number(r.key.slice(txId.length + 1)), result: r.result, seq: r.seq === null ? null : Number(r.seq) })).toSorted((a, b) => a.i - b.i);
     const seqs = byStep.flatMap((r) => (r.seq === null ? [] : [r.seq]));
-    return { results: byStep.map((r) => r.result), seq: seqs.length ? Math.max(...seqs) : null };
+    return { results: byStep.map((r) => r.result), seq: seqs.length ? Math.max(...seqs) : null, versions: new Map((row.changes ?? []).filter((c) => !c.kind).map((c) => [c.id, c.version])) };
   }
 
   /**
@@ -751,8 +816,7 @@ export class Kernel {
   async undo(req: { tenantId: string; actorId: string; txId: string; grant?: Grant; meta?: Record<string, unknown> }): Promise<UndoResult> {
     const t0 = performance.now();
     const undoTxId = randomUUID();
-    const acc: RunAcc = { events: [], after: [], journal: [], txId: undoTxId, meta: { ...req.meta, undoOf: req.txId }, touched: new Map() };
-    const out = await this.db.tx(req.tenantId, req.actorId, async (tx) => {
+    const work = async (tx: Tx, acc: RunAcc) => {
       await as(tx, CORE_ROLE);
       const row = (await tx.query(`select actor_id, created_at, undone_at, changes, meta from core.command_tx where id = $1 for update`, [req.txId])).rows[0] as
         | { actor_id: string; created_at: Date; undone_at: Date | null; changes: TxChange[]; meta: { tokenId?: string } | null }
@@ -799,7 +863,8 @@ export class Kernel {
           continue;
         }
         const input = this.parse(target, inv.command, inv.input);
-        const r = await this.runIn(tx, target, { tenantId: req.tenantId, actorId: req.actorId, source: 'undo', command: inv.command, input }, input, `${undoTxId}:${i++}`, acc);
+        // The version was read without a lock: someone may be changing the entity right now.
+        const r = await this.runIn(tx, target, { tenantId: req.tenantId, actorId: req.actorId, source: 'undo', command: inv.command, input, expectedVersion: ch.version }, input, `${undoTxId}:${i++}`, acc);
         if (r.seq !== null) seq = r.seq;
         undone.push(entry);
       }
@@ -807,7 +872,11 @@ export class Kernel {
       await tx.query(`update core.command_tx set undone_at = now(), undone_by = $2 where id = $1`, [req.txId, undoTxId]);
       await tx.query(`update core.command_tx set changes = $2 where id = $1`, [undoTxId, JSON.stringify(acc.journal)]);
       return { undone, conflicts, seq };
-    }, req.grant?.modules);
+    };
+    const { acc, out } = await pastDeadlocks(async () => {
+      const fresh: RunAcc = { versions: new TxVersions(), events: [], after: [], journal: [], txId: undoTxId, meta: { ...req.meta, undoOf: req.txId }, touched: new Map() };
+      return { acc: fresh, out: await this.db.tx(req.tenantId, req.actorId, (tx) => work(tx, fresh), req.grant?.modules) };
+    });
     await this.afterCommit(acc, false);
     return { txId: req.txId, undoTxId, ...out, ms: performance.now() - t0 };
   }
@@ -1029,7 +1098,13 @@ export class Kernel {
     let result: unknown;
     let seq: number | null;
     let audited: unknown = input;
-    const graph: GraphWriter = { tx, kernel: this, tenantId: req.tenantId, actorId: req.actorId, system, journal: acc.journal, events: [], lastSeq: null, touched: acc.touched };
+    let expect: Expectation | undefined;
+    if (req.expectedVersion !== undefined) {
+      const id = targetIds(target, input)[0];
+      if (!id) throw new KolesError('bad_input', `expectedVersion: ${req.command} names no object by its id`);
+      expect = { id, version: req.expectedVersion, met: false };
+    }
+    const graph: GraphWriter = { tx, kernel: this, tenantId: req.tenantId, actorId: req.actorId, system, journal: acc.journal, events: [], lastSeq: null, touched: acc.touched, versions: acc.versions, expect };
     if (target.kind === 'core') {
       const def = target.def;
       const entities: EntityChange[] = [];
@@ -1049,7 +1124,7 @@ export class Kernel {
       };
       result = (await def.handler(ctx, input)) ?? null;
       await as(tx, CORE_ROLE);
-      seq = maxSeq(await this.writeEntities(tx, req.tenantId, 'core', entities, acc.journal, req.actorId), graph.lastSeq);
+      seq = maxSeq(await this.writeEntities(tx, req.tenantId, 'core', entities, acc.journal, req.actorId, { versions: acc.versions, expect }), graph.lastSeq);
       if (def.audit) audited = def.audit(input);
     } else {
       const { module: moduleName, manifest, def } = target;
@@ -1140,7 +1215,7 @@ export class Kernel {
       await as(tx, CORE_ROLE);
       // D61: a person changes only the fields they read; the system actor is not checked.
       const writer = system ? undefined : { lens: lens!, actorId: req.actorId, restores: acc.restores };
-      seq = await this.writeEntities(tx, req.tenantId, moduleName, entities, acc.journal, req.actorId, { classes: lens!.classes, writer });
+      seq = await this.writeEntities(tx, req.tenantId, moduleName, entities, acc.journal, req.actorId, { classes: lens!.classes, writer, versions: acc.versions, expect });
       for (const r of relations) {
         if (r.op === 'link') await link(graph, r);
         else {
@@ -1163,8 +1238,9 @@ export class Kernel {
       if (events.length) await tx.query(`select pg_notify('koles_outbox', '')`);
       acc.events.push(...events);
     }
-    // The core's own events of this command (core.relation.linked / unlinked), same outbox, same transaction.
     await as(tx, CORE_ROLE);
+    if (expect && !expect.met) await this.checkUntouched(tx, expect, acc.versions, req.actorId);
+    // The core's own events of this command (core.relation.linked / unlinked), same outbox, same transaction.
     for (const e of graph.events) {
       await tx.query(`insert into core.outbox (id, tenant_id, name, actor_id, payload) values ($1, $2, $3, $4, $5)`, [randomUUID(), req.tenantId, e.name, req.actorId, e.payload]);
     }
@@ -1202,6 +1278,9 @@ export class Kernel {
       classes?: FieldClasses;
       /** A person's write of a module's entities: a changed field they may not read is refused (D61, `checkFieldWrite`). */
       writer?: { lens: FieldLens; actorId: string; restores?: Map<string, Record<string, unknown>> };
+      versions?: TxVersions;
+      /** Checked against every write of its object but a derived one. */
+      expect?: Expectation;
     } = {},
   ): Promise<number | null> {
     if (!entities.length) return null;
@@ -1221,13 +1300,24 @@ export class Kernel {
     let seq = last - entities.length;
     for (const e of entities) {
       seq += 1;
-      const prev = (await tx.query(`select title, state, audience, data, version, module, deleted_at, owner_id, acl_ref, class_audience from core.entity where id = $1`, [e.id])).rows[0];
+      const prev = (await tx.query(`select title, state, audience, data, version, module, deleted_at, owner_id, acl_ref, class_audience, field_versions from core.entity where id = $1`, [e.id])).rows[0];
       if (prev && prev.module !== module) throw new KolesError('conflict', `entity ${e.id} belongs to ${prev.module}`);
       if (opts.writer) checkFieldWrite(opts.writer.lens, opts.writer.actorId, e.type, prev, e.data, opts.writer.restores?.get(e.id));
       const g = await this.graphFields(tx, e, prev, actorId);
       // Files follow their parent — a module's entity or a core message (ADR 0018 §2: attachments are files of the message).
       if (e.type !== FILE_TYPE && prev && (!sameAudience(prev.audience, e.audience) || (prev.deleted_at !== null) !== !!e.deleted || prev.acl_ref !== g.aclRef)) moved.push(e.id);
       const version = (prev?.version ?? 0) + 1;
+      const changed = prev ? changedFields(prev, e) : [];
+      if (opts.versions) {
+        const { before, now } = opts.versions;
+        if (!before.has(e.id)) before.set(e.id, beforeOf(prev));
+        now.set(e.id, version);
+        if (opts.expect?.id === e.id && !opts.derived) {
+          opts.expect.met = true;
+          const lost = conflictingFields(before.get(e.id)!, opts.expect.version, changed, !!e.deleted !== !!prev?.deleted_at);
+          if (lost) throw await this.versionConflict(tx, opts.expect, before.get(e.id)!, lost, actorId);
+        }
+      }
       if (journal) {
         // A command transaction keeps the snapshot before its first change of the entity and the version after its last.
         // A derived write (a discussion's counters, a reactions summary) keeps an entry current but never opens one.
@@ -1245,13 +1335,13 @@ export class Kernel {
       }
       if (opts.derived && prev && opts.touched && !opts.touched.has(e.id)) opts.touched.set(e.id, prev.version);
       await tx.query(
-        `insert into core.entity (id, tenant_id, type, module, title, state, audience, data, version, deleted_at, search_text, owner_id, acl_ref, class_audience)
-         values ($1, $2, $3, $4, $5, $6, $7, $8, $9, case when $10 then now() end, $11, $12, $13, $14)
+        `insert into core.entity (id, tenant_id, type, module, title, state, audience, data, version, deleted_at, search_text, owner_id, acl_ref, class_audience, field_versions)
+         values ($1, $2, $3, $4, $5, $6, $7, $8, $9, case when $10 then now() end, $11, $12, $13, $14, $15)
          on conflict (id) do update set title = excluded.title, state = excluded.state, audience = excluded.audience,
            data = excluded.data, version = excluded.version, updated_at = now(), deleted_at = excluded.deleted_at, search_text = excluded.search_text,
-           owner_id = excluded.owner_id, acl_ref = excluded.acl_ref, class_audience = excluded.class_audience`,
+           owner_id = excluded.owner_id, acl_ref = excluded.acl_ref, class_audience = excluded.class_audience, field_versions = excluded.field_versions`,
         // The search document is the core's: collected from the snapshot by the manifest's `searchable`, never by module code.
-        [e.id, tenantId, e.type, module, e.title, e.state, g.audience, e.data, version, !!e.deleted, classes ? searchTextIn(classes, e.type, e) : searchTextOf(types[e.type.slice(module.length + 1)], e), g.ownerId, g.aclRef, g.classAudience],
+        [e.id, tenantId, e.type, module, e.title, e.state, g.audience, e.data, version, !!e.deleted, classes ? searchTextIn(classes, e.type, e) : searchTextOf(types[e.type.slice(module.length + 1)], e), g.ownerId, g.aclRef, g.classAudience, fieldVersionsAfter(prev ?? null, changed, version)],
       );
       await tx.query(
         `insert into core.sync_log (tenant_id, seq, entity_id, type, module, op, audience, prev_audience, title, state, data, version, acl_ref, prev_acl_ref, prev_deleted)
@@ -1277,7 +1367,36 @@ export class Kernel {
     }
     // Files follow their parent; inbox items follow their subject and its root (ADR 0018 §3: re-read for their recipient).
     const follow = moved.length ? [...(await refreshAttachments(tx, moved)), ...(await inboxFollowing(tx, moved))] : [];
-    return follow.length ? ((await this.writeEntities(tx, tenantId, 'core', follow)) ?? last) : last;
+    return follow.length ? ((await this.writeEntities(tx, tenantId, 'core', follow, undefined, undefined, { versions: opts.versions })) ?? last) : last;
+  }
+
+  /** A command that did not write the object its caller named a version of (a link to it, a reminder about it): the object must still be at it. */
+  private async checkUntouched(tx: Tx, expect: Expectation, versions: TxVersions, actorId: string): Promise<void> {
+    const before = versions.before.get(expect.id) ?? beforeOf((await tx.query(`select version, field_versions from core.entity where id = $1`, [expect.id])).rows[0]);
+    const lost = conflictingFields(before, expect.version, [], true);
+    if (lost) throw await this.versionConflict(tx, expect, before, lost, actorId);
+  }
+
+  /** The refusal, with the values now as this person may read them: an object they no longer see is told as absent. */
+  private async versionConflict(tx: Tx, expect: Expectation, before: Before, fields: string[], actorId: string | undefined): Promise<KolesError> {
+    const row = (await tx.query(`select type, title, data, class_audience, ${visibleSql('$2')} as vis from core.entity where id = $1`, [expect.id, actorId ?? SYSTEM_ACTOR_ID])).rows[0] as
+      | { type: string; title: string; data: Record<string, unknown>; class_audience: unknown; vis: boolean }
+      | undefined;
+    if (!row || (!row.vis && actorId !== SYSTEM_ACTOR_ID)) return new KolesError('not_found', 'object not found');
+    const lens = await fieldLens(this, tx, actorId ? [actorId] : []);
+    const seen = lens.view(row.type, row.data, row.class_audience, actorId ?? SYSTEM_ACTOR_ID);
+    const closed = new Set([...lens.classes.of(row.type)].map(([f]) => f).filter((f) => !Object.hasOwn(seen, f)));
+    const open = fields.filter((f) => !closed.has(f));
+    const values: Record<string, unknown> = { title: row.title, ...seen };
+    const details: VersionConflict = {
+      id: expect.id,
+      type: row.type,
+      expectedVersion: expect.version,
+      currentVersion: before.version,
+      fields: open,
+      current: Object.fromEntries(open.map((f) => [f, values[f] ?? null])),
+    };
+    return new KolesError('version_conflict', `changed by someone else since version ${expect.version} (now ${before.version})${open.length ? `: ${open.join(', ')}` : ''}`, details);
   }
 
   /** These inbox items ask for attention: once their transaction commits, their recipients' browsers are told. */
@@ -1293,7 +1412,7 @@ export class Kernel {
   async writeCore(w: GraphWriter, entities: EntityChange[], opts: { derived?: boolean } = {}): Promise<void> {
     for (const e of entities) if (!e.type.startsWith('core.')) throw new Error(`writeCore writes core entity types only, got ${e.type}`);
     await as(w.tx, CORE_ROLE);
-    const seq = await this.writeEntities(w.tx, w.tenantId, 'core', entities, w.journal, w.actorId, { derived: opts.derived, touched: w.touched });
+    const seq = await this.writeEntities(w.tx, w.tenantId, 'core', entities, w.journal, w.actorId, { derived: opts.derived, touched: w.touched, versions: w.versions, expect: w.expect });
     w.lastSeq = maxSeq(w.lastSeq, seq);
   }
 

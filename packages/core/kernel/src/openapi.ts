@@ -58,15 +58,27 @@ const pageParams = (cursor: string) => [
   { name: 'limit', in: 'query', required: false, schema: { type: 'integer', minimum: 1, maximum: PAGE_MAX, default: PAGE_DEFAULT } },
 ];
 
+const expectedVersion = {
+  type: 'integer',
+  minimum: 1,
+  description: 'The version of the object the change was made from: when a field it changes was changed since, 409 version_conflict with the values now. Omitted — the last write wins.',
+};
+const commandHeaders = [
+  { name: 'Idempotency-Key', in: 'header', required: false, schema: { type: 'string' } },
+  { name: 'If-Match', in: 'header', required: false, schema: { type: 'string', examples: ['"7"'] }, description: 'The same as expectedVersion' },
+];
+const commandBody = (input: unknown) => ({ required: true, content: { 'application/json': { schema: { type: 'object', properties: { input, expectedVersion }, required: ['input'] } } } });
+
 /** Core endpoints that are not commands (principle 9: the SPA uses exactly these). */
 function corePaths() {
   const id = { name: 'id', in: 'path', required: true, schema: { type: 'string', format: 'uuid' } };
-  const step = obj({ command: { type: 'string' }, input: { type: 'object' } }, ['command', 'input']);
+  const step = obj({ command: { type: 'string' }, input: { type: 'object' }, expectedVersion }, ['command', 'input']);
+  const versions = { type: 'object', additionalProperties: { type: 'integer' }, description: 'The versions of the objects the steps changed, by id' };
   const steps = { type: 'array', items: step, minItems: 1 };
   const focus = { type: 'array', items: uuid, maxItems: 20, description: 'Entities the person has open or selected' };
   const today = { type: 'string', format: 'date', description: 'The caller’s calendar day (date words resolve against it)' };
-  const batch = out('Applied as one transaction', obj({ txId: uuid, results: { type: 'array' }, seq: { type: ['integer', 'null'] }, ms: { type: 'number' } }));
-  const batchOut = out('Applied as one transaction (or, for a retried txId, the stored result)', obj({ txId: uuid, results: { type: 'array' }, seq: { type: ['integer', 'null'] }, ms: { type: 'number' }, replayed: { type: 'boolean' } }));
+  const batch = out('Applied as one transaction', obj({ txId: uuid, results: { type: 'array' }, versions, seq: { type: ['integer', 'null'] }, ms: { type: 'number' } }));
+  const batchOut = out('Applied as one transaction (or, for a retried txId, the stored result)', obj({ txId: uuid, results: { type: 'array' }, versions, seq: { type: ['integer', 'null'] }, ms: { type: 'number' }, replayed: { type: 'boolean' } }));
   const undone = out(
     'Undone; entities changed by someone since are left and listed',
     obj({ txId: uuid, undoTxId: uuid, undone: { type: 'array', items: obj({ id: uuid, type: { type: 'string' }, title: { type: 'string' } }) }, conflicts: { type: 'array', items: obj({ id: uuid, type: { type: 'string' }, title: { type: 'string' }, reason: { type: 'string' } }) } }),
@@ -114,7 +126,7 @@ function corePaths() {
         summary: 'Apply the confirmed steps as ONE transaction; each is re-validated and re-checked against the caller’s current rights. Audited source=ai with runId, provider, model.',
         parameters: [space],
         requestBody: json(obj({ runId: uuid, steps: { ...steps, maxItems: 20 } }, ['runId', 'steps'])),
-        responses: { '200': batch, '400': err('invalid step or more than 20'), '403': err('a step the caller may not run'), '404': err('a step’s object is gone'), '409': err('already applied, or a step failed') },
+        responses: { '200': batch, '400': err('invalid step or more than 20'), '403': err('a step the caller may not run'), '404': err('a step’s object is gone'), '409': err('already applied, a step failed, or version_conflict: a field it changes was changed since its expectedVersion') },
       },
     },
     '/v1/ai/undo': {
@@ -207,7 +219,7 @@ function corePaths() {
     },
     '/v1/ai/tools': { get: { tags: ['ai'], operationId: 'ai.tools', summary: 'The caller’s AI tools: commands of the enabled modules their role may run', parameters: [space], responses: { '200': out('Tools', obj({ provider: { type: 'string' }, tools: { type: 'array' } })) } } },
     '/v1/batch': {
-      post: { tags: ['core'], operationId: 'core.batch', summary: 'Run several commands as one transaction, undoable as one (ADR 0016 §4)', parameters: [space], requestBody: json(obj({ txId: { ...uuid, description: 'The client’s transaction id (ADR 0017 §4): a retry of the same txId by the same person returns the first result with replayed: true' }, steps: { ...steps, maxItems: 100 } }, ['steps'])), responses: { '200': batchOut, '400': err('invalid step'), '403': err('forbidden step'), '409': err('the txId belongs to another transaction, or a step failed') } },
+      post: { tags: ['core'], operationId: 'core.batch', summary: 'Run several commands as one transaction, undoable as one (ADR 0016 §4)', parameters: [space], requestBody: json(obj({ txId: { ...uuid, description: 'The client’s transaction id (ADR 0017 §4): a retry of the same txId by the same person returns the first result with replayed: true' }, steps: { ...steps, maxItems: 100 } }, ['steps'])), responses: { '200': batchOut, '400': err('invalid step'), '403': err('forbidden step'), '409': err('the txId belongs to another transaction, a step failed, or version_conflict: a field it changes was changed since its expectedVersion (details.details: the values now)') } },
     },
     '/v1/undo': {
       post: { tags: ['core'], operationId: 'core.undo', summary: 'Undo a command transaction (a batch or an applied AI plan) as one operation, within the undo window', parameters: [space], requestBody: json(obj({ txId: uuid }, ['txId'])), responses: { '200': undone, '404': err('nothing to undo'), '409': err('already undone or the window passed') } },
@@ -425,9 +437,9 @@ export function openapi(manifests: ManifestJson[], shown: (command: string) => b
           operationId: name,
           summary: c.description,
           'x-koles-action': c.action,
-          parameters: [{ name: 'Idempotency-Key', in: 'header', required: false, schema: { type: 'string' } }],
-          requestBody: { required: true, content: { 'application/json': { schema: { type: 'object', properties: { input: c.input }, required: ['input'] } } } },
-          responses: { '200': ok, '400': { description: 'invalid input' }, ...(m.license && { '402': err('license_required: the module is read-only without a license') }), '403': { description: 'forbidden' }, '409': { description: 'module disabled / conflict' } },
+          parameters: commandHeaders,
+          requestBody: commandBody(c.input),
+          responses: { '200': ok, '400': { description: 'invalid input' }, ...(m.license && { '402': err('license_required: the module is read-only without a license') }), '403': { description: 'forbidden' }, '409': err('module disabled / conflict / version_conflict') },
         },
       };
     }
@@ -452,9 +464,9 @@ export function openapi(manifests: ManifestJson[], shown: (command: string) => b
         operationId: name,
         summary: c.description,
         'x-koles-roles': c.roles,
-        parameters: [space, { name: 'Idempotency-Key', in: 'header', required: false, schema: { type: 'string' } }],
-        requestBody: { required: true, content: { 'application/json': { schema: { type: 'object', properties: { input: jsonSchema(c.input) }, required: ['input'] } } } },
-        responses: { '200': ok, '400': err('invalid input'), '403': err('forbidden'), '404': err('not found'), '413': err('quota_exceeded') },
+        parameters: [space, ...commandHeaders],
+        requestBody: commandBody(jsonSchema(c.input)),
+        responses: { '200': ok, '400': err('invalid input'), '403': err('forbidden'), '404': err('not found'), '409': err('conflict / version_conflict'), '413': err('quota_exceeded') },
       },
     };
   }

@@ -65,6 +65,29 @@ export async function until<T>(fn: () => Promise<T | undefined | null | false>, 
   }
 }
 
+/**
+ * Run commands so that they truly race: each has done its reads before any of them commits. The space's sync counter — the
+ * row every write of a space takes last — is held while they start, one after another, each until it waits for a lock (for
+ * the counter, or for a row an earlier one holds); then it is let go, and they go on in that order.
+ */
+export async function together(sys: { cfg: { adminUrl: string }; admin: pg.Client }, tenantId: string, ...commands: Array<() => Promise<unknown>>): Promise<Array<PromiseSettledResult<unknown>>> {
+  const gate = new pg.Client({ connectionString: sys.cfg.adminUrl });
+  await gate.connect();
+  try {
+    await gate.query('begin');
+    await gate.query(`select 1 from core.tenant_sync where tenant_id = $1 for update`, [tenantId]);
+    const all: Array<Promise<PromiseSettledResult<unknown>>> = [];
+    for (const c of commands) {
+      all.push(Promise.allSettled([c()]).then(([r]) => r!));
+      await until(async () => (await sys.admin.query(`select count(*)::int as n from pg_stat_activity where datname = current_database() and wait_event_type = 'Lock'`)).rows[0].n === all.length, 8000, 5);
+    }
+    await gate.query('commit');
+    return await Promise.all(all);
+  } finally {
+    await gate.end();
+  }
+}
+
 /** A browser's cookie jar, enough for Better Auth: set-cookie in, cookie header out; max-age=0 deletes. */
 export class Jar {
   private readonly map = new Map<string, string>();

@@ -284,6 +284,8 @@ export const entity = core.table(
     aclRef: uuid('acl_ref').references((): AnyPgColumn => entity.id, { name: 'entity_acl_ref_fkey' }),
     /** Audiences of the field classes `personal` / `restricted` given by the module (ADR 0018 §5); the logic is K6's. */
     classAudience: jsonb('class_audience'),
+    /** At which version each field last changed, `*` for the ones not listed (versions.ts): what an `expectedVersion` is checked against. */
+    fieldVersions: jsonb('field_versions').notNull().default({}),
   },
   (t) => [
     index('entity_tenant_type').on(t.tenantId, t.type).where(sql`deleted_at is null`),

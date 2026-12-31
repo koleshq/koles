@@ -1,7 +1,6 @@
 /**
  * The description of a task is markdown-lite (prototype views/TaskView.tsx:312-392): runs of text, and `- [ ] item` /
- * `- [x] item` lines that render as live checkboxes — ticked without entering edit mode, as an ordinary
- * `tasks.task.update {description}` (one Undo). A checklist in the text is not tasks: it has no owner and no date.
+ * `- [x] item` lines that render as live checkboxes — ticked without entering edit mode by `tasks.task.check` (one Undo). A checklist in the text is not tasks: it has no owner and no date.
  */
 
 export const CHECK_LINE = /^(\s*)[-*] \[( |x|X)\] (.*)$/;
@@ -20,12 +19,21 @@ export function descriptionBlocks(description: string): DescBlock[] {
   return out;
 }
 
-/** The description with one checklist line flipped; unchanged when that line is not a checkbox. */
-export function toggleCheckLine(description: string, line: number): string {
+/**
+ * The description with one checklist item ticked or unticked. The item is named by its text and the line it was seen on:
+ * someone may have edited the text around it since, so it is the item of that text nearest to that line. Null — it is not
+ * there any more.
+ */
+export function setCheckLine(description: string, item: { line: number; text: string }, done: boolean): string | null {
   const lines = description.split('\n');
-  const m = CHECK_LINE.exec(lines[line] ?? '');
-  if (!m) return description;
-  lines[line] = `${m[1]}- [${m[2] === ' ' ? 'x' : ' '}] ${m[3]}`;
+  let at = -1;
+  lines.forEach((l, n) => {
+    if (CHECK_LINE.exec(l)?.[3] === item.text && (at < 0 || Math.abs(n - item.line) < Math.abs(at - item.line))) at = n;
+  });
+  const m = CHECK_LINE.exec(lines[at] ?? '');
+  if (!m) return null;
+  if ((m[2] !== ' ') === done) return description;
+  lines[at] = `${m[1]}- [${done ? 'x' : ' '}] ${m[3]}`;
   return lines.join('\n');
 }
 
