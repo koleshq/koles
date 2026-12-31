@@ -60,6 +60,9 @@ describe('the site', () => {
   // a search engine and a screen reader get the text of a link without the sentence around it
   it.each(pages)('%s: no link has a web address as its text', (page) => {
     expect([...html(page).matchAll(/<a\b[^>]*>\s*(https?:\/\/[^<]*)<\/a>/g)].map((m) => m[1]!)).toEqual([]);
+    // a short one, such as example.com/pricing, is the address that opens
+    const short = [...html(page).matchAll(/<a\b[^>]*\shref="https:\/\/(?:www\.)?([^"]+)"[^>]*>([\w-]+(?:\.[\w-]+)+\/[^<\s]+)<\/a>/g)];
+    expect(short.filter(([, to, text]) => to!.replace(/\/$/, '') !== text).map((m) => m[0])).toEqual([]);
   });
 
   it('files that styles and scripts name are there', () => {

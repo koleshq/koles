@@ -70,6 +70,7 @@ if (cta?.dataset.demoUrl.startsWith('https://')) {
   const demo = document.createElement('a');
   demo.className = 'btn lg';
   demo.href = cta.dataset.demoUrl;
+  demo.rel = 'noopener';
   demo.textContent = 'Live demo';
   cta.firstElementChild.after(demo);
 }
@@ -85,6 +86,7 @@ if (tour) {
   let visible = false;
   let near = 0; // the chapter marked in the HTML
   let resume = null; // the second to go on from, while another file is loading
+  let failed = false; // no file could be played
   const label = () => {
     tour.classList.toggle('playing', !video.paused);
     button.setAttribute('aria-label', video.paused ? 'Play the tour' : 'Pause the tour');
@@ -103,10 +105,23 @@ if (tour) {
   still.addEventListener('load', settle);
   settle();
   const start = () => {
-    // load() fetches at once, so it waits until the tour is about to play
-    if (resume === null && !video.currentSrc.includes(`${file}.`)) video.load();
+    // load() fetches at once, so it waits until the tour is about to play; after a failure it tries the files again
+    if (failed || (resume === null && !video.currentSrc.includes(`${file}.`))) video.load();
+    failed = false;
     video.play().catch(() => {});
   };
+  // No file could be played: the picture stays, and the button offers to play. The error of a <source> does not bubble, and the
+  // browser gets to the last one only when all the others have failed.
+  video.addEventListener(
+    'error',
+    (e) => {
+      if (e.target !== video && e.target !== files.at(-1)) return;
+      failed = true;
+      off = true;
+      video.pause();
+    },
+    true,
+  );
   const mark = () => {
     if (resume !== null) return; // between two files the time is not the tour's
     let i = parts.length - 1;

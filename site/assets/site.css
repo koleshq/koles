@@ -78,11 +78,10 @@ kbd{display:inline-block;padding:0 6px;border:1px solid var(--line-strong);borde
 .arrow{transition:transform .32s var(--ease)}
 a:hover>.arrow,h3:hover>.arrow,.go:hover .arrow{transform:translateX(4px)}
 .cta{display:flex;flex-wrap:wrap;gap:12px}
-/* with a demo address on a phone the button takes a row of its own; the room is there before the script runs */
 /* the place of "Live demo" is kept from the first paint: site.js adds the button a moment later, and nothing moves */
-.js .cta[data-demo-url^=https]{display:grid;grid-template-columns:auto 124px auto}
-.js .cta[data-demo-url^=https]>:last-child{grid-column:3;grid-row:1}
-@media (max-width:480px){.js .cta[data-demo-url^=https]{grid-template-columns:1fr 1fr}.js .cta[data-demo-url^=https]>:last-child{grid-column:1/-1;grid-row:2}}
+.js .cta[data-demo-url^="https://"]{display:grid;grid-template-columns:auto 124px auto}
+.js .cta[data-demo-url^="https://"]>:last-child{grid-column:3;grid-row:1}
+@media (max-width:480px){.js .cta[data-demo-url^="https://"]{grid-template-columns:1fr 1fr}.js .cta[data-demo-url^="https://"]>:last-child{grid-column:1/-1;grid-row:2}}
 .round{display:grid;place-items:center;width:32px;height:32px;border:1px solid var(--line-strong);border-radius:50%;background:var(--card);color:var(--muted);transition:color .16s,border-color .16s}
 .round:hover{color:var(--ink);border-color:var(--faint)}
 .round svg{grid-area:1/1}
