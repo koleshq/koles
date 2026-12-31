@@ -1,0 +1,178 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://static.cloudflareinsights.com; connect-src 'self' https://cloudflareinsights.com; style-src 'self'; img-src 'self'; font-src 'self'; media-src 'self'; base-uri 'none'; form-action 'none'">
+<title>Koles documentation</title>
+<meta name="description" content="Install Koles on your own server, connect AI agents over MCP, import from Slack and Linear, set up webhooks and backups.">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#FFFFFF" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0E0F12" media="(prefers-color-scheme: dark)">
+<link rel="canonical" href="https://koles.app/docs/">
+<meta property="og:type" content="article">
+<meta property="og:url" content="https://koles.app/docs/">
+<meta property="og:title" content="Koles documentation">
+<meta property="og:description" content="Install Koles on your own server, connect AI agents over MCP, import from Slack and Linear, set up webhooks and backups.">
+<meta property="og:image" content="https://koles.app/assets/og-home.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Koles: team chat and task tracker on your own server">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="/assets/icon.svg" type="image/svg+xml">
+<link rel="icon" href="/assets/koles-logo-32.png" type="image/png" sizes="32x32">
+<link rel="apple-touch-icon" href="/assets/koles-logo-180.png" sizes="180x180">
+<link rel="preload" href="/assets/fonts/inter.woff2" as="font" type="font/woff2" crossorigin>
+<script src="/assets/theme.js"></script>
+<link rel="stylesheet" href="/assets/site.css">
+<link rel="stylesheet" href="/assets/compare.css">
+<link rel="stylesheet" href="/assets/docs.css">
+<script src="/assets/site.js" defer></script>
+<script src="/assets/docs.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="top">
+  <div class="wrap">
+    <a class="brand" href="/"><svg class="mark" width="19" height="22" viewBox="44 24 232 272" aria-hidden="true"><path fill="currentColor" d="M44 24h64v272H44zM190 24h86L124 176V90z"/><path class="fold" d="M124 166v64l66 66h86L135 155z"/></svg>Koles</a>
+    <nav class="nav" aria-label="Main">
+      <a href="/#features">Product</a>
+      <a href="/#mcp">AI agents</a>
+      <a href="/#spec">Self-hosting</a>
+      <a href="/vs/">Compare</a>
+      <a href="/#faq">FAQ</a>
+      <a href="/docs/">Docs</a>
+    </nav>
+    <button class="theme" type="button" aria-label="Switch between light and dark theme"><svg class="i-sun" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="8" r="2.8"/><path d="M8 1.5v1.3M8 13.2v1.3M1.5 8h1.3M13.2 8h1.3M3.4 3.4l.9.9M11.7 11.7l.9.9M3.4 12.6l.9-.9M11.7 4.3l.9-.9"/></svg><svg class="i-moon" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13.6 9.6A6 6 0 0 1 6.4 2.4a6 6 0 1 0 7.2 7.2z"/></svg></button>
+    <a class="gh" href="https://github.com/koleshq/koles"><svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 0a8 8 0 0 0-2.53 15.59c.4.07.55-.17.55-.38l-.01-1.49c-2.23.48-2.7-.95-2.7-.95-.36-.92-.89-1.17-.89-1.17-.73-.5.05-.49.05-.49.8.06 1.23.83 1.23.83.71 1.22 1.87.87 2.33.66.07-.52.28-.87.5-1.07-1.77-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.6 7.6 0 0 1 4 0c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48l-.01 2.2c0 .21.15.46.55.38A8 8 0 0 0 8 0Z"/></svg><span>GitHub</span></a>
+    <a class="btn pri" href="/#self-host">Install</a>
+    <details class="menu">
+      <summary aria-label="Menu"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 5.5h12M2 10.5h12"/></svg></summary>
+      <nav aria-label="Mobile">
+      <a href="/#features">Product</a>
+      <a href="/#mcp">AI agents</a>
+      <a href="/#spec">Self-hosting</a>
+      <a href="/vs/">Compare</a>
+      <a href="/#faq">FAQ</a>
+      <a href="/docs/">Docs</a>
+      <a href="https://github.com/koleshq/koles">GitHub</a>
+      </nav>
+    </details>
+  </div>
+</header>
+<div class="wrap docs">
+<nav class="docs-nav" aria-label="Documentation">
+  <ul>
+    <li><a href="/docs/" aria-current="page">Overview</a></li>
+    <li><a href="/docs/install/">Install</a></li>
+    <li><a href="/docs/mcp/">MCP server</a></li>
+    <li><a href="/docs/import/">Import</a></li>
+    <li><a href="/docs/backups/">Backups</a></li>
+    <li><a href="/docs/webhooks/">Webhooks</a></li>
+    <li><a href="/docs/faq/">FAQ</a></li>
+  </ul>
+</nav>
+<main id="main" class="cmp docs-b">
+<header class="cmp-h">
+<nav class="crumbs" aria-label="Breadcrumb"><ol itemscope itemtype="https://schema.org/BreadcrumbList"><li itemprop="itemListElement" itemscope itemtype="https://schema.org/ListItem"><a itemprop="item" href="/"><span itemprop="name">Koles</span></a><meta itemprop="position" content="1"></li><li itemprop="itemListElement" itemscope itemtype="https://schema.org/ListItem"><a itemprop="item" href="/docs/" aria-current="page"><span itemprop="name">Docs</span></a><meta itemprop="position" content="2"></li></ol></nav>
+<h1>Koles documentation</h1>
+<p>Koles is team chat and a task tracker in one self-hosted server: one app container next to Postgres 17. These pages cover running it, connecting agents and moving your data in.</p>
+</header>
+<details class="toc">
+  <summary>On this page</summary>
+  <nav aria-label="On this page">
+    <ul>
+      <li><a href="#start">Start here</a></li>
+      <li><a href="#quick-links">Find it quickly</a></li>
+      <li><a href="#scope">What these pages describe</a></li>
+    </ul>
+  </nav>
+</details>
+<div class="docs-t">
+<section>
+<h2 id="start"><a class="h" href="#start">Start here</a></h2>
+<ul class="cards">
+<li><a href="/docs/install/"><b>Install</b>Docker Compose, the setup link, HTTPS, every setting, upgrades</a></li>
+<li><a href="/docs/mcp/"><b>MCP server</b>Connect Claude, Cursor, VS Code, Codex and other agents</a></li>
+<li><a href="/docs/import/"><b>Import</b>Bring people, conversations and issues from Slack and Linear</a></li>
+<li><a href="/docs/backups/"><b>Backups</b>Save the database and the files, and get them back</a></li>
+<li><a href="/docs/webhooks/"><b>Webhooks</b>Signed events out, Slack-format messages in</a></li>
+<li><a href="/docs/faq/"><b>FAQ</b>License, privacy, memory, mobile, SSO</a></li>
+</ul>
+</section>
+<section>
+<h2 id="quick-links"><a class="h" href="#quick-links">Find it quickly</a></h2>
+<div class="cmp-t" role="region" aria-label="Find it quickly, table" tabindex="0"><table>
+<thead><tr><th scope="col">I want to</th><th scope="col">Go to</th></tr></thead>
+<tbody>
+<tr><th scope="row">Start Koles on my machine</th><td><a href="/docs/install/#quick-start">Quick start</a></td></tr>
+<tr><th scope="row">Get the first administrator in</th><td><a href="/docs/install/#setup">The setup link</a></td></tr>
+<tr><th scope="row">Send invites and sign-in codes</th><td><a href="/docs/install/#mail">Mail</a></td></tr>
+<tr><th scope="row">Put it on a domain with HTTPS</th><td><a href="/docs/install/#proxy">HTTPS and reverse proxy</a></td></tr>
+<tr><th scope="row">Look up a variable</th><td><a href="/docs/install/#environment">Environment variables</a></td></tr>
+<tr><th scope="row">Move to a new release</th><td><a href="/docs/install/#upgrade">Upgrade</a></td></tr>
+<tr><th scope="row">Connect an agent</th><td><a href="/docs/mcp/#clients">Clients</a></td></tr>
+<tr><th scope="row">See what an agent can call</th><td><a href="/docs/mcp/#tools">The 11 tools</a></td></tr>
+<tr><th scope="row">Import a Slack export</th><td><a href="/docs/import/#slack">Slack</a></td></tr>
+<tr><th scope="row">Import a Linear workspace</th><td><a href="/docs/import/#linear">Linear</a></td></tr>
+<tr><th scope="row">Recover a lost server</th><td><a href="/docs/backups/#disaster-recovery">Disaster recovery</a></td></tr>
+<tr><th scope="row">Check a webhook signature</th><td><a href="/docs/webhooks/#signatures">Signatures</a></td></tr>
+</tbody></table></div>
+</section>
+<section>
+<h2 id="scope"><a class="h" href="#scope">What these pages describe</a></h2>
+<p>The current release of <strong>Self-Hosted Community</strong>, the free AGPL-3.0 edition. <strong>Self-Hosted Pro</strong> is planned and not on sale yet. What belongs to it is marked <span class="tag">Pro</span>.</p>
+<p>Koles is early software, version 0.x. Keep <a href="/docs/backups/">backups</a>, and read the <a href="https://github.com/koleshq/koles/releases">release notes</a> before you upgrade.</p>
+</section>
+</div>
+<nav class="pager" aria-label="Previous and next page"><a class="next" rel="next" href="/docs/install/"><span>Next</span><b>Install</b></a></nav>
+<p class="docs-e">Something wrong or missing here? Tell us in <a href="https://github.com/koleshq/koles/issues">Issues</a>, or ask in <a href="https://github.com/koleshq/koles/discussions">Discussions</a>.</p>
+</main>
+</div>
+<footer class="foot">
+  <div class="wrap foot-g">
+    <div class="foot-a">
+      <a class="brand" href="/"><svg class="mark" width="19" height="22" viewBox="44 24 232 272" aria-hidden="true"><path fill="currentColor" d="M44 24h64v272H44zM190 24h86L124 176V90z"/><path class="fold" d="M124 166v64l66 66h86L135 155z"/></svg>Koles</a>
+      <p>Open-source team chat and task tracker for your own server.</p>
+    </div>
+    <nav aria-label="Product">
+      <h2>Product</h2>
+      <a href="/#features">Features</a>
+      <a href="/#mcp">AI agents</a>
+      <a href="/#self-host">Install</a>
+      <a href="/#pricing">Community and Pro</a>
+      <a href="/#roadmap">Roadmap</a>
+    </nav>
+    <nav aria-label="Switch">
+      <h2>Switch</h2>
+      <a href="/vs/">Comparisons</a>
+      <a href="/vs/slack/">Koles vs Slack</a>
+      <a href="/vs/linear/">Koles vs Linear</a>
+      <a href="/migrate/slack/">Move from Slack</a>
+      <a href="/migrate/linear/">Move from Linear</a>
+    </nav>
+    <nav aria-label="Project">
+      <h2>Project</h2>
+      <a href="/docs/">Docs</a>
+      <a href="https://github.com/koleshq/koles/releases">Releases</a>
+      <a href="https://github.com/koleshq/koles/discussions">Discussions</a>
+      <a href="/support">Support</a>
+      <a href="mailto:hello@koles.app">hello@koles.app</a>
+      <a href="mailto:security@koles.app">security@koles.app</a>
+    </nav>
+    <nav aria-label="Follow">
+      <h2>Follow</h2>
+      <a href="https://github.com/koleshq">GitHub</a>
+      <a href="https://bsky.app/profile/koleshq.bsky.social">Bluesky</a>
+      <a href="https://koles.hashnode.dev">Hashnode</a>
+      <a href="https://koleshq.substack.com">Substack</a>
+    </nav>
+  </div>
+  <div class="wrap foot-b">
+    <p>AGPL-3.0. This site sets no cookies.</p>
+    <p><a href="/privacy">Privacy</a><a href="/terms">Terms</a></p>
+    <p class="tm">Slack, Linear and the other product names here are trademarks of their owners. Koles is not affiliated with them.</p>
+  </div>
+</footer>
+</body>
+</html>

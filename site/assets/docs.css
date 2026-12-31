@@ -1,0 +1,89 @@
+/* Documentation (/docs/). Tokens, tables and code come from site.css, the text from compare.css. */
+.docs{display:grid;grid-template-columns:176px minmax(0,1fr);gap:0 56px;align-items:start}
+.docs-nav{position:sticky;top:64px;padding-block:72px 32px;font-size:15px}
+.docs-nav a{display:block;padding:7px 12px;margin-left:-12px;border-radius:var(--r);color:var(--muted);transition:color .16s,background-color .16s}
+.docs-nav a:hover{color:var(--ink);background:var(--surface)}
+.docs-nav [aria-current]{color:var(--accent);background:var(--accent-soft);font-weight:500}
+.docs-b{display:grid;grid-template-columns:minmax(0,720px) 200px;gap:0 56px;max-width:none;align-items:start}
+.docs-b>*{grid-column:1;min-width:0}
+.docs-b .cmp-h h1{font-size:clamp(32px,3.6vw,44px)}
+.crumbs{margin-bottom:16px;font-size:14px;font-weight:500}
+.cmp .crumbs ol{display:flex;flex-wrap:wrap;list-style:none;padding:0}
+.cmp .crumbs li+li{margin:0}
+.crumbs li+li::before{content:"/";margin:0 8px;color:var(--faint)}
+.cmp .crumbs a:not(.btn){color:var(--muted);text-decoration:none}
+.cmp .crumbs a:not(.btn):hover{color:var(--accent);text-decoration:underline}
+
+/* the contents of the page: beside the text where there is room, folded above it where there is not */
+.docs-b .toc{grid-column:2;grid-row:1/span 3;position:sticky;top:88px;padding-top:8px;max-height:calc(100vh - 112px);overflow-y:auto;font-size:14px;line-height:1.45;scrollbar-width:thin}
+.toc summary{width:fit-content;padding:4px 0;color:var(--ink);font-weight:600;cursor:pointer}
+.cmp .toc ul{margin-top:4px;border-left:1px solid var(--line)}
+.cmp .toc ul li{padding:0;margin:0}
+.cmp .toc ul li::before{display:none}
+.cmp .toc a:not(.btn){display:block;margin-left:-1px;padding:5px 0 5px 14px;border-left:1px solid transparent;color:var(--muted);text-decoration:none}
+.cmp .toc a:not(.btn):hover{color:var(--ink)}
+.cmp .toc a[aria-current]:not(.btn){color:var(--accent);border-color:var(--accent)}
+
+.docs-b section{margin-top:56px;padding-top:32px}
+.docs-t>section:first-child{margin-top:40px}
+.docs-b h2{font-size:26px}
+.docs-b h3{margin-top:36px}
+.docs-b section>h2+*{margin-top:0}
+.docs-b :is(ul,ol,dl)+:is(ul,ol,dl,.cmp-code),.cmp-code+:is(ul,ol,dl,.cmp-t,.cmp-code),.docs-b .cmp-t+.cmp-code,.docs-b dl+p,.docs-b p+dl{margin-top:16px}
+.cmp a.h:not(.btn){text-decoration:none}
+a.h::after{content:"#";margin-left:.35em;color:var(--accent);font-weight:400;opacity:0;transition:opacity .16s}
+a.h:hover::after,a.h:focus-visible::after{opacity:1}
+.docs-b h2 code,.docs-b h3 code{font-size:.92em}
+.docs-b .cmp-t table{min-width:560px}
+.docs-b .cmp-t tr>:first-child{min-width:150px}
+.docs-b .cmp-t :is(td,th){padding:11px 16px}
+.docs-b .cmp-t code{overflow-wrap:break-word}
+.tag{display:inline-block;padding:0 8px;border:1px solid var(--accent-border);border-radius:99px;background:var(--accent-soft);color:var(--accent);font-size:12px;font-weight:600;line-height:20px;letter-spacing:0;vertical-align:.12em;white-space:nowrap}
+
+/* a name, its default, and what it does: every one has an address */
+.defs{border-bottom:1px solid var(--line)}
+.defs>div{padding:14px 0;border-top:1px solid var(--line)}
+.defs>div:target{box-shadow:inset 2px 0 var(--accent);padding-left:14px}
+.defs dt{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 12px}
+.defs dt>a code{font-weight:600;font-size:14px}
+.def{font-size:13.5px;color:var(--faint);overflow-wrap:anywhere}
+.defs .def code{font-size:.95em}
+.defs dd{margin-top:4px;font-size:15px}
+.warn{padding:16px 20px;border:1px solid var(--accent-border);border-radius:var(--r-win);background:var(--accent-soft);color:var(--ink)}
+.cmp .cards{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.cmp ul.cards li{padding:0;margin:0}
+.cmp ul.cards li::before{display:none}
+.cmp .cards a:not(.btn){display:block;height:100%;padding:20px 24px;border:1px solid var(--line);border-radius:var(--r-win);background:var(--bg-subtle);color:var(--muted);font-size:15px;text-decoration:none;transition:border-color .16s}
+.cmp .cards a:not(.btn):hover{border-color:var(--accent)}
+.cards b{display:block;margin-bottom:4px;color:var(--ink);font-size:16px}
+
+.pager{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:72px}
+.cmp .pager a:not(.btn){padding:16px 20px;border:1px solid var(--line);border-radius:var(--r-win);background:var(--bg-subtle);text-decoration:none;transition:border-color .16s}
+.cmp .pager a:not(.btn):hover{border-color:var(--accent)}
+.pager .next{grid-column:2;text-align:right}
+.pager span{display:block;font-size:13.5px;color:var(--faint)}
+.docs-e{margin-top:32px;font-size:14px}
+
+@media (max-width:1199px){
+  .docs-b{grid-template-columns:minmax(0,760px)}
+  .docs-b .toc{grid-column:1;grid-row:auto;position:static;max-height:none;margin-top:32px;padding:12px 20px;border:1px solid var(--line);border-radius:var(--r-win);background:var(--bg-subtle)}
+}
+@media (max-width:960px){
+  .docs{grid-template-columns:minmax(0,1fr)}
+  .docs-nav{position:static;padding-block:24px 0}
+  .docs-nav ul{display:flex;flex-wrap:wrap;gap:8px}
+  .docs-nav a{margin:0;padding:6px 13px;border:1px solid var(--line-strong);border-radius:99px;font-size:14px}
+  .docs-nav [aria-current]{border-color:var(--accent-border)}
+  .docs-b{padding-top:40px}
+}
+@media (max-width:700px){
+  .docs-b section{margin-top:44px;padding-top:28px}
+  .docs-b .cmp-t tr>:first-child{min-width:0}
+  .docs-b .cmp-t table{min-width:0}
+}
+@media (max-width:480px){
+  .cmp .cards{grid-template-columns:minmax(0,1fr)}
+}
+@media print{
+  .docs-nav,.toc,.pager{display:none}
+}
