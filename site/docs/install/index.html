@@ -355,6 +355,9 @@ server {
 <h3 id="env-dev"><a class="h" href="#env-dev">Demo and development</a></h3>
 <p>Never use these on a server with real data.</p>
 <dl class="defs">
+<div id="KOLES_DEMO"><dt><a class="h" href="#KOLES_DEMO"><code>KOLES_DEMO</code></a><span class="def"><code>0</code></span></dt><dd><code>1</code> makes the server a demo open to everyone: one click gives a visitor a workspace of their own, and <strong>all data is wiped on a schedule</strong>. Only on an empty database and an empty files folder of its own. No mail, webhooks, MCP or AI. Newer than v0.5.1, which ignores it.</dd></div>
+<div id="KOLES_DEMO_RESET_HOURS"><dt><a class="h" href="#KOLES_DEMO_RESET_HOURS"><code>KOLES_DEMO_RESET_HOURS</code></a><span class="def"><code>6</code></span></dt><dd>How often everything is wiped, counted from midnight UTC: 1, 2, 3, 4, 6, 8, 12 or 24 hours.</dd></div>
+<div id="KOLES_DEMO_SPACES"><dt><a class="h" href="#KOLES_DEMO_SPACES"><code>KOLES_DEMO_SPACES</code></a><span class="def"><code>200</code></span></dt><dd>How many workspaces it gives out between two resets.</dd></div>
 <div id="KOLES_DEMO_LOGIN"><dt><a class="h" href="#KOLES_DEMO_LOGIN"><code>KOLES_DEMO_LOGIN</code></a><span class="def"><code>0</code></span></dt><dd><code>1</code> lets strangers into one account by a password, for a public demo. Needs the next two.</dd></div>
 <div id="KOLES_DEMO_EMAIL"><dt><a class="h" href="#KOLES_DEMO_EMAIL"><code>KOLES_DEMO_EMAIL</code></a></dt><dd>The demo account. It cannot be <code>KOLES_ADMIN_EMAIL</code>.</dd></div>
 <div id="KOLES_DEMO_PASSWORD"><dt><a class="h" href="#KOLES_DEMO_PASSWORD"><code>KOLES_DEMO_PASSWORD</code></a></dt><dd>Its password, at least 16 characters.</dd></div>

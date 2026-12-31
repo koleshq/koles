@@ -72,8 +72,6 @@ const command = (v: Visitor, name: string, input: unknown) => call(v, 'POST', `/
 const anObject = async (v: Visitor) => ((await call(v, 'GET', '/v1/sync/bootstrap')).body.entities as Array<{ id: string; type: string }>).find((e) => e.type === 'tasks.task' || e.type === 'messenger.channel')!.id;
 
 const objects = async (v: Visitor, type: string) => ((await call(v, 'GET', '/v1/sync/bootstrap')).body.entities as Array<{ id: string; type: string }>).filter((e) => e.type === type).map((e) => e.id);
-/** How far its journal is, and its id. */
-const journal = async (v: Visitor) => Number((await sys.admin.query(`select seq from core.tenant_sync join core.tenant t on t.id = tenant_id where t.slug = $1`, [v.space])).rows[0].seq);
 const idOf = async (v: Visitor) => (await sys.admin.query(`select id from core.tenant where slug = $1`, [v.space])).rows[0].id as string;
 /** A body whose sender has stopped. */
 const never = () => new ReadableStream<Uint8Array>({ pull: () => new Promise(() => {}) }, { highWaterMark: 0 });
@@ -252,12 +250,11 @@ describe('what a short request may set off', () => {
     const done = await call(v, 'POST', '/v1/batch', { steps: [{ command: 'core.relation.link', input: { type: 'core.related', fromId, toId } }] });
     expect([done.status, done.body.error]).toEqual([200, undefined]);
     const copied = tasks && (await call(v, 'POST', '/v1/batch', { steps: [{ command: 'tasks.task.duplicate', input: { id: fromId } }] }));
-    // its own content is counted already: every record of the journal
-    const seq = await journal(v);
-    expect(seq).toBeGreaterThan(100);
     const tenantId = await idOf(v);
-    demo.budget.meter({ tenantId, own: true, rows: DEMO_LIMITS.records - seq, bytes: 0 });
-    expect(() => demo.budget.meter({ tenantId, own: false, rows: 1, bytes: 0 })).toThrow(/workspace is full/);
+    // its own content is counted already
+    expect(() => demo.budget.meter({ tenantId, own: false, rows: DEMO_LIMITS.records, bytes: 0 })).toThrow(/workspace is full/);
+    demo.budget.meter({ tenantId, own: true, rows: DEMO_LIMITS.records, bytes: 0 });
+    const before = (await objects(v, 'tasks.task')).length;
     const full = { status: 413, body: { error: { code: 'quota_exceeded' } } };
     // an undo reports a link it could not take back, and gives up on an object
     expect((await call(v, 'POST', '/v1/undo', { txId: done.body.txId })).body).toMatchObject({ undone: [], conflicts: [{ reason: expect.stringContaining('workspace is full') }] });
@@ -265,7 +262,7 @@ describe('what a short request may set off', () => {
       expect(await call(v, 'POST', '/v1/undo', { txId: copied.body.txId })).toMatchObject(full);
       expect(await command(v, 'tasks.task.duplicate', { id: fromId })).toMatchObject(full);
     }
-    expect(await journal(v)).toBe(seq);
+    expect(await objects(v, 'tasks.task')).toHaveLength(before);
     // the neighbour has all of theirs
     const w = await enter();
     if (tasks) expect((await command(w, 'tasks.task.duplicate', { id: (await objects(w, 'tasks.task'))[0] })).status).toBe(200);

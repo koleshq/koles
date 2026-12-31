@@ -8,7 +8,8 @@ built this way, and what a visitor can and cannot do: [ADR 0028](../../docs/deci
 > It needs a release of Koles **with demo mode**. v0.5.1 has none: the build then stops with "this release of Koles has no demo mode". Deploy after
 > the next release, when the version in `Dockerfile` has moved.
 
-**Never put it on a database or a volume with real data.** It refuses a database that has people in it, and an ordinary Koles refuses the demo's.
+**Never put it on a database or a volume with real data.** It refuses a database that has people in it and a files folder that has files in it, and an
+ordinary Koles refuses the demo's.
 
 | File | |
 |---|---|

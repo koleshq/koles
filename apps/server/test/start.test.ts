@@ -3,6 +3,8 @@
  * that calls `startServer` with a paid module (ADR 0025).
  */
 import { spawn, type ChildProcess } from 'node:child_process';
+import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
 import { dbConfigFromEnv } from '../../../packages/core/kernel/src/index.ts';
@@ -106,7 +108,9 @@ describe('a server starts', () => {
 
   it('KOLES_DEMO=1: one request and a visitor is in; nothing sends, and an ordinary server refuses that database afterwards', async () => {
     const name = 'koles_test_start_4058';
-    const env = { KOLES_DEV: '', KOLES_ADMIN_EMAIL: '', KOLES_PUBLIC_URL: 'http://localhost:4058', KOLES_AUTH_SECRET: 's'.repeat(32), KOLES_HOST: '127.0.0.1' };
+    // the demo marks its folder as its own, and no other server starts on it
+    const files = fs.mkdtempSync(path.join(os.tmpdir(), 'koles-start-demo-'));
+    const env = { KOLES_FILES_DIR: files, KOLES_DEV: '', KOLES_ADMIN_EMAIL: '', KOLES_PUBLIC_URL: 'http://localhost:4058', KOLES_AUTH_SECRET: 's'.repeat(32), KOLES_HOST: '127.0.0.1' };
     const s = await start('apps/server/src/main.ts', 4058, { ...env, KOLES_DEMO: '1' }, name);
     expect(await (await ask('GET', '/v1/auth-config')).json()).toMatchObject({ emailCode: false, google: false, demoMode: { resetHours: 6 } });
     const entered = await ask('POST', '/v1/demo/enter');
@@ -122,5 +126,9 @@ describe('a server starts', () => {
     const real = await start('apps/server/src/main.ts', 4059, { ...env, KOLES_PUBLIC_URL: 'http://localhost:4059' }, name, false);
     expect(await real.stop()).toBe(1);
     expect(real.out()).toMatch(/^koles: this database belongs to a demo/m);
+    const elsewhere = await start('apps/server/src/main.ts', 4060, { ...env, KOLES_PUBLIC_URL: 'http://localhost:4060' });
+    expect(await elsewhere.stop()).toBe(1);
+    expect(elsewhere.out()).toMatch(/^koles: the files folder .* belongs to a demo/m);
+    fs.rmSync(files, { recursive: true, force: true });
   });
 });
