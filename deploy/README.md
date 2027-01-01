@@ -141,7 +141,9 @@ the files named below.
 
 For the maintainers, once the tag `vX.Y.Z` is pushed and the **Docker image** workflow has published it:
 
-- [ ] Only now deploy the site: before the image exists it points at nothing.
+- [ ] Deploy the public demo by hand: in Render, the service `koles-demo`, **Manual Deploy**. Not before the image is published: the build names the new
+      version. Then open <https://demo.koles.app> and enter once.
+- [ ] Only now deploy the site: before the image exists it points at nothing, and its pages link to the demo.
 - [ ] Check that the **MCP registry** workflow is green. It starts by itself after **Docker image** and publishes `server.json` as
       `io.github.koleshq/koles`, with no login. If it failed, run the workflow by hand
       with the tag. v0.3.1, from before this workflow, was published from a terminal: that takes a GitHub token with `read:org`, because
@@ -161,8 +163,6 @@ For the maintainers, once the tag `vX.Y.Z` is pushed and the **Docker image** wo
 - [ ] Once, after the first release newer than v0.5.0: remove the `KOLES_SMTP_FROM` line from the repository's `docker-compose.yml`. That release
       gives the trial mailbox a sender itself; v0.5.0 and older do not, and without the line an old trial install with one of them does not start.
       In `packages/cli/test/deploy.test.ts` a real mail server without a sender is then refused with the mailbox profile on, too.
-- [ ] Deploy the public demo by hand: in Render, the service `koles-demo`, **Manual Deploy**. Not before the image is published: the build names the new
-      version. Then open <https://demo.koles.app> and enter once.
 - [ ] Update the copies in marketplaces; Umbrel has its own list in [`umbrel/README.md`](umbrel/README.md).
 
 ## Where each one is submitted
