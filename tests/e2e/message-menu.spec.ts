@@ -4,12 +4,16 @@
  * window and not under the composer — every item can be pressed; with room below, a menu still opens downward. The keyboard
  * works as on any screen: Tab from “…” goes into the menu, Escape closes it.
  *
- * The phone's size is set per test (`setViewportSize`): every other spec runs at the default desktop size, untouched.
+ * The page is a phone from `beforeAll` on; the last tests take another size for themselves and give it back. Every other spec runs at the
+ * default desktop size, untouched.
  */
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { EMAIL, newSession } from './auth.ts';
 
 const NARROW = { width: 375, height: 667 };
+const SMALLEST = { width: 320, height: 568 };
+const LANDSCAPE = { width: 667, height: 320 };
+const DESKTOP = { width: 1280, height: 800 };
 const RUN = Math.random().toString(36).slice(2, 7);
 const COUNT = 30;
 let alex: Page;
@@ -127,4 +131,52 @@ test('the keyboard: Enter on “…” opens, Tab goes into the menu, Escape clo
   await expect(menuOf(last())).toBeVisible();
   await more.click();
   await expect(menuOf(last())).toHaveCount(0);
+});
+
+/** The same channel at another size, with its last message on the screen. */
+async function at(size: { width: number; height: number }, check: () => Promise<void>) {
+  await alex.setViewportSize(size);
+  try {
+    await alex.getByTestId('feed').evaluate((el) => el.scrollTo(0, el.scrollHeight));
+    await expect(last()).toBeInViewport();
+    await check();
+  } finally {
+    await alex.keyboard.press('Escape');
+    await alex.setViewportSize(NARROW);
+  }
+}
+
+test('the smallest phone: “Earlier versions”, as wide as the window, keeps off both edges', async () => {
+  await at(SMALLEST, async () => {
+    await last().getByTestId('message-edited').click();
+    await expect(menuOf(last()).getByTestId('revision').first()).toBeVisible();
+    const box = (await menuOf(last()).boundingBox())!;
+    expect(box.x).toBeGreaterThanOrEqual(8);
+    expect(box.x + box.width).toBeLessThanOrEqual(SMALLEST.width - 8);
+  });
+});
+
+test('a phone on its side: long “Earlier versions” scroll, and stay where they were read when the feed moves', async () => {
+  for (let i = 0; i < 12; i++) await alex.evaluate(async (input) => void (await window.__koles!.store.runBatch([{ command: 'core.message.edit', input }])), { id: lastId, body: `Line ${COUNT} ${RUN} edit ${i}` });
+  await at(LANDSCAPE, async () => {
+    await last().getByTestId('message-edited').click();
+    await expect.poll(() => menuOf(last()).getByTestId('revision').count()).toBeGreaterThan(10);
+    const end = await menuOf(last()).evaluate((el) => {
+      el.scrollTo(0, el.scrollHeight);
+      return el.scrollTop;
+    });
+    expect(end).toBeGreaterThan(0);
+    await alex.getByTestId('feed').evaluate((el) => el.scrollBy(0, -2));
+    await alex.waitForTimeout(100); // the place is counted anew on the scroll event
+    expect(await menuOf(last()).evaluate((el) => el.scrollTop)).toBeCloseTo(end, 0);
+  });
+});
+
+test('on a desktop the menu of the last message is whole as well', async () => {
+  await at(DESKTOP, async () => {
+    await openMenu(last());
+    expect(await unreachable(menuOf(last()), '[role=menuitem]')).toEqual([]);
+    const menu = (await menuOf(last()).boundingBox())!;
+    expect(menu.y + menu.height).toBeLessThanOrEqual((await alex.getByTestId('composer').boundingBox())!.y);
+  });
 });

@@ -93,12 +93,14 @@ export function RowPopover({ onClose, prefer = 'below', align = 'end', role, tes
       const feed = scroller.getBoundingClientRect();
       // its message was scrolled out of the feed: there is nothing for it to stand by
       if (a.bottom <= feed.top || a.top >= feed.bottom) return close.current();
+      const at = el.scrollTop; // without the limit it may not scroll at all, and would start from its top again
       el.style.maxHeight = ''; // its own height first
       const size = { width: el.offsetWidth, height: el.offsetHeight };
       const p = placePopover(a, size, feed, visibleWindow(), prefer, align);
       el.style.left = `${p.left}px`;
       el.style.top = `${p.top}px`;
       if (size.height > p.maxHeight) el.style.maxHeight = `${p.maxHeight}px`;
+      el.scrollTop = at;
       el.dataset.side = p.side;
     };
     const onScroll = (e: Event) => {
@@ -150,7 +152,7 @@ export function RowPopover({ onClose, prefer = 'below', align = 'end', role, tes
       role={role}
       data-testid={testId}
       onClick={onClick}
-      style={{ position: 'fixed', inset: 'auto' }}
+      style={{ position: 'fixed', inset: 'auto', maxWidth: `calc(100vw - ${2 * EDGE}px)` }}
       className={`z-30 rounded-lg border border-zinc-200 bg-white p-1 text-left text-zinc-900 shadow-lg ${className}`}
     >
       {children}
