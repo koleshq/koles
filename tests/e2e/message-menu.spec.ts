@@ -147,6 +147,7 @@ async function at(size: { width: number; height: number }, check: () => Promise<
 }
 
 test('the smallest phone: “Earlier versions”, as wide as the window, keeps off both edges', async () => {
+  await alex.evaluate(async (input) => void (await window.__koles!.store.runBatch([{ command: 'core.message.edit', input }])), { id: lastId, body: `Line ${COUNT} ${RUN} on a small phone` });
   await at(SMALLEST, async () => {
     await last().getByTestId('message-edited').click();
     await expect(menuOf(last()).getByTestId('revision').first()).toBeVisible();
