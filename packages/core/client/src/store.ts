@@ -16,7 +16,7 @@
  * such a step, whatever the reason, the person's text is not rolled back into nothing: it is kept (`keptEdit`) until they
  * choose — text-edit.tsx shows both. Kept texts are written to the device at once, each on its own, not with the cache.
  */
-import { openDB, type IDBPDatabase } from 'idb';
+import { openDB, type IDBPDatabase, type IDBPObjectStore } from 'idb';
 import { DISCUSSION_PREDICTORS } from './discussion/predictors.ts';
 import { INBOX_PREDICTORS } from './inbox-model.ts';
 
@@ -170,8 +170,7 @@ export interface KeptEdit {
 }
 
 const keptKey = (id: string, field: string) => `${id} ${field}`;
-/** Kept texts in the database: a key for each, so that two tabs do not write over each other's. */
-const KEPT = 'kept:';
+const openKv = (name: string) => openDB(name, 1, { upgrade: (db) => db.createObjectStore('kv') });
 
 /** What a person is told when a text of theirs was kept. */
 export const NOT_SAVED = 'Not saved yet: someone else changed this text. Yours is kept: open it and choose which one stays.';
@@ -361,6 +360,11 @@ export class SyncStore {
   private listeners = new Set<Listener>();
   private version = 0;
   private idb?: IDBPDatabase;
+  /**
+   * Kept texts, a key for each, so that two tabs do not write over each other's. In a database of their own: in the cache's
+   * a text would wait until the whole cache is written, and a page closed meanwhile would take it along.
+   */
+  private keptDb?: IDBPDatabase;
   private saveTimer?: ReturnType<typeof setTimeout>;
   private flushing = false;
 
@@ -544,11 +548,16 @@ export class SyncStore {
 
   /** Instant start: render from IndexedDB before the network answers. Returns true if a cached copy existed. */
   async hydrate(): Promise<boolean> {
-    this.idb = await openDB(this.dbName(), 1, { upgrade: (db) => db.createObjectStore('kv') });
+    [this.idb, this.keptDb] = await Promise.all([openKv(this.dbName()), openKv(`${this.dbName()}:kept`)]);
     const saved = (await this.idb.get('kv', 'state')) as
       | { cursor: number; epoch?: string | null; entities: ClientEntity[]; pending: Pending[]; relations?: ClientRelation[]; pages?: Array<{ query: PageQuery; state: PageState }> }
       | undefined;
-    for (const e of (await this.idb.getAll('kv', IDBKeyRange.bound(KEPT, `${KEPT}\uffff`))) as KeptEdit[]) this.kept.set(keptKey(e.id, e.field), e);
+    // 0.6.0 had them in the cache: first there, then away from here
+    const before = IDBKeyRange.bound('kept:', 'kept:\uffff');
+    const moved = (await this.idb.getAll('kv', before)) as KeptEdit[];
+    for (const e of moved) await this.keptDb.put('kv', e, keptKey(e.id, e.field));
+    if (moved.length) await this.idb.delete('kv', before);
+    for (const e of (await this.keptDb.getAll('kv')) as KeptEdit[]) this.kept.set(keptKey(e.id, e.field), e);
     if (!saved) return false;
     this.cursor = saved.cursor;
     this.epoch = saved.epoch ?? null;
@@ -1074,7 +1083,15 @@ export class SyncStore {
   /** On the device at once: the page may be closed the next moment. */
   private putKept(e: KeptEdit) {
     this.kept.set(keptKey(e.id, e.field), e);
-    void this.idb?.put('kv', e, KEPT + keptKey(e.id, e.field)).catch(() => undefined);
+    this.writeKept((kv) => kv.put(e, keptKey(e.id, e.field)));
+  }
+
+  /** `commit`: the browser finishes the write even when the page is gone the next moment. */
+  private writeKept(write: (kv: IDBPObjectStore<unknown, ['kv'], 'kv', 'readwrite'>) => Promise<unknown>) {
+    if (!this.keptDb) return;
+    const tx = this.keptDb.transaction('kv', 'readwrite');
+    void Promise.all([write(tx.store), tx.done]).catch(() => undefined);
+    tx.commit();
   }
 
   keptEdit(id: string, field: string): KeptEdit | undefined {
@@ -1088,7 +1105,7 @@ export class SyncStore {
 
   dropKept(id: string, field: string) {
     if (!this.kept.delete(keptKey(id, field))) return;
-    void this.idb?.delete('kv', KEPT + keptKey(id, field)).catch(() => undefined);
+    this.writeKept((kv) => kv.delete(keptKey(id, field)));
     this.bump();
   }
 
@@ -1166,6 +1183,7 @@ export class SyncStore {
   close() {
     clearTimeout(this.saveTimer);
     this.idb?.close();
-    this.idb = undefined;
+    this.keptDb?.close();
+    this.idb = this.keptDb = undefined;
   }
 }

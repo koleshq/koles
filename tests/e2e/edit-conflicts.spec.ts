@@ -44,7 +44,7 @@ const failWrites = (p: Page) => p.route(/\/v1\/(commands\/|batch)/, (r) => r.ful
 const lost = (p: Page) => p.getByTestId('lost-text');
 /** The texts that wait for a choice are on the device (not only on the screen). */
 const keptOnDevice = (p: Page, id: string, field = 'description') =>
-  p.evaluate(async (key) => ((await (window as unknown as { __koles: { store: { idb: { get(s: string, k: string): Promise<{ text: string } | undefined> } } } }).__koles.store.idb.get('kv', key))?.text), `kept:${id} ${field}`);
+  p.evaluate(async (key) => ((await (window as unknown as { __koles: { store: { keptDb: { get(s: string, k: string): Promise<{ text: string } | undefined> } } } }).__koles.store.keptDb.get('kv', key))?.text), `${id} ${field}`);
 /** Alex types a text and leaves the cursor in the editor; Maria saves another one. */
 async function bothWrote(title: string): Promise<string> {
   const id = await together(title, 'old');
@@ -294,6 +294,47 @@ test('the task is deleted while Alex writes in it: the text is shown with a Copy
     await alex.getByTestId('lost-text-discard').click();
     await expect(lost(alex)).toHaveCount(0);
   }
+  await alex.reload();
+  await expect(alex.getByTestId('conn')).toHaveText('online');
+  await expect(lost(alex)).toHaveCount(0);
+});
+
+test('a text is kept, or let go, also when the page closes while the whole cache is being written', async () => {
+  const id = crypto.randomUUID(); // of no task here: the panel of lost texts shows it
+  /** What `how` does to the store while a large write to the cache is on its way; then the page is gone. */
+  const andClose = async (how: 'keepEdit' | 'dropKept') => {
+    await expect(alex.getByTestId('conn')).toHaveText('online');
+    await alex.evaluate(
+      ([of, what]) => {
+        type Db = { put(s: string, v: unknown, k: string): Promise<unknown> };
+        const { store } = (window as unknown as { __koles: { store: { idb: Db; keepEdit(e: object): void; dropKept(id: string, field: string): void } } }).__koles;
+        void store.idb.put('kv', Array.from({ length: 60_000 }, (_, i) => ({ i, t: 'x'.repeat(200) })), 'large').catch(() => undefined);
+        if (what === 'keepEdit') store.keepEdit({ id: of, field: 'description', text: 'Alex’s last words' });
+        else store.dropKept(of, 'description');
+      },
+      [id, how] as const,
+    );
+    await alex.reload();
+  };
+  await andClose('keepEdit');
+  await expect(lost(alex).getByRole('textbox')).toHaveValue('Alex’s last words');
+  await andClose('dropKept');
+  await expect(alex.getByTestId('conn')).toHaveText('online');
+  await expect(lost(alex)).toHaveCount(0);
+});
+
+test('a text that 0.6.0 kept in the cache is there after the update', async () => {
+  const id = crypto.randomUUID();
+  await expect(alex.getByTestId('conn')).toHaveText('online');
+  await alex.evaluate(
+    (of) => (window as unknown as { __koles: { store: { idb: { put(s: string, v: unknown, k: string): Promise<unknown> } } } }).__koles.store.idb.put('kv', { id: of, field: 'description', text: 'From 0.6.0', at: Date.now() }, `kept:${of} description`),
+    id,
+  );
+  for (let n = 0; n < 2; n++) {
+    await alex.reload(); // moved by the first start, read from its new place by the second
+    await expect(lost(alex).getByRole('textbox')).toHaveValue('From 0.6.0');
+  }
+  await alex.getByTestId('lost-text-discard').click();
   await alex.reload();
   await expect(alex.getByTestId('conn')).toHaveText('online');
   await expect(lost(alex)).toHaveCount(0);
