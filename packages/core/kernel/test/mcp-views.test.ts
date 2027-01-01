@@ -72,6 +72,54 @@ describe('tasks', () => {
     expect((await view(token, 'koles_task', { task })).data.item.key).toBe(key);
   });
 
+  it('an agent replaces a description only from the version it read; everything else needs none', async (ctx) => {
+    ctx.skip(!has('tasks'));
+    const a = agent(web, token);
+    const id = (await run('tasks.task.create', { title: 'Spec', description: 'Draft', assigneeId: DEV.maria })).id as string;
+    expect((await a.execute('tasks.task.update', { id, description: 'Mine' })).error).toMatchObject({ code: 'bad_input', message: expect.stringMatching(/^description is replaced whole: read the object first and send its version as expectedVersion, next to input\. koles_task and koles_query/) });
+    expect((await a.execute('tasks.task.update', { id, description: 'Mine', expectedVersion: 1 })).error).toMatchObject({ code: 'bad_input', message: expect.stringMatching(/^expectedVersion goes next to input, not inside it/) });
+    expect((await a.batch([['tasks.task.update', { id, description: 'Mine' }]])).error).toMatchObject({ code: 'bad_input', step: 1 });
+    expect((await a.execute('tasks.task.update', { id, priority: 'low' })).ok).toBe(true);
+    const card = await view(token, 'koles_task', { task: id });
+    const version = card.data.item.version as number;
+    expect(card.text).toContain(`Version: ${version}`);
+    await run('tasks.task.update', { id, description: 'Alex wrote this' });
+    expect((await a.execute('tasks.task.update', { id, description: 'Mine' }, { expectedVersion: version })).error).toMatchObject({ code: 'version_conflict', version: version + 1, current: { description: 'Alex wrote this' } });
+    expect((await a.execute('tasks.task.update', { id, description: 'Both' }, { expectedVersion: version + 1 })).ok).toBe(true);
+  });
+
+  it('a task made and described in one batch: there is no version to have read, and one sent is no obstacle', async (ctx) => {
+    ctx.skip(!has('tasks'));
+    const a = agent(web, token);
+    const own = '7d0f3f0e-3c1b-4b7e-9d57-0a5a3f6f1c01';
+    for (const id of ['$new:t', own]) {
+      const made = await a.batch([['tasks.task.create', { id, title: 'Made' }], ['tasks.task.update', { id, description: 'And described' }]]);
+      expect(made).toMatchObject({ ok: true });
+      expect((await view(token, 'koles_task', { task: id === own ? own : made.new.t })).data.item.description).toBe('And described');
+    }
+    const steps = [{ command: 'tasks.task.create', input: { id: '$new:t', title: 'Made' } }, { command: 'tasks.task.update', input: { id: '$new:t', description: 'x' }, expectedVersion: 1 }];
+    expect(await a.tool('koles_batch', { steps })).toMatchObject({ ok: true });
+    // a task that was there before is another matter
+    expect((await a.batch([['tasks.task.create', { id: '$new:t', title: 'Made' }], ['tasks.task.update', { id: own, description: 'x' }]])).error).toMatchObject({ code: 'bad_input', step: 2 });
+  });
+
+  it('a description shown in part comes without a version: written back, it would lose the rest', async (ctx) => {
+    ctx.skip(!has('tasks'));
+    const a = agent(web, token);
+    const id = (await run('tasks.task.create', { title: 'Long', description: 'word '.repeat(4_000).trim(), assigneeId: DEV.maria })).id as string;
+    const card = await view(token, 'koles_task', { task: id });
+    expect(card.text).toContain('The description is cut here');
+    expect(card.text).not.toContain('Version:');
+    expect(card.data.item.version).toBeNull();
+    const versionOf = async (fields?: string[]) => {
+      const t = await a.query({ op: 'get', ids: [id], ...(fields && { fields }) });
+      return t.rows[0][t.cols.indexOf('version')] as number | null;
+    };
+    expect(await versionOf()).toBeNull();
+    expect(await versionOf(['description'])).toBeNull();
+    expect(await versionOf(['priority'])).toBe(1);
+  });
+
   it('what a widget offers works: the command it is given changes the status', async (ctx) => {
     ctx.skip(!has('tasks'));
     const { data } = await view(token, 'koles_task', { task });

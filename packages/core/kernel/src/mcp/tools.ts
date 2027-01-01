@@ -41,9 +41,13 @@ const mustSee = (c: Call, kind: 'commands' | 'queries', name: string): Capabilit
 const TOOL_OF: Record<Scope, string> = { read: 'koles_query', write: 'koles_execute', delete: 'koles_delete', admin: 'koles_admin' };
 const scopeOfCap = (cap: Capability): Scope => (cap.kind === 'query' ? 'read' : scopeOf(cap.effect as Exclude<Capability['effect'], 'read'>));
 
+/** For an agent that has no version to send. */
+const WHERE_VERSION = 'koles_task and koles_query (op: get, with the field in `fields`) show the version';
+
 /** What the module would never say it does not know: a name that is not in the schema the caller was shown. */
 function checkKeys(c: Call, cap: Capability, input: unknown) {
   const bad = unknownKey(cap.input, input, c.cat.closed(cap.module));
+  if (bad === 'expectedVersion') throw badInput(`expectedVersion goes next to input, not inside it. ${WHERE_VERSION}`);
   if (bad !== null) throw new UnknownField(`unknown field ${JSON.stringify(clean(bad).slice(0, 200))}`);
   // the core tells a type that does not exist from one of a module that is switched off
   if (cap.name === 'core.relation.link') {
@@ -255,11 +259,11 @@ async function whereOf(c: Call, raw: unknown): Promise<Where | undefined> {
 async function answer(
   c: Call,
   got: { entities: ClientEntity[]; next?: string | null },
-  o: { fields?: string[]; withType: boolean; again?: (limit: number) => Promise<{ entities: ClientEntity[]; next?: string | null }> },
+  o: { fields?: string[]; withType: boolean; withVersion?: boolean; again?: (limit: number) => Promise<{ entities: ClientEntity[]; next?: string | null }> },
 ): Promise<Table & { people?: Record<string, string>; next?: string | null; shortened?: true }> {
   let now = got;
   const searchable = [...new Set(now.entities.map((e) => e.type))].flatMap((t) => c.cat.types.get(t)?.searchable ?? []);
-  const draw = (max?: number) => table(now.entities, { fields: o.fields, withType: o.withType, searchable, max });
+  const draw = (max?: number) => table(now.entities, { fields: o.fields, withType: o.withType, withVersion: o.withVersion, searchable, max });
   let t = draw();
   const room = c.maxChars - ROOM - Math.min(2000, c.maxChars / 5); // for the names of people
   const size = () => JSON.stringify(t).length;
@@ -353,7 +357,8 @@ const query = tool({
       const order = new Map(i.ids.map((id, n) => [id.toLowerCase(), n]));
       p.entities.sort((a, b) => order.get(a.id)! - order.get(b.id)!);
       const missing = i.ids.filter((id) => !p.entities.some((e) => e.id === id.toLowerCase()));
-      const t = await answer(c, { entities: p.entities }, { fields: i.fields, withType: true });
+      // with the version: what is read one by one is often changed next
+      const t = await answer(c, { entities: p.entities }, { fields: i.fields, withType: true, withVersion: true });
       const relations = p.relations.slice(0, 50).map((r) => [r.type, r.fromId, r.toId]);
       const extra = JSON.stringify(relations).length + JSON.stringify(t).length < c.maxChars - ROOM;
       return { ...t, ...(relations.length && extra && { relations }), ...(missing.length && { missing }) };
@@ -375,6 +380,21 @@ const fingerprintOf = (steps: unknown) => createHash('sha256').update(JSON.strin
 interface StepInput {
   command: string;
   input: Record<string, unknown>;
+  expectedVersion?: number;
+}
+
+const Version = z.number().int().min(1).optional();
+
+/**
+ * An agent may hold a text for minutes before it writes it back, and replaces it whole: it must say which version it read
+ * (docs/concurrent-edits.md). Everything else changes by itself, and a version is only checked when it is given.
+ * `isNew` — an earlier step of the batch makes the object: there is nothing to have read.
+ */
+function checkVersion(c: Call, s: StepInput, isNew = false) {
+  const w = c.cat.agent.work;
+  if (isNew) return;
+  if (s.expectedVersion !== undefined || !w || s.command !== w.update || !w.fields.description || !Object.hasOwn(s.input, w.fields.description)) return;
+  throw badInput(`${w.fields.description} is replaced whole: read the object first and send its version as expectedVersion, next to input. ${WHERE_VERSION}`);
 }
 
 function preview(c: Call, changes: TxChange[]) {
@@ -394,11 +414,14 @@ async function commit(c: Call, steps: StepInput[], caps: Capability[], original:
   if (o.preview) return { ok: true, preview: true, ...renamed(fitted(c, preview(c, r.changes ?? [])), 'changes') };
   const results: unknown[] = [];
   for (const [i, x] of r.results.entries()) results.push(await presentable(c, caps[i]!.module, x));
-  return { ok: true, tx: r.txId, undo: new Date(Date.now() + c.k.undoWindowMs).toISOString(), ...(r.replayed && { replayed: true }), ...renamed(fitted(c, steps.length === 1 && !Array.isArray(original) ? results[0] : results), Array.isArray(original) ? 'results' : 'result') };
+  const one = steps.length === 1 && !Array.isArray(original);
+  const versions = Object.entries(r.versions ?? {});
+  const version = one ? versions[0] && { version: versions[0][1] } : versions.length > 0 && { versions: r.versions };
+  return { ok: true, tx: r.txId, ...version, undo: new Date(Date.now() + c.k.undoWindowMs).toISOString(), ...(r.replayed && { replayed: true }), ...renamed(fitted(c, one ? results[0] : results), Array.isArray(original) ? 'results' : 'result') };
 }
 const renamed = ({ result, ...rest }: { result: unknown }, name: string) => ({ [name]: result, ...rest });
 
-const OneCommand = z.object({ command: z.string().max(200), input: z.record(z.string(), z.unknown()).default({}), preview: z.boolean().optional(), tx: z.uuid().optional() });
+const OneCommand = z.object({ command: z.string().max(200), input: z.record(z.string(), z.unknown()).default({}), expectedVersion: Version, preview: z.boolean().optional(), tx: z.uuid().optional() });
 
 /**
  * An application (OAuth) runs each kind of command with its own tool: that is what its person was shown and what the client
@@ -415,6 +438,7 @@ async function runOne(c: Call, i: z.infer<typeof OneCommand>, here: Scope): Prom
   const cap = mustSee(c, 'commands', i.command);
   ownTool(c, cap, here);
   checkKeys(c, cap, i.input);
+  checkVersion(c, i);
   const who = { tenantId: c.who.tenantId, actorId: c.who.actorId };
   if (i.command === UNDO || i.command === UPLOAD) {
     const input = parse(EXTRA_INPUT(i.command), i.input);
@@ -434,18 +458,19 @@ async function runOne(c: Call, i: z.infer<typeof OneCommand>, here: Scope): Prom
   c.spend(1);
   if (cap.remote) {
     if (i.preview) throw badInput(`${i.command} has no preview`);
-    const r = await c.k.execute({ ...who, source: 'api', command: i.command, input: i.input, key: i.tx && `mcp:${c.who.tokenId}:${i.tx}`, grant: c.grant, meta: c.meta });
+    const r = await c.k.execute({ ...who, source: 'api', command: i.command, input: i.input, key: i.tx && `mcp:${c.who.tokenId}:${i.tx}`, grant: c.grant, meta: c.meta, expectedVersion: i.expectedVersion });
     return { ok: true, tx: null, undo: null, ...renamed(fitted(c, await presentable(c, cap.module, r.result)), 'result') };
   }
   const tx = i.preview ? undefined : i.tx; // a preview is never a retry
   const txId = tx ?? randomUUID();
   if (!i.preview) c.note.tx = txId;
-  return commit(c, [{ command: i.command, input: i.input }], [cap], { command: i.command, input: i.input }, { tx, txId, preview: i.preview });
+  const step = { command: i.command, input: i.input, ...(i.expectedVersion !== undefined && { expectedVersion: i.expectedVersion }) };
+  return commit(c, [step], [cap], step, { tx, txId, preview: i.preview });
 }
 
 const execute = tool({
   title: 'Koles: run a command',
-  description: 'Run one command from koles_discover that creates or changes something. `preview: true` shows what would change and changes nothing. `tx` (a UUID you choose) makes a retry safe. Undo: command core.undo with {"tx": "<tx of the result>"}.',
+  description: 'Run one command from koles_discover that creates or changes something. `preview: true` shows what would change and changes nothing. `expectedVersion` (the version you read) refuses the change if someone changed the same fields since; a description needs it. `tx` (a UUID you choose) makes a retry safe. Undo: command core.undo with {"tx": "<tx of the result>"}.',
   needs: ['write', 'delete', 'admin'],
   input: OneCommand,
   run: (c, i) => runOne(c, i, 'write'),
@@ -486,7 +511,7 @@ const batch = tool({
   description: `Run up to ${BATCH_MAX} commands as one transaction: all or none, one undo. "$new:label" as an id makes a new object's id that later steps can use, e.g. {"id":"$new:site"} then {"projectId":"$new:site"}. \`preview\` and \`tx\` as in koles_execute.`,
   needs: ['write', 'delete', 'admin'],
   input: z.object({
-    steps: z.array(z.object({ command: z.string().max(200), input: z.record(z.string(), z.unknown()).default({}) })).min(1).max(BATCH_MAX),
+    steps: z.array(z.object({ command: z.string().max(200), input: z.record(z.string(), z.unknown()).default({}), expectedVersion: Version })).min(1).max(BATCH_MAX),
     preview: z.boolean().optional(),
     tx: z.uuid().optional(),
   }),
@@ -495,7 +520,7 @@ const batch = tool({
     const tx = i.preview ? undefined : i.tx;
     const txId = tx ?? randomUUID();
     const made: Record<string, string> = {};
-    const steps = i.steps.map((s) => ({ command: s.command, input: withNewIds(c, txId, s.input, made) as Record<string, unknown> }));
+    const steps = i.steps.map((s) => ({ ...s, input: withNewIds(c, txId, s.input, made) as Record<string, unknown> }));
     // every step is looked at before the first one runs
     const caps = steps.map((s, n) => {
       try {
@@ -503,6 +528,9 @@ const batch = tool({
         ownTool(c, cap, 'write');
         if (cap.remote || s.command === UNDO || s.command === UPLOAD) throw badInput(`${s.command} cannot be a step of a batch: use koles_execute`);
         checkKeys(c, cap, s.input);
+        const id = s.input.id;
+        const isNew = typeof id === 'string' && (Object.values(made).includes(id) || steps.slice(0, n).some((x) => x.command === c.cat.agent.work?.create && x.input.id === id));
+        checkVersion(c, s, isNew);
         return cap;
       } catch (e) {
         throw new AtStep(n + 1, e);

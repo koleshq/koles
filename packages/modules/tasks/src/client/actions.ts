@@ -106,7 +106,8 @@ export function useActions(data: TasksData) {
 
   return useMemo(() => {
     const t = (id: string) => data.byId.get(id);
-    const update = (ids: readonly string[], patch: Record<string, unknown>): BatchStep[] => ids.filter((id) => t(id)).map((id) => ({ command: 'tasks.task.update', input: { id, ...patch } }));
+    const update = (ids: readonly string[], patch: Record<string, unknown>, expectedVersion?: number): BatchStep[] =>
+      ids.filter((id) => t(id)).map((id) => ({ command: 'tasks.task.update', input: { id, ...patch }, ...(expectedVersion && { expectedVersion }) }));
     const name = (ids: readonly string[]) => (ids.length === 1 ? (t(ids[0]!)?.key || `“${t(ids[0]!)?.title ?? 'task'}”`) : plural(ids.length, 'task'));
     // a label is the toast's whole text (no prefix is added): “Completed WEB-6”, “Moved WEB-9 to Cycle 1”, “3 tasks → Urgent”
     const moved = (ids: readonly string[], category: StatusCategory | undefined, label: string) => (category === 'done' ? `Completed ${name(ids)}` : `${name(ids)} → ${label}`);
@@ -140,10 +141,11 @@ export function useActions(data: TasksData) {
         commit(label, [{ command: 'tasks.task.create', input: { ...input, id } }]);
         return id;
       },
-      rename(id: string, title: string) {
+      /** A text is sent with the version it was made from: someone else's newer one is not overwritten (`useTextEdit`). */
+      rename(id: string, title: string, expectedVersion?: number) {
         const x = t(id);
         if (!x || !title.trim() || title.trim() === x.title) return;
-        commit(`Renamed ${x.key || 'the task'}`, update([id], { title: title.trim() }));
+        commit(`Renamed ${x.key || 'the task'}`, update([id], { title: title.trim() }, expectedVersion));
       },
       /** Space: done when any of them is open, else reopen all. */
       toggleDone(ids: readonly string[]) {
@@ -167,23 +169,22 @@ export function useActions(data: TasksData) {
       setPriority(ids: readonly string[], priority: Priority | null, label: string) {
         commit(`${name(ids)} → ${label}`, update(ids, { priority }));
       },
-      /** Toggle one label on every task: added to all unless all of them have it. */
+      /** Toggle one label on every task: added to all unless all of them have it. Only the label itself is sent: another person's label put on meanwhile stays. */
       toggleLabel(ids: readonly string[], labelId: string) {
         const list = ids.map(t).filter((x): x is Task => !!x);
         const all = list.every((x) => x.labelIds.includes(labelId));
         const l = data.labelById.get(labelId)?.name ?? 'label';
         commit(
           `${all ? 'Removed' : 'Added'} ${l}: ${name(ids)}`,
-          list.map((x) => ({ command: 'tasks.task.update', input: { id: x.id, labelIds: all ? x.labelIds.filter((y) => y !== labelId) : [...new Set([...x.labelIds, labelId])] } })),
+          update(list.map((x) => x.id), { [all ? 'removeLabelIds' : 'addLabelIds']: [labelId] }),
         );
       },
       /** A new label of the space, attached to the tasks in the same transaction. */
       createLabel(ids: readonly string[], labelName: string) {
         const id = crypto.randomUUID();
-        const list = ids.map(t).filter((x): x is Task => !!x);
         commit(`New label ${labelName}: ${name(ids)}`, [
           { command: 'tasks.label.create', input: { id, name: labelName, color: Math.floor(Math.random() * 360) } },
-          ...list.map((x) => ({ command: 'tasks.task.update', input: { id: x.id, labelIds: [...x.labelIds, id] } })),
+          ...update(ids, { addLabelIds: [id] }),
         ]);
       },
       setWhen(ids: readonly string[], day: string | null, time: string | null, label: string) {
@@ -312,10 +313,14 @@ export function useActions(data: TasksData) {
         commit(label, withIds.map((input) => ({ command: 'tasks.task.create', input })));
         return withIds.map((i) => i.id);
       },
-      describe(id: string, description: string, label?: string) {
+      describe(id: string, description: string, expectedVersion?: number) {
         const x = t(id);
         if (!x || x.description === description) return;
-        commit(label ?? `Edited the description of ${x.key || 'the task'}`, update([id], { description }));
+        commit(`Edited the description of ${x.key || 'the task'}`, update([id], { description }, expectedVersion));
+      },
+      /** Tick or untick one item of the checklist in the description: the item is sent, not the text around it. */
+      check(id: string, item: { line: number; text: string }, done: boolean) {
+        commit(`${done ? 'Ticked' : 'Unticked'} “${item.text}” in ${name([id])}`, [{ command: 'tasks.task.check', input: { id, line: item.line, text: item.text, done } }]);
       },
       /** A copy with its open subtasks next to it; `onKey` gets the new key (the server makes it). */
       duplicate(id: string, onKey?: (key: string, id: string) => void) {

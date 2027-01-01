@@ -115,11 +115,19 @@ test('offline: Maria keeps working, then catches up by cursor and her queued wri
   await noReload(maria);
 });
 
-test('a command the server rejects is rolled back in the UI', async () => {
-  await rename(alex, 'Book the venue', 'x'.repeat(501)); // server limit is 500
-  await expect(alex.getByTestId('toast')).toContainText('rolled back', { timeout: 3000 });
-  await expect(row(alex, 'Book the venue')).toBeVisible();
-  await expect(row(maria, 'x'.repeat(501))).toHaveCount(0);
+test('a title the server rejects is rolled back in the UI, but not lost: it can be corrected and saved', async () => {
+  const long = `Book the venue ${'x'.repeat(501)}`; // server limit is 500
+  await rename(alex, 'Book the venue', long);
+  await expect(alex.getByTestId('undo-toast')).toContainText('Your text is kept', { timeout: 3000 });
+  await expect(row(alex, 'Book the venue').getByTestId('row-title')).toHaveText('Book the venue');
+  await expect(row(maria, long)).toHaveCount(0);
+  await row(alex, 'Book the venue').getByTestId('row-title').dblclick();
+  const input = alex.getByTestId('row-rename');
+  await expect(input).toHaveValue(long);
+  await input.fill('Book the venue today');
+  await input.press('Enter');
+  await expect(row(maria, 'Book the venue today')).toBeVisible({ timeout: 3000 });
+  await expect(row(alex, 'Book the venue today')).toBeVisible();
 });
 
 test('AI creates a task through the same command path (plan → Apply); the result arrives like any change', async () => {

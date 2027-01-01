@@ -14,7 +14,7 @@ import { drizzleAdapter } from 'better-auth/adapters/drizzle';
 import { emailOTP, multiSession } from 'better-auth/plugins';
 import { APIError, createAuthMiddleware } from 'better-auth/api';
 import { adminEmailOf, authSecretOf, DEV_AUTH_SECRET, registrationModeOf } from './config.ts';
-import { CORE_ROLE } from './db.ts';
+import { CORE_ROLE, surviveLostConnections } from './db.ts';
 import type { Kernel } from './kernel.ts';
 import type { Mailer } from './mailer.ts';
 import { limitFromEnv, RateLimit } from './rate-limit.ts';
@@ -108,7 +108,7 @@ export function createAuth(opts: AuthOptions) {
   if (!secret) throw new Error('KOLES_AUTH_SECRET is required (a dev default exists only with KOLES_DEV=1)');
   const url = opts.kernel.db.pool.options.connectionString;
   // The role is a startup parameter, so every connection is the core role before its first query.
-  const pool = new pg.Pool({ connectionString: url, max: 5, allowExitOnIdle: true, options: `-c role=${CORE_ROLE}` });
+  const pool = surviveLostConnections(new pg.Pool({ connectionString: url, max: 5, allowExitOnIdle: true, options: `-c role=${CORE_ROLE}` }), 'auth');
   const k = opts.kernel;
   const mail = opts.mail ?? true;
   const registration: Registration = opts.registration ?? { mode: opts.dev ? 'open' : 'invite_only', adminEmail: null, ...(opts.dev && { freeFirst: true }) };

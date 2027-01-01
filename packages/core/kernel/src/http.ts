@@ -124,6 +124,7 @@ const STATUS: Record<KolesError['code'], 400 | 401 | 402 | 403 | 404 | 409 | 410
   unknown_command: 404,
   module_disabled: 409,
   conflict: 409,
+  version_conflict: 409,
   last_owner: 409,
   ai_disabled: 409,
   invite_invalid: 410,
@@ -193,7 +194,9 @@ const AskBody = z.object({ question: z.string().min(1).max(QUESTION_MAX), scope:
 /** D52: `@ai` in a discussion — the server answers the caller's `@ai` message and posts the answer (`source: 'ai'`). */
 const AskPostBody = z.object({ post: z.literal(true), discussionId: z.uuid(), messageId: z.uuid(), thread: z.boolean().optional(), today: Today });
 const CatchupBody = z.object({ discussionId: z.uuid().optional(), since: z.iso.datetime({ offset: true }).optional(), limit: z.number().int().min(1).max(CATCHUP_LIMIT.max).optional() });
-const Step = z.object({ command: z.string().min(1).max(200), input: z.unknown() });
+/** The version of the object a change was made from (docs/concurrent-edits.md). */
+const ExpectedVersion = z.number().int().min(1).max(2_147_483_647);
+const Step = z.object({ command: z.string().min(1).max(200), input: z.unknown(), expectedVersion: ExpectedVersion.optional() });
 const ApplyBody = z.object({ runId: z.uuid(), steps: z.array(Step).min(1) });
 const SuggestBody = z.object({ text: z.string().min(1).max(20_000), action: z.enum(['rephrase']), focus: Focus, today: Today });
 /** `txId` — the client's own (ADR 0017 §4): a retry of the same txId by the same person returns the first result. */
@@ -218,6 +221,16 @@ const durationOf = (v: string | undefined) => {
   const ms = Number(v);
   return Number.isFinite(ms) && ms > 0 && ms < 86_400_000 ? Math.round(ms) : undefined;
 };
+
+/** `If-Match: "7"` says the same as `expectedVersion: 7` in the body; `*` — any version. */
+function expectedOf(body: { expectedVersion?: unknown }, ifMatch: string | undefined): number | undefined {
+  const { expectedVersion } = parseBody(z.object({ expectedVersion: ExpectedVersion.optional() }), { expectedVersion: body?.expectedVersion });
+  if (ifMatch === undefined || ifMatch.trim() === '*') return expectedVersion;
+  const tag = /^(?:W\/)?"?([1-9]\d{0,9})"?$/.exec(ifMatch.trim())?.[1];
+  if (!tag) throw new KolesError('bad_input', 'If-Match is the version of the object: "7"');
+  if (expectedVersion !== undefined && expectedVersion !== Number(tag)) throw new KolesError('bad_input', 'If-Match and expectedVersion name different versions');
+  return parseBody(ExpectedVersion, Number(tag));
+}
 
 function parseBody<T extends z.ZodType>(schema: T, body: unknown): z.infer<T> {
   const r = schema.safeParse(body);
@@ -766,11 +779,11 @@ export function createHttp(k: Kernel, hub: RealtimeHub | null, opts: HttpOptions
   app.use('/v1/commands/*', authed);
   app.post('/v1/commands/:name', async (c) => {
     const s = c.get('session');
-    const body = (await c.req.json().catch(() => ({}))) as { input?: unknown };
+    const body = (await c.req.json().catch(() => ({}))) as { input?: unknown; expectedVersion?: unknown };
     const source = (c.req.header('x-koles-source') as Source | undefined) === 'ui' ? 'ui' : 'api';
     const name = c.req.param('name');
     if (k.coreCommand(name)?.scope === 'account' || ENDPOINT_ONLY.has(name)) throw new KolesError('unknown_command', `${name} has its own endpoint`);
-    const r = await k.execute({ tenantId: s.tenantId, actorId: s.accountId, source, command: c.req.param('name'), input: body.input ?? {}, key: clientKey(s.accountId, c.req.header('idempotency-key')) });
+    const r = await k.execute({ tenantId: s.tenantId, actorId: s.accountId, source, command: c.req.param('name'), input: body.input ?? {}, key: clientKey(s.accountId, c.req.header('idempotency-key')), expectedVersion: expectedOf(body, c.req.header('if-match')) });
     return c.json(r);
   });
 
@@ -826,6 +839,7 @@ export function createHttp(k: Kernel, hub: RealtimeHub | null, opts: HttpOptions
     const s = c.get('session');
     const e = await entityById(k, s.tenantId, s.accountId, c.req.param('id'));
     if (!e) throw new KolesError('not_found', 'entity not found');
+    c.header('ETag', `"${e.version}"`); // for the If-Match of a command
     return c.json({ entity: e });
   });
   app.get('/v1/entities', async (c) => {
@@ -1039,17 +1053,23 @@ export function createHttp(k: Kernel, hub: RealtimeHub | null, opts: HttpOptions
         let detach: (() => void) | null = null;
         let greeting = false;
         let counted = false;
+        let refusal: [code: number, reason: string] = [4001, 'unauthorized'];
         try {
           const headers = new Headers(c.req.raw.headers);
           const pin = c.req.query('account');
           if (pin) headers.set(ACCOUNT_HEADER, pin);
           session = await inSpace(headers, c.req.query('space'));
-        } catch {
-          session = null;
+        } catch (err) {
+          // 4001 is final: the client stops and asks who is signed in. What is not about that (the database is away) is
+          // "try again later", or the page would never come back.
+          if (!(err instanceof KolesError)) {
+            console.error('[ws] open', err);
+            refusal = [1013, 'try again later'];
+          }
         }
         return {
           onOpen(_e, ws) {
-            if (!session) return ws.close(4001, 'unauthorized');
+            if (!session) return ws.close(...refusal);
             const open = sockets.get(session.accountId) ?? 0;
             if (open >= WS_PER_ACCOUNT) return ws.close(1013, 'too many connections');
             counted = true;
@@ -1092,8 +1112,10 @@ export function createHttp(k: Kernel, hub: RealtimeHub | null, opts: HttpOptions
                   detach = hub.attach(s.tenantId, s.accountId, msg.cursor ?? 0, { send, close: () => ws.close() });
                 },
                 (err: unknown) => {
+                  // not attached, so nothing would ever stream here: close, and the client says hello on a new socket
                   greeting = false;
                   console.error('[ws] hello', err);
+                  ws.close(1011, 'internal');
                 },
               );
             }

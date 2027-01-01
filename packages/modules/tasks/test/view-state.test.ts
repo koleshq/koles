@@ -3,7 +3,7 @@
  * base, "modified"), the quick add's screen defaults, the description checklist, the workflow editor's invariant.
  */
 import { describe, expect, it } from 'vitest';
-import { descriptionBlocks, inlineMarkdown, toggleCheckLine } from '../src/domain/checklist.ts';
+import { descriptionBlocks, inlineMarkdown, setCheckLine } from '../src/domain/checklist.ts';
 import { createInput, quickDefaults } from '../src/domain/defaults.ts';
 import { parseQuickAdd } from '../src/domain/quickadd.ts';
 import { readState, sameState, searchString, writeState, type ListState } from '../src/domain/view-state.ts';
@@ -96,9 +96,13 @@ describe('description checklist', () => {
       { kind: 'check', line: 2, done: true, text: 'two' },
       { kind: 'text', text: 'Outro' },
     ]);
-    expect(toggleCheckLine(text, 1)).toBe('Intro **bold**\n- [x] one\n- [x] two\nOutro');
-    expect(toggleCheckLine(text, 2)).toBe('Intro **bold**\n- [ ] one\n- [ ] two\nOutro');
-    expect(toggleCheckLine(text, 0)).toBe(text);
+    expect(setCheckLine(text, { line: 1, text: 'one' }, true)).toBe('Intro **bold**\n- [x] one\n- [x] two\nOutro');
+    expect(setCheckLine(text, { line: 2, text: 'two' }, false)).toBe('Intro **bold**\n- [ ] one\n- [ ] two\nOutro');
+    expect(setCheckLine(text, { line: 2, text: 'two' }, true)).toBe(text); // as it already is
+    expect(setCheckLine(text, { line: 0, text: 'Intro **bold**' }, true)).toBeNull(); // not a checklist item
+    // lines were added above since: found by its text, and of two alike the one nearest to where it was seen
+    expect(setCheckLine('New\nlines\n- [ ] one', { line: 0, text: 'one' }, true)).toBe('New\nlines\n- [x] one');
+    expect(setCheckLine('- [ ] same\n- [ ] x\n- [ ] same', { line: 2, text: 'same' }, true)).toBe('- [ ] same\n- [ ] x\n- [x] same');
   });
   it('inline markdown-lite', () => {
     expect(inlineMarkdown('see **this** and `code` at https://x.test/a')).toEqual([

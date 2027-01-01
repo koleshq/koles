@@ -446,6 +446,14 @@ export const inputs = {
     category: z.enum(CATEGORIES).optional().describe('Move to the first status of this category (alternative to statusId)'),
     watcherIds: people.optional(),
     ...optional(taskFields),
+    addLabelIds: taskFields.labelIds.optional().describe('Labels to add; the others stay (labelIds replaces them all)'),
+    removeLabelIds: taskFields.labelIds.optional().describe('Labels to take off; the others stay'),
+  }),
+  taskCheck: z.object({
+    id,
+    text: z.string().max(20_000).describe('The checklist item: the text after `- [ ] `, exactly'),
+    line: z.number().int().min(0).default(0).describe('Its line in the description, from 0: which one, when several have this text'),
+    done: z.boolean().describe('true = tick, false = untick'),
   }),
   taskComplete: z.object({
     id,

@@ -34,10 +34,11 @@ export interface Table {
 /**
  * Entities as a table. Without `fields` — at most 12 short ones, chosen as for the AI context; with them — exactly those, whole.
  * `searchable` puts a type's headline first; `max` cuts every string (a single object that does not fit otherwise).
+ * An object with a text that was cut has no version (null): a part written back with it would pass for the whole.
  */
-export function table(entities: ClientEntity[], q: { fields?: string[]; withType: boolean; searchable: readonly string[]; max?: number }): Table {
+export function table(entities: ClientEntity[], q: { fields?: string[]; withType: boolean; withVersion?: boolean; searchable: readonly string[]; max?: number }): Table {
   const held = new Set(entities.flatMap((e) => Object.keys(e.data ?? {}).filter((f) => e.data[f] !== null && e.data[f] !== undefined)));
-  const head = ['id', ...(q.withType ? ['type'] : []), 'title'];
+  const head = ['id', ...(q.withType ? ['type'] : []), ...(q.withVersion ? ['version'] : []), 'title'];
   let picked: string[];
   let absent: string[] = [];
   if (q.fields) {
@@ -52,13 +53,17 @@ export function table(entities: ClientEntity[], q: { fields?: string[]; withType
     picked = ['state', ...names.filter((f) => !own.has(f) && short(f)).slice(0, DEFAULT_FIELDS)];
   }
   const cols = [...head, ...picked];
-  const rows = entities.map((e) =>
-    cols.map((f) => {
+  const rows = entities.map((e) => {
+    let whole = true;
+    const row = cols.map((f) => {
       const v = clean(valueOf(e, f));
       if (typeof v !== 'string') return q.max && v && typeof v === 'object' && JSON.stringify(v).length > q.max ? null : v;
-      return cut(v, q.max ?? (q.fields && f !== 'title' ? Infinity : SHORT));
-    }),
-  );
+      const shown = cut(v, q.max ?? (q.fields && f !== 'title' ? Infinity : SHORT));
+      if (shown !== v) whole = false;
+      return shown;
+    });
+    return whole || !q.withVersion ? row : row.map((v, n) => (cols[n] === 'version' ? null : v));
+  });
   return { cols, rows, ...(absent.length && { absent }) };
 }
 

@@ -12,10 +12,10 @@
  * Keys come from the module's screen (app.tsx): Esc — back, S A P L W D M R H B ⇧P — pickers on this task, ⌘↵ — done.
  * Old keys and ids resolve and the address is rewritten to the current key.
  */
-import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { Icon as Glyph, aiPlan, Attachments, hiddenKeys, useAiEnabled, useAiFocus, useModulePath, usePaneFocused, useStore } from '@koles/client';
+import { useEffect, useEffectEvent, useRef, useState, type ReactNode } from 'react';
+import { Icon as Glyph, aiPlan, Attachments, EditConflict, hiddenKeys, useAiEnabled, useAiFocus, useModulePath, usePaneFocused, useSteadyCaret, useStore, useTextEdit, type TextEdit } from '@koles/client';
 import { localBreakdown } from '../domain/ai-local.ts';
-import { descriptionBlocks, inlineMarkdown, toggleCheckLine } from '../domain/checklist.ts';
+import { descriptionBlocks, inlineMarkdown } from '../domain/checklist.ts';
 import { describeRecurrence, nextOccurrence, parseRRule } from '../domain/recurrence.ts';
 import { shortDay } from '../domain/screens.ts';
 import { ancestorsOf, MAX_DEPTH, workDepth } from '../domain/tree.ts';
@@ -206,7 +206,7 @@ function FullView({ task, tab, onBack }: { task: Task; tab: TaskTab; onBack: () 
           <button type="button" onClick={(e) => ctx.openPicker('status', [task.id], e.currentTarget)} className="flex size-7 shrink-0 items-center justify-center rounded hover:bg-zinc-100" aria-label={`Status: ${st.name}`} data-testid="task-page-status">
             <StatusDefIcon def={st} wf={wf} size={18} />
           </button>
-          <InlineTitle task={task} />
+          <InlineTitle key={task.id} task={task} />
           <button type="button" onClick={(e) => ctx.openPicker('status', [task.id], e.currentTarget)} className="shrink-0 rounded-md border border-zinc-200 px-2 py-0.5 text-[12px] text-zinc-600 hover:bg-zinc-50" data-testid="task-status-name">
             {st.name}
           </button>
@@ -238,7 +238,7 @@ function FullView({ task, tab, onBack }: { task: Task; tab: TaskTab; onBack: () 
               {!hiddenKeys(task).includes('description') && (
                 <>
                   <h3 className="text-[12px] font-semibold text-zinc-500">Description</h3>
-                  <Description task={task} />
+                  <Description key={task.id} task={task} />
                 </>
               )}
               <Subtasks task={task} />
@@ -264,27 +264,10 @@ function FullView({ task, tab, onBack }: { task: Task; tab: TaskTab; onBack: () 
 
 function InlineTitle({ task }: { task: Task }) {
   const ctx = useList();
-  const editing = ctx.renaming === task.id;
+  const edit = useTextEdit({ id: task.id, field: 'title', now: task.title, tidy: (x) => x.trim() || task.title, save: (x, version) => ctx.actions.rename(task.id, x, version) });
+  const renaming = ctx.renaming === task.id;
   const closed = isClosed(task.category);
-  if (editing)
-    return (
-      <input
-        autoFocus
-        defaultValue={task.title}
-        data-testid="task-page-title-input"
-        aria-label="Title"
-        onBlur={(e) => {
-          ctx.actions.rename(task.id, e.target.value);
-          ctx.setRenaming(null);
-        }}
-        onKeyDown={(e) => {
-          e.stopPropagation();
-          if (e.key === 'Enter') (e.target as HTMLInputElement).blur();
-          if (e.key === 'Escape') ctx.setRenaming(null);
-        }}
-        className="min-w-0 flex-1 rounded-md border border-copper-300 px-2 py-0.5 text-[18px] font-semibold outline-none"
-      />
-    );
+  if (renaming || edit.text !== null) return <TitleInput edit={edit} title={task.title} renaming={renaming} onDone={() => ctx.setRenaming(null)} />;
   return (
     <h1
       data-testid="task-page-title"
@@ -295,6 +278,47 @@ function InlineTitle({ task }: { task: Task }) {
       {task.milestone && <span className="mr-2 inline-block size-2.5 rotate-45 rounded-[2px] bg-red-500 align-middle" title="Milestone" data-testid="task-milestone" />}
       {task.title}
     </h1>
+  );
+}
+
+function TitleInput({ edit, title, renaming, onDone }: { edit: TextEdit; title: string; renaming: boolean; onDone: () => void }) {
+  const input = useRef<HTMLInputElement>(null);
+  const text = edit.text ?? title;
+  const typed = useSteadyCaret(input, text);
+  const { open } = edit;
+  const opening = useEffectEvent(open);
+  useEffect(() => {
+    if (!renaming) return;
+    opening();
+    input.current?.focus();
+  }, [renaming]);
+  return (
+    <div className="min-w-0 flex-1">
+      <input
+        ref={input}
+        value={text}
+        data-testid="task-page-title-input"
+        aria-label="Title"
+        onChange={(e) => {
+          typed();
+          edit.change(e.target.value);
+        }}
+        onBlur={() => {
+          edit.commit();
+          onDone();
+        }}
+        onKeyDown={(e) => {
+          e.stopPropagation();
+          if (e.key === 'Enter') (e.target as HTMLInputElement).blur();
+          if (e.key === 'Escape') {
+            edit.cancel();
+            onDone();
+          }
+        }}
+        className="w-full rounded-md border border-copper-300 px-2 py-0.5 text-[18px] font-semibold outline-none"
+      />
+      <EditConflict edit={edit} what="title" onChosen={onDone} />
+    </div>
   );
 }
 
@@ -559,37 +583,39 @@ function Props({ task, activity }: { task: Task; activity: ActivityItem[] | null
 
 function Description({ task }: { task: Task }) {
   const { actions } = useList();
-  const [edit, setEdit] = useState<string | null>(null);
+  const edit = useTextEdit({ id: task.id, field: 'description', now: task.description, tidy: (x) => x.replace(/\s+$/, ''), save: (x, version) => actions.describe(task.id, x, version) });
   const ta = useRef<HTMLTextAreaElement>(null);
+  const typed = useSteadyCaret(ta, edit.text);
   useEffect(() => {
     const el = ta.current;
     if (!el) return;
     el.style.height = '0px';
     el.style.height = `${Math.max(96, el.scrollHeight)}px`;
-  }, [edit]);
-  const save = () => {
-    if (edit === null) return;
-    const v = edit.replace(/\s+$/, '');
-    setEdit(null);
-    actions.describe(task.id, v);
-  };
-  if (edit !== null)
+  }, [edit.text]);
+  if (edit.text !== null)
     return (
-      <textarea
-        ref={ta}
-        autoFocus
-        data-testid="task-description-input"
-        value={edit}
-        onChange={(e) => setEdit(e.target.value)}
-        onBlur={save}
-        placeholder="Write anything. “- [ ] item” makes a checkbox."
-        onKeyDown={(e) => {
-          e.stopPropagation();
-          if (e.key === 'Escape') setEdit(null);
-          if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) save();
-        }}
-        className="mt-1 w-full resize-none rounded-md border border-copper-300 px-2 py-1.5 text-[13.5px] leading-relaxed outline-none"
-      />
+      <>
+        <textarea
+          ref={ta}
+          autoFocus={edit.opened}
+          data-testid="task-description-input"
+          aria-label="Description"
+          value={edit.text}
+          onChange={(e) => {
+            typed();
+            edit.change(e.target.value);
+          }}
+          onBlur={() => edit.commit()}
+          placeholder="Write anything. “- [ ] item” makes a checkbox."
+          onKeyDown={(e) => {
+            e.stopPropagation();
+            if (e.key === 'Escape') edit.cancel();
+            if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) edit.commit();
+          }}
+          className="mt-1 w-full resize-none rounded-md border border-copper-300 px-2 py-1.5 text-[13.5px] leading-relaxed outline-none"
+        />
+        <EditConflict edit={edit} />
+      </>
     );
   const blocks = descriptionBlocks(task.description);
   const checks = blocks.filter((b) => b.kind === 'check');
@@ -599,11 +625,11 @@ function Description({ task }: { task: Task }) {
       tabIndex={0}
       data-testid="task-description"
       title="Click to edit"
-      onClick={() => setEdit(task.description)}
+      onClick={edit.open}
       onKeyDown={(e) => {
         if (e.key === 'Enter' && e.target === e.currentTarget) {
           e.stopPropagation();
-          setEdit(task.description);
+          edit.open();
         }
       }}
       className="-mx-2 mt-1 cursor-text rounded-md px-2 py-1 text-[13.5px] leading-relaxed hover:bg-zinc-50"
@@ -620,7 +646,7 @@ function Description({ task }: { task: Task }) {
           ) : null
         ) : (
           <label key={k} className="flex w-fit items-center gap-2 py-0.5" onClick={(e) => e.stopPropagation()} data-desc-check={b.line} data-done={b.done || undefined}>
-            <input type="checkbox" checked={b.done} onChange={() => actions.describe(task.id, toggleCheckLine(task.description, b.line), `${b.done ? 'Unticked' : 'Ticked'} “${b.text}” in ${task.key}`)} className="size-3.5 accent-copper-600" />
+            <input type="checkbox" checked={b.done} onChange={() => actions.check(task.id, b, !b.done)} className="size-3.5 accent-copper-600" />
             <span className={cx(b.done && 'text-zinc-400 line-through')}>{b.text}</span>
           </label>
         ),
