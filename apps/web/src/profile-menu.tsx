@@ -83,10 +83,10 @@ export function ProfileMenu({ shell, onClose }: { shell: ShellApi; onClose: () =
       </MenuItem>
       {me.tenant.kind === 'team' && (
         <MenuItem icon={<Icon name="users" size={16} />} onClick={() => go('/settings/members')} testId="menu-members">
-          Members and invites
+          {me.demo ? 'Members' : 'Members and invites'}
         </MenuItem>
       )}
-      {me.role !== 'guest' && (
+      {me.role !== 'guest' && !me.demo && (
         <MenuItem icon={<Icon name="key" size={16} />} onClick={() => go(TOKENS_PATH)} testId="menu-tokens">
           API tokens and MCP
         </MenuItem>
@@ -116,7 +116,7 @@ export function ProfileMenu({ shell, onClose }: { shell: ShellApi; onClose: () =
       </a>
       <Sep />
       <MenuItem icon={<Icon name="logout" size={16} />} onClick={() => void shell.signOutOf(me.account.id)} testId="menu-sign-out">
-        Sign out of {me.account.email}
+        {me.demo ? 'Leave the demo' : `Sign out of ${me.account.email}`}
       </MenuItem>
     </div>
   );

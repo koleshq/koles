@@ -28,6 +28,8 @@ touches the Docker socket.
 | [Render](render/) | `render.yaml` | made by Render | Two paid services and two paid disks |
 | [Fly.io](fly/) | `fly.toml`, `postgres.toml`, `README.md` | you make two | Command line; two machines that stay on and two volumes, all paid |
 
+[`demo/`](demo/) is not for a Koles of your own: it is the public demo, which wipes its data on a schedule.
+
 On a server of your own the shortest way is [`kolesctl install`](../README.md#kolesctl), or the repository's `docker-compose.yml`.
 
 ## Settings
@@ -43,7 +45,7 @@ On a server of your own the shortest way is [`kolesctl install`](../README.md#ko
 | `KOLES_SMTP_HOST`, `_FROM`, `_PORT`, `_USER`, `_PASS` | Optional at first, see below. `_USER` and `_PASS` go together |
 | `KOLES_SMTP_SECURE` | Leave it empty: port 465 implies TLS from the first byte, any other port STARTTLS. `1` asks for TLS from the first byte on another port, `0` for STARTTLS on 465 |
 | `KOLES_TRUST_PROXY` | `1` behind exactly one proxy that sets `X-Forwarded-For` |
-| `KOLES_CLIENT_IP_HEADER` | Instead of it, where the platform names the client in a header of its own (Fly.io: `fly-client-ip`) |
+| `KOLES_CLIENT_IP_HEADER` | Instead of it, where the platform names the client in a header of its own (Fly.io: `fly-client-ip`, Render: `cf-connecting-ip`) |
 
 Render cannot put a host name into `DATABASE_URL`, so its template uses `KOLES_PG_HOST`, `_PORT`, `_USER`, `_PASSWORD` and `KOLES_DB_NAME`, and
 the server builds the address from them.
@@ -100,8 +102,9 @@ capabilities. Start it as that user yourself: `user: "1000:1000"` in Compose, `r
 again. So the platforms without `depends_on` (Railway, Render, Fly.io) need no workaround. A wrong password or database name stops it at once.
 
 **Is `KOLES_TRUST_PROXY=1` right for my platform?** Koles takes the last address in `X-Forwarded-For`, which is right behind exactly one proxy
-that adds it. Coolify, Dokploy, CapRover, Cloudron and the Caddy of `cloud/` put one in front. Fly.io lets clients add entries, so its template uses `KOLES_CLIENT_IP_HEADER`. For Railway
-and Render `1` is our reading of their documentation, not tested there. Umbrel, Cosmos, Runtipi and Elestio leave it off until their proxies are checked, and Portainer, Unraid and TrueNAS until you say so:
+that adds it. Coolify, Dokploy, CapRover, Cloudron and the Caddy of `cloud/` put one in front. Fly.io lets clients add entries, and on Render the last address is a
+proxy of its own, so their templates use `KOLES_CLIENT_IP_HEADER`. If you deployed Render's template with v0.5.1 or older, remove `KOLES_TRUST_PROXY` from the service and add
+`KOLES_CLIENT_IP_HEADER` with the value `cf-connecting-ip`: until then everybody shares one sign-in limit. For Railway `1` is our reading of its documentation, not tested there. Umbrel, Cosmos, Runtipi and Elestio leave it off until their proxies are checked, and Portainer, Unraid and TrueNAS until you say so:
 the variable is empty by default, because with `KOLES_BIND=0.0.0.0` a `1` would let clients choose their own address. While it is off behind a proxy, everybody shares one sign-in limit, and one
 outsider can use it up for all. The Runtipi form has no field for it: if you expose the app through Runtipi's Traefik and nobody can reach
 its port past that proxy, add `KOLES_TRUST_PROXY` with the value `1` to the environment of `koles` in the app's `docker-compose.json`.

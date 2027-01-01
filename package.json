@@ -23,6 +23,7 @@
     "bench": "tsx scripts/bench.ts",
     "verify": "bash scripts/verify.sh",
     "e2e": "playwright test --project=chrome",
+    "e2e:demo": "playwright test --config=playwright.demo.config.ts",
     "e2e:engines": "playwright test --project=firefox --project=webkit"
   },
   "devDependencies": {

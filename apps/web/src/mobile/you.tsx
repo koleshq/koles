@@ -67,10 +67,10 @@ export function YouScreen() {
       </Row>
       {me.tenant.kind === 'team' && (
         <Row icon={<Icon name="users" size={20} />} onClick={() => go('/settings/members')} right={<Chevron />} testId="mobile-you-members">
-          Members and invites
+          {me.demo ? 'Members' : 'Members and invites'}
         </Row>
       )}
-      {me.role !== 'guest' && (
+      {me.role !== 'guest' && !me.demo && (
         <Row icon={<Icon name="key" size={20} />} onClick={() => go(TOKENS_PATH)} right={<Chevron />} testId="mobile-you-tokens">
           API tokens and MCP
         </Row>
@@ -105,7 +105,7 @@ export function YouScreen() {
         Open-source licenses
       </a>
       <Row icon={<Icon name="logout" size={20} />} onClick={() => void shell.signOutOf(me.account.id)} testId="mobile-you-sign-out">
-        Sign out of {me.account.email}
+        {me.demo ? 'Leave the demo' : `Sign out of ${me.account.email}`}
       </Row>
       {!nav && ownSheet && <SpaceSheet onClose={() => setOwnSheet(false)} />}
     </div>

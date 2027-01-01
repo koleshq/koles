@@ -8,6 +8,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useNavigate } from '@tanstack/react-router';
 import { Icon, authConfig, demoSignIn, listAccounts, loadAccount, sendCode, signInWithGoogle, syncTimeZone, verifyCode, type AuthConfig, type DeviceAccount } from '@koles/client';
+import { DemoDoor } from './demo.tsx';
 
 const RESEND_S = 30;
 
@@ -236,6 +237,7 @@ export function Login() {
     await go(nav, next === '/' ? `/?account=${user.id}` : next);
   };
 
+  if (cfg?.demoMode) return <DemoDoor demo={cfg.demoMode} />;
   if (step === 'code') {
     return <CodeStep email={email} initialCode={initialCode} onSignedIn={done} onBack={() => setStep('email')} inviteOnly={cfg?.registration === 'invite_only'} />;
   }

@@ -622,7 +622,7 @@ export async function wakeInbox(k: Kernel, tenantId: string, now = new Date()): 
     const data = new Map(
       ((await tx.query(`select id, data from core.entity where id = any($1::uuid[])`, [rows.map((r) => r.id)])).rows as Array<{ id: string; data: Record<string, unknown> }>).map((r) => [r.id, r.data]),
     );
-    const w: GraphWriter = { tx, kernel: k, tenantId, actorId: SYSTEM_ACTOR_ID, system: true, events: [], lastSeq: null };
+    const w: GraphWriter = { tx, kernel: k, tenantId, actorId: SYSTEM_ACTOR_ID, source: 'system', system: true, events: [], lastSeq: null };
     await k.writeCore(
       w,
       rows.flatMap((r) => (data.has(r.id) ? [snapshotOf(r, baseOf(data.get(r.id)!))] : [])),

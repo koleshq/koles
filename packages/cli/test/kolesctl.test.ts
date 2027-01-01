@@ -9,6 +9,7 @@ import path from 'node:path';
 import pg from 'pg';
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 import { portableRoles } from '../src/backup.ts';
+import { resetDemo } from '../src/demo.ts';
 import { doctor, healthy, report, type Probes } from '../src/doctor.ts';
 import { readEnv, withValue } from '../src/env.ts';
 import { envFile } from '../src/install.ts';
@@ -72,6 +73,10 @@ describe('arguments', () => {
       [['install', '--url', 'https://k.example.com', '--admin-email', "a'b@c"], /--admin-email/],
       [['install', '--url', 'https://k.example.com', '--version', 'latest'], /latest is not a version/],
       [['upgrade'], /--version is needed/],
+      [['demo'], /kolesctl demo reset/],
+      [['demo', 'wipe'], /kolesctl demo reset/],
+      [['demo', 'reset'], /set DATABASE_URL/],
+      [['demo', 'reset', '--dir', 'x', '--env-file', 'y'], /do not go together/],
       [['upgrade', '--version', '1.2'], /takes one release/],
     ] as const) {
       const r = await code([...argv], w);
@@ -83,6 +88,38 @@ describe('arguments', () => {
   it('versions are ordered as releases are', () => {
     const order = ['v0.3.9', 'v0.4.0-rc.2', 'v0.4.0-rc.10', 'v0.4.0', 'v0.10.0', 'v1.0.0'];
     expect(order.toReversed().toSorted(compareVersions)).toEqual(order);
+  });
+});
+
+/* ------------------------------------------------------------------ demo */
+
+describe('demo reset', () => {
+  const env = { DATABASE_URL: 'postgres://koles:secret-of-db@db:5432/koles' };
+  const ask = async (answer: 'done' | 'no-demo' | 'no-answer' | Error) => {
+    const said: string[] = [];
+    const asked: string[] = [];
+    const r = await resetDemo(env, (l) => said.push(l), async (url) => {
+      asked.push(url);
+      if (answer instanceof Error) throw answer;
+      return answer;
+    }).then(() => 0, (e: unknown) => (e as Fail).message);
+    return { r, said: said.join('\n'), asked };
+  };
+
+  it('waits for the server; a database that is not a demo’s, a silent server and a silent database are errors', async () => {
+    const done = await ask('done');
+    expect([done.r, done.said, done.asked]).toEqual([0, expect.stringMatching(/new workspaces are ready/), [env.DATABASE_URL]]);
+    expect((await ask('no-demo')).r).toMatch(/nothing was touched/);
+    expect((await ask('no-answer')).r).toMatch(/is its server running/);
+    const broken = await ask(new Error('connect ECONNREFUSED'));
+    expect(broken.r).toMatch(/ECONNREFUSED/);
+    expect(`${broken.r}${broken.said}`).not.toContain('secret-of-db');
+  });
+
+  it('with Docker Compose it asks inside the container', async () => {
+    const { w, commands } = world();
+    expect(await code(['demo', 'reset', '--dir', dir], w)).toBe(0);
+    expect(commands().at(-1)).toMatch(/exec -T koles kolesctl demo reset$/);
   });
 });
 

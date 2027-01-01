@@ -279,7 +279,7 @@ server {
 <h3 id="env-network"><a class="h" href="#env-network">Network</a></h3>
 <dl class="defs">
 <div id="KOLES_TRUST_PROXY"><dt><a class="h" href="#KOLES_TRUST_PROXY"><code>KOLES_TRUST_PROXY</code></a><span class="def">off</span></dt><dd><code>1</code> behind exactly one proxy that sets <code>X-Forwarded-For</code>. The limits then see the real client address.</dd></div>
-<div id="KOLES_CLIENT_IP_HEADER"><dt><a class="h" href="#KOLES_CLIENT_IP_HEADER"><code>KOLES_CLIENT_IP_HEADER</code></a></dt><dd>Instead of it: the header in which your platform names the client, if clients cannot set it themselves. On Fly.io <code>fly-client-ip</code>.</dd></div>
+<div id="KOLES_CLIENT_IP_HEADER"><dt><a class="h" href="#KOLES_CLIENT_IP_HEADER"><code>KOLES_CLIENT_IP_HEADER</code></a></dt><dd>Instead of it: the header in which your platform names the client, if clients cannot set it themselves. On Fly.io <code>fly-client-ip</code>, on Render <code>cf-connecting-ip</code>.</dd></div>
 <div id="KOLES_HOST"><dt><a class="h" href="#KOLES_HOST"><code>KOLES_HOST</code></a><span class="def"><code>0.0.0.0</code></span></dt><dd>The address the server listens on. The Compose files set it.</dd></div>
 <div id="PORT"><dt><a class="h" href="#PORT"><code>PORT</code></a><span class="def"><code>4010</code>, in the image <code>8080</code></span></dt><dd>The port the server listens on. The Compose files expect 8080.</dd></div>
 </dl>
@@ -355,6 +355,10 @@ server {
 <h3 id="env-dev"><a class="h" href="#env-dev">Demo and development</a></h3>
 <p>Never use these on a server with real data.</p>
 <dl class="defs">
+<div id="KOLES_DEMO"><dt><a class="h" href="#KOLES_DEMO"><code>KOLES_DEMO</code></a><span class="def"><code>0</code></span></dt><dd><code>1</code> makes the server a demo open to everyone: one click gives a visitor a workspace of their own, and <strong>all data is wiped on a schedule</strong>. Only on an empty database and an empty files folder of its own. No mail, webhooks, MCP or AI. Newer than v0.5.1, which ignores it.</dd></div>
+<div id="KOLES_DEMO_RESET_HOURS"><dt><a class="h" href="#KOLES_DEMO_RESET_HOURS"><code>KOLES_DEMO_RESET_HOURS</code></a><span class="def"><code>6</code></span></dt><dd>How often everything is wiped, counted from midnight UTC: 1, 2, 3, 4, 6, 8, 12 or 24 hours.</dd></div>
+<div id="KOLES_DEMO_SPACES"><dt><a class="h" href="#KOLES_DEMO_SPACES"><code>KOLES_DEMO_SPACES</code></a><span class="def"><code>200</code></span></dt><dd>How many workspaces it gives out between two resets.</dd></div>
+<div id="KOLES_DEMO_TRAFFIC_MB"><dt><a class="h" href="#KOLES_DEMO_TRAFFIC_MB"><code>KOLES_DEMO_TRAFFIC_MB</code></a><span class="def"><code>1000</code></span></dt><dd>How many megabytes it may send in a day (UTC). One visitor gets a tenth of it and one address a quarter. After three quarters there are no more pictures, and when all of it is sent the demo closes until midnight.</dd></div>
 <div id="KOLES_DEMO_LOGIN"><dt><a class="h" href="#KOLES_DEMO_LOGIN"><code>KOLES_DEMO_LOGIN</code></a><span class="def"><code>0</code></span></dt><dd><code>1</code> lets strangers into one account by a password, for a public demo. Needs the next two.</dd></div>
 <div id="KOLES_DEMO_EMAIL"><dt><a class="h" href="#KOLES_DEMO_EMAIL"><code>KOLES_DEMO_EMAIL</code></a></dt><dd>The demo account. It cannot be <code>KOLES_ADMIN_EMAIL</code>.</dd></div>
 <div id="KOLES_DEMO_PASSWORD"><dt><a class="h" href="#KOLES_DEMO_PASSWORD"><code>KOLES_DEMO_PASSWORD</code></a></dt><dd>Its password, at least 16 characters.</dd></div>

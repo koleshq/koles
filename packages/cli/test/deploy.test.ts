@@ -113,6 +113,62 @@ describe('the server gets the database password from every template, and mail wo
   });
 });
 
+describe('the public demo', () => {
+  const [service, ...others] = (yaml(read('demo/render.yaml')) as { services: Array<Record<string, unknown> & { envVars: Array<{ key: string; value?: string }> }> }).services;
+  const env = Object.fromEntries(service!.envVars.map((v) => [v.key, v.value ?? '']));
+
+  it('is one free service that is built from the files beside it', () => {
+    expect(others).toEqual([]);
+    expect(service).toMatchObject({ type: 'web', runtime: 'docker', plan: 'free', autoDeployTrigger: 'off', healthCheckPath: '/v1/health' });
+    for (const f of ['dockerfilePath', 'dockerContext']) expect([f, fs.existsSync(path.join(root, service![f] as string))]).toEqual([f, true]);
+    expect(service!.disk).toBeUndefined();
+  });
+
+  it('starts as a demo with what Render and start.sh give it, and tells visitors apart by a header a client cannot write', () => {
+    const cfg = serverConfig({ ...env, KOLES_DEMO: '1', KOLES_AUTH_SECRET: 'a'.repeat(64), RENDER_EXTERNAL_URL: 'https://koles-demo.onrender.com' });
+    expect(cfg).toMatchObject({ publicUrl: 'https://koles-demo.onrender.com', demoMode: { resetHours: 6 }, smtp: null, webhooks: null, mcp: null });
+    // thirty-one such days are within the 5 GB of the plan
+    expect(cfg.demoMode!.trafficMb * 31).toBeLessThanOrEqual(5000);
+    expect(env.KOLES_CLIENT_IP_HEADER).toBe('cf-connecting-ip');
+    expect(env.KOLES_TRUST_PROXY).toBeUndefined();
+    expect(read('demo/Dockerfile')).toContain('ENV KOLES_DEMO=1');
+    for (const name of Object.keys(env)) expect(read('demo/README.md')).toContain(`\`${name}\``);
+  });
+
+  // a release without the mode would start as an ordinary server, open to everyone
+  it('refuses an image that does not know the mode', () => {
+    const mark = /grep -q '(\w+)' \/app\/(\S+)/.exec(read('demo/Dockerfile'))!;
+    expect(fs.readFileSync(path.join(root, mark[2]!), 'utf8')).toContain(mark[1]);
+  });
+
+  it('its script is a shell script', () => {
+    expect(spawnSync('bash', ['-n', path.join(deploy, 'demo/start.sh')], { encoding: 'utf8' })).toMatchObject({ status: 0, stderr: '' });
+  });
+
+  it('its script deletes nothing in a folder that is not a demo’s, and starts anew in its own', () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'koles-demo-dir-'));
+    // there is no Postgres there: a script that gets past the folder stops right after it
+    const start = () => spawnSync('bash', [path.join(deploy, 'demo/start.sh')], { encoding: 'utf8', env: { PATH: process.env.PATH, KOLES_DEMO_DIR: dir, PGBIN: '/nonexistent' } });
+    try {
+      const file = path.join(dir, 'files/t/space/file');
+      fs.mkdirSync(path.dirname(file), { recursive: true });
+      fs.writeFileSync(file, 'real');
+      expect(start()).toMatchObject({ status: 1, stderr: expect.stringContaining('has files in it that are not a demo\'s') });
+      expect(fs.readFileSync(file, 'utf8')).toBe('real');
+      fs.rmSync(path.join(dir, 'files'), { recursive: true });
+      for (let life = 0; life < 2; life++) {
+        const r = start();
+        expect([r.status === 0, r.stderr]).toEqual([false, expect.not.stringContaining('not a demo')]);
+        expect(fs.existsSync(file)).toBe(false);
+        fs.mkdirSync(path.dirname(file), { recursive: true });
+        fs.writeFileSync(file, 'of a visitor');
+      }
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+  });
+});
+
 /** `${A:-…}`, `${A:+…}` and `${A:?…}`, one inside the other. */
 const fill = (v: string, env: Record<string, string | undefined>): string => {
   const inner = /\$\{(\w+)(?::([-+?])([^${}]*))?\}/;
@@ -239,6 +295,12 @@ describe('what each platform asks for', () => {
     expect(dockerfile).toMatch(/^ENTRYPOINT \["koles-entrypoint"\]\nCMD \["node", "apps\/server\/src\/main\.ts"\]$/m);
     const env = { ...Object.fromEntries(app.envVars.map((v) => [v.key, v.value ?? ''])), KOLES_AUTH_SECRET: 'a'.repeat(44), RENDER_EXTERNAL_URL: 'https://koles.onrender.com' };
     expect(serverConfig(env).publicUrl).toBe('https://koles.onrender.com');
+  });
+
+  // demo.test.ts sends what Render's edge sends and counts
+  it('Render: the limits count the client, not a proxy and not what the client says', () => {
+    const env = Object.fromEntries((yaml(read('render/render.yaml')) as { services: Array<{ envVars: Array<{ key: string; value?: string }> }> }).services[0]!.envVars.map((v) => [v.key, v.value]));
+    expect([env.KOLES_CLIENT_IP_HEADER, env.KOLES_TRUST_PROXY]).toEqual(['cf-connecting-ip', undefined]);
   });
 
   it('Portainer: the entry asks for every variable of the stack that has no default', () => {

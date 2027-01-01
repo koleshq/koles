@@ -1,7 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useSyncExternalStore, type ComponentType, type ReactNode } from 'react';
 import { type IconName } from './icons.tsx';
 import { pageKey, type ClientEntity, type ClientRelation, type PageQuery, type Predictor, type SyncStore } from './store.ts';
-import type { AccountMe, SpaceRef } from './auth.ts';
+import type { AccountMe, DemoInfo, SpaceRef } from './auth.ts';
 import type { PaletteSource } from './palette.ts';
 import type { ClientSlots, SidebarSection } from './slots.ts';
 
@@ -32,6 +32,8 @@ export interface Me extends AccountMe {
   };
   /** A Pro build only: owners and admins of a team space and the server's administrator. */
   license?: LicenseInfo;
+  /** A public demo (ADR 0029): what leaves the workspace is switched off, and everything is wiped on a schedule. */
+  demo?: DemoInfo;
 }
 
 /** The license of a Self-Hosted Pro server (ADR 0025) — never the key itself. */

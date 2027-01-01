@@ -1,0 +1,18 @@
+# The public demo of Koles in one container: the released image and a Postgres 17 beside the server. Its data is made on every
+# start and wiped on a schedule, so it needs no volume, no database service and no secret. Not for real data.
+#   docker build -t koles-demo deploy/demo && docker run --rm -p 8080:8080 -e KOLES_PUBLIC_URL=http://localhost:8080 koles-demo
+ARG KOLES_IMAGE=ghcr.io/koleshq/koles:v0.5.1
+FROM ${KOLES_IMAGE}
+# an older release does not know KOLES_DEMO and would start as an ordinary server, open to the internet and without its limits
+RUN grep -q 'KOLES_DEMO_RESET_HOURS' /app/packages/core/kernel/src/config.ts || { echo "this release of Koles has no demo mode: take a newer one" >&2; exit 1; }
+RUN apt-get update && apt-get install -y --no-install-recommends postgresql-common ca-certificates \
+  && echo "create_main_cluster = false" > /etc/postgresql-common/createcluster.conf \
+  && /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y \
+  && apt-get install -y --no-install-recommends postgresql-17 \
+  && rm -rf /var/lib/apt/lists/*
+# Koles sends these instead when it is a demo: a third of the traffic, which a free host counts
+RUN find /app/apps/web/dist -type f \( -name '*.js' -o -name '*.css' -o -name '*.html' -o -name '*.svg' -o -name '*.txt' \) -exec gzip -9 -k {} +
+COPY start.sh /usr/local/bin/koles-demo
+ENV KOLES_DEMO=1
+ENTRYPOINT ["koles-demo"]
+CMD []

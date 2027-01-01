@@ -78,7 +78,9 @@ export type KolesErrorCode =
   | 'ai_disabled'
   | 'rate_limited'
   | 'body_too_large'
-  | 'mail_failed';
+  | 'length_required'
+  | 'mail_failed'
+  | 'unavailable';
 
 export class KolesError extends Error {
   readonly code: KolesErrorCode;
@@ -259,6 +261,8 @@ interface Allowed {
 
 /** Who runs a paid module's commands without asking for the license. A person's request is `ui`, `api` or `ai`. */
 const FREE_SOURCES: ReadonlySet<Source> = new Set(['system', 'event', 'undo']);
+/** What the server runs on its own account: a guard is for everything else. */
+const OWN_SOURCES: ReadonlySet<Source> = new Set(['system', 'event', 'undo', 'import']);
 
 /** Every id in an input, however deep. */
 function idsIn(v: unknown, out = new Set<string>()): Set<string> {
@@ -369,7 +373,17 @@ export interface KernelOptions {
   edition?: Edition;
   /** Paid features of this build that are not modules (sign-in through a company's provider). */
   features?: readonly string[];
+  /** A public demo (ADR 0029): looks at every command a person runs, before anything of it happens, and throws to refuse. */
+  guard?: CommandGuard;
+  /** And at everything the commands of a space write into its journal: one short command may copy a thousand objects. */
+  meter?: WriteMeter;
 }
+
+/** An undo comes as the command `core.undo`; what it runs to take things back does not come again. */
+export type CommandGuard = (req: Pick<ExecuteRequest, 'tenantId' | 'actorId' | 'source' | 'command' | 'input'>) => void;
+
+/** `own` — the server does it on its own account. For the others a throw takes the whole command back. */
+export type WriteMeter = (write: { tenantId: string; own: boolean; rows: number; bytes: number }) => void;
 
 export type Edition = 'community' | 'pro';
 
@@ -438,6 +452,8 @@ export class Kernel {
   /** The license of this server (ADR 0025); asked only for paid modules. */
   readonly license: License;
   readonly adminEmail: string | null;
+  private readonly guard?: CommandGuard;
+  private readonly meter?: WriteMeter;
   readonly edition: Edition;
   /** Paid features this build has: those of its modules and `KernelOptions.features`. */
   readonly builtFeatures: ReadonlySet<string>;
@@ -469,6 +485,8 @@ export class Kernel {
     }
     this.license = new License(opts.db, opts.license);
     this.adminEmail = opts.adminEmail?.trim().toLowerCase() || null;
+    this.guard = opts.guard;
+    this.meter = opts.meter;
     this.edition = opts.edition ?? 'community';
     this.builtFeatures = new Set([...(opts.features ?? []), ...this.manifests().flatMap((m) => (m.license ? [m.license.feature] : []))]);
   }
@@ -825,6 +843,7 @@ export class Kernel {
    */
   async undo(req: { tenantId: string; actorId: string; txId: string; grant?: Grant; meta?: Record<string, unknown> }): Promise<UndoResult> {
     const t0 = performance.now();
+    this.guard?.({ tenantId: req.tenantId, actorId: req.actorId, source: 'undo', command: 'core.undo', input: { txId: req.txId } });
     const undoTxId = randomUUID();
     const work = async (tx: Tx, acc: RunAcc) => {
       await as(tx, CORE_ROLE);
@@ -1023,7 +1042,8 @@ export class Kernel {
    * Whether the actor may run this command at all: role, module switch, action, source and — through a token — scope. Knows
    * nothing of the input. The rights are read now, in the caller's transaction. Core role afterwards.
    */
-  private async allow(tx: Tx, target: Target, req: Pick<ExecuteRequest, 'actorId' | 'source' | 'command' | 'grant'>, system: boolean): Promise<Allowed> {
+  private async allow(tx: Tx, target: Target, req: ExecuteRequest, system: boolean): Promise<Allowed> {
+    if (this.guard && !OWN_SOURCES.has(req.source)) this.guard(req);
     const role = await this.roleOf(tx, req.actorId);
     const scoped = (effect: CoreCommandDef['effect']) => {
       if (req.grant && !req.grant.scopes.includes(scopeOf(effect))) throw new KolesError('forbidden', `this token may not ${req.command}`);
@@ -1115,7 +1135,7 @@ export class Kernel {
       if (!id) throw new KolesError('bad_input', `expectedVersion: ${req.command} names no object by its id`);
       expect = { id, version: req.expectedVersion, met: false };
     }
-    const graph: GraphWriter = { tx, kernel: this, tenantId: req.tenantId, actorId: req.actorId, system, journal: acc.journal, events: [], lastSeq: null, touched: acc.touched, versions: acc.versions, expect };
+    const graph: GraphWriter = { tx, kernel: this, tenantId: req.tenantId, actorId: req.actorId, source: req.source, system, journal: acc.journal, events: [], lastSeq: null, touched: acc.touched, versions: acc.versions, expect };
     if (target.kind === 'core') {
       const def = target.def;
       const entities: EntityChange[] = [];
@@ -1135,7 +1155,7 @@ export class Kernel {
       };
       result = (await def.handler(ctx, input)) ?? null;
       await as(tx, CORE_ROLE);
-      seq = maxSeq(await this.writeEntities(tx, req.tenantId, 'core', entities, acc.journal, req.actorId, { versions: acc.versions, expect }), graph.lastSeq);
+      seq = maxSeq(await this.writeEntities(tx, req.tenantId, req.source, 'core', entities, acc.journal, req.actorId, { versions: acc.versions, expect }), graph.lastSeq);
       if (def.audit) audited = def.audit(input);
     } else {
       const { module: moduleName, manifest, def } = target;
@@ -1227,7 +1247,7 @@ export class Kernel {
       await as(tx, CORE_ROLE);
       // D61: a person changes only the fields they read; the system actor is not checked.
       const writer = system ? undefined : { lens: lens!, actorId: req.actorId, restores: acc.restores };
-      seq = await this.writeEntities(tx, req.tenantId, moduleName, entities, acc.journal, req.actorId, { classes: lens!.classes, writer, versions: acc.versions, expect });
+      seq = await this.writeEntities(tx, req.tenantId, req.source, moduleName, entities, acc.journal, req.actorId, { classes: lens!.classes, writer, versions: acc.versions, expect });
       for (const r of relations) {
         if (r.op === 'link') await link(graph, r);
         else {
@@ -1280,6 +1300,7 @@ export class Kernel {
   private async writeEntities(
     tx: Tx,
     tenantId: string,
+    source: Source,
     module: string,
     entities: EntityChange[],
     journal?: TxChange[],
@@ -1296,6 +1317,7 @@ export class Kernel {
     } = {},
   ): Promise<number | null> {
     if (!entities.length) return null;
+    this.metered({ tenantId, source }, entities);
     const types = module === 'core' ? CORE_ENTITIES : (this.modules.get(module)?.local?.entities ?? {});
     // Field classes of this space (ADR 0018 §5): restricted fields never reach the journal, non-public ones never the index.
     const classes = module === 'core' ? null : (opts.classes ?? (await this.fieldClasses(tx, [...new Set(entities.map((e) => e.type))])));
@@ -1381,7 +1403,15 @@ export class Kernel {
     }
     // Files follow their parent; inbox items follow their subject and its root (ADR 0018 §3: re-read for their recipient).
     const follow = moved.length ? [...(await refreshAttachments(tx, moved)), ...(await inboxFollowing(tx, moved))] : [];
-    return follow.length ? ((await this.writeEntities(tx, tenantId, 'core', follow, undefined, undefined, { versions: opts.versions })) ?? last) : last;
+    return follow.length ? ((await this.writeEntities(tx, tenantId, source, 'core', follow, undefined, undefined, { versions: opts.versions })) ?? last) : last;
+  }
+
+  /** Counts journal records before they are written (`KernelOptions.meter`). */
+  metered(w: { tenantId: string; source: Source }, records: Array<{ title?: string; data?: unknown }>): void {
+    if (!this.meter) return;
+    let bytes = 0;
+    for (const r of records) bytes += Buffer.byteLength(r.title ?? '') + Buffer.byteLength(JSON.stringify(r.data ?? null));
+    this.meter({ tenantId: w.tenantId, own: w.source !== 'undo' && OWN_SOURCES.has(w.source), rows: records.length, bytes });
   }
 
   /** A command that did not write the object its caller named a version of (a link to it, a reminder about it): the object must still be at it. */
@@ -1427,7 +1457,7 @@ export class Kernel {
   async writeCore(w: GraphWriter, entities: EntityChange[], opts: { derived?: boolean } = {}): Promise<void> {
     for (const e of entities) if (!e.type.startsWith('core.')) throw new Error(`writeCore writes core entity types only, got ${e.type}`);
     await as(w.tx, CORE_ROLE);
-    const seq = await this.writeEntities(w.tx, w.tenantId, 'core', entities, w.journal, w.actorId, { derived: opts.derived, touched: w.touched, versions: w.versions, expect: w.expect });
+    const seq = await this.writeEntities(w.tx, w.tenantId, w.source, 'core', entities, w.journal, w.actorId, { derived: opts.derived, touched: w.touched, versions: w.versions, expect: w.expect });
     w.lastSeq = maxSeq(w.lastSeq, seq);
   }
 

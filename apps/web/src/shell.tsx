@@ -51,6 +51,7 @@ import {
   type Workspace,
 } from '@koles/client';
 import { MODULES } from '#registry';
+import { DemoBanner } from './demo.tsx';
 import { LicenseBanner } from './license.tsx';
 import { CodeStep, rememberNext } from './login.tsx';
 import { ApiTokensScreen } from './api-settings.tsx';
@@ -395,6 +396,7 @@ function DesktopShell({ shell, state, screens }: { shell: ShellApi; state: Extra
         <div className="flex h-screen bg-bg text-fg">
           <ShellRail shell={shell} modules={state.modules} />
           <div className="flex min-w-0 flex-1 flex-col">
+            <DemoBanner />
             <LicenseBanner />
             <div className="flex items-stretch">
               <div className="min-w-0 flex-1">

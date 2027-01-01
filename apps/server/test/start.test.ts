@@ -3,9 +3,11 @@
  * that calls `startServer` with a paid module (ADR 0025).
  */
 import { spawn, type ChildProcess } from 'node:child_process';
+import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
-import { dbConfigFromEnv } from '../../../packages/core/kernel/src/index.ts';
+import { Db, dbConfigFromEnv } from '../../../packages/core/kernel/src/index.ts';
 import { freshDatabase } from '../../../packages/core/kernel/test/harness.ts';
 import { licenseKey } from '../../../packages/core/kernel/test/license-kit.ts';
 
@@ -48,6 +50,9 @@ async function start(entry: string, port: number, env: Record<string, string>, n
 
 /** As the browser asks the server of the setup test. */
 const call = (method: string, url: string, body?: unknown, cookie = '') => fetch(`http://127.0.0.1:4055${url}`, { method, headers: { origin: 'http://localhost:4055', 'content-type': 'application/json', cookie }, ...(body !== undefined && { body: JSON.stringify(body) }) });
+
+/** As the browser asks the demo. */
+const ask = (method: string, url: string, cookie = '', space = '') => fetch(`http://127.0.0.1:4058${url}`, { method, headers: { origin: 'http://localhost:4058', cookie, ...(space && { 'x-koles-space': space }) } });
 
 describe('a server starts', () => {
   it('Community with the demo data: no key, not a word about licenses', async () => {
@@ -99,5 +104,50 @@ describe('a server starts', () => {
     expect(await fetch('http://127.0.0.1:4057/v1/health').then((r) => r.status)).toBe(200);
     expect(await s.stop()).toBe(0);
     expect(s.out()).not.toMatch(/waiting for Postgres/);
+  });
+
+  it('KOLES_DEMO=1: one request and a visitor is in; nothing sends, and an ordinary server refuses that database afterwards', async () => {
+    const name = 'koles_test_start_4058';
+    // the demo marks its folder as its own, and no other server starts on it
+    const files = fs.mkdtempSync(path.join(os.tmpdir(), 'koles-start-demo-'));
+    const env = { KOLES_FILES_DIR: files, KOLES_DEV: '', KOLES_ADMIN_EMAIL: '', KOLES_PUBLIC_URL: 'http://localhost:4058', KOLES_AUTH_SECRET: 's'.repeat(32), KOLES_HOST: '127.0.0.1' };
+    const s = await start('apps/server/src/main.ts', 4058, { ...env, KOLES_DEMO: '1' }, name);
+    expect(await (await ask('GET', '/v1/auth-config')).json()).toMatchObject({ emailCode: false, google: false, demoMode: { resetHours: 6 } });
+    const entered = await ask('POST', '/v1/demo/enter');
+    expect(entered.status).toBe(201);
+    const { space } = (await entered.json()) as { space: string };
+    const cookie = entered.headers.getSetCookie().map((c) => c.split(';')[0]).join('; ');
+    expect(await (await ask('GET', '/v1/me', cookie, space)).json()).toMatchObject({ role: 'member', ai: { enabled: false }, demo: { resetHours: 6 } });
+    for (const url of ['/mcp', '/v1/push/vapid-public-key', '/v1/webhooks', '/.well-known/oauth-authorization-server']) expect([url, (await ask('GET', url, cookie, space)).status]).toEqual([url, 404]);
+    expect(await s.stop()).toBe(0);
+    expect(s.out()).toMatch(/KOLES_DEMO=1: a demo open to everyone; all of its data is wiped every 6 h/);
+    expect(s.out()).not.toMatch(/\/setup#token|\[mail\]/);
+
+    const real = await start('apps/server/src/main.ts', 4059, { ...env, KOLES_PUBLIC_URL: 'http://localhost:4059' }, name, false);
+    expect(await real.stop()).toBe(1);
+    expect(real.out()).toMatch(/^koles: this database belongs to a demo/m);
+    const elsewhere = await start('apps/server/src/main.ts', 4060, { ...env, KOLES_PUBLIC_URL: 'http://localhost:4060' });
+    expect(await elsewhere.stop()).toBe(1);
+    expect(elsewhere.out()).toMatch(/^koles: the files folder .* belongs to a demo/m);
+    fs.rmSync(files, { recursive: true, force: true });
+    // three servers, one after another
+  }, 90_000);
+
+  it('KOLES_DEMO=1 on the database of a real server: refused before a migration or an event touches it', async () => {
+    const name = 'koles_test_start_4061';
+    const db = new Db((await freshDatabase(name)).adminUrl);
+    try {
+      // as much of a server as the check looks at; what a start writes would be seen beside it
+      await db.pool.query(`create schema core; create table core.account (kind text); create table core.tenant (id int); insert into core.account values ('person')`);
+      const files = path.join(os.tmpdir(), `koles-start-none-${process.pid}`);
+      const s = await start('apps/server/src/main.ts', 4061, { KOLES_FILES_DIR: files, KOLES_DEV: '', KOLES_ADMIN_EMAIL: '', KOLES_PUBLIC_URL: 'http://localhost:4061', KOLES_AUTH_SECRET: 's'.repeat(32), KOLES_HOST: '127.0.0.1', KOLES_DEMO: '1' }, name, false);
+      expect(await s.stop()).toBe(1);
+      expect(s.out()).toMatch(/^koles: KOLES_DEMO=1 wipes its database on a schedule, and this one has people or spaces in it/m);
+      const made = await db.pool.query(`select schemaname || '.' || tablename as t from pg_tables where schemaname not in ('pg_catalog', 'information_schema') order by 1`);
+      expect(made.rows.map((r) => r.t as string)).toEqual(['core.account', 'core.tenant']);
+      expect(fs.existsSync(files)).toBe(false);
+    } finally {
+      await db.close();
+    }
   });
 });

@@ -44,6 +44,8 @@ export interface ServerConfig {
   webhooks: { allowPrivate: boolean } | null;
   /** A password for one demo account, for a public stand (KOLES_DEMO_LOGIN=1); null — there is no such way in. */
   demo: DemoLogin | null;
+  /** A public demo (KOLES_DEMO=1, ADR 0029): a workspace of their own for every visitor, wiped on a schedule; null — an ordinary server. */
+  demoMode: DemoMode | null;
   adminEmail: string | null;
   /** Self-Hosted Pro (ADR 0025): the key as given — a bad one does not stop the server — and whether to ask about a renewal. */
   license: { key: string | null; refresh: boolean };
@@ -52,6 +54,15 @@ export interface ServerConfig {
 export interface DemoLogin {
   email: string;
   password: string;
+}
+
+export interface DemoMode {
+  /** Everything is wiped at every multiple of this many hours of the UTC day. */
+  resetHours: number;
+  /** Workspaces given out between two resets. */
+  spaces: number;
+  /** What it may send in a UTC day, in MB. */
+  trafficMb: number;
 }
 
 export class ConfigError extends Error {
@@ -178,6 +189,42 @@ export function demoOf(env: Env = process.env): DemoLogin | null {
   return { email, password };
 }
 
+/** So that the resets fall on the same hours every day. */
+const DEMO_RESET_HOURS = [1, 2, 3, 4, 6, 8, 12, 24];
+/** What a demo never has: each of these reaches the world outside, costs its operator money or belongs to a server with real people. */
+const NOT_IN_DEMO = [
+  'KOLES_SMTP_HOST',
+  'KOLES_ADMIN_EMAIL',
+  'KOLES_GOOGLE_CLIENT_ID',
+  'KOLES_ANTHROPIC_API_KEY',
+  'KOLES_LICENSE_KEY',
+  'KOLES_REMOTE',
+  'KOLES_INTERNAL_SECRET',
+  'KOLES_S3_BUCKET',
+];
+
+/**
+ * KOLES_DEMO=1: a public demo (ADR 0029). It wipes its database on a schedule, so it starts only on one of its own (demo/demo.ts),
+ * and refuses the settings of a real server instead of quietly ignoring them.
+ */
+export function demoModeOf(env: Env = process.env): DemoMode | null {
+  const on = env.KOLES_DEMO?.trim() || '0';
+  if (on !== '0' && on !== '1') throw new ConfigError(`KOLES_DEMO is 1 or 0, got ${JSON.stringify(on)}`);
+  if (on === '0') return null;
+  const resetHours = checked(() => limitFromEnv(env, 'KOLES_DEMO_RESET_HOURS', 6));
+  if (!DEMO_RESET_HOURS.includes(resetHours)) throw new ConfigError(`KOLES_DEMO_RESET_HOURS must be one of ${DEMO_RESET_HOURS.join(', ')}, got ${resetHours}`);
+  const spaces = checked(() => limitFromEnv(env, 'KOLES_DEMO_SPACES', 200));
+  const trafficMb = checked(() => limitFromEnv(env, 'KOLES_DEMO_TRAFFIC_MB', 1000));
+  if (isDev(env)) throw new ConfigError('KOLES_DEMO=1 cannot run with KOLES_DEV=1: development mode opens test endpoints to every visitor');
+  if (env.KOLES_DEMO_LOGIN?.trim() === '1') throw new ConfigError('KOLES_DEMO=1 lets everyone in without a password: unset KOLES_DEMO_LOGIN');
+  if (env.KOLES_MIGRATE?.trim() === '0') throw new ConfigError('KOLES_DEMO=1 wipes its database as its administrator: unset KOLES_MIGRATE');
+  // the sign-in would make an account without a workspace for whoever a reset has just sent away
+  if (registrationModeOf(env) === 'open') throw new ConfigError('KOLES_DEMO=1 registers nobody: unset KOLES_REGISTRATION_MODE');
+  const found = NOT_IN_DEMO.find((name) => env[name]?.trim());
+  if (found) throw new ConfigError(`KOLES_DEMO=1 is a demo open to everyone and does not use ${found}: unset it`);
+  return { resetHours, spaces, trafficMb };
+}
+
 function checked<T>(read: () => T): T {
   try {
     return read();
@@ -211,6 +258,10 @@ export function serverConfig(env: Env = process.env, extra: readonly string[] = 
   const named = list(env.KOLES_MODULES);
   const modules = named.length ? named : [...DEFAULT_MODULES, ...extra].filter((m) => !remotes[m]);
 
+  const demoMode = demoModeOf(env);
+  // A demo offers none of the ways out of the server, whatever the environment says about them.
+  const out = demoMode ? { mcp: null, oauth: null, push: null, webhooks: null } : { mcp: mcpOf(env), oauth: oauthOf(env), push: pushOf(env), webhooks: webhooksOf(env) };
+
   // Development mode listens on this machine only unless told otherwise: the dev mailbox must not be on the local network.
-  return { dev, seed, publicUrl, host: env.KOLES_HOST?.trim() || (dev ? '127.0.0.1' : '0.0.0.0'), port: portOf(env.PORT), modules, remotes, internalSecret, smtp, mcp: mcpOf(env), oauth: oauthOf(env), push: pushOf(env), webhooks: webhooksOf(env), demo: demoOf(env), adminEmail: adminEmailOf(env), license: licenseOf(env) };
+  return { dev, seed, publicUrl, host: env.KOLES_HOST?.trim() || (dev ? '127.0.0.1' : '0.0.0.0'), port: portOf(env.PORT), modules, remotes, internalSecret, smtp, ...out, demo: demoOf(env), demoMode, adminEmail: adminEmailOf(env), license: licenseOf(env) };
 }
