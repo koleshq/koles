@@ -9,7 +9,7 @@ write_files:
       # koles-setup beside this file makes .env and starts it. Only Caddy is open to the network.
       services:
         koles:
-          image: ghcr.io/koleshq/koles:v0.5.1
+          image: ghcr.io/koleshq/koles:v0.6.0
           restart: unless-stopped
           init: true
           depends_on:

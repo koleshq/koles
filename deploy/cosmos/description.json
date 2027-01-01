@@ -4,6 +4,6 @@
   "longDescription": "<p>Koles is team chat and a task tracker in one app. Channels, threads and files sit next to projects, boards, a calendar and a timeline. Turn a message into a task and the task keeps a link to the conversation.</p><p>AI clients can connect through the built-in MCP server, with your rights at most. There is no telemetry and no user limit.</p><p>After the first start, open the log of the Koles container and follow the one-time administrator link within an hour. Add an SMTP server when you want to invite people. Koles is early software (0.x), without calls or native mobile apps.</p>",
   "tags": ["chat", "tasks", "collaboration", "mcp"],
   "repository": "https://github.com/koleshq/koles",
-  "image": "ghcr.io/koleshq/koles:v0.5.1",
+  "image": "ghcr.io/koleshq/koles:v0.6.0",
   "supported_architectures": ["amd64", "arm64"]
 }

@@ -4,7 +4,7 @@
   "services": [
     {
       "name": "koles",
-      "image": "ghcr.io/koleshq/koles:v0.5.1",
+      "image": "ghcr.io/koleshq/koles:v0.6.0",
       "isMain": true,
       "internalPort": 8080,
       "dependsOn": {
