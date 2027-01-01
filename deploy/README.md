@@ -4,7 +4,7 @@ Templates for the platforms below. Each starts Koles and a Postgres 17 of its ow
 touches the Docker socket.
 
 > **State.** The files follow each platform's format, and are checked as said [below](#what-is-checked-and-what-is-not). None has been deployed on its
-> platform yet, and none is in a marketplace. They name `v0.6.0`: until that release is out, the image does not exist.
+> platform yet, and none is in a marketplace. They name `v0.6.1`: until that release is out, the image does not exist.
 > The oldest release they work with is v0.4.0: earlier ones need SMTP and a password inside `DATABASE_URL`.
 
 | Platform | Files | Secrets | What to know first |
@@ -49,7 +49,7 @@ On a server of your own the shortest way is [`kolesctl install`](../README.md#ko
 
 Render cannot put a host name into `DATABASE_URL`, so its template uses `KOLES_PG_HOST`, `_PORT`, `_USER`, `_PASSWORD` and `KOLES_DB_NAME`, and
 the server builds the address from them.
-These are the names v0.6.0 reads. The rest is in [`.env.example`](../.env.example); a Compose file passes on only the variables it lists, so add
+These are the names v0.6.1 reads. The rest is in [`.env.example`](../.env.example); a Compose file passes on only the variables it lists, so add
 any other one, such as `KOLES_REGISTRATION_MODE`, to its `environment`.
 
 ## The first administrator
@@ -80,7 +80,7 @@ image is a 97 MB download and 316 MB unpacked. Keep both volumes in your backups
 ## Questions
 
 **Which image do I get on ARM?** The same tag. A release is one multi-platform index with `linux/amd64` and `linux/arm64`. To pin it by digest:
-`docker buildx imagetools inspect ghcr.io/koleshq/koles:v0.6.0`.
+`docker buildx imagetools inspect ghcr.io/koleshq/koles:v0.6.1`.
 
 **What does the health check cover?** `GET /v1/health` answers `{"ok":true}` while the server runs; the image and the templates rely on that path.
 It does not ask the database, and there is no separate readiness check. The `db` service has its own, `pg_isready`. For the whole picture run

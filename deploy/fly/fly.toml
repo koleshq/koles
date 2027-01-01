@@ -3,7 +3,7 @@ app = "koles"
 primary_region = "fra"
 
 [build]
-  image = "ghcr.io/koleshq/koles:v0.6.0"
+  image = "ghcr.io/koleshq/koles:v0.6.1"
 
 [env]
   PORT = "8080"

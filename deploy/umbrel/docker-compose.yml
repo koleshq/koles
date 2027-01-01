@@ -9,7 +9,9 @@ services:
       PROXY_AUTH_ADD: "false"
 
   server:
-    image: ghcr.io/koleshq/koles:v0.6.0@sha256:361388f8427cd77258f381a07acb84ed9a7c7fb276d73dc179960f5578c7c24c
+    # RELEASE STEP, digest not pinned yet: it exists only after the tag v0.6.1 is published (deploy/README.md, "After a release"):
+    #   image: ghcr.io/koleshq/koles:v0.6.1@sha256:<digest>
+    image: ghcr.io/koleshq/koles:v0.6.1
     restart: on-failure
     init: true
     depends_on:
