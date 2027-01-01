@@ -3,7 +3,7 @@
 #   docker build -t koles-demo deploy/demo && docker run --rm -p 8080:8080 -e KOLES_PUBLIC_URL=http://localhost:8080 koles-demo
 ARG KOLES_IMAGE=ghcr.io/koleshq/koles:v0.6.1
 FROM ${KOLES_IMAGE}
-# v0.6.0 lets two people share a workspace by its cookie and takes files; an older release does not know KOLES_DEMO at all and would start
+# 0.6.0 let two people share a workspace by its cookie and took files; an older release does not know KOLES_DEMO at all and would start
 # as an ordinary server, open to the internet
 RUN grep -q 'DEMO_ROUTES' /app/packages/core/kernel/src/demo/policy.ts 2>/dev/null || { echo "this release of Koles does not keep the visitors of a demo apart: take a newer one" >&2; exit 1; }
 RUN apt-get update && apt-get install -y --no-install-recommends postgresql-common ca-certificates \
