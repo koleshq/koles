@@ -22,7 +22,7 @@ const deploy = path.join(root, 'deploy');
 const read = (f: string) => fs.readFileSync(path.join(deploy, f), 'utf8');
 const all = (fs.readdirSync(deploy, { recursive: true }) as string[]).filter((f) => fs.statSync(path.join(deploy, f)).isFile());
 
-type Service = { image?: string; command?: unknown; entrypoint?: unknown; environment?: string[] | Record<string, string>; volumes?: unknown[]; ports?: unknown[]; container_name?: string; networks?: unknown; healthcheck?: { test: string[] }; build?: unknown };
+type Service = { image?: string; env_file?: unknown; command?: unknown; entrypoint?: unknown; environment?: string[] | Record<string, string>; volumes?: unknown[]; ports?: unknown[]; container_name?: string; networks?: unknown; healthcheck?: { test: string[] }; build?: unknown };
 const composeOf = (text: string) => yaml(text) as { services: Record<string, Service>; volumes?: Record<string, unknown>; 'x-casaos'?: Record<string, unknown> };
 /** KEY=value lists and maps alike. */
 const envOf = (s: Service): Record<string, string> =>
@@ -237,19 +237,26 @@ describe('the Docker quick start of the website', () => {
     expect(smtpFromEnv(parseEnv(trial) as Record<string, string>)).toMatchObject({ host: 'mailpit', from: 'koles@example.com' });
   });
 
-  it('a copy of it from before v0.4.0, without a sender, still starts; a real mail server without one is still refused, and none is no error', () => {
+  it('a copy of it from before v0.4.0, without a sender, still starts; a real mail server without one is refused, and none is no error', () => {
     const old = `${trial}\n`.replace(/^KOLES_SMTP_FROM=.*\n/m, '');
-    expect(old).not.toContain('KOLES_SMTP_FROM');
-    // from the Compose file: the released images it runs, v0.5.0 and older, refuse the mailbox without a sender
-    expect(serverOf(`${example}\n${old}\n`).KOLES_SMTP_FROM).toBe('Koles <koles@example.com>');
-    // and from the server itself, so that the line can go after the next release
-    expect(smtpFromEnv(parseEnv(old) as Record<string, string>)).toMatchObject({ host: 'mailpit', from: 'Koles <koles@example.com>' });
-    const without = (re: RegExp) => old.replace(re, '');
-    // with the profile of the mailbox still on, the Compose file fills a sender in for a real server too, until its line goes
-    const real = without(/^COMPOSE_PROFILES=.*\n/m).replace('KOLES_SMTP_HOST=mailpit', 'KOLES_SMTP_HOST=smtp.corp.test');
+    // the Compose file fills no sender in: the server has one for the mailbox, and only for it
+    const env = serverOf(`${example}\n${old}\n`);
+    expect(env).not.toHaveProperty('KOLES_SMTP_FROM');
+    expect(serverConfig(env).smtp).toMatchObject({ host: 'mailpit', port: 1025, from: 'Koles <koles@example.com>' });
+    const real = old.replace('KOLES_SMTP_HOST=mailpit', 'KOLES_SMTP_HOST=smtp.corp.test');
     expect(real).toContain('smtp.corp.test');
-    expect(() => serverConfig(serverOf(`${example}\n${real}\n`))).toThrow(/KOLES_SMTP_FROM is required/);
-    expect(serverConfig(serverOf(`${example}\n${without(/^KOLES_SMTP_\w+=.*\n/gm)}\n`)).smtp).toBeNull();
+    // with the profile of the mailbox still on, too
+    for (const text of [real, real.replace(/^COMPOSE_PROFILES=.*\n/m, '')]) expect(() => serverConfig(serverOf(`${example}\n${text}\n`)), text).toThrow(/KOLES_SMTP_FROM is required/);
+    expect(serverConfig(serverOf(`${example}\n${old.replace(/^KOLES_SMTP_\w+=.*\n/gm, '')}\n`)).smtp).toBeNull();
+  });
+
+  it('a sender named in .env reaches the server as it is, with the profile of the mailbox on or off', () => {
+    const app = composeOf(fs.readFileSync(path.join(root, 'docker-compose.yml'), 'utf8')).services.app!;
+    expect([app.env_file, Object.keys(envOf(app)).filter((k) => k.startsWith('KOLES_SMTP_'))]).toEqual(['.env', []]);
+    for (const profile of ['', 'COMPOSE_PROFILES=mailpit\n']) {
+      const text = `${example}\n${added}\n${profile}KOLES_SMTP_HOST=smtp.corp.test\nKOLES_SMTP_FROM="Team <team@corp.test>"\n`;
+      expect(serverConfig(serverOf(text)).smtp, text).toMatchObject({ host: 'smtp.corp.test', from: 'Team <team@corp.test>' });
+    }
   });
 });
 
