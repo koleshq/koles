@@ -1,4 +1,4 @@
-/** One release, one number: what the server says of itself, what the MCP registry and the site's catalogue are told. */
+/** One release, one number: what the server says of itself, what the MCP registry, the site's catalogue and its front page are told. */
 import fs from 'node:fs';
 import path from 'node:path';
 import { expect, it } from 'vitest';
@@ -18,6 +18,11 @@ it('the catalogue of the site names this version, and links only what exists bef
   const meta = entry.extensions['https://ai-catalog.org/extensions/metadata'];
   expect([entry.version, entry.data.version]).toEqual([KOLES_VERSION, KOLES_VERSION]);
   expect([meta.releaseUrl, meta.dockerImage]).toEqual(['https://github.com/koleshq/koles/releases/latest', 'ghcr.io/koleshq/koles:latest']);
+});
+
+it('the front page of the site says which version this is', () => {
+  const page = fs.readFileSync(path.join(root, 'site/index.html'), 'utf8');
+  expect(/early software, version (\d+\.\d+)\./.exec(page)?.[1]).toBe(KOLES_VERSION.split('.').slice(0, 2).join('.'));
 });
 
 it('a widget tells its host the same version', () => {
