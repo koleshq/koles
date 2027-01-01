@@ -2,9 +2,10 @@
  * Reactions of a message (ADR 0018 §2): chips “emoji · count” (mine highlighted, names on hover), a click adds or takes
  * back my reaction (`core.message.react` / `unreact`, optimistic); the quick picker offers the prototype's set.
  */
-import { useEffect, useRef, useState } from 'react';
+import { useState } from 'react';
 import { Icon } from '../icons.tsx';
 import { QUICK_REACTIONS } from './model.ts';
+import { RowPopover } from './row-popover.tsx';
 
 /** The chips under a message; `onToggle(emoji, on)`. */
 export function Reactions({
@@ -56,28 +57,12 @@ export function Reactions({
 /** “Add a reaction”: a small popover of the quick set; Esc or a click outside closes it. */
 export function ReactionPicker({ onPick, compact, onOpenChange }: { onPick: (emoji: string) => void; compact?: boolean; onOpenChange?: (open: boolean) => void }) {
   const [open, setOpenState] = useState(false);
-  const ref = useRef<HTMLSpanElement>(null);
   const setOpen = (v: boolean) => {
     setOpenState(v);
     onOpenChange?.(v);
   };
-  useEffect(() => {
-    if (!open) return undefined;
-    const close = (e: MouseEvent | KeyboardEvent) => {
-      if (e instanceof KeyboardEvent ? e.key === 'Escape' : !ref.current?.contains(e.target as Node)) {
-        setOpenState(false);
-        onOpenChange?.(false);
-      }
-    };
-    window.addEventListener('mousedown', close);
-    window.addEventListener('keydown', close);
-    return () => {
-      window.removeEventListener('mousedown', close);
-      window.removeEventListener('keydown', close);
-    };
-  }, [open, onOpenChange]);
   return (
-    <span className="relative inline-flex" ref={ref}>
+    <span className="relative inline-flex">
       <button
         type="button"
         title="Add a reaction"
@@ -89,7 +74,7 @@ export function ReactionPicker({ onPick, compact, onOpenChange }: { onPick: (emo
         {compact ? <Icon name="plus" size={12} /> : <Icon name="react" size={16} />}
       </button>
       {open && (
-        <span className={`absolute z-30 flex gap-0.5 rounded-lg border border-zinc-200 bg-white p-1 shadow-lg ${compact ? 'bottom-full left-0 mb-1' : 'top-full right-0 mt-1'}`} data-testid="reaction-picker">
+        <RowPopover onClose={() => setOpen(false)} prefer={compact ? 'above' : 'below'} align={compact ? 'start' : 'end'} className="flex gap-0.5" testId="reaction-picker">
           {QUICK_REACTIONS.map((e) => (
             <button
               key={e}
@@ -105,7 +90,7 @@ export function ReactionPicker({ onPick, compact, onOpenChange }: { onPick: (emo
               {e}
             </button>
           ))}
-        </span>
+        </RowPopover>
       )}
     </span>
   );

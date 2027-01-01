@@ -16,6 +16,7 @@ import type { ClientEntity, ClientRelation } from '../store.ts';
 import { Avatar, usePeople } from './mentions.tsx';
 import { MESSAGE_DRAG_TYPE, messageOf, timeLabel, type MessageEntity, type Person } from './model.ts';
 import { ReactionPicker, Reactions } from './reactions.tsx';
+import { RowPopover } from './row-popover.tsx';
 import { RichBlocks, linkedEntities, parseBlocks, parseOptions } from './rich-text.tsx';
 
 export type FileEntity = ClientEntity & { data: FileData };
@@ -406,24 +407,12 @@ function ToolButton({ title, onClick, testId, children }: { title: string; onCli
   );
 }
 
-/** A small popover menu: Esc or a click outside closes it. */
+/** A small popover menu (`RowPopover`): Esc or a click outside closes it. */
 function Menu({ onClose, wide, closeOnClick, children }: { onClose: () => void; wide?: boolean; closeOnClick?: boolean; children: ReactNode }) {
-  const ref = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    const close = (e: MouseEvent | globalThis.KeyboardEvent) => {
-      if (e instanceof globalThis.KeyboardEvent ? e.key === 'Escape' : !ref.current?.contains(e.target as Node)) onClose();
-    };
-    window.addEventListener('mousedown', close);
-    window.addEventListener('keydown', close);
-    return () => {
-      window.removeEventListener('mousedown', close);
-      window.removeEventListener('keydown', close);
-    };
-  }, [onClose]);
   return (
-    <div ref={ref} role="menu" onClick={closeOnClick ? onClose : undefined} className={`absolute top-full right-0 z-30 mt-1 max-h-80 overflow-auto rounded-lg border border-zinc-200 bg-white p-1 text-left shadow-lg ${wide ? 'w-80' : 'w-52'}`}>
+    <RowPopover onClose={onClose} role="menu" onClick={closeOnClick ? onClose : undefined} className={`max-h-80 overflow-auto ${wide ? 'w-80' : 'w-52'}`}>
       {children}
-    </div>
+    </RowPopover>
   );
 }
 
