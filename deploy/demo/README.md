@@ -4,13 +4,15 @@ One container that shows Koles to strangers: `KOLES_DEMO=1`, the released image 
 visitor a workspace of their own with a small company in it; everything is wiped every 6 hours and whenever the container starts. Why it is
 built this way, and what a visitor can and cannot do: [ADR 0029](../../docs/decisions/0029-demo-mode.md).
 
-> **State.** Not deployed yet. The image is built and checked in CI with 512 MB of memory; Render itself has not been tried.
+> **State.** Live at <https://demo.koles.app> since 1 January 2027, on Render's free plan. A deploy is started by hand, after a release.
+> The image is also built and checked in CI with 512 MB of memory.
 > It needs v0.6.0 or newer: older releases have no demo mode, and the build stops with "this release of Koles has no demo mode". `Dockerfile` names
 > `v0.6.0`: until that release is out, the image does not exist.
 
 **Never put it on a database or a volume with real data.** It refuses a database that has people in it and a files folder that has files in it, before it
 changes anything there, and an ordinary Koles refuses the demo's. The container deletes its own folder (`KOLES_DEMO_DIR`, `/var/lib/koles-demo`) on every start, and
-does not start on one that is neither empty nor marked by an earlier demo.
+does not start on one that is neither empty nor marked by an earlier demo. Another folder is an absolute path of Latin letters, digits and `. _ - /`, at most 89
+characters: it is part of the database's address and of its socket's name.
 
 | File | |
 |---|---|

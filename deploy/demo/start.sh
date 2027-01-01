@@ -8,6 +8,12 @@ PGPORT="${KOLES_DEMO_PGPORT:-5432}"
 # Postgres has no TCP port, only a socket in this folder. On Render something sent HTTP to it on 127.0.0.1, most likely the search for
 # open ports, and Postgres wrote "invalid length of startup packet" each time.
 RUN="$DIR/run"
+# The folder is part of the database's address and of its socket's name, for which Linux has 107 bytes.
+SOCKET="$RUN/.s.PGSQL.$PGPORT"
+if [[ ! "$DIR" =~ ^/[A-Za-z0-9._/-]+$ || ${#SOCKET} -gt 107 ]]; then
+  echo "koles-demo: KOLES_DEMO_DIR must be an absolute path of Latin letters, digits and . _ - / only, no longer than $((107 - ${#SOCKET} + ${#DIR})) characters: $DIR" >&2
+  exit 1
+fi
 # In the container each program has a user of its own; outside it (a test on a developer's machine) there is one. It does not come
 # back: for `( )`, or for the background, where $! is then the program itself and gets the signals.
 as() { local user="$1"; shift; [ "$(id -u)" != 0 ] || exec setpriv --reuid="$user" --regid="$user" --init-groups "$@"; exec "$@"; }
