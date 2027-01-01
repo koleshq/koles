@@ -158,9 +158,6 @@ For the maintainers, once the tag `vX.Y.Z` is pushed and the **Docker image** wo
 - [ ] Read the description on the package page of GitHub: it comes from the annotations of the index, first in the release after v0.5.0.
 - [ ] Check that the pinned name pulls: `docker pull ghcr.io/koleshq/koles:vX.Y.Z@sha256:<digest>`
 - [ ] At the next version bump take the old digest off together with the old tag: Docker follows the digest and ignores the tag.
-- [ ] Once, after the first release newer than v0.5.0: remove the `KOLES_SMTP_FROM` line from the repository's `docker-compose.yml`. That release
-      gives the trial mailbox a sender itself; v0.5.0 and older do not, and without the line an old trial install with one of them does not start.
-      In `packages/cli/test/deploy.test.ts` a real mail server without a sender is then refused with the mailbox profile on, too.
 - [ ] Update the copies in marketplaces; Umbrel has its own list in [`umbrel/README.md`](umbrel/README.md).
 
 ## Where each one is submitted
