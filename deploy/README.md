@@ -113,8 +113,8 @@ its port past that proxy, add `KOLES_TRUST_PROXY` with the value `1` to the envi
 root: give that path in **New → Blueprint**. Whether a deploy button accepts such a path has not been tested.
 
 **Who moves the versions?** The Koles maintainers, with each release. Postgres is pinned to one release, `postgres:17.12`, and changed by hand to a newer
-17.x after the tests pass. The Koles version is in `packages/core/kernel/src/version.ts`, and a test fails while a template, `server.json` or the site's catalogue names another one. Copies
-in a marketplace do not follow by themselves: each needs its own update after a release.
+17.x after the tests pass. The Koles version is in `packages/core/kernel/src/version.ts`, and a test fails while a template, `server.json`, the site's catalogue or
+its front page names another one. Copies in a marketplace do not follow by themselves: each needs its own update after a release.
 
 **How do I back these up?** `kolesctl backup` and `restore` are for Docker Compose on your own server (`--dir`), or for a machine that
 reaches the database and the files (`DATABASE_URL`, `KOLES_FILES_DIR`). On a hosted platform use `pg_dumpall`, which also saves the roles, and copy `/data`.
