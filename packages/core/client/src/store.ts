@@ -552,11 +552,13 @@ export class SyncStore {
     const saved = (await this.idb.get('kv', 'state')) as
       | { cursor: number; epoch?: string | null; entities: ClientEntity[]; pending: Pending[]; relations?: ClientRelation[]; pages?: Array<{ query: PageQuery; state: PageState }> }
       | undefined;
-    // 0.6.0 had them in the cache: first there, then away from here
-    const before = IDBKeyRange.bound('kept:', 'kept:\uffff');
-    const moved = (await this.idb.getAll('kv', before)) as KeptEdit[];
-    for (const e of moved) await this.keptDb.put('kv', e, keptKey(e.id, e.field));
-    if (moved.length) await this.idb.delete('kv', before);
+    // 0.6.0 had them in the cache, and a tab of it may still be open: first there, unless a later one is, then away from here
+    for (const e of (await this.idb.getAll('kv', IDBKeyRange.bound('kept:', 'kept:\uffff'))) as KeptEdit[]) {
+      const key = keptKey(e.id, e.field);
+      const there = (await this.keptDb.get('kv', key)) as KeptEdit | undefined;
+      if (!there || there.at < e.at) await this.keptDb.put('kv', e, key);
+      await this.idb.delete('kv', `kept:${key}`);
+    }
     for (const e of (await this.keptDb.getAll('kv')) as KeptEdit[]) this.kept.set(keptKey(e.id, e.field), e);
     if (!saved) return false;
     this.cursor = saved.cursor;
@@ -1083,15 +1085,23 @@ export class SyncStore {
   /** On the device at once: the page may be closed the next moment. */
   private putKept(e: KeptEdit) {
     this.kept.set(keptKey(e.id, e.field), e);
-    this.writeKept((kv) => kv.put(e, keptKey(e.id, e.field)));
+    void this.writeKept((kv) => kv.put(e, keptKey(e.id, e.field)));
   }
 
-  /** `commit`: the browser finishes the write even when the page is gone the next moment. */
-  private writeKept(write: (kv: IDBPObjectStore<unknown, ['kv'], 'kv', 'readwrite'>) => Promise<unknown>) {
-    if (!this.keptDb) return;
-    const tx = this.keptDb.transaction('kv', 'readwrite');
-    void Promise.all([write(tx.store), tx.done]).catch(() => undefined);
-    tx.commit();
+  /**
+   * `commit`: the browser finishes the write even when the page is gone the next moment. Never throws: with the database gone
+   * (the person cleared the site's data) the text is still on the screen, and the queue that refused it goes on.
+   */
+  private async writeKept(write: (kv: IDBPObjectStore<unknown, ['kv'], 'kv', 'readwrite'>) => Promise<unknown>) {
+    try {
+      const tx = this.keptDb?.transaction('kv', 'readwrite');
+      if (!tx) return;
+      const written = Promise.all([write(tx.store), tx.done]);
+      tx.commit();
+      await written;
+    } catch {
+      /* not on the device */
+    }
   }
 
   keptEdit(id: string, field: string): KeptEdit | undefined {
@@ -1103,9 +1113,16 @@ export class SyncStore {
     this.bump();
   }
 
-  dropKept(id: string, field: string) {
-    if (!this.kept.delete(keptKey(id, field))) return;
-    this.writeKept((kv) => kv.delete(keptKey(id, field)));
+  /**
+   * The person has chosen. `resent`: this text, and the command with it is queued right after this call. Then it leaves the
+   * device only when the queue is there: a page closed in between finds the one or the other.
+   */
+  dropKept(id: string, field: string, resent = false) {
+    const key = keptKey(id, field);
+    if (!this.kept.delete(key)) return;
+    const drop = () => (this.kept.has(key) ? undefined : this.writeKept((kv) => kv.delete(key))); // refused again meanwhile: it stays
+    if (resent) void Promise.resolve().then(() => this.save()).then(drop, () => undefined);
+    else void drop();
     this.bump();
   }
 

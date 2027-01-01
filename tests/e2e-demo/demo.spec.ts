@@ -131,6 +131,8 @@ test('kolesctl demo reset: the open tab is at the door again, and behind it is a
   await page.getByTestId('messenger-nav-channel-general').click();
   await expect(message(page, 'Build 42 is out')).toBeVisible();
   await expect(message(page, RUN)).toHaveCount(0);
-  // the caches of the first life are gone from this browser
-  expect((await page.evaluate(() => indexedDB.databases())).filter((d) => d.name?.startsWith('koles:'))).toHaveLength(1);
+  // the caches of the first life are gone from this browser: there is one, and the texts kept in it
+  const caches = (await page.evaluate(() => indexedDB.databases())).flatMap((d) => (d.name?.startsWith('koles:') ? [d.name] : []));
+  expect(caches.filter((n) => !n.endsWith(':kept'))).toHaveLength(1);
+  expect(caches).toHaveLength(2);
 });

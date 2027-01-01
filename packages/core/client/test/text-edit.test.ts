@@ -225,3 +225,78 @@ describe('the difference', () => {
     expect(performance.now() - t0).toBeLessThan(500);
   });
 });
+
+/** The two databases of a store, as far as a kept text goes: what is written, in order. `cacheWritten` ends the writes to the cache. */
+function onDevice(s: SyncStore) {
+  const log: string[] = [];
+  let cacheWritten!: () => void;
+  const written = new Promise<void>((r) => (cacheWritten = r));
+  const kv = {
+    put: async (e: { text: string }, key: string) => void log.push(`kept ${key}: ${e.text}`),
+    delete: async (key: string) => void log.push(`let go ${key}`),
+  };
+  Object.assign(s, {
+    idb: {
+      put: (_: string, v: { pending: unknown[] }) => {
+        log.push(`cache, ${v.pending.length} queued`);
+        return written;
+      },
+    },
+    keptDb: { transaction: () => ({ store: kv, done: Promise.resolve(), commit: () => undefined }) },
+  });
+  return { log, cacheWritten };
+}
+const closing = () => {
+  throw new DOMException('The database connection is closing.', 'InvalidStateError');
+};
+const turn = () => new Promise((r) => setTimeout(r)); // shorter than the cache's own delay before it is written
+
+describe('a kept text on the device', () => {
+  const kept = { id: 'd1', field: 'text', text: 'mine' };
+
+  it('is there, or gone, at once: no write to the cache is waited for', () => {
+    const s = open();
+    const { log } = onDevice(s);
+    s.keepEdit(kept);
+    s.dropKept('d1', 'text');
+    expect(log).toEqual(['kept d1 text: mine', 'let go d1 text']);
+  });
+
+  it('sent again: it goes only when the queue with the command is on the device', async () => {
+    const s = open();
+    globalThis.fetch = () => new Promise(() => {});
+    const { log, cacheWritten } = onDevice(s);
+    s.keepEdit(kept);
+    s.dropKept('d1', 'text', true);
+    void edit(s, 'mine');
+    expect(s.keptEdit('d1', 'text')).toBeUndefined(); // on the screen the choice is made
+    await turn();
+    expect(log).toEqual(['kept d1 text: mine', 'cache, 1 queued']);
+    cacheWritten();
+    await turn();
+    expect(log.slice(2)).toEqual(['let go d1 text']);
+  });
+
+  it('sent again and refused before that: it stays', async () => {
+    const s = open();
+    answers = [refused(2, { text: 'theirs' })];
+    const { log, cacheWritten } = onDevice(s);
+    s.keepEdit(kept);
+    s.dropKept('d1', 'text', true);
+    await expect(edit(s, 'mine')).rejects.toThrow();
+    cacheWritten();
+    await turn();
+    expect(s.keptEdit('d1', 'text')).toMatchObject({ text: 'mine', theirs: { text: 'theirs' } });
+    expect(log.filter((l) => l.startsWith('let go'))).toEqual([]);
+  });
+
+  it('the browser has closed the database: the text is on the screen, and the queue goes on', async () => {
+    const s = open();
+    Object.assign(s, { keptDb: { transaction: closing } });
+    answers = [refused(2, { text: 'theirs' }), ok(3)];
+    await expect(edit(s, 'mine')).rejects.toMatchObject({ kept: NOT_SAVED });
+    expect(s.keptEdit('d1', 'text')?.text).toBe('mine');
+    await s.runBatch([{ command: 't.touch', input: { id: 'd1', color: 'red' } }]);
+    expect(sent).toHaveLength(2);
+  });
+});
