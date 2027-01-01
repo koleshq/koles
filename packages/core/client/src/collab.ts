@@ -36,6 +36,8 @@ export interface CollabState {
    * for this person any more.
    */
   status: 'connecting' | 'live' | 'offline' | 'closed';
+  /** It was read at least once: there is a text to show. */
+  ready: boolean;
   /** May this person write? */
   write: boolean;
   /** Something typed here is not stored by the server yet. */
@@ -50,7 +52,7 @@ export class CollabSession {
   readonly id: string;
   private readonly live: LiveChannel;
   private readonly nameOf: (accountId: string) => string;
-  private state: CollabState = { status: 'connecting', write: false, unsent: false, error: null };
+  private state: CollabState = { status: 'connecting', ready: false, write: false, unsent: false, error: null };
   private readonly watchers = new Set<() => void>();
   private readonly unlisten: () => void;
   /** Read at least once: before that there is nothing to type into. */
@@ -86,7 +88,7 @@ export class CollabSession {
 
   private set(next: Partial<CollabState>) {
     const s = { ...this.state, ...next };
-    if (s.status === this.state.status && s.write === this.state.write && s.unsent === this.state.unsent && s.error?.code === this.state.error?.code) return;
+    if (s.status === this.state.status && s.ready === this.state.ready && s.write === this.state.write && s.unsent === this.state.unsent && s.error?.code === this.state.error?.code) return;
     this.state = s;
     for (const fn of this.watchers) fn();
   }
@@ -125,7 +127,7 @@ export class CollabSession {
         const sv = fromBase64(m.sv);
         this.queue = this.state.unsent || this.ahead(sv) ? [Y.encodeStateAsUpdate(this.doc, sv)] : [];
         this.acked = this.sent;
-        this.set({ status: 'live', write: !!m.write, unsent: this.queue.length > 0, error: this.queue.length > 0 && !m.write ? { code: 'forbidden', message: 'you may read this document but not change it' } : null });
+        this.set({ status: 'live', ready: true, write: !!m.write, unsent: this.queue.length > 0, error: this.queue.length > 0 && !m.write ? { code: 'forbidden', message: 'you may read this document but not change it' } : null });
         this.flush();
         this.sendCaret();
         return;
@@ -281,7 +283,10 @@ export function collabOf(live: LiveChannel, id: string, nameOf?: (accountId: str
   const end = () => {
     if (mine.uses) return;
     const { unsent: left, status } = mine.session.getState();
-    if (left && status !== 'closed') return void (mine.end = setTimeout(end, LINGER_MS)); // offline, perhaps for hours
+    if (left && status !== 'closed') {
+      mine.end = setTimeout(end, LINGER_MS); // offline, perhaps for hours
+      return;
+    }
     unsent.delete(mine.session);
     if (!unsent.size && typeof window !== 'undefined') window.removeEventListener('beforeunload', beforeUnload);
     mine.session.destroy();

@@ -55,7 +55,7 @@ afterEach(() => {
   for (const o of open.splice(0)) o.stop();
 });
 afterAll(async () => {
-  for (const s of [...servers]) await stop(s);
+  while (servers.length) await stop(servers[0]!);
   await web?.close();
   await sys?.close();
 });
@@ -128,10 +128,10 @@ const row = async (id: string) =>
 
 const textOf = (s: CollabSession) => toMarkdown(Y.encodeStateAsUpdate(s.doc));
 function leaf(s: CollabSession, block: number) {
-  let at = s.doc.getXmlFragment(BODY).get(block) as Y.XmlElement | Y.XmlText;
+  let at = s.doc.getXmlFragment(BODY).get(block);
   while (at instanceof Y.XmlElement) {
     if (!at.length) at.insert(0, [new Y.XmlText()]);
-    at = at.get(at.length - 1) as Y.XmlElement | Y.XmlText;
+    at = at.get(at.length - 1);
   }
   return at;
 }
@@ -152,7 +152,7 @@ describe('two people write one document', () => {
       if (i % 7 === 0) await new Promise((r) => setTimeout(r, 30));
     }
     const text = await same(a, m);
-    const [first, second] = String(text).split('\n\n');
+    const [first, second] = text.split('\n\n');
     expect(first!.replace(/\d/g, '')).toBe(`Start:${'abcdefghijklmnopqrstuvwxyz'.repeat(2).slice(0, 40)}`);
     expect((first! + second!).replace(/\D/g, '')).toHaveLength(40);
     await until(async () => (await settledText(id)) === text);
@@ -247,9 +247,9 @@ describe('what the rest of the product sees', () => {
     await until(async () => (await settledText(id)).includes('quokka'));
     expect((await search(sys.k, DEV.acme, DEV.maria, { q: 'quokka' })).map((h) => h.id)).toContain(id);
     expect((await entity(M, id)).data).toMatchObject({ private: false, editedBy: DEV.alex });
-    const boot = (await bootstrap(sys.k, DEV.acme, DEV.maria)).entities.find((e) => e.id === id)!;
-    expect(boot.data).toHaveProperty('editedAt');
-    expect(JSON.stringify(boot)).not.toContain('zanzibar');
+    const first = (await bootstrap(sys.k, DEV.acme, DEV.maria)).entities.find((e) => e.id === id)!;
+    expect(first.data).toHaveProperty('editedAt');
+    expect(JSON.stringify(first)).not.toContain('zanzibar');
     expect(JSON.stringify(await changes(sys.k, DEV.acme, DEV.maria, from))).not.toContain('zanzibar');
     const kept = (await sys.admin.query(`select data from core.sync_log where entity_id = $1`, [id])).rows;
     expect(kept.length).toBeGreaterThan(1);
@@ -299,7 +299,7 @@ describe('what the rest of the product sees', () => {
     await away.go();
     const text = await same(a, m);
     expect(text).toContain(' offline');
-    expect(String(text).replace(' offline', '')).toBe(`Log:${'x'.repeat(10)}`);
+    expect(text.replace(' offline', '')).toBe(`Log:${'x'.repeat(10)}`);
   });
 
   it('what has not settled is not merged', async () => {
@@ -315,14 +315,15 @@ describe('what the rest of the product sees', () => {
   });
 });
 
-describe('the API and the people who type', () => {
-  const session = async (text: string) => {
-    const id = await create(A, text);
-    return { id, a: await device('alex').session(id), m: await device('maria', servers[1]).session(id) };
-  };
+/** A document open at both, each through another process. */
+const together = async (text: string) => {
+  const id = await create(A, text);
+  return { id, a: await device('alex').session(id), m: await device('maria', servers[1]).session(id) };
+};
 
+describe('the API and the people who type', () => {
   it('docs.doc.edit changes the text as it is now, under the hands of those who write it', async () => {
-    const { id, a, m } = await session('- [ ] venue\n- [ ] food\n\nNotes');
+    const { id, a, m } = await together('- [ ] venue\n- [ ] food\n\nNotes');
     type(a, ' typed', 1);
     await same(a, m);
     await run(M, 'docs.doc.edit', { id, edits: [{ find: '- [ ] venue', replace: '- [x] venue' }, { find: 'Notes typed', replace: 'Notes: typed' }], append: '## Later' });
@@ -351,7 +352,7 @@ describe('the API and the people who type', () => {
   });
 
   it('an undo takes back the API’s edit and not the person’s', async () => {
-    const { id, a, m } = await session('One.\n\nTwo.');
+    const { id, a, m } = await together('One.\n\nTwo.');
     const txId = randomUUID();
     await sys.k.executeBatch({ ...A, txId, steps: [{ command: 'docs.doc.edit', input: { id, edits: [{ find: 'One.', replace: 'Changed.' }] } }] });
     type(m, ' More.', 1);

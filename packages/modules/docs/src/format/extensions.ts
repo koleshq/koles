@@ -6,7 +6,7 @@ import { Extension, type MarkdownToken } from '@tiptap/core';
 import { Code } from '@tiptap/extension-code';
 import { CodeBlock } from '@tiptap/extension-code-block';
 import { TaskItem, TaskList } from '@tiptap/extension-list';
-import StarterKit from '@tiptap/starter-kit';
+import { StarterKit } from '@tiptap/starter-kit';
 
 /** The name of the document's body inside its Yjs document. */
 export const BODY = 'body';

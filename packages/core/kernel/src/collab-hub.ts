@@ -198,7 +198,7 @@ export class CollabHub {
       },
       leave: () => {
         left = true;
-        for (const id of [...seats.keys()]) drop(id);
+        for (const id of seats.keys()) drop(id);
       },
     };
   }

@@ -10,8 +10,8 @@ function typed(state: Uint8Array, i: number, text: string): Uint8Array {
   const doc = new Y.Doc();
   Y.applyUpdate(doc, state);
   const sv = Y.encodeStateVector(doc);
-  let at = doc.getXmlFragment(BODY).get(i) as Y.XmlElement | Y.XmlText;
-  while (at instanceof Y.XmlElement) at = at.get(at.length - 1) as Y.XmlElement | Y.XmlText;
+  let at = doc.getXmlFragment(BODY).get(i);
+  while (at instanceof Y.XmlElement) at = at.get(at.length - 1);
   at.insert(at.length, text);
   return Y.encodeStateAsUpdate(doc, sv);
 }
@@ -118,8 +118,8 @@ describe('a change made in Markdown', () => {
   });
 });
 
+const h = (a: string, b: string) => hunks(a.split(''), b.split('')).map((x) => [x.oldFrom, x.oldTo, x.newFrom, x.newTo]);
 test('hunks: where two lists differ', () => {
-  const h = (a: string, b: string) => hunks([...a], [...b]).map((x) => [x.oldFrom, x.oldTo, x.newFrom, x.newTo]);
   expect(h('abc', 'abc')).toEqual([]);
   expect(h('abcd', 'abXcd')).toEqual([[2, 2, 2, 3]]);
   expect(h('abcde', 'aXcdY')).toEqual([[1, 2, 1, 2], [4, 5, 4, 5]]);

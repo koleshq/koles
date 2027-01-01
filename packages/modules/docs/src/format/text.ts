@@ -52,7 +52,7 @@ function open(state: Uint8Array): Y.Doc {
   return doc;
 }
 
-const textOf = (doc: Y.Doc) => serialize(yXmlFragmentToProsemirrorJSON(bodyOf(doc)) as JSONContent).trim();
+const textOf = (doc: Y.Doc) => serialize(yXmlFragmentToProsemirrorJSON(bodyOf(doc))).trim();
 
 /** What the document says. */
 export function toMarkdown(state: Uint8Array): string {
@@ -132,7 +132,7 @@ function saying(block: JSONContent, parent: string): string {
 function align(doc: Y.Doc, target: Y.XmlFragment, now: JSONContent[], next: Node, parent: string) {
   const kids = target.toArray();
   if (kids.length !== now.length || kids.some((y) => !(y instanceof Y.XmlElement))) {
-    updateYFragment(doc, target as never, next, meta());
+    updateYFragment(doc, target, next, meta());
     return;
   }
   const old = now.map((b) => saying(b, parent));
@@ -154,7 +154,7 @@ function align(doc: Y.Doc, target: Y.XmlFragment, now: JSONContent[], next: Node
         for (const [k, v] of Object.entries(block.attrs)) if (v === null || v === undefined) y.removeAttribute(k);
           else if ((y.getAttribute(k) as unknown) !== v) y.setAttribute(k, v as string);
         align(doc, y, now[at]!.content ?? [], block, y.nodeName);
-      } else updateYFragment(doc, y as never, block, meta());
+      } else updateYFragment(doc, y, block, meta());
     }
   }
 }
@@ -163,7 +163,7 @@ function insert(doc: Y.Doc, target: Y.XmlFragment, at: number, blocks: readonly 
   if (!blocks.length) return;
   const made = blocks.map((b) => new Y.XmlElement(b.type.name));
   target.insert(at, made);
-  made.forEach((y, i) => updateYFragment(doc, y as never, blocks[i]!, meta()));
+  made.forEach((y, i) => updateYFragment(doc, y, blocks[i]!, meta()));
 }
 
 interface Hunk {

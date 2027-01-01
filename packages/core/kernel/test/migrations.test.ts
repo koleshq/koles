@@ -93,7 +93,9 @@ describe('a migration of a table in use', () => {
   it('does not hold up those who only read: it lets them through, tries again and gets its turn', async () => {
     const url = (await freshDatabase('koles_test_migrations_lock')).adminUrl;
     await installCore(url);
-    await rollback(url, 'core', CORE_MIGRATIONS, 1);
+    // back to before the last one that alters the table read below
+    const since = ids(CORE_MIGRATIONS).slice(ids(CORE_MIGRATIONS).indexOf('0047_entity_field_versions'));
+    await rollback(url, 'core', CORE_MIGRATIONS, since.length);
     const [report, reader] = [new pg.Client({ connectionString: url }), new pg.Client({ connectionString: url })];
     await Promise.all([report.connect(), reader.connect()]);
     try {
@@ -108,7 +110,7 @@ describe('a migration of a table in use', () => {
       expect(performance.now() - t0).toBeLessThan(3_700); // no longer than one try waits
       expect(done).toBe(false);
       await report.query('commit');
-      expect(await installed).toHaveLength(1);
+      expect(await installed).toEqual(since);
     } finally {
       await Promise.all([report.end(), reader.end()]);
     }
