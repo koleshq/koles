@@ -492,8 +492,12 @@ export async function uploadFile(k: Kernel, tenantId: string, actorId: string, r
       grant: req.grant,
       meta: req.meta,
     });
-    // A retry with the same idempotency key replays the first upload's result; this copy of the bytes is not needed.
-    if (r.replayed) await blobs.delete(tempKey);
+    // A retry with the same idempotency key replays the first upload's result; this copy of the bytes is not needed. When the two ran at
+    // once it is at the final key already: this one moved it there before it learned of the first. The id is its own, never the first one's.
+    if (r.replayed) {
+      await blobs.delete(tempKey);
+      await blobs.delete(storageKeyOf(tenantId, id));
+    }
     return { ...(r.result as { id: string; name: string; size: number; sha256: string }), seq: r.seq, ms: r.ms };
   } catch (e) {
     await blobs.delete(tempKey).catch(() => {});
