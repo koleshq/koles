@@ -32,7 +32,7 @@ export interface Me extends AccountMe {
   };
   /** A Pro build only: owners and admins of a team space and the server's administrator. */
   license?: LicenseInfo;
-  /** A public demo (ADR 0028): what leaves the workspace is switched off, and everything is wiped on a schedule. */
+  /** A public demo (ADR 0029): what leaves the workspace is switched off, and everything is wiped on a schedule. */
   demo?: DemoInfo;
 }
 

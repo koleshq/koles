@@ -1,5 +1,5 @@
 /**
- * The door of the demo (ADR 0028) and what stands in front of every request while it is one. `POST /v1/demo/enter` gives the
+ * The door of the demo (ADR 0029) and what stands in front of every request while it is one. `POST /v1/demo/enter` gives the
  * browser a workspace of its own, or brings it back to the one it has. The rest of the surface is made smaller here: sign-in by
  * code, provider or password does not exist, a body is small, a file is a picture.
  */

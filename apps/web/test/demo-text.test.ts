@@ -1,4 +1,4 @@
-/** What the demo says about its clock (ADR 0028). */
+/** What the demo says about its clock (ADR 0029). */
 import { describe, expect, it } from 'vitest';
 import { nextText, resetText, untilText } from '../src/demo-text.ts';
 

@@ -1,5 +1,5 @@
 /**
- * A public demo (KOLES_DEMO=1, ADR 0028): every visitor gets a workspace of their own, made in advance and full of life, and all
+ * A public demo (KOLES_DEMO=1, ADR 0029): every visitor gets a workspace of their own, made in advance and full of life, and all
  * of it is wiped on a schedule.
  *
  * It destroys its database and its files, so both must be its own: the first start puts a mark there (the schema `koles_demo`, the

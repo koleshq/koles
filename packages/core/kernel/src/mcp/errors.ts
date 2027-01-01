@@ -3,7 +3,7 @@
  * switched off, not for their role, outside the token's scopes — byte for byte, so asking about a name tells nothing.
  */
 import { randomBytes } from 'node:crypto';
-import { KolesError, UnknownField, type Kernel } from '../kernel.ts';
+import { KolesError, UnknownField, type Kernel, type VersionConflict } from '../kernel.ts';
 import type { Catalog } from './catalog.ts';
 import { clean } from './shape.ts';
 
@@ -35,6 +35,9 @@ export interface PublicError {
   fields?: string[];
   retryAfter?: number;
   ref?: string;
+  /** Of a `version_conflict`: the version now, and the values that stand in the way. */
+  version?: number;
+  current?: Record<string, unknown>;
 }
 
 /** zod's tree of errors as lines `path: what was expected`. */
@@ -45,6 +48,21 @@ function lines(tree: unknown, at = '', out: string[] = []): string[] {
   for (const [k, x] of Object.entries(t.properties ?? {})) lines(x, at ? `${at}.${k}` : k, out);
   for (const [i, x] of (t.items ?? []).entries()) lines(x, `${at}[${i}]`, out);
   return out;
+}
+
+/** A longer text is not repeated in a refusal: the caller reads the object again. */
+const CURRENT_MAX = 4000;
+
+/** The refusal of a change made from an older version. Fields that are not public stay out: a read of them is journalled, a refusal is not. */
+function versionConflict(cat: Catalog | null, d: VersionConflict): Pick<PublicError, 'message' | 'version' | 'current'> {
+  const open = d.fields.filter((f) => cat?.classes.classOf(d.type, f) === 'public');
+  const current = clean(Object.fromEntries(open.map((f) => [f, d.current[f]])));
+  const fits = open.length > 0 && JSON.stringify(current).length <= CURRENT_MAX;
+  return {
+    message: `someone changed ${open.length ? open.join(', ') : 'it'} since version ${d.expectedVersion}: ${fits ? 'put your change into the current value' : 'read it again'} and send expectedVersion ${d.currentVersion}`,
+    version: d.currentVersion,
+    ...(fits && { current }),
+  };
 }
 
 const word = (s: string) => new RegExp(`(?<![\\w])${s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![\\w])`);
@@ -82,6 +100,8 @@ export function publicError(k: Kernel, cat: Catalog | null, e: unknown, single =
       return { error: { code: 'not_found', message: NO_CAPABILITY, ...step }, outcome };
     case 'not_found':
       return { error: { code: 'not_found', message: message === NO_CAPABILITY ? NO_CAPABILITY : NO_OBJECT, ...step }, outcome };
+    case 'version_conflict':
+      return { error: { code: e.code, ...versionConflict(cat, details as VersionConflict), ...step }, outcome };
     case 'rate_limited':
       return { error: { code: e.code, message, retryAfter: (details as { retryAfter?: number } | undefined)?.retryAfter ?? 60 }, outcome };
     default: {

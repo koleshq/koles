@@ -16,7 +16,7 @@ export interface AuthConfig {
   setup?: { /** `fixed`: the address is the server's setting; `ask`: the form asks for it. */ email: 'fixed' | 'ask'; /** The link is older than an hour: a restart prints a new one. */ expired?: true };
   /** A public stand: its demo account signs in by a password (ADR 0024). */
   demo?: true;
-  /** A public demo (KOLES_DEMO=1, ADR 0028): one click gives a workspace of one's own, and there is no other way in. */
+  /** A public demo (KOLES_DEMO=1, ADR 0029): one click gives a workspace of one's own, and there is no other way in. */
   demoMode?: DemoInfo;
 }
 

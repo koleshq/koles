@@ -17,7 +17,7 @@ import { firstFit, nextOccurrence, parseRRule } from '../domain/recurrence.ts';
 import { childrenMap, placementError, typeChangeError, type TreeNode } from '../domain/tree.ts';
 import { completedAtFor, completionTarget, defaultStatus, firstOf, isOpenCategory, mapStatus } from '../domain/workflow.ts';
 import { canSee } from '../domain/visibility.ts';
-import { descriptionBlocks } from '../domain/checklist.ts';
+import { descriptionBlocks, setCheckLine } from '../domain/checklist.ts';
 import {
   addWatchers,
   allocateKey,
@@ -26,6 +26,7 @@ import {
   conflict,
   descendantIds,
   forbidden,
+  labelsWith,
   liveLabels,
   logActivity,
   membersOf,
@@ -514,7 +515,7 @@ export const taskCommands = {
     handler: async (ctx, i) => {
       const now = nowIso();
       const pub = new Publisher(ctx).task(i.id);
-      let row = await taskRow(ctx, i.id);
+      let row = await taskRow(ctx, i.id, { lock: true });
       let subtree = false;
 
       // parent (same project; the branch keeps ≤ 3 levels, an epic stays on top)
@@ -618,9 +619,10 @@ export const taskCommands = {
         await logActivity(ctx, row.id, 'dates', { from: { startOn: row.startOn, startTime: row.startTime, dueOn: row.dueOn }, to: { startOn, startTime, dueOn } });
       }
       if (Object.keys(set).length) await ctx.db.update(task).set({ ...set, updatedAt: now }).where(eq(task.id, row.id));
-      if (i.labelIds !== undefined) {
-        await liveLabels(ctx, i.labelIds);
-        const d = await setLabels(ctx, row.id, i.labelIds);
+      if (i.labelIds !== undefined || i.addLabelIds !== undefined || i.removeLabelIds !== undefined) {
+        if (i.labelIds !== undefined && (i.addLabelIds || i.removeLabelIds)) throw badInput('labelIds replaces all labels: send it alone, or addLabelIds / removeLabelIds');
+        await liveLabels(ctx, i.labelIds ?? i.addLabelIds ?? []);
+        const d = await setLabels(ctx, row.id, i.labelIds ?? (await labelsWith(ctx, row.id, i.addLabelIds ?? [], i.removeLabelIds ?? [])));
         if (d.added.length || d.removed.length) {
           const names = new Map((await ctx.db.select({ id: label.id, name: label.name }).from(label).where(inArray(label.id, [...d.added, ...d.removed]))).map((l) => [l.id, l.name]));
           await logActivity(ctx, row.id, 'labels', { added: d.added.map((x) => names.get(x) ?? x), removed: d.removed.map((x) => names.get(x) ?? x) });
@@ -662,6 +664,24 @@ export const taskCommands = {
     },
   }),
 
+  'tasks.task.check': defineCommand({
+    input: inputs.taskCheck,
+    description: 'Tick or untick one item of the checklist in a task’s description; the rest of the text stays as it is now',
+    action: 'task.update',
+    effect: 'write',
+    target: (i) => i.id,
+    handler: async (ctx, i) => {
+      const row = await taskRow(ctx, i.id, { lock: true });
+      const description = setCheckLine(row.description, i, i.done);
+      if (description === null) throw conflict('this checklist item was changed or removed');
+      if (description === row.description) return { id: row.id };
+      await ctx.db.update(task).set({ description, updatedAt: nowIso() }).where(eq(task.id, row.id));
+      await logActivity(ctx, row.id, 'description', checklistChange(row.description, description));
+      await new Publisher(ctx).task(row.id).flush();
+      return { id: row.id };
+    },
+  }),
+
   'tasks.task.complete': defineCommand({
     input: inputs.taskComplete,
     description: 'Mark a task done (done=true) or reopen it (done=false)',
@@ -669,7 +689,7 @@ export const taskCommands = {
     effect: 'write',
     target: (i) => i.id,
     handler: async (ctx, i) => {
-      const row = await taskRow(ctx, i.id);
+      const row = await taskRow(ctx, i.id, { lock: true });
       const wf = await workflowOf(ctx, row.projectId);
       const cur = await statusRow(ctx, row.statusId);
       if (i.done ? cur.category === 'done' : isOpenCategory(cur.category)) return { id: row.id };
@@ -689,7 +709,7 @@ export const taskCommands = {
     effect: 'write',
     target: (i) => i.id,
     handler: async (ctx, i) => {
-      const row = await taskRow(ctx, i.id);
+      const row = await taskRow(ctx, i.id, { lock: true });
       if (!parseRRule(row.recurrence)) throw badInput('only an occurrence of a repeating task can be skipped');
       if (!isOpenCategory((await statusRow(ctx, row.statusId)).category)) throw conflict('this occurrence is already closed');
       const now = nowIso();
@@ -712,7 +732,7 @@ export const taskCommands = {
     target: (i) => i.id,
     handler: async (ctx, i) => {
       const pub = new Publisher(ctx);
-      await trash(ctx, pub, await taskRow(ctx, i.id), nowIso());
+      await trash(ctx, pub, await taskRow(ctx, i.id, { lock: true }), nowIso());
       await pub.flush();
       return { id: i.id };
     },
@@ -725,7 +745,7 @@ export const taskCommands = {
     effect: 'write',
     ai: false,
     handler: async (ctx, i) => {
-      const row = await taskRow(ctx, i.id, { deleted: true });
+      const row = await taskRow(ctx, i.id, { deleted: true, lock: true });
       await visibleOrNotFound(ctx, row.id);
       if (!row.deletedAt) return { id: row.id };
       if (row.projectId && (await projectRow(ctx, row.projectId, { deleted: true })).deletedAt) throw conflict('its project is in Trash — restore the project');
@@ -760,7 +780,7 @@ export const taskCommands = {
     effect: 'destructive',
     ai: false,
     handler: async (ctx, i) => {
-      const row = await taskRow(ctx, i.id, { deleted: true });
+      const row = await taskRow(ctx, i.id, { deleted: true, lock: true });
       await visibleOrNotFound(ctx, row.id);
       if (row.createdBy !== ctx.actorId && !ctx.can('task.purge')) throw forbidden('only its creator or an owner may delete this task for good');
       const pub = new Publisher(ctx);
@@ -822,7 +842,7 @@ export const taskCommands = {
     target: (i) => i.id,
     handler: async (ctx, i) => {
       if (i.id === i.of) throw badInput('a task cannot duplicate itself');
-      const row = await taskRow(ctx, i.id);
+      const row = await taskRow(ctx, i.id, { lock: true });
       const of = await taskRow(ctx, i.of);
       if (!(await ctx.getEntity(of.id))) throw notFound();
       const pub = new Publisher(ctx).task(row.id, of.id);
@@ -863,7 +883,7 @@ export const taskCommands = {
     sources: ['undo'],
     ai: false,
     handler: async (ctx, i) => {
-      const row = await taskRow(ctx, i.id, { deleted: true });
+      const row = await taskRow(ctx, i.id, { deleted: true, lock: true });
       const was = await statusRow(ctx, row.statusId);
       const pick = <K extends keyof TaskData>(k: K, cur: TaskData[K]): TaskData[K] => (i[k as keyof typeof i] !== undefined ? (i[k as keyof typeof i] as TaskData[K]) : cur);
       const next = {
@@ -946,7 +966,7 @@ export const taskCommands = {
     sources: ['undo'],
     ai: false,
     handler: async (ctx, i) => {
-      const row = await taskRow(ctx, i.id, { deleted: true });
+      const row = await taskRow(ctx, i.id, { deleted: true, lock: true });
       if (row.deletedAt) await ctx.db.update(task).set({ deletedAt: null, statusId: await liveStatus(ctx, row), updatedAt: nowIso() }).where(eq(task.id, row.id));
       await logActivity(ctx, row.id, 'restored', { subtasks: 0 });
       await new Publisher(ctx).task(row.id).flush();
@@ -961,7 +981,7 @@ export const taskCommands = {
     effect: 'destructive',
     ai: false,
     handler: async (ctx, i) => {
-      const row = await taskRow(ctx, i.id, { deleted: true });
+      const row = await taskRow(ctx, i.id, { deleted: true, lock: true });
       if (ctx.source !== 'undo') {
         if (row.createdBy !== ctx.actorId) throw forbidden('only the creator may throw a task away');
         await visibleOrNotFound(ctx, row.id);
@@ -989,7 +1009,7 @@ export const taskCommands = {
     effect: 'write',
     target: (i) => i.taskId,
     handler: async (ctx, i) => {
-      const row = await taskRow(ctx, i.taskId);
+      const row = await taskRow(ctx, i.taskId, { lock: true });
       const messageId = await sourceMessage(ctx, i.messageId);
       const [have] = await ctx.db.select().from(taskMessage).where(and(eq(taskMessage.taskId, row.id), eq(taskMessage.messageId, messageId)));
       // the message it was made from is its source already (M2): shown once, as its Source
@@ -1009,7 +1029,7 @@ export const taskCommands = {
     effect: 'write',
     target: (i) => i.taskId,
     handler: async (ctx, i) => {
-      const row = await taskRow(ctx, i.taskId);
+      const row = await taskRow(ctx, i.taskId, { lock: true });
       const gone = await ctx.db.delete(taskMessage).where(and(eq(taskMessage.taskId, row.id), eq(taskMessage.messageId, i.messageId))).returning();
       if (!gone.length) return { taskId: row.id, messageId: i.messageId, unlinked: false };
       if (row.sourceMessageId !== i.messageId) ctx.unrelate({ type: 'core.related', fromId: row.id, toId: i.messageId });

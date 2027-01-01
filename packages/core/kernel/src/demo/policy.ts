@@ -1,5 +1,5 @@
 /**
- * What a visitor of the demo may do (ADR 0028). Everyone on the internet is one, so what is not listed here is refused: a new
+ * What a visitor of the demo may do (ADR 0029). Everyone on the internet is one, so what is not listed here is refused: a new
  * core command stays closed until somebody decides otherwise. The commands of the modules are open as far as the role of a
  * member goes: they reach nothing but the visitor's own workspace.
  */

@@ -109,6 +109,11 @@ and what is lost: [Slack](docs/migrate/slack.md), [Linear](docs/migrate/linear.m
 The profile menu → **Webhooks**, for owners and admins: signed events to an https address, and addresses that take messages in the format of
 Slack's incoming webhooks. See [`docs/webhooks.md`](docs/webhooks.md).
 
+### API
+
+`/v1/openapi.json` describes it for the person who is signed in. What happens when two clients change the same object, and how not to
+overwrite somebody's text: [`docs/concurrent-edits.md`](docs/concurrent-edits.md).
+
 ### Notifications
 
 In the profile menu (on a phone: **You**) a person turns on notifications for that browser: mentions and everything else that lands in their

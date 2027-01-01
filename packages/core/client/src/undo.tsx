@@ -81,7 +81,7 @@ export function UndoToastProvider({ children }: { children: ReactNode }) {
         applied?.catch((e: unknown) => {
           if ((e as { code?: string }).code === 'undone') return; // undone before it left the device: the undo's own toast says so
           if (last.current?.txId === txId) last.current = null;
-          setToast((t) => (t?.kind === 'done' && t.txId === txId ? { kind: 'failed', text: `${(e as Error).message} — rolled back`, at: Date.now() } : t));
+          setToast((t) => (t?.kind === 'done' && t.txId === txId ? { kind: 'failed', text: (e as { kept?: string }).kept ?? `${(e as Error).message} — rolled back`, at: Date.now() } : t));
         });
       },
       undoLast: () => (last.current ? undo(last.current.txId) : Promise.resolve(null)),

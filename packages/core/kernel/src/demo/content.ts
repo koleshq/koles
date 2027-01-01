@@ -1,5 +1,5 @@
 /**
- * What a visitor of the demo finds (ADR 0028): a small company two weeks before it opens a bike rental. Plain data — the same for
+ * What a visitor of the demo finds (ADR 0029): a small company two weeks before it opens a bike rental. Plain data — the same for
  * everyone; `seed.ts` turns it into objects. Days are counted from the day the workspace is made, so the plan is always under way.
  *
  * People are named by a key; `you` is the visitor.

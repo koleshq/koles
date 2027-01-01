@@ -37,7 +37,7 @@ Security fixes go into the latest release and `main`, without backports.
 
 Claude, ChatGPT, Cursor or another MCP client connects to `/mcp` on your server over Streamable HTTP.
 
-- **Compact.** At most 11 tools, about 1,500 tokens of context, instead of a tool schema for every operation. The agent looks up an operation
+- **Compact.** At most 11 tools, about 1,600 tokens of context, instead of a tool schema for every operation. The agent looks up an operation
   when it needs one.
 - **Complete.** It covers everything a person can do in chat and tasks. Some account and security commands are closed to tokens on purpose.
 - **Two ways in**: OAuth 2.1 by the address alone, or a personal token (`koles_pat_…`). Either is one person in one space, with an

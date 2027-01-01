@@ -1,5 +1,5 @@
 /**
- * The public demo (KOLES_DEMO=1, ADR 0028): its door instead of the sign-in, and the strip that says on every screen whose data
+ * The public demo (KOLES_DEMO=1, ADR 0029): its door instead of the sign-in, and the strip that says on every screen whose data
  * this is not. Both exist only when the server says it is a demo.
  */
 import { useEffect, useState } from 'react';

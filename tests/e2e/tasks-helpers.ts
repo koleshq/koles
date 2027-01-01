@@ -60,9 +60,9 @@ export async function command<T = Record<string, unknown>>(p: Page, name: string
   return ((await r.json()) as { result: T }).result;
 }
 
-/** An entity's data from the page's local store (what the UI draws from). */
+/** An entity's data from the page's local store (what the UI draws from); none while the app is still starting. */
 export async function entityData<T = Record<string, unknown>>(p: Page, id: string): Promise<T | undefined> {
-  return p.evaluate((x) => (window as unknown as { __koles: { store: { visible(): Map<string, { data: unknown }> } } }).__koles.store.visible().get(x)?.data, id) as Promise<T | undefined>;
+  return p.evaluate((x) => (window as unknown as { __koles?: { store: { visible(): Map<string, { data: unknown }> } } }).__koles?.store.visible().get(x)?.data, id) as Promise<T | undefined>;
 }
 
 /**

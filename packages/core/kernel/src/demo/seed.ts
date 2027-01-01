@@ -1,5 +1,5 @@
 /**
- * One workspace of the demo (ADR 0028): `content.ts` written through the ordinary bus, as an import writes history — with its
+ * One workspace of the demo (ADR 0029): `content.ts` written through the ordinary bus, as an import writes history — with its
  * authors and times, and telling nobody. The same content and the same ids for the same workspace, whenever it runs; only the
  * days move, so that the plan is always under way. Modules are reached by the names of their commands: the core imports none.
  */

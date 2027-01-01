@@ -1,5 +1,5 @@
 /**
- * The public demo (KOLES_DEMO=1, ADR 0028): one click gives a workspace of one's own; visitors do not meet; every way out of the
+ * The public demo (KOLES_DEMO=1, ADR 0029): one click gives a workspace of one's own; visitors do not meet; every way out of the
  * server and up in rights is shut; uploads and commands have an end; a reset leaves nothing; a database that is not a demo's is
  * never wiped.
  */

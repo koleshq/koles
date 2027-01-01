@@ -21,7 +21,7 @@
  *   KOLES_OAUTH=0   leaves /mcp with personal tokens only (ADR 0024); KOLES_DEMO_LOGIN=1 with KOLES_DEMO_EMAIL and
  *     KOLES_DEMO_PASSWORD   a password for one demo account of a public stand; off unless all three are set
  *   KOLES_DEMO=1   a public demo on a database of its own: a workspace for every visitor, everything wiped every
- *     KOLES_DEMO_RESET_HOURS (ADR 0028)
+ *     KOLES_DEMO_RESET_HOURS (ADR 0029)
  *   KOLES_LICENSE_KEY, KOLES_LICENSE_REFRESH   Self-Hosted Pro (ADR 0025); Community needs neither and does not change with them
  *   Files (ADR 0016 §1): KOLES_BLOB=fs|s3. Jobs (ADR 0017 §1): the jobs of the modules hosted here are scheduled in pg-boss
  *     (UTC cron) and run as the system actor in every space where the module is enabled; a bad job declaration stops the start.

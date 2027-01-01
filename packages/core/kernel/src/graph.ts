@@ -23,6 +23,7 @@ import type { ClientEntity } from './sync.ts';
 import { editActionOf } from './files.ts';
 import { mayChangeCoreEntity } from './discussion.ts';
 import { fieldLens, holdsAction, redactEntities } from './fields.ts';
+import type { Expectation, TxVersions } from './versions.ts';
 
 /** The core's own relation types (ADR 0018 §1): `core.related` — "related", set by a person. */
 export const CORE_RELATIONS: Record<string, RelationTypeDef> = { related: { from: '*', to: '*', cardinality: 'many', title: 'Related' } };
@@ -60,6 +61,9 @@ export interface GraphWriter {
   lastSeq: number | null;
   /** Entities a derived write touched in this transaction, with their version before it (see `Kernel.undo`). */
   touched?: Map<string, number>;
+  /** The entity versions of this transaction, and what the command's caller expected of its object (versions.ts). */
+  versions?: TxVersions;
+  expect?: Expectation;
 }
 
 interface EndRow {

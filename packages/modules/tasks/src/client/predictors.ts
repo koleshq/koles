@@ -4,6 +4,7 @@
  * the next occurrence of a repeating task, a template's subtasks) simply arrives with the stream.
  */
 import type { ClientEntity, Patch, PredictContext, Predictor } from '@koles/client';
+import { setCheckLine } from '../domain/checklist.ts';
 import { presetStatuses } from '../domain/workflow.ts';
 import { dataOf } from './snapshot.ts';
 import { BASELINE, CYCLE, LABEL, PROJECT, REMINDER, TASK, VIEW, type BaselineData, type CycleData, type LabelData, type ProjectData, type ReminderData, type StatusCategory, type StatusDef, type TaskData, type TaskDep, type TemplateData, type ViewData } from '../shared.ts';
@@ -87,6 +88,7 @@ export const predictors: Record<string, Predictor> = {
     const d = taskData(cur);
     const patch: Partial<TaskData> = {};
     for (const k of PLAIN) if (i[k] !== undefined) (patch as Record<string, unknown>)[k] = i[k];
+    if (i.addLabelIds || i.removeLabelIds) patch.labelIds = [...new Set([...d.labelIds, ...(i.addLabelIds ?? [])])].filter((x) => !i.removeLabelIds?.includes(x));
     // development fields (L5d): 'task' is the default type (stored as none); an epic drops its points and cycle
     if (i.type === 'task') patch.type = null;
     if (i.type === 'epic') Object.assign(patch, { estimate: null, cycleId: null });
@@ -99,6 +101,11 @@ export const predictors: Record<string, Predictor> = {
     }
     Object.assign(patch, statusPatch(ctx, d, projectId, i) ?? {});
     return [{ op: 'upsert', entity: withData(cur, patch) }];
+  },
+  'tasks.task.check': (i, ctx) => {
+    const cur = ctx.get(i.id);
+    const description = cur && setCheckLine(taskData(cur).description, { line: i.line ?? 0, text: i.text }, i.done);
+    return cur && typeof description === 'string' ? [{ op: 'upsert', entity: withData(cur, { description }) }] : [];
   },
   'tasks.task.complete': (i, ctx) => {
     const cur = ctx.get(i.id);

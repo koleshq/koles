@@ -1,4 +1,4 @@
-/** The words of the public demo (ADR 0028) about its clock. */
+/** The words of the public demo (ADR 0029) about its clock. */
 import type { DemoInfo } from '@koles/client';
 
 const every = (hours: number) => (hours === 1 ? 'every hour' : hours === 24 ? 'every day' : `every ${hours} hours`);

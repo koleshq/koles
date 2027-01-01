@@ -1,5 +1,5 @@
 /**
- * `kolesctl demo reset`: asks the running demo (KOLES_DEMO=1, ADR 0028) to wipe itself now. The server does the work: it alone can
+ * `kolesctl demo reset`: asks the running demo (KOLES_DEMO=1, ADR 0029) to wipe itself now. The server does the work: it alone can
  * close its door first, and it has the files. Any other database is left as it is: only a demo's has the mark that is looked for.
  */
 import { requestReset } from '@koles/core';

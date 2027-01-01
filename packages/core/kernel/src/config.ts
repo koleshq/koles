@@ -44,7 +44,7 @@ export interface ServerConfig {
   webhooks: { allowPrivate: boolean } | null;
   /** A password for one demo account, for a public stand (KOLES_DEMO_LOGIN=1); null — there is no such way in. */
   demo: DemoLogin | null;
-  /** A public demo (KOLES_DEMO=1, ADR 0028): a workspace of their own for every visitor, wiped on a schedule; null — an ordinary server. */
+  /** A public demo (KOLES_DEMO=1, ADR 0029): a workspace of their own for every visitor, wiped on a schedule; null — an ordinary server. */
   demoMode: DemoMode | null;
   adminEmail: string | null;
   /** Self-Hosted Pro (ADR 0025): the key as given — a bad one does not stop the server — and whether to ask about a renewal. */
@@ -204,7 +204,7 @@ const NOT_IN_DEMO = [
 ];
 
 /**
- * KOLES_DEMO=1: a public demo (ADR 0028). It wipes its database on a schedule, so it starts only on one of its own (demo/demo.ts),
+ * KOLES_DEMO=1: a public demo (ADR 0029). It wipes its database on a schedule, so it starts only on one of its own (demo/demo.ts),
  * and refuses the settings of a real server instead of quietly ignoring them.
  */
 export function demoModeOf(env: Env = process.env): DemoMode | null {

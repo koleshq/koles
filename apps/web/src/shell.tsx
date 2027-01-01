@@ -15,6 +15,7 @@ import {
   KolesProvider,
   ModuleLocationProvider,
   SlotsProvider,
+  LostTexts,
   ToastsProvider,
   UndoToastProvider,
   useUndoToast,
@@ -184,6 +185,7 @@ function SpaceSession({ slug }: { slug: string }) {
   useEffect(() => {
     let cancelled = false;
     let offOnline: () => void = () => undefined;
+    let retry: ReturnType<typeof setTimeout> | undefined;
     const stop = () => {
       sockRef.current?.close();
       storeRef.current?.close();
@@ -243,7 +245,11 @@ function SpaceSession({ slug }: { slug: string }) {
       // Resyncs overlap (one per module switch, reconnects): an answer read before the one already shown is not applied
       // over it — a slow resync of an earlier switch would bring back the state before a later one.
       let shownRead = meReadAt(me);
+      let refused = false; // the socket stopped for good, until an answer here says that this person may be in the space
+      let failures = 0;
       const resync = async () => {
+        clearTimeout(retry);
+        if (cancelled) return;
         try {
           const at = readClock();
           const me2 = markRead(await store.http<Me>('GET', '/v1/me'), at);
@@ -255,10 +261,15 @@ function SpaceSession({ slug }: { slug: string }) {
             setState({ kind: 'ready', store, me: me2, modules: modules2, workspace });
           }
           if (!cancelled) setAccounts((await listAccounts()).accounts);
+          failures = 0;
+          if (refused) sockRef.current?.again();
+          refused = false;
         } catch (e) {
-          // the network, not the server (offline again): the shell stays on what it has; the socket retries
-          if (!(e instanceof ApiError)) return;
-          await fail(e);
+          // The network (offline again), or a server that cannot answer now (its database is away): the shell stays on what
+          // it has. The socket retries the first; what nobody else retries is asked again here.
+          const failing = e instanceof ApiError && (e.status >= 500 || e.status === 429);
+          if (e instanceof ApiError && !failing) await fail(e);
+          else if ((failing || refused) && !cancelled) retry = setTimeout(() => void resync(), Math.min(30_000, 1000 * 2 ** failures++) * (0.5 + Math.random() / 2));
         }
       };
       // opened offline: once the network is back, the account, the modules and the data are read again
@@ -267,12 +278,17 @@ function SpaceSession({ slug }: { slug: string }) {
         addEventListener('online', back, { once: true });
         offOnline = () => removeEventListener('online', back);
       }
-      sockRef.current = connect(store, { onResync: () => void resync(), onRefused: () => void resync() });
+      const onRefused = () => {
+        refused = true;
+        void resync();
+      };
+      sockRef.current = connect(store, { onResync: () => void resync(), onRefused });
       window.__koles = { store, drop: () => sockRef.current?.drop() };
       return undefined;
     })().catch(fail);
     return () => {
       cancelled = true;
+      clearTimeout(retry);
       offOnline();
       stop();
     };
@@ -355,6 +371,7 @@ function ReadyShell({ state, shell, slug, accounts }: { state: Extract<State, { 
                       <>
                         <MobileShell base={shell.base} modules={state.modules} ws={state.workspace} screens={screens} />
                         <Toasts />
+                        <LostTexts />
                       </>
                     ) : (
                       <DesktopShell shell={shell} state={state} screens={screens} />
@@ -394,6 +411,7 @@ function DesktopShell({ shell, state, screens }: { shell: ShellApi; state: Extra
             </main>
           </div>
           <Toasts />
+          <LostTexts />
         </div>
       </WorkspaceDnd>
     </>
@@ -530,7 +548,7 @@ function Toasts() {
   if (!last || now - last.at > 5000) return null;
   return (
     <div className="fixed right-4 bottom-4 rounded-md bg-red-600 px-3 py-2 text-sm text-white shadow" data-testid="toast">
-      {last.command}: {last.message} — change rolled back
+      {last.kept ?? `${last.command}: ${last.message} — change rolled back`}
     </div>
   );
 }

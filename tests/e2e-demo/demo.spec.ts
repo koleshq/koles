@@ -1,5 +1,5 @@
 /**
- * The public demo in a browser (ADR 0028): one click and a person is in a living workspace; the strip says whose data it is not;
+ * The public demo in a browser (ADR 0029): one click and a person is in a living workspace; the strip says whose data it is not;
  * what is switched off is not offered; what one visitor writes, another never sees, and markup stays text; an upload is a small
  * picture; after `kolesctl demo reset` an open tab is back at the door, and behind it is a new workspace.
  */

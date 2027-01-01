@@ -2,7 +2,7 @@
 
 One container that shows Koles to strangers: `KOLES_DEMO=1`, the released image and a Postgres 17 inside it. One click on **Enter demo** gives a
 visitor a workspace of their own with a small company in it; everything is wiped every 6 hours and whenever the container starts. Why it is
-built this way, and what a visitor can and cannot do: [ADR 0028](../../docs/decisions/0028-demo-mode.md).
+built this way, and what a visitor can and cannot do: [ADR 0029](../../docs/decisions/0029-demo-mode.md).
 
 > **State.** Not deployed yet. The image is built and checked in CI with 512 MB of memory; Render itself has not been tried.
 > It needs a release of Koles **with demo mode**. v0.5.1 has none: the build then stops with "this release of Koles has no demo mode". Deploy after

@@ -1,6 +1,6 @@
 import { defineConfig } from '@playwright/test';
 
-/** The public demo (KOLES_DEMO=1, ADR 0028): a server of its own, as it runs in public — not development mode, and it serves the built app itself. */
+/** The public demo (KOLES_DEMO=1, ADR 0029): a server of its own, as it runs in public — not development mode, and it serves the built app itself. */
 const url = 'http://localhost:4018';
 
 export default defineConfig({
