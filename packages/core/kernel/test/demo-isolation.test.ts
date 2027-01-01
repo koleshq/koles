@@ -313,7 +313,7 @@ async function readAll(v: Visitor): Promise<Array<[string, string]>> {
 const daysOf = async (name: string, clock: string) => {
   vi.useFakeTimers({ toFake: ['Date'], now: Date.parse(clock) });
   try {
-    await seedWorkspace(k, placeOf(name), new Date('2026-12-31T12:00:00Z'));
+    await seedWorkspace(k, placeOf(name), new Date('2027-01-03T12:00:00Z'));
   } finally {
     vi.useRealTimers();
   }
@@ -350,10 +350,12 @@ describe('a new workspace says nothing of those who came before', () => {
   });
 
   it('nor by a day: it is the same plan whichever hour of the day it was filled at', async () => {
-    // no zone of the world has the same today at both
-    const [first, last] = [await daysOf('early', '2026-12-31T00:01:00Z'), await daysOf('late', '2026-12-31T23:59:00Z')];
+    // no zone of the world has the same today at both. A Sunday: cycles begin on Monday, so a today after midnight would make one more
+    const [first, last] = [await daysOf('early', '2027-01-03T00:01:00Z'), await daysOf('late', '2027-01-03T23:59:00Z')];
     expect(last).toEqual(first);
-    if (has('tasks')) expect(first.filter((x) => x.includes('"cycleAt": "2026-12-31"')).length).toBeGreaterThan(3);
+    if (!has('tasks')) return;
+    expect(first.filter((x) => x.includes('"cycleAt": "2027-01-03"')).length).toBeGreaterThan(3);
+    expect(first.filter((x) => x.startsWith('tasks.cycle '))).toHaveLength(3);
   });
 
   it('the order of what is in it stays, and so do the days of its history', async () => {
