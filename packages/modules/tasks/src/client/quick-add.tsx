@@ -11,7 +11,7 @@
  * Used by every screen's new-task row (`task-input`), the global Q dialog (`quick-add`), and the full view's subtasks.
  */
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ClipboardEvent, type ReactNode } from 'react';
-import { Icon as Glyph, aiPlan, useAiEnabled, useInlineAssist, useStore } from '@koles/client';
+import { Icon as Glyph, aiPlan, useAiEnabled, useInlineAssist, useStore, newId } from '@koles/client';
 import { localSplit, looksLikeSeveral, type SplitItem } from '../domain/ai-local.ts';
 import { createInput, type QuickDefaults } from '../domain/defaults.ts';
 import { formatDay, parseQuickAdd, splitLines, type QuickAddResult, type QuickToken, type TokenKind } from '../domain/quickadd.ts';
@@ -167,7 +167,7 @@ export function QuickAdd({
       const steps = chosen.map((x) => {
         const base = parse(x.text).input;
         const own = { ...x.step!.input, title: x.text.trim() };
-        return { command: 'tasks.task.create', input: { ...base, ...own, id: crypto.randomUUID() } };
+        return { command: 'tasks.task.create', input: { ...base, ...own, id: newId() } };
       });
       void actions.applyAi(draft.runId, steps, label);
     } else {

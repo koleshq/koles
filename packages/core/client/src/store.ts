@@ -18,6 +18,7 @@
  */
 import { openDB, type IDBPDatabase, type IDBPObjectStore } from 'idb';
 import { DISCUSSION_PREDICTORS } from './discussion/predictors.ts';
+import { newId } from './ids.ts';
 import { INBOX_PREDICTORS } from './inbox-model.ts';
 
 /**
@@ -945,7 +946,7 @@ export class SyncStore {
   runBatch(steps: ReadonlyArray<BatchStep>, opts: { txId?: string } = {}): BatchHandle {
     if (!steps.length) throw new RangeError('a batch needs at least one step');
     if (steps.length > MAX_BATCH_STEPS) throw new RangeError(`a batch has at most ${MAX_BATCH_STEPS} steps (${steps.length}); split it with chunk()`);
-    const txId = opts.txId ?? crypto.randomUUID();
+    const txId = opts.txId ?? newId();
     if (this.pending.some((p) => p.key === txId)) throw new Error(`batch ${txId} is already queued`);
     const t0 = performance.now();
     const done = new Promise<BatchDone>((resolve, reject) => this.waiters.set(txId, { resolve, reject }));

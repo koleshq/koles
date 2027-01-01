@@ -4,7 +4,7 @@
  * that write name their command, so a role that may not run it does not see them.
  */
 import type { ClientEntity, IconName, PaletteItem, PaletteSource } from '@koles/client';
-import { browserTimeZone } from '@koles/client';
+import { browserTimeZone, newId } from '@koles/client';
 import { cycleByToken, cyclesOf } from '../domain/cycles.ts';
 import { dayIn } from '../domain/dates.ts';
 import { BASELINE, CYCLE, PROJECT, TASK, TEMPLATE, VIEW, type BaselineData, type CycleData, type ProjectData, type TemplateData, type ViewData } from '../shared.ts';
@@ -101,7 +101,7 @@ export const palette: PaletteSource = (ctx) => {
       command: 'tasks.task.create',
       fromQuery: true,
       run: (c) => {
-        const id = crypto.randomUUID();
+        const id = newId();
         // in the space's first project (visible to everyone), like the list's field — not a private task
         const project = c.entities(PROJECT).find((p) => dataOf<ProjectData>(p).key === 'GEN') ?? c.entities(PROJECT)[0];
         c.execute('tasks.task.create', { id, title: c.query, projectId: project?.id ?? null });

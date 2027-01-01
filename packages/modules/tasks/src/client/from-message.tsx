@@ -31,6 +31,7 @@ import {
   useUndoToast,
   type DiscussionMessage,
   type MessageActionsSlot,
+  newId,
 } from '@koles/client';
 import { PROJECT, TASK, type ProjectData, type TaskData } from '../shared.ts';
 import { flatten, lastEntities, signal, type Project } from './model.ts';
@@ -135,7 +136,7 @@ function FromMessageForm({ message, onClose }: { message: DiscussionMessage; onC
     e.preventDefault();
     const t = title.trim();
     if (!t) return setError('The task needs a title.');
-    const id = crypto.randomUUID();
+    const id = newId();
     const input: Record<string, unknown> = { id, title: t, projectId: projectId || null, sourceMessageId: message.id };
     if (assigneeId) input.assigneeId = assigneeId;
     if (dueOn) input.dueOn = dueOn;

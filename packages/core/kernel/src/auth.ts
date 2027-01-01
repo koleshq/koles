@@ -58,6 +58,8 @@ export interface AuthOptions {
   mail?: boolean;
   /** Null: no limits (development, where every request comes from this machine). */
   codeLimits?: CodeLimits | null;
+  /** How long a session lives, used or not, and a stricter cookie: the demo's. Default: 30 days from the last use, `lax`. */
+  session?: { seconds: number; sameSite: 'strict' };
   /** More ways to sign in, of a Pro build (ADR 0025). They come after the core's own and add; none of the guards here is theirs to lift. */
   plugins?: readonly BetterAuthPlugin[];
 }
@@ -139,11 +141,11 @@ export function createAuth(opts: AuthOptions) {
     }),
     user: { modelName: 'account' },
     account: { modelName: 'auth_identity', accountLinking: { enabled: true } },
-    session: { modelName: 'session', expiresIn: SESSION_DAYS * 24 * 3600, updateAge: 24 * 3600 },
+    session: { modelName: 'session', expiresIn: opts.session?.seconds ?? SESSION_DAYS * 24 * 3600, updateAge: 24 * 3600, disableSessionRefresh: !!opts.session },
     verification: { modelName: 'verification' },
     // `uuid`, not a function of ours: an id the library derives itself (its lock while it takes over an account whose address was
     // never proven, as an import makes them) then fits the column too. The ids of new rows are the schema's defaults.
-    advanced: { database: { generateId: 'uuid' }, cookiePrefix: 'koles', ipAddress: { ipAddressHeaders: [CLIENT_IP_HEADER] } },
+    advanced: { database: { generateId: 'uuid' }, cookiePrefix: 'koles', ipAddress: { ipAddressHeaders: [CLIENT_IP_HEADER] }, ...(opts.session && { defaultCookieAttributes: { sameSite: opts.session.sameSite } }) },
     // Per client address. Sending and trying codes have their own budgets; the rest of the endpoints share the default one.
     rateLimit: {
       enabled: !!limits,

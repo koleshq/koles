@@ -303,7 +303,10 @@ function targetIds(target: Exclude<Target, { kind: 'remote' }>, input: unknown, 
 
 function stepError(e: unknown, i: number, command: string): KolesError {
   if (e instanceof KolesError) return new KolesError(e.code, `step ${i + 1} (${command}): ${e.message}`, { step: i, details: e.details });
-  const err = new KolesError('conflict', `step ${i + 1} (${command}) failed: ${(e as Error).message}`, { step: i });
+  const db = pgCode(e) !== undefined;
+  if (db) console.error(`[batch] step ${i + 1} (${command})`, e);
+  // the database's own words name tables, and what is in other spaces
+  const err = new KolesError('conflict', `step ${i + 1} (${command}) failed${db ? '' : `: ${(e as Error).message}`}`, { step: i });
   err.cause = e;
   return err;
 }
@@ -312,10 +315,32 @@ const DEADLOCK = '40P01';
 const RETRIES = 3;
 
 /** The error Postgres gave, however deep: the query builder and the batch step each wrap it once. */
-function pgCode(e: unknown): string | undefined {
-  for (let x = e, n = 0; x instanceof Error && n < 10; x = x.cause, n++) if (!(x instanceof KolesError) && typeof (x as { code?: unknown }).code === 'string') return (x as { code?: string }).code;
+function pgError(e: unknown): (Error & { code: string; constraint?: string }) | undefined {
+  for (let x = e, n = 0; x instanceof Error && n < 10; x = x.cause, n++) if (!(x instanceof KolesError) && typeof (x as { code?: unknown }).code === 'string') return x as Error & { code: string };
   return undefined;
 }
+const pgCode = (e: unknown) => pgError(e)?.code;
+
+/**
+ * An id (or another unique value) somebody has already. Of another space's the database says it by the row-level security of the row
+ * it may not show (42501, and only an upsert that met such a row names the USING expression: a row written for a wrong space is our
+ * own mistake and stays an error), of one's own by the key (23505). Both are told in the same words, without the database's: those
+ * are for the log.
+ */
+function takenAlready(e: unknown): KolesError | null {
+  const db = pgError(e);
+  if (!db || !(db.code === '23505' || (db.code === '42501' && /row-level security policy \(USING expression\)/.test(db.message)))) return null;
+  // a step of a batch is in the log already
+  if (!(e instanceof KolesError)) console.error('[kernel] taken already:', e);
+  // the keys are named by Postgres itself: <table>_pkey
+  const id = db.code === '42501' || !db.constraint || db.constraint.endsWith('_pkey');
+  const err = new KolesError('conflict', id ? 'this id is taken already: try again with a new one' : 'there is one like this already', e instanceof KolesError ? e.details : undefined);
+  err.cause = e;
+  return err;
+}
+
+/** The same request came twice and the first one has just ended: run again, this one finds its result and answers with that. */
+const sameKey = (e: unknown) => pgError(e)?.constraint === 'command_log_pkey';
 
 /**
  * Two commands may wait for each other: a bulk edit holds the space's sync counter and wants a task that someone's single
@@ -329,7 +354,7 @@ async function pastDeadlocks<T>(attempt: () => Promise<T>, also: (e: unknown) =>
       return await attempt();
     } catch (e) {
       const deadlock = pgCode(e) === DEADLOCK;
-      if (!deadlock && !also(e)) throw e;
+      if (!deadlock && !also(e)) throw takenAlready(e) ?? e;
       if (i === RETRIES) throw deadlock ? new KolesError('conflict', 'these objects are being changed by others right now: try again') : e;
       await new Promise((r) => setTimeout(r, Math.random() * 50 * 2 ** i));
     }
@@ -375,12 +400,17 @@ export interface KernelOptions {
   features?: readonly string[];
   /** A public demo (ADR 0029): looks at every command a person runs, before anything of it happens, and throws to refuse. */
   guard?: CommandGuard;
+  /** And at the ids it names. */
+  ids?: IdGuard;
   /** And at everything the commands of a space write into its journal: one short command may copy a thousand objects. */
   meter?: WriteMeter;
 }
 
 /** An undo comes as the command `core.undo`; what it runs to take things back does not come again. */
 export type CommandGuard = (req: Pick<ExecuteRequest, 'tenantId' | 'actorId' | 'source' | 'command' | 'input'>) => void;
+
+/** Asked in the command's transaction, right after the guard; throws to refuse an id in its input. The id of a batch comes before its steps: `{ txId }`. */
+export type IdGuard = (req: Pick<ExecuteRequest, 'tenantId' | 'input'>, tx: Tx) => Promise<void>;
 
 /** `own` — the server does it on its own account. For the others a throw takes the whole command back. */
 export type WriteMeter = (write: { tenantId: string; own: boolean; rows: number; bytes: number }) => void;
@@ -453,6 +483,7 @@ export class Kernel {
   readonly license: License;
   readonly adminEmail: string | null;
   private readonly guard?: CommandGuard;
+  private readonly ids?: IdGuard;
   private readonly meter?: WriteMeter;
   readonly edition: Edition;
   /** Paid features this build has: those of its modules and `KernelOptions.features`. */
@@ -486,6 +517,7 @@ export class Kernel {
     this.license = new License(opts.db, opts.license);
     this.adminEmail = opts.adminEmail?.trim().toLowerCase() || null;
     this.guard = opts.guard;
+    this.ids = opts.ids;
     this.meter = opts.meter;
     this.edition = opts.edition ?? 'community';
     this.builtFeatures = new Set([...(opts.features ?? []), ...this.manifests().flatMap((m) => (m.license ? [m.license.feature] : []))]);
@@ -705,7 +737,7 @@ export class Kernel {
     const { acc, out } = await pastDeadlocks(async () => {
       const fresh: RunAcc = { versions: new TxVersions(), events: [], after: [], system, meta: how.meta ?? req.meta, touched: new Map() };
       return { acc: fresh, out: await this.db.tx(req.tenantId, req.actorId, (tx) => this.runIn(tx, target, req, input, key, fresh), req.grant?.modules) };
-    });
+    }, sameKey);
     await this.afterCommit(acc, !!out.replayed);
     const version = targetIds(target, input, out.result).map((id) => acc.versions.now.get(id)).find((v) => v !== undefined);
     return { ...out, ...(version !== undefined && { version }), ms: performance.now() - t0 };
@@ -774,6 +806,7 @@ export class Kernel {
     const versionsOf = (results: unknown[], now: ReadonlyMap<string, number>) =>
       Object.fromEntries(prepared.flatMap((st, i) => targetIds(st.target, st.input, results[i])).flatMap((id) => (now.has(id) ? [[id, now.get(id)!] as const] : [])));
     const work = async (tx: Tx, acc: RunAcc): Promise<{ results: unknown[]; seq: number | null; versions: Record<string, number>; replayed?: boolean }> => {
+      if (req.txId && !OWN_SOURCES.has(req.source)) await this.ids?.({ tenantId: req.tenantId, input: { txId: req.txId } }, tx);
       await as(tx, CORE_ROLE);
       const fresh = await tx.query(`insert into core.command_tx (id, tenant_id, actor_id, source, meta) values ($1, $2, $3, $4, $5) on conflict (id) do nothing returning id`, [
         txId,
@@ -1043,7 +1076,10 @@ export class Kernel {
    * nothing of the input. The rights are read now, in the caller's transaction. Core role afterwards.
    */
   private async allow(tx: Tx, target: Target, req: ExecuteRequest, system: boolean): Promise<Allowed> {
-    if (this.guard && !OWN_SOURCES.has(req.source)) this.guard(req);
+    if (!OWN_SOURCES.has(req.source)) {
+      this.guard?.(req);
+      await this.ids?.(req, tx);
+    }
     const role = await this.roleOf(tx, req.actorId);
     const scoped = (effect: CoreCommandDef['effect']) => {
       if (req.grant && !req.grant.scopes.includes(scopeOf(effect))) throw new KolesError('forbidden', `this token may not ${req.command}`);

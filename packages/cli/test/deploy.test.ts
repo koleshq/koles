@@ -135,8 +135,8 @@ describe('the public demo', () => {
     for (const name of Object.keys(env)) expect(read('demo/README.md')).toContain(`\`${name}\``);
   });
 
-  // a release without the mode would start as an ordinary server, open to everyone
-  it('refuses an image that does not know the mode', () => {
+  // a release without the mode would start as an ordinary server, open to everyone; one before the list lets visitors meet
+  it('refuses an image that does not know the mode, or does not keep visitors apart', () => {
     const mark = /grep -q '(\w+)' \/app\/(\S+)/.exec(read('demo/Dockerfile'))!;
     expect(fs.readFileSync(path.join(root, mark[2]!), 'utf8')).toContain(mark[1]);
   });
