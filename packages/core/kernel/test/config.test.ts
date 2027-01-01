@@ -92,8 +92,8 @@ describe('start-up configuration', () => {
 
   it('KOLES_DEMO=1: a demo open to everyone, without a way out of the server and without the settings of a real one', () => {
     const { KOLES_SMTP_HOST: _host, KOLES_SMTP_FROM: _from, ...bare } = PROD;
-    const demo = { ...bare, KOLES_DEMO: '1' };
-    expect(serverConfig(demo)).toMatchObject({ demoMode: { resetHours: 6, spaces: 200, trafficMb: 1000 }, smtp: null, mcp: null, oauth: null, push: null, webhooks: null, demo: null });
+    const demo = { ...bare, KOLES_DEMO: '1', KOLES_CLIENT_IP_HEADER: 'cf-connecting-ip' };
+    expect(serverConfig(demo)).toMatchObject({ modules: ['tasks', 'messenger'], demoMode: { resetHours: 6, spaces: 200, trafficMb: 1000 }, smtp: null, mcp: null, oauth: null, push: null, webhooks: null, demo: null });
     // what is on by default stays off, even when somebody asks for it
     expect(serverConfig({ ...demo, KOLES_MCP: '1', KOLES_OAUTH: '1', KOLES_PUSH: '1', KOLES_WEBHOOKS: '1', KOLES_DEMO_RESET_HOURS: '24', KOLES_DEMO_SPACES: '50', KOLES_DEMO_TRAFFIC_MB: '160', KOLES_REGISTRATION_MODE: 'invite_only' })).toMatchObject({ demoMode: { resetHours: 24, spaces: 50, trafficMb: 160 }, mcp: null, oauth: null, push: null, webhooks: null });
     for (const off of [undefined, '', '0']) expect(serverConfig({ ...PROD, KOLES_DEMO: off })).toMatchObject({ demoMode: null, mcp: expect.anything() });
@@ -105,6 +105,15 @@ describe('start-up configuration', () => {
     refuses({ KOLES_DEV: '1', KOLES_DEMO: '1' }, /cannot run with KOLES_DEV=1/);
     refuses({ ...demo, KOLES_DEMO_LOGIN: '1', KOLES_DEMO_EMAIL: 'r@example.com', KOLES_DEMO_PASSWORD: 'p'.repeat(16) }, /unset KOLES_DEMO_LOGIN/);
     refuses({ ...demo, KOLES_MIGRATE: '0' }, /unset KOLES_MIGRATE/);
+    // visitors are told apart by their addresses, and a cookie in the open belongs to everybody
+    refuses({ ...demo, KOLES_CLIENT_IP_HEADER: undefined }, /must know how the proxy names a visitor/);
+    expect(serverConfig({ ...demo, KOLES_CLIENT_IP_HEADER: undefined, KOLES_TRUST_PROXY: '1' }).demoMode).not.toBeNull();
+    refuses({ ...demo, KOLES_PUBLIC_URL: 'http://demo.example.com' }, /needs https/);
+    expect(serverConfig({ ...demo, KOLES_CLIENT_IP_HEADER: undefined, KOLES_PUBLIC_URL: 'http://localhost:8080' }).demoMode).not.toBeNull();
+    // a module nobody has looked at is not in it, named or built in
+    refuses({ ...demo, KOLES_MODULES: 'tasks,docs' }, /only the modules tasks and messenger.*through docs/);
+    expect(serverConfig({ ...demo, KOLES_MODULES: 'tasks' }).modules).toEqual(['tasks']);
+    expect(serverConfig(demo, ['crm']).modules).toEqual(['tasks', 'messenger']);
     refuses({ ...PROD, KOLES_DEMO: '1' }, /does not use KOLES_SMTP_HOST/);
     for (const name of ['KOLES_ADMIN_EMAIL', 'KOLES_GOOGLE_CLIENT_ID', 'KOLES_ANTHROPIC_API_KEY', 'KOLES_LICENSE_KEY', 'KOLES_S3_BUCKET']) refuses({ ...demo, [name]: 'me@example.com' }, new RegExp(`does not use ${name}: unset it`));
   });

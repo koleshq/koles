@@ -17,6 +17,7 @@ import { ident, SYSTEM_ROLE } from '../db.ts';
 import { KolesError, type Kernel } from '../kernel.ts';
 import { RateLimit } from '../rate-limit.ts';
 import { Budget, DEMO_LIMITS } from './policy.ts';
+import { Seats } from './seats.ts';
 import { placeOf, seedColleagues, seedWorkspace, type Place } from './seed.ts';
 
 /** Workspaces kept ready, so that nobody waits for theirs to be filled. */
@@ -134,6 +135,7 @@ export const startingAfresh = () => new KolesError('unavailable', 'The demo is s
 export class Demo {
   readonly budget: Budget;
   readonly entries: RateLimit;
+  readonly seats: Seats;
   readonly mode: DemoMode;
   private shut = true;
   private shutAt: number;
@@ -159,6 +161,7 @@ export class Demo {
     this.shutAt = now();
     this.spare = spare;
     this.entries = new RateLimit(DEMO_LIMITS.entriesPerHour, HOUR, now);
+    this.seats = new Seats(now);
   }
 
   /** Between two lives: nobody is let in, and nothing is written. */
@@ -257,6 +260,7 @@ export class Demo {
       this.resetAt = now;
       if (files) for (const dir of FILES_WIPED) await fs.rm(path.join(files, dir), { recursive: true, force: true });
       this.budget.clear();
+      this.seats.clear();
       this.wiping = false;
       await this.fill(1);
       // measured once in a life: after a restart what has grown since still counts

@@ -18,7 +18,8 @@ services:
         value: "8080"
       # Every request from the internet comes through Cloudflare, which writes the visitor's address here and refuses a request that
       # brings the header itself (https://render.com/articles/host-pocketbase-on-render). In X-Forwarded-For the last address is a
-      # proxy of Render's: with KOLES_TRUST_PROXY=1 all visitors would share one limit of new workspaces
+      # proxy of Render's: with KOLES_TRUST_PROXY=1 all visitors would share one limit of new workspaces, and a workspace would open
+      # from anywhere instead of only from the network it was entered from
       - key: KOLES_CLIENT_IP_HEADER
         value: cf-connecting-ip
       - key: KOLES_DEMO_RESET_HOURS

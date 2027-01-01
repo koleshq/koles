@@ -10,7 +10,7 @@
  * columns, calendar mode) and the view's layout: a change of either is “Modified” too, and Update / Save writes it.
  */
 import { useEffect, useState, type ReactNode } from 'react';
-import { useMe, usePane, usePaneFocused } from '@koles/client';
+import { useMe, usePane, usePaneFocused, newId } from '@koles/client';
 import { CATEGORY_LABEL, PRIORITY_LABEL, queryIsEmpty } from '../domain/query.ts';
 import { sameState, type ListState } from '../domain/view-state.ts';
 import { CATEGORIES, PRIORITIES, TASK_TYPES, type BoardOpts, type DateFilter, type GroupBy, type Layout, type SortBy, type StatusCategory, type TaskQuery, type TaskType } from '../shared.ts';
@@ -283,7 +283,7 @@ export function FilterBar({
           shareWith={scopeProject && !solo && me.role !== 'guest' ? scopeProject : undefined}
           suggested={view ? `${view.name} (copy)` : ''}
           onSave={(name, share) => {
-            const id = crypto.randomUUID();
+            const id = newId();
             actions.createView({ id, name, scope, layout, query: state.query, groupBy: state.groupBy, sortBy: state.sortBy, ...(drawn?.field === 'cycleBoard' ? { board: null, cycleBoard: board } : { board }), sharedProjectId: share && scopeProject ? scopeProject.id : null });
             setSaving(null);
             onSaved(id);

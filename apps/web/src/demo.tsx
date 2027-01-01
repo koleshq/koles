@@ -2,7 +2,7 @@
  * The public demo (KOLES_DEMO=1, ADR 0029): its door instead of the sign-in, and the strip that says on every screen whose data
  * this is not. Both exist only when the server says it is a demo.
  */
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { useNavigate } from '@tanstack/react-router';
 import { enterDemo, spacePath, useMe, type DemoInfo } from '@koles/client';
 import { nextText, resetText } from './demo-text.ts';
@@ -44,13 +44,24 @@ export function DemoDoor({ demo }: { demo: DemoInfo }) {
         </p>
       )}
       <ul className="mt-5 list-disc space-y-1 pl-4 text-[13px] text-zinc-500" data-testid="demo-terms">
-        <li>Other visitors do not see what you write. Still, keep real data out of it.</li>
+        <li>The workspace is yours alone: it opens in this browser only, on this network, and nobody can be invited. Still, keep real data out of it.</li>
+        <li>It closes after an hour without you, or four hours after you enter.</li>
         <li>
           Demo {resetText(demo)}: {nextText(demo, now)}, sometimes sooner.
         </li>
-        <li>Email, webhooks, API tokens and AI are switched off.</li>
+        <li>Files, email, webhooks, API tokens, import, export and AI are switched off.</li>
       </ul>
     </Card>
+  );
+}
+
+/** Around a screen that a demo does not have. */
+export function OffInDemo({ children }: { children: ReactNode }) {
+  if (!useMe().demo) return children;
+  return (
+    <p className="p-6 text-sm text-muted" data-testid="demo-off">
+      This is switched off in the demo.
+    </p>
   );
 }
 

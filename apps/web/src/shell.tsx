@@ -40,6 +40,7 @@ import {
   useWorkspaceState,
   shortcuts,
   hrefOf,
+  idsBeginWith,
   WorkspaceDnd,
   type ClientModule,
   type PersonLinks,
@@ -51,7 +52,7 @@ import {
   type Workspace,
 } from '@koles/client';
 import { MODULES } from '#registry';
-import { DemoBanner } from './demo.tsx';
+import { DemoBanner, OffInDemo } from './demo.tsx';
 import { LicenseBanner } from './license.tsx';
 import { CodeStep, rememberNext } from './login.tsx';
 import { ApiTokensScreen } from './api-settings.tsx';
@@ -228,6 +229,7 @@ function SpaceSession({ slug }: { slug: string }) {
         store = new SyncStore({ accountId: me.account.id, tenantId: me.tenant.id, space: slug });
         cached = await store.hydrate(); // render from IndexedDB (this account × this space) before the network answers
       }
+      idsBeginWith(me.demo?.ids);
       storeRef.current = store;
       const modules = await loadModules(me.enabled, store);
       if (!cached) await store.bootstrap();
@@ -343,10 +345,22 @@ function SpaceSession({ slug }: { slug: string }) {
   return <ReadyShell state={state} shell={shell} slug={slug} accounts={accounts} />;
 }
 
+// a public demo has neither (ADR 0029): an address typed by hand says so
+const TokensScreen = () => (
+  <OffInDemo>
+    <ApiTokensScreen />
+  </OffInDemo>
+);
+const HooksScreen = () => (
+  <OffInDemo>
+    <WebhooksScreen />
+  </OffInDemo>
+);
+
 /** The screens of the shell a tab can show (by their path in the space); modules come through `/m/<module>/…`. */
 function shellScreens(): ShellScreens {
   // `search` and `you` are the phone's tabs (MB1); on the desktop they open in a pane like any screen
-  return { inbox: InboxScreen, search: MobileSearch, you: YouScreen, settings: SpaceSettingsScreen, 'settings/members': MembersScreen, 'settings/tokens': ApiTokensScreen, 'settings/webhooks': WebhooksScreen, 'people/:id': PersonScreen, dev: DevScreen, ...(import.meta.env.DEV ? { 'dev/discussion': DevDiscussion } : {}) };
+  return { inbox: InboxScreen, search: MobileSearch, you: YouScreen, settings: SpaceSettingsScreen, 'settings/members': MembersScreen, 'settings/tokens': TokensScreen, 'settings/webhooks': HooksScreen, 'people/:id': PersonScreen, dev: DevScreen, ...(import.meta.env.DEV ? { 'dev/discussion': DevDiscussion } : {}) };
 }
 
 function ReadyShell({ state, shell, slug, accounts }: { state: Extract<State, { kind: 'ready' }>; shell: ShellApi; slug: string; accounts: DeviceAccount[] }) {

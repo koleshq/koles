@@ -6,6 +6,7 @@
 import { createHash } from 'node:crypto';
 import { as, CORE_ROLE } from '../db.ts';
 import type { BatchStep, Kernel } from '../kernel.ts';
+import { ownIds } from './policy.ts';
 import { BLOCKS, CHANNELS, COMPANY, FRESH, PEOPLE, PROJECTS, STATUSES, VISITOR_NAME, WELCOME, type Colleague, type Post, type Project, type Task, type Who } from './content.ts';
 
 /** A stable uuid for a name (v5-shaped). */
@@ -46,7 +47,7 @@ const dayFrom = (now: Date, days: number) => new Date(now.getTime() + days * 86_
 export async function seedWorkspace(k: Kernel, p: Place, now = new Date()): Promise<void> {
   const { tenantId } = p;
   const owner = colleagueId('maya');
-  const idOf = (name: string) => demoId(`${tenantId}:${name}`);
+  const idOf = (name: string) => `${ownIds(tenantId)}${demoId(`${tenantId}:${name}`).slice(13)}`;
   const person = (who: Who) => (who === 'you' ? p.accountId : colleagueId(who));
   /** In the past, whatever the hour is now. */
   const at = ([day, time]: Post['at']) => new Date(`${dayFrom(now, -day)}T${time}:00.000Z`).toISOString();

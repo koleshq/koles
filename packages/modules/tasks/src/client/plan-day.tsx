@@ -6,7 +6,7 @@
  */
 import { useState } from 'react';
 import { isMine, isOpen } from '../domain/query.ts';
-import { useAiEnabled } from '@koles/client';
+import { useAiEnabled, newId } from '@koles/client';
 import { planDay, suggestionStep, SUGGESTION_LABEL, type DayPlan, type PlanTask } from '../domain/ai-local.ts';
 import { useList } from './list.tsx';
 import type { Task, TasksData } from './model.ts';
@@ -49,7 +49,7 @@ function Card({ onOpen }: { onOpen: (t: Task) => void }) {
   const chosen = plan.suggestions.filter((s) => !plan.off.has(s.taskId) && data.byId.has(s.taskId));
   const apply = () => {
     const steps = chosen.map((s) => suggestionStep(s, data.today));
-    void actions.applyAi(crypto.randomUUID(), steps, `Planned my day · ${steps.length} change${steps.length === 1 ? '' : 's'}`);
+    void actions.applyAi(newId(), steps, `Planned my day · ${steps.length} change${steps.length === 1 ? '' : 's'}`);
     setPlan(null);
   };
   return (

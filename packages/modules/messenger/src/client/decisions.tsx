@@ -27,6 +27,7 @@ import {
   type LinkifyRule,
   type MessageActionsSlot,
   type MessageData,
+  newId,
 } from '@koles/client';
 import { DECISION, DECISION_KEY, DECISION_PROJECT, DECISION_TEXT_MAX, type DecisionData } from '../shared.ts';
 import { decisionIn, sentences } from '../domain/suggest.ts';
@@ -221,7 +222,7 @@ function DecisionDialog({ request, onClose }: { request: DecisionRequest; onClos
         : {
             command: 'messenger.decision.record',
             input: {
-              id: crypto.randomUUID(),
+              id: newId(),
               text,
               decidedBy: value.decidedBy,
               ...(value.projectId ? { projectId: value.projectId } : {}),
