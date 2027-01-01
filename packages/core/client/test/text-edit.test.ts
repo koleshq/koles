@@ -3,9 +3,12 @@
  * becomes of a refused one, how an open editor follows the live text, and the difference shown to the person. The screens
  * are in tests/e2e/edit-conflicts.spec.ts, the server's side in packages/modules/tasks/test/concurrent-edits.test.ts.
  */
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiError, NOT_SAVED, SyncStore, type BatchStep, type ClientEntity, type Predictor } from '../src/store.ts';
 import { diffLines, moveCaret, settled } from '../src/text-edit.tsx';
+
+const opening = vi.hoisted(() => vi.fn<(name: string) => Promise<unknown>>());
+vi.mock('idb', () => ({ openDB: opening }));
 
 const ME = '00000000-0000-4000-8000-00000000a1e0';
 const doc = (version: number, data: Record<string, unknown>): ClientEntity => ({ id: 'd1', type: 't.doc', module: 't', title: 'Doc', state: 'open', data, version });
@@ -226,77 +229,188 @@ describe('the difference', () => {
   });
 });
 
-/** The two databases of a store, as far as a kept text goes: what is written, in order. `cacheWritten` ends the writes to the cache. */
+/** A database as the store uses it, in memory: what is written, in order, is in `log`. */
+function database(log: string[] = [], rows = new Map<string, unknown>()) {
+  const write = (key: string, v: unknown) => {
+    log.push(v === undefined ? `let go ${key}` : key === 'state' ? `cache, ${(v as { pending: unknown[] }).pending.length} queued` : `kept ${key}: ${(v as { text: string }).text}`);
+    if (v === undefined) rows.delete(key);
+    else rows.set(key, v);
+  };
+  const store = { get: async (k: string) => rows.get(k), put: async (v: unknown, k: string) => write(k, v), delete: async (k: string) => write(k, undefined) };
+  return {
+    rows,
+    get: async (_: string, k: string) => rows.get(k),
+    getAll: async (_: string, range?: { from: string; to: string }) => [...rows].filter(([k]) => !range || (k >= range.from && k <= range.to)).map(([, v]) => v),
+    put: async (_: string, v: unknown, k: string) => write(k, v),
+    delete: async (_: string, k: string) => write(k, undefined),
+    transaction: () => ({ store, done: Promise.resolve(), commit: () => void log.push('commit') }),
+    close: () => undefined,
+  };
+}
+/** The two databases of a store that is open already. */
 function onDevice(s: SyncStore) {
   const log: string[] = [];
-  let cacheWritten!: () => void;
-  const written = new Promise<void>((r) => (cacheWritten = r));
-  const kv = {
-    put: async (e: { text: string }, key: string) => void log.push(`kept ${key}: ${e.text}`),
-    delete: async (key: string) => void log.push(`let go ${key}`),
-  };
-  Object.assign(s, {
-    idb: {
-      put: (_: string, v: { pending: unknown[] }) => {
-        log.push(`cache, ${v.pending.length} queued`);
-        return written;
-      },
-    },
-    keptDb: { transaction: () => ({ store: kv, done: Promise.resolve(), commit: () => undefined }) },
-  });
-  return { log, cacheWritten };
+  const device = { idb: database(log), keptDb: database(log) };
+  Object.assign(s, device);
+  return { log, ...device };
 }
-const closing = () => {
-  throw new DOMException('The database connection is closing.', 'InvalidStateError');
+const broken = (name: string) => () => {
+  throw new DOMException('', name);
 };
 const turn = () => new Promise((r) => setTimeout(r)); // shorter than the cache's own delay before it is written
+
+const sendAgain = (s: SyncStore, text = 'mine') => {
+  s.dropKept('d1', 'text', true);
+  return edit(s, text);
+};
 
 describe('a kept text on the device', () => {
   const kept = { id: 'd1', field: 'text', text: 'mine' };
 
-  it('is there, or gone, at once: no write to the cache is waited for', () => {
+  it('is there, or gone, at once: no write to the cache is waited for, and the page may close', () => {
     const s = open();
     const { log } = onDevice(s);
     s.keepEdit(kept);
     s.dropKept('d1', 'text');
-    expect(log).toEqual(['kept d1 text: mine', 'let go d1 text']);
+    expect(log).toEqual(['kept d1 text: mine', 'commit', 'let go d1 text', 'commit']);
   });
 
-  it('sent again: it goes only when the queue with the command is on the device', async () => {
+  it('sent again: it stays until the server has it, the queue is there at once', async () => {
     const s = open();
-    globalThis.fetch = () => new Promise(() => {});
-    const { log, cacheWritten } = onDevice(s);
-    s.keepEdit(kept);
-    s.dropKept('d1', 'text', true);
-    void edit(s, 'mine');
+    let accept!: (a: Answer) => void;
+    answers = [new Promise((r) => (accept = r))];
+    const { log, keptDb } = onDevice(s);
+    s.keepEdit({ ...kept, text: ' mine\n' }); // an editor trims what it sends
+    const done = sendAgain(s);
     expect(s.keptEdit('d1', 'text')).toBeUndefined(); // on the screen the choice is made
     await turn();
-    expect(log).toEqual(['kept d1 text: mine', 'cache, 1 queued']);
-    cacheWritten();
+    expect(log.slice(2)).toEqual(['cache, 1 queued']);
+    accept(ok(2));
+    await done;
     await turn();
-    expect(log.slice(2)).toEqual(['let go d1 text']);
+    expect([...keptDb.rows]).toEqual([]);
   });
 
-  it('sent again and refused before that: it stays', async () => {
+  it('sent again with the device full: the cache is not written, and the text still goes when the server has it', async () => {
     const s = open();
-    answers = [refused(2, { text: 'theirs' })];
-    const { log, cacheWritten } = onDevice(s);
+    answers = [ok(2)];
+    const { idb, keptDb } = onDevice(s);
+    Object.assign(idb, { put: async () => broken('QuotaExceededError')() });
     s.keepEdit(kept);
-    s.dropKept('d1', 'text', true);
-    await expect(edit(s, 'mine')).rejects.toThrow();
-    cacheWritten();
+    await sendAgain(s);
     await turn();
+    expect([...keptDb.rows]).toEqual([]);
+  });
+
+  it('sent again and refused: it stays, also when it is sent once more, until the server has it', async () => {
+    const s = open();
+    let accept!: (a: Answer) => void;
+    answers = [refused(2, { text: 'theirs' }), new Promise((r) => (accept = r))];
+    const { log } = onDevice(s);
+    s.keepEdit(kept);
+    await expect(sendAgain(s)).rejects.toThrow();
     expect(s.keptEdit('d1', 'text')).toMatchObject({ text: 'mine', theirs: { text: 'theirs' } });
+    const done = sendAgain(s);
+    await turn();
     expect(log.filter((l) => l.startsWith('let go'))).toEqual([]);
+    accept(ok(3));
+    await done;
+    await turn();
+    expect(log.at(-1)).toBe('let go d1 text');
+  });
+
+  it('sent again, and another tab keeps a text of its own meanwhile: that one stays', async () => {
+    const s = open();
+    answers = [ok(2)];
+    const { keptDb } = onDevice(s);
+    s.keepEdit(kept);
+    const done = sendAgain(s);
+    keptDb.rows.set('d1 text', { ...kept, text: 'of the other tab', at: 1 });
+    await done;
+    await turn();
+    expect(keptDb.rows.get('d1 text')).toMatchObject({ text: 'of the other tab' });
+  });
+
+  it('sent again and undone before it was sent: it waits for a choice again', async () => {
+    const s = open();
+    globalThis.fetch = () => new Promise(() => {});
+    onDevice(s);
+    void s.runBatch([{ command: 't.touch', input: { id: 'd1', color: 'red' } }]); // on its way: the next one waits
+    s.keepEdit(kept);
+    const again = sendAgain(s);
+    await s.undo(again.txId);
+    expect(s.keptEdit('d1', 'text')?.text).toBe('mine');
   });
 
   it('the browser has closed the database: the text is on the screen, and the queue goes on', async () => {
     const s = open();
-    Object.assign(s, { keptDb: { transaction: closing } });
+    Object.assign(s, { keptDb: { transaction: broken('InvalidStateError') } });
     answers = [refused(2, { text: 'theirs' }), ok(3)];
     await expect(edit(s, 'mine')).rejects.toMatchObject({ kept: NOT_SAVED });
     expect(s.keptEdit('d1', 'text')?.text).toBe('mine');
     await s.runBatch([{ command: 't.touch', input: { id: 'd1', color: 'red' } }]);
     expect(sent).toHaveLength(2);
+  });
+});
+
+const text = (words: string, at: number) => ({ id: 'd1', field: 'text', text: words, at });
+const queued = (words: string) => ({ key: 'k1', kind: 'batch', command: 'core.batch', input: { steps: [{ command: 't.update', input: { id: 'd1', text: words }, expectedVersion: 1 }] }, at: 1, status: 'sent' });
+const state = (...pending: unknown[]) => ({ cursor: 1, epoch: 'e', entities: [doc(1, { text: 'one' })], pending });
+/** A device with this in the cache and in the database of kept texts. */
+const device = (cache: Record<string, unknown>, kept: Record<string, unknown> = {}) => {
+  const cacheName = `koles:${ME}:t`;
+  const dbs = new Map([[cacheName, database([], new Map(Object.entries(cache)))], [`${cacheName}:kept`, database([], new Map(Object.entries(kept)))]]);
+  opening.mockImplementation(async (name) => dbs.get(name) ?? broken('UnknownError')());
+  return { idb: dbs.get(cacheName)!, keptDb: dbs.get(`${cacheName}:kept`)!, dbs };
+};
+const start = async () => {
+  const s = new SyncStore({ accountId: ME, tenantId: 't', space: 'acme' });
+  s.registerPredictors({ 't.update': patch });
+  expect(await s.hydrate()).toBe(true);
+  return s;
+};
+
+describe('kept texts when the app starts', () => {
+  beforeEach(() => vi.stubGlobal('IDBKeyRange', { bound: (from: string, to: string) => ({ from, to }) }));
+  afterEach(() => void vi.unstubAllGlobals());
+
+  it('those of 0.6.0 are moved, unless a later one is there', async () => {
+    const d = device({ state: state(), 'kept:d1 text': text('from 0.6.0', 5) });
+    expect((await start()).keptEdit('d1', 'text')?.text).toBe('from 0.6.0');
+    expect([[...d.idb.rows.keys()], [...d.keptDb.rows.keys()]]).toEqual([['state'], ['d1 text']]);
+    d.idb.rows.set('kept:d1 text', text('an earlier one', 4));
+    expect((await start()).keptEdit('d1', 'text')?.text).toBe('from 0.6.0');
+    expect([...d.idb.rows.keys()]).toEqual(['state']);
+  });
+
+  it('the device is full: one of 0.6.0 is shown from where it is, and is gone for good when the person lets it go', async () => {
+    const d = device({ state: state(), 'kept:d1 text': text('from 0.6.0', 5) });
+const { transaction } = d.keptDb;
+    Object.assign(d.keptDb, { transaction: () => ({ ...transaction(), store: { ...transaction().store, put: async () => broken('QuotaExceededError')() } }) });
+    for (let n = 0; n < 2; n++) expect((await start()).keptEdit('d1', 'text')?.text).toBe('from 0.6.0');
+    (await start()).dropKept('d1', 'text');
+    await turn();
+    expect((await start()).keptEdit('d1', 'text')).toBeUndefined();
+  });
+
+  it('their database does not open: the app starts', async () => {
+    const d = device({ state: state(), 'kept:d1 text': text('from 0.6.0', 5) });
+    d.dbs.delete(`koles:${ME}:t:kept`);
+    expect((await start()).keptEdit('d1', 'text')?.text).toBe('from 0.6.0');
+  });
+
+  it('one that was sent again is not asked about while its command is in the queue, and goes when the server has it', async () => {
+    const d = device({ state: state(queued('mine')) }, { 'd1 text': text('mine', 5) });
+    const s = await start();
+    expect(s.keptEdit('d1', 'text')).toBeUndefined();
+    answers = [ok(2)];
+    await s.flush();
+    await turn();
+    expect([...d.keptDb.rows]).toEqual([]);
+  });
+
+  it('another text than the one in the queue is asked about', async () => {
+    device({ state: state(queued('something else')) }, { 'd1 text': text('mine', 5) });
+    expect((await start()).keptEdit('d1', 'text')?.text).toBe('mine');
   });
 });

@@ -208,7 +208,7 @@ test('with the choice on the screen and the cursor in the editor, the page is re
   await expect(editor(alex)).toHaveValue('Alex’s text, longer');
   await alex.getByTestId('conflict-keep').click();
   await expect.poll(() => description(maria, id)).toBe('Alex’s text, longer');
-  expect(await keptOnDevice(alex, id)).toBeUndefined();
+  await expect.poll(() => keptOnDevice(alex, id)).toBeUndefined(); // it goes when the server has it
 });
 
 test('the same with the browser’s Back and Forward', async () => {
@@ -328,14 +328,16 @@ test('“Keep my text”, and the page closes before the command with it is on t
   await expect.poll(async () => ((await editor(alex).count()) ? editor(alex).inputValue() : description(alex, id))).toBe('Alex’s text, longer');
 });
 
+/** A text in the cache, as 0.6.0 writes it: a tab of it may be open still. */
+const keptByOld = (id: string, text: string, at: number) =>
+  alex.evaluate(
+    ([of, words, when]) => (window as unknown as { __koles: { store: { idb: { put(s: string, v: unknown, k: string): Promise<unknown> } } } }).__koles.store.idb.put('kv', { id: of, field: 'description', text: words, at: when }, `kept:${of} description`),
+    [id, text, at] as const,
+  );
+
 test('a text that 0.6.0 kept in the cache is there after the update', async () => {
   const id = crypto.randomUUID();
-  /** As 0.6.0 writes it: a tab of it may be open still. */
-  const byOld = (text: string, at: number) =>
-    alex.evaluate(
-      ([of, words, when]) => (window as unknown as { __koles: { store: { idb: { put(s: string, v: unknown, k: string): Promise<unknown> } } } }).__koles.store.idb.put('kv', { id: of, field: 'description', text: words, at: when }, `kept:${of} description`),
-      [id, text, at] as const,
-    );
+  const byOld = (text: string, at: number) => keptByOld(id, text, at);
   await expect(alex.getByTestId('conn')).toHaveText('online');
   await byOld('From 0.6.0', Date.now());
   for (let n = 0; n < 2; n++) {
@@ -349,6 +351,31 @@ test('a text that 0.6.0 kept in the cache is there after the update', async () =
   await alex.reload();
   await expect(alex.getByTestId('conn')).toHaveText('online');
   await expect(lost(alex)).toHaveCount(0);
+});
+
+test('the device is full after the update: the app starts, and a text that 0.6.0 kept is there', async () => {
+  await alex.addInitScript(() => {
+    const proto = IDBObjectStore.prototype as unknown as { put: (this: IDBObjectStore, ...args: unknown[]) => IDBRequest };
+    const { put } = proto;
+    proto.put = function (...args) {
+      const r = put.apply(this, args);
+      if (sessionStorage.getItem('full') && this.transaction.db.name.endsWith(':kept')) this.transaction.abort();
+      return r;
+    };
+  });
+  await expect(alex.getByTestId('conn')).toHaveText('online');
+  await keptByOld(crypto.randomUUID(), 'From 0.6.0', Date.now());
+  await alex.evaluate(() => sessionStorage.setItem('full', '1'));
+  for (let n = 0; n < 2; n++) {
+    await alex.reload();
+    await expect(alex.getByTestId('conn')).toHaveText('online');
+    await expect(lost(alex).getByRole('textbox')).toHaveValue('From 0.6.0');
+  }
+  await alex.getByTestId('lost-text-discard').click();
+  await alex.reload();
+  await expect(alex.getByTestId('conn')).toHaveText('online');
+  await expect(lost(alex)).toHaveCount(0);
+  await alex.evaluate(() => sessionStorage.removeItem('full'));
 });
 
 test('a task deleted while Alex was offline: the text saved meanwhile is not thrown away', async () => {
