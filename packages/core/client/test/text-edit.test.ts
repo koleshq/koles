@@ -342,6 +342,18 @@ describe('a kept text on the device', () => {
     expect(s.keptEdit('d1', 'text')?.text).toBe('mine');
   });
 
+  it('undone when a later text waits there already: the later one stays', async () => {
+    const s = open();
+    globalThis.fetch = () => new Promise(() => {});
+    onDevice(s);
+    void s.runBatch([{ command: 't.touch', input: { id: 'd1', color: 'red' } }]);
+    s.keepEdit(kept);
+    const again = sendAgain(s);
+    s.keepEdit({ ...kept, text: 'a later one' });
+    await s.undo(again.txId);
+    expect(s.keptEdit('d1', 'text')?.text).toBe('a later one');
+  });
+
   it('the browser has closed the database: the text is on the screen, and the queue goes on', async () => {
     const s = open();
     Object.assign(s, { keptDb: { transaction: broken('InvalidStateError') } });
@@ -369,6 +381,12 @@ const start = async () => {
   expect(await s.hydrate()).toBe(true);
   return s;
 };
+const noRoom = async () => broken('QuotaExceededError')();
+/** No room for one more text; what is there can be read and deleted. */
+const fill = (db: ReturnType<typeof database>) => {
+  const { transaction } = db;
+  Object.assign(db, { put: noRoom, transaction: () => ({ ...transaction(), store: { ...transaction().store, put: noRoom } }) });
+};
 
 describe('kept texts when the app starts', () => {
   beforeEach(() => vi.stubGlobal('IDBKeyRange', { bound: (from: string, to: string) => ({ from, to }) }));
@@ -383,13 +401,17 @@ describe('kept texts when the app starts', () => {
     expect([...d.idb.rows.keys()]).toEqual(['state']);
   });
 
-  it('the device is full: one of 0.6.0 is shown from where it is, and is gone for good when the person lets it go', async () => {
+  it.each([
+    ['discarded', async (s: SyncStore) => s.dropKept('d1', 'text')],
+    ['sent again and accepted', async (s: SyncStore) => void (await sendAgain(s, 'from 0.6.0'))],
+  ])('the device is full: one of 0.6.0 is shown from where it is, and is gone for good when it is %s', async (_, choose) => {
     const d = device({ state: state(), 'kept:d1 text': text('from 0.6.0', 5) });
-const { transaction } = d.keptDb;
-    Object.assign(d.keptDb, { transaction: () => ({ ...transaction(), store: { ...transaction().store, put: async () => broken('QuotaExceededError')() } }) });
+    fill(d.keptDb);
+    answers = [ok(2)];
     for (let n = 0; n < 2; n++) expect((await start()).keptEdit('d1', 'text')?.text).toBe('from 0.6.0');
-    (await start()).dropKept('d1', 'text');
+    await choose(await start());
     await turn();
+    expect([...d.idb.rows.keys()]).toEqual(['state']);
     expect((await start()).keptEdit('d1', 'text')).toBeUndefined();
   });
 
