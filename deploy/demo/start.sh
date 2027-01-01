@@ -5,6 +5,9 @@ set -euo pipefail
 PGBIN="${PGBIN:-/usr/lib/postgresql/17/bin}"
 DIR="${KOLES_DEMO_DIR:-/var/lib/koles-demo}"
 PGPORT="${KOLES_DEMO_PGPORT:-5432}"
+# Postgres has no TCP port, only a socket in this folder. On Render something sent HTTP to it on 127.0.0.1, most likely the search for
+# open ports, and Postgres wrote "invalid length of startup packet" each time.
+RUN="$DIR/run"
 # In the container each program has a user of its own; outside it (a test on a developer's machine) there is one. It does not come
 # back: for `( )`, or for the background, where $! is then the program itself and gets the signals.
 as() { local user="$1"; shift; [ "$(id -u)" != 0 ] || exec setpriv --reuid="$user" --regid="$user" --init-groups "$@"; exec "$@"; }
@@ -18,12 +21,13 @@ if [ ! -e "$MARK" ] && [ -n "$(ls -A "$DIR")" ]; then
   exit 1
 fi
 echo "The container of a Koles demo deletes what is in this folder on every start." > "$MARK"
-rm -rf "$DIR/pg" "$DIR/files"
-mkdir "$DIR/files"
-[ "$(id -u)" != 0 ] || { chown postgres:postgres "$DIR"; chown node:node "$DIR/files"; }
+rm -rf "$DIR/pg" "$DIR/files" "$RUN"
+mkdir "$DIR/files" "$RUN"
+[ "$(id -u)" != 0 ] || { chown postgres:postgres "$DIR" "$RUN"; chown node:node "$DIR/files"; }
 KOLES_PG_PASSWORD="$(random)"
 export KOLES_PG_PASSWORD KOLES_AUTH_SECRET="${KOLES_AUTH_SECRET:-$(random)}"
-export DATABASE_URL="postgres://koles@127.0.0.1:$PGPORT/koles" KOLES_FILES_DIR="$DIR/files"
+# a folder as the host, percent-encoded, is a socket for the server, kolesctl and libpq alike; the port is part of its name
+export DATABASE_URL="postgres://koles@${RUN//\//%2F}:$PGPORT/koles" KOLES_FILES_DIR="$DIR/files"
 
 (umask 077; printf %s "$KOLES_PG_PASSWORD" > "$DIR/password")
 [ "$(id -u)" != 0 ] || chown postgres "$DIR/password"
@@ -33,12 +37,12 @@ rm "$DIR/password"
 (umask 077; printf 'DATABASE_URL=%s\nKOLES_PG_PASSWORD=%s\n' "$DATABASE_URL" "$KOLES_PG_PASSWORD" > "$DIR/env")
 [ "$(id -u)" != 0 ] || chown node "$DIR/env"
 # Sized for 512 MB beside Koles. fsync is off: after a crash the database is made again, never repaired.
-as postgres "$PGBIN/postgres" -D "$DIR/pg" -p "$PGPORT" -c listen_addresses=127.0.0.1 -c unix_socket_directories= \
+as postgres "$PGBIN/postgres" -D "$DIR/pg" -p "$PGPORT" -c listen_addresses= -c unix_socket_directories="$RUN" \
   -c shared_buffers=48MB -c work_mem=2MB -c maintenance_work_mem=32MB -c max_connections=60 -c max_wal_size=128MB -c min_wal_size=32MB -c wal_level=minimal -c max_wal_senders=0 \
   -c fsync=off -c synchronous_commit=off -c full_page_writes=off -c jit=off -c max_parallel_workers_per_gather=0 -c autovacuum_max_workers=1 &
 db=$!
-for _ in $(seq 120); do "$PGBIN/pg_isready" -q -h 127.0.0.1 -p "$PGPORT" -U koles && break; sleep 0.5; done
-PGPASSWORD="$KOLES_PG_PASSWORD" "$PGBIN/createdb" -h 127.0.0.1 -p "$PGPORT" -U koles koles
+for _ in $(seq 120); do "$PGBIN/pg_isready" -q -h "$RUN" -p "$PGPORT" -U koles && break; sleep 0.5; done
+PGPASSWORD="$KOLES_PG_PASSWORD" "$PGBIN/createdb" -h "$RUN" -p "$PGPORT" -U koles koles
 
 export NODE_OPTIONS="${NODE_OPTIONS:---max-old-space-size=256}"
 cd "${KOLES_DEMO_APP:-/app}"

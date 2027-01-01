@@ -145,6 +145,15 @@ describe('the public demo', () => {
     expect(spawnSync('bash', ['-n', path.join(deploy, 'demo/start.sh')], { encoding: 'utf8' })).toMatchObject({ status: 0, stderr: '' });
   });
 
+  // HTTP sent to a Postgres on 127.0.0.1 (a host that looks for open ports) is "invalid length of startup packet" in its log
+  it('its Postgres has no TCP port, and the addresses of all three logins name its socket', () => {
+    const script = read('demo/start.sh');
+    expect(script).toContain('-c listen_addresses= -c unix_socket_directories="$RUN"');
+    expect(script).not.toContain('127.0.0.1:');
+    const DATABASE_URL = 'postgres://koles@%2Fvar%2Flib%2Fkoles-demo%2Frun:5432/koles'; // what start.sh makes in the container
+    for (const url of Object.values(dbConfigFromEnv(undefined, { DATABASE_URL, KOLES_PG_PASSWORD: 'x' }))) expect(decodeURIComponent(new URL(url).hostname)).toBe('/var/lib/koles-demo/run');
+  });
+
   it('its script deletes nothing in a folder that is not a demo’s, and starts anew in its own', () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'koles-demo-dir-'));
     // there is no Postgres there: a script that gets past the folder stops right after it

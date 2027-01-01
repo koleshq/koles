@@ -34,6 +34,10 @@ docker top "$NAME" -eo pid,user:20,args | tee "$WORK/top"
 grep -q 'src/main.ts' "$WORK/top"
 if awk '$2 == "root" && /src\/main.ts|postgres/' "$WORK/top" | grep .; then echo "a program runs as root"; exit 1; fi
 echo "ok: nobody is root but the start script"
+# Koles' own port first: it shows that the check can find an open one
+docker exec "$NAME" bash -c ': < /dev/tcp/127.0.0.1/8080'
+if docker exec "$NAME" bash -c ': < /dev/tcp/127.0.0.1/5432' 2>/dev/null; then echo "Postgres has a TCP port"; exit 1; fi
+echo "ok: Postgres has no TCP port"
 
 say "a visitor"
 test "$(enter ann)" = 201
