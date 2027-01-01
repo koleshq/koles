@@ -28,3 +28,10 @@ it('the front page of the site says which version this is', () => {
 it('a widget tells its host the same version', () => {
   expect(JSON.stringify(readUi(uriOf('task'), 'https://koles.example.com'))).toContain(`version: '${KOLES_VERSION}'`);
 });
+
+it('an exact release named on the site, as an example to copy, is this one: an older one would be a step back', () => {
+  const pages = (fs.readdirSync(path.join(root, 'site'), { recursive: true }) as string[]).filter((f) => f.endsWith('.html'));
+  const named = pages.flatMap((f) => [...fs.readFileSync(path.join(root, 'site', f), 'utf8').matchAll(/koleshq\/koles:v(\d+\.\d+\.\d+)/g)].map((m) => `${f} ${m[1]}`));
+  expect(named.length).toBeGreaterThan(0);
+  expect(named.filter((n) => !n.endsWith(` ${KOLES_VERSION}`))).toEqual([]);
+});
