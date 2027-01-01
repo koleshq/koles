@@ -62,9 +62,9 @@ describe('the documentation', () => {
     expect(numbers.filter(([, n, v]) => shown.get(n!) !== v).map(([line]) => line)).toEqual([]);
   });
 
-  it('the quick start is the one of the front page', () => {
+  it('the quick start is the one of the front page and of the migration pages', () => {
     const home = /id="c-docker"[\s\S]*?<code>([\s\S]*?)<\/code>/.exec(read('site/index.html'))![1]!;
-    expect(blocks('site/docs/install/index.html')[0]!.code).toBe(text(home));
+    for (const page of ['docs/install', 'migrate/slack', 'migrate/linear']) expect(blocks(`site/${page}/index.html`)[0]!.code, page).toBe(text(home));
   });
 
   it('commands and flags of kolesctl exist', () => {
