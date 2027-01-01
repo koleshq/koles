@@ -85,12 +85,13 @@ describe('the site', () => {
   });
 
   // web push is there since v0.4.0; what is missing is native apps
-  it.each(pages)('%s: does not deny notifications, nor ask for a mail server as a required value', (page) => {
+  it.each(pages)('%s: does not deny notifications, nor ask for a mail server in the quick start', (page) => {
     const text = html(page).replace(/<[^>]+>/g, '');
     const denied = (text.match(/[^.\n]*\b(?:notifications?|push)\b[^.\n]*/gi) ?? []).filter((s) => /\bKoles\b[^,;]*\b(?:does not have|has no|have no|without|lacks|not yet)\b(?! native)|\bnot have them\b/i.test(s));
     expect(denied).toEqual([]);
-    const required = /fill in the required values:([\s\S]*?)\n\n/.exec(text)?.[1]?.split('# Optional')[0] ?? '';
-    expect(required).not.toContain('SMTP');
+    const starts = [...html(page).matchAll(/<code>([\s\S]*?)<\/code>/g)].map((m) => m[1]!).filter((code) => code.includes('cp .env.example .env'));
+    if (/^(?:index\.html|docs\/install\/|vs\/.+\/|migrate\/.+\/)/.test(page)) expect(starts.length).toBeGreaterThan(0);
+    for (const code of starts) expect(code).not.toContain('SMTP');
   });
 
   it.each(pages.filter((p) => /^vs\/.+\//.test(p)))('%s: says whose text it is, and names its sources', (page) => {

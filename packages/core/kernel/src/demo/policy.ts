@@ -1,12 +1,14 @@
 /**
- * What a visitor of the demo may do (ADR 0029). Everyone on the internet is one, so what is not listed here is refused: a new
- * core command stays closed until somebody decides otherwise. The commands of the modules are open as far as the role of a
- * member goes: they reach nothing but the visitor's own workspace.
+ * What a visitor of the demo may do (ADR 0029). Everyone on the internet is one, and no two of them may reach each other, so what
+ * is not listed here is refused: a new module, command, query or address stays closed until somebody decides otherwise.
  */
 import { isIPv6 } from 'node:net';
-import { KolesError, type CommandGuard, type WriteMeter } from '../kernel.ts';
+import { as, CORE_ROLE } from '../db.ts';
+import { KolesError, type CommandGuard, type IdGuard, type WriteMeter } from '../kernel.ts';
 import { Gate, RateLimit } from '../rate-limit.ts';
+import { AUDIENCE_MEMBERS } from '../system.ts';
 
+/** Every command a visitor may run. The people of a workspace are its seeded colleagues: there is nobody else to add or to write to. */
 export const DEMO_COMMANDS: ReadonlySet<string> = new Set([
   'core.account.setTimeZone',
   'core.discussion.create',
@@ -19,24 +21,169 @@ export const DEMO_COMMANDS: ReadonlySet<string> = new Set([
   'core.message.restore',
   'core.message.react',
   'core.message.unreact',
-  'core.file.create',
-  'core.file.delete',
-  'core.file.restore',
   'core.inbox.done',
   'core.inbox.later',
   'core.inbox.restore',
   'core.relation.link',
   'core.relation.unlink',
   'core.undo',
+
+  'messenger.channel.create',
+  'messenger.channel.update',
+  'messenger.channel.setMode',
+  'messenger.channel.archive',
+  'messenger.channel.restore',
+  'messenger.channel.join',
+  'messenger.channel.leave',
+  'messenger.dm.open',
+  'messenger.member.add',
+  'messenger.member.remove',
+  'messenger.read.mark',
+  'messenger.read.topic',
+  'messenger.topic.setTitle',
+  'messenger.status.set',
+  'messenger.message.forward',
+  'messenger.sidebar.arrange',
+  'messenger.decision.record',
+  'messenger.decision.update',
+  'messenger.decision.supersede',
+  'messenger.object.read',
+
+  'tasks.project.create',
+  'tasks.project.update',
+  'tasks.project.setWorkflow',
+  'tasks.project.duplicate',
+  'tasks.project.delete',
+  'tasks.project.restore',
+  'tasks.project.shareCadence',
+  'tasks.task.create',
+  'tasks.task.update',
+  'tasks.task.check',
+  'tasks.task.complete',
+  'tasks.task.skip',
+  'tasks.task.delete',
+  'tasks.task.restore',
+  'tasks.task.purge',
+  'tasks.task.duplicate',
+  'tasks.task.markDuplicate',
+  'tasks.task.follow',
+  'tasks.task.discard',
+  'tasks.task.linkMessage',
+  'tasks.task.unlinkMessage',
+  'tasks.dependency.add',
+  'tasks.dependency.remove',
+  'tasks.label.create',
+  'tasks.label.update',
+  'tasks.label.delete',
+  'tasks.label.restore',
+  'tasks.reminder.create',
+  'tasks.reminder.delete',
+  'tasks.reminder.restore',
+  'tasks.template.create',
+  'tasks.template.update',
+  'tasks.template.delete',
+  'tasks.template.restore',
+  'tasks.template.apply',
+  'tasks.view.create',
+  'tasks.view.update',
+  'tasks.view.delete',
+  'tasks.view.restore',
+  'tasks.baseline.take',
+  'tasks.baseline.delete',
+  'tasks.baseline.restore',
+  'tasks.cadence.update',
+  'tasks.cycle.update',
 ]);
+
+/**
+ * Every address of the API a demo answers at; `:x` is one segment. The rest does not exist in it: files, invites, spaces, tokens, MCP,
+ * OAuth, webhooks, push, AI, and whatever a later release adds.
+ */
+export const DEMO_ROUTES: readonly string[] = [
+  'GET /v1/health',
+  'GET /v1/auth-config',
+  'POST /v1/demo/enter',
+  'POST /api/auth/sign-out',
+  'GET /v1/accounts',
+  'POST /v1/accounts/sign-out',
+  'GET /v1/me',
+  'PUT /v1/me/time-zone',
+  'GET /v1/sync/bootstrap',
+  'GET /v1/sync/changes',
+  'GET /v1/ws',
+  'POST /v1/commands/:name',
+  'POST /v1/batch',
+  'POST /v1/undo',
+  'POST /v1/queries/tasks.task.activity',
+  'POST /v1/queries/tasks.task.byKey',
+  'POST /v1/queries/tasks.task.statusSince',
+  'POST /v1/queries/tasks.task.trash',
+  'GET /v1/entities',
+  'GET /v1/entities/page',
+  'GET /v1/entities/:id',
+  'GET /v1/messages/:id/revisions',
+  'GET /v1/search',
+];
+const ROUTES = DEMO_ROUTES.map((r) => new RegExp(`^${r.replaceAll('.', '\\.').replace(/:\w+/g, '[^/]+')}$`));
+/** The API, as opposed to the files of the app and its pages. */
+const API = /^\/(?:v1|api|internal|mcp|oauth|\.well-known)(?:\/|$)/;
+
+/** Whether a demo has this at all. Of everything that is not the API it has the app: pages and files, which are only read. */
+export function demoAnswers(method: string, path: string): boolean {
+  const m = method === 'HEAD' ? 'GET' : method;
+  return API.test(path) ? ROUTES.some((r) => r.test(`${m} ${path}`)) : m === 'GET';
+}
+
+/**
+ * How every id made for a workspace begins: 48 bits of the id of its tenant. An id is unique in the whole database, so a visitor who
+ * could choose any would learn from a refusal that somebody elsewhere has it, and two of them could talk that way. Of ids that begin
+ * so, nobody else has any.
+ */
+export const ownIds = (tenantId: string) => tenantId.slice(0, 13);
+
+/** An id, or the scope of a baseline. */
+const ID = /^(?:\w+:)?([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})$/i;
+/** What people write, and names of columns on a screen: nothing is looked up by these. */
+const WORDS = new Set(['body', 'title', 'name', 'description', 'text', 'topic', 'note', 'goal', 'collapsed', 'closedLanes']);
+
+/** Every id an input names, as a value or as a key. */
+function idsIn(v: unknown): string[] {
+  if (typeof v === 'string') return [ID.exec(v)?.[1]?.toLowerCase() ?? []].flat();
+  if (!v || typeof v !== 'object') return [];
+  return Array.isArray(v) ? v.flatMap(idsIn) : Object.entries(v).flatMap(([key, x]) => (WORDS.has(key) ? [] : [...idsIn(key), ...idsIn(x)]));
+}
+
+/**
+ * A command may name only what is of its workspace: ids that begin as its own do, and the few that the server made. Anything else is
+ * refused here, before the command could look for it: a foreign key, unlike everything else, also finds what is in other spaces. The
+ * answer depends on nothing outside the workspace, and is the same whether the id exists or not.
+ */
+export const demoIds: IdGuard = async ({ tenantId, input }, tx) => {
+  const own = ownIds(tenantId);
+  const ids = [...new Set(idsIn(input))].filter((id) => !id.startsWith(own) && id !== AUDIENCE_MEMBERS);
+  if (!ids.length) return;
+  await as(tx, CORE_ROLE);
+  const { rows } = await tx.query(
+    `select id::text as id from core.entity where id = any($1::uuid[])
+     union select account_id::text from core.membership where account_id = any($1::uuid[])
+     union select id::text from core.relation where id = any($1::uuid[])
+     union select id::text from core.command_tx where id = any($1::uuid[])
+     union select s->>'id' from core.entity p cross join lateral jsonb_array_elements(p.data->'statuses') s where p.type = 'tasks.project' and s->>'id' = any($1::text[])
+     union select data->>'statusId' from core.entity where type = 'tasks.task' and data->>'statusId' = any($1::text[])`,
+    [ids],
+  );
+  const has = new Set(rows.map((r) => r.id as string));
+  if (ids.some((id) => !has.has(id))) throw new KolesError('bad_input', `There is nothing with this id in the workspace. In the demo the id of something new begins with ${own}`);
+};
 
 const MiB = 1024 * 1024;
 
 export const DEMO_LIMITS = {
   /** New workspaces for one address in an hour: an office behind one address, not a script. */
   entriesPerHour: 10,
-  /** Requests of one address, whoever sends them, signed in or not. */
+  /** Requests of one address, whoever sends them, signed in or not; and of those the ones that may write. */
   addressPerMinute: 1200,
+  addressWritesPerMinute: 300,
   /** Of one visitor. The app itself marks what was read, so a busy person makes dozens. */
   commandsPerMinute: 120,
   requestsPerMinute: 600,
@@ -51,32 +198,25 @@ export const DEMO_LIMITS = {
   records: 3000,
   recordBytes: 4 * MiB,
   bodyBytes: 256 * 1024,
-  /** Tabs and devices of one visitor. */
-  sockets: 5,
-  fileBytes: 2 * MiB,
-  files: 10,
-  /** Attempts, successful or not; at the same time by one visitor and by all, because each is held in memory; and how long one may take. */
-  uploadsPerTenMinutes: 30,
-  uploadsAtOnce: 2,
-  addressUploadsAtOnce: 3,
-  allUploadsAtOnce: 8,
-  uploadMs: 30_000,
-  /** How long a request may take to arrive; an upload's own time is over a little earlier, and it says so. */
+  /** Two tabs of one visitor: nobody else has this workspace. */
+  sockets: 2,
+  /** How long a workspace stays open to who entered it: after the last thing they did, and in all. */
+  idleMs: 3_600_000,
+  sessionMs: 4 * 3_600_000,
+  /** How long a request may take to arrive. */
   requestMs: 35_000,
   headersMs: 10_000,
   /** Connections beside the sockets of all visitors. */
   connections: 200,
-  /** Files of all visitors together, and by how much the database may grow, until everything is wiped ahead of time. */
-  allFileBytes: 512 * MiB,
+  /** By how much the database may grow until everything is wiped ahead of time. */
   databaseBytes: 1024 * MiB,
   /**
-   * What goes out in a UTC day (KOLES_DEMO_TRAFFIC_MB): a host gives so much and then switches the demo off or sends a bill. The shares of
-   * one visitor and of one address, and the one after which there are no more pictures, so that the rest lasts longer.
+   * What goes out in a UTC day (KOLES_DEMO_TRAFFIC_MB): a host gives so much and then switches the demo off or sends a bill. And the
+   * shares of one visitor and of one address.
    */
   trafficMb: 1000,
   visitorShare: 0.1,
   addressShare: 0.25,
-  picturesShare: 0.75,
   /** An answer without its body: the line, the headers and what carries them. */
   answerBytes: 500,
 } as const;
@@ -106,12 +246,11 @@ class Traffic {
   }
 
   /** Throws when these have had their share, or everybody together. */
-  ask(who: { visitor?: string; address: string }, picture = false): void {
+  ask(who: { visitor?: string; address: string }): void {
     this.today();
     const retryAfter = Math.ceil(((this.day + 1) * DAY - this.now()) / 1000);
     const back = `Come back after midnight UTC, in about ${Math.ceil(retryAfter / 3600)} h.`;
     if (this.all >= this.max) throw new KolesError('unavailable', `The demo has sent all it may send in a day. ${back}`, { retryAfter });
-    if (picture && this.all >= this.max * DEMO_LIMITS.picturesShare) throw new KolesError('rate_limited', `The demo shows no more pictures today. ${back}`, { retryAfter });
     if (this.took(who.address) >= this.max * DEMO_LIMITS.addressShare || (who.visitor && this.took(who.visitor) >= this.max * DEMO_LIMITS.visitorShare))
       throw new KolesError('rate_limited', `This is as much as the demo sends to one visitor in a day. ${back}`, { retryAfter });
   }
@@ -120,8 +259,7 @@ class Traffic {
     this.today();
     const before = this.all;
     this.all += bytes;
-    for (const [share, what] of [[DEMO_LIMITS.picturesShare, 'no more pictures'], [1, 'closed']] as const)
-      if (before < this.max * share && this.all >= this.max * share) console.warn(`[demo] ${Math.round(this.all / MiB)} MB sent today, the limit is ${Math.round(this.max / MiB)} (KOLES_DEMO_TRAFFIC_MB): ${what} until midnight UTC`);
+    if (before < this.max && this.all >= this.max) console.warn(`[demo] ${Math.round(this.all / MiB)} MB sent today, which is the limit (KOLES_DEMO_TRAFFIC_MB): closed until midnight UTC`);
     for (const key of [who.address, who.visitor]) if (key) this.by.set(key, this.took(key) + bytes);
     if (this.by.size > REMEMBERED) for (const [key, n] of this.by) if (n < this.max / 1000) this.by.delete(key);
   }
@@ -138,6 +276,7 @@ export interface Visitor {
 }
 const keysOf = (v: Visitor) => ({ visitor: v.accountId, address: networkOf(v.ip) });
 
+export const switchedOff = (code: 'forbidden' | 'not_found') => new KolesError(code, 'This is switched off in the demo.');
 const full = () => new KolesError('quota_exceeded', 'This demo workspace is full. It starts afresh at the next reset.');
 
 const groups = (s = '') => s.split(':').filter(Boolean);
@@ -164,33 +303,30 @@ export class Budget {
   private readonly perMinute: RateLimit;
   private readonly requests: RateLimit;
   private readonly addresses: RateLimit;
-  private readonly attempts: RateLimit;
+  private readonly writes: RateLimit;
   private readonly gate = new Gate(DEMO_LIMITS.atOnce, Number.POSITIVE_INFINITY);
   private readonly traffic: Traffic;
-  /** Requests that have their turn or wait for it, by account; uploads that are on their way, by address. */
+  /** Requests that have their turn or wait for it, by account. */
   private readonly here = new Map<string, number>();
-  private readonly sending = new Map<string, number>();
-  private used = new Map<string, { commands: number; bytes: number; files: number; uploads: number; records: number; recordBytes: number }>();
-  private fileBytes = 0;
-  private uploads = 0;
+  private used = new Map<string, { commands: number; bytes: number; records: number; recordBytes: number }>();
 
   constructor(now: () => number, trafficBytes: number = DEMO_LIMITS.trafficMb * MiB) {
     this.traffic = new Traffic(trafficBytes, now);
     this.perMinute = new RateLimit(DEMO_LIMITS.commandsPerMinute, 60_000, now);
     this.requests = new RateLimit(DEMO_LIMITS.requestsPerMinute, 60_000, now);
     this.addresses = new RateLimit(DEMO_LIMITS.addressPerMinute, 60_000, now);
-    this.attempts = new RateLimit(DEMO_LIMITS.uploadsPerTenMinutes, 600_000, now);
+    this.writes = new RateLimit(DEMO_LIMITS.addressWritesPerMinute, 60_000, now);
   }
 
   private of(tenantId: string) {
     let u = this.used.get(tenantId);
-    if (!u) this.used.set(tenantId, (u = { commands: 0, bytes: 0, files: 0, uploads: 0, records: 0, recordBytes: 0 }));
+    if (!u) this.used.set(tenantId, (u = { commands: 0, bytes: 0, records: 0, recordBytes: 0 }));
     return u;
   }
 
   /** The kernel asks before every command a person runs, each step of a batch and an undo too. */
   readonly guard: CommandGuard = (req) => {
-    if (req.command.startsWith('core.') && !DEMO_COMMANDS.has(req.command)) throw new KolesError('forbidden', 'This is switched off in the demo.');
+    if (!DEMO_COMMANDS.has(req.command)) throw switchedOff('forbidden');
     this.wait(this.perMinute.take(req.actorId));
     const u = this.of(req.tenantId);
     const bytes = Buffer.byteLength(JSON.stringify(req.input ?? null));
@@ -214,10 +350,10 @@ export class Budget {
     this.wait(this.requests.take(accountId));
   }
 
-  /** Before anything else of a request; `picture` — it asks for one. */
-  address(ip: string | null, picture = false): void {
-    this.wait(this.addresses.take(networkOf(ip)));
-    this.traffic.ask(keysOf({ ip }), picture);
+  /** Before anything else of a request; `write` — it is not one that only reads. */
+  address(ip: string | null, write = false): void {
+    this.wait(this.addresses.take(networkOf(ip)) || (write ? this.writes.take(networkOf(ip)) : 0));
+    this.traffic.ask(keysOf({ ip }));
   }
 
   /** The visitor's turn, a few requests at a time. What was sent while this one waited counts for it. */
@@ -246,94 +382,11 @@ export class Budget {
     this.traffic.sent(bytes + DEMO_LIMITS.answerBytes, keysOf(who));
   }
 
-  /**
-   * One upload, from before its first byte is read: the place is taken at once and given back when nothing came of it. A file that was
-   * stored is counted for good: deleting it gives nothing back until the reset.
-   */
-  async upload<T>(who: { tenantId: string; accountId: string; ip: string | null }, fn: (stored: (bytes: number) => void) => Promise<T>): Promise<T> {
-    this.wait(this.attempts.take(who.accountId));
-    const u = this.of(who.tenantId);
-    if (u.files >= DEMO_LIMITS.files) throw new KolesError('quota_exceeded', `The demo takes ${DEMO_LIMITS.files} pictures per workspace.`);
-    const address = networkOf(who.ip);
-    const sending = this.sending.get(address) ?? 0;
-    if (u.uploads >= DEMO_LIMITS.uploadsAtOnce || sending >= DEMO_LIMITS.addressUploadsAtOnce || this.uploads >= DEMO_LIMITS.allUploadsAtOnce) throw new KolesError('unavailable', 'Too many pictures at once for the demo. Try again in a moment.', { retryAfter: 5 });
-    u.files++;
-    u.uploads++;
-    this.uploads++;
-    this.sending.set(address, sending + 1);
-    let bytes = 0;
-    try {
-      return await fn((n) => {
-        if (this.fileBytes + n > DEMO_LIMITS.allFileBytes) throw new KolesError('quota_exceeded', 'The demo takes no more pictures until the next reset.');
-        bytes = n;
-        this.fileBytes += n;
-      });
-    } catch (e) {
-      u.files--;
-      // of the life that is counted now: a reset in the meantime has begun another
-      if (this.of(who.tenantId) === u) this.fileBytes -= bytes;
-      throw e;
-    } finally {
-      u.uploads--;
-      this.uploads--;
-      release(this.sending, address);
-    }
-  }
-
   clear(): void {
     this.used = new Map();
-    this.fileBytes = 0;
   }
 
   private wait(seconds: number): void {
     if (seconds) throw new KolesError('rate_limited', `Too many requests for the demo. Try again in ${seconds} s.`, { retryAfter: seconds });
   }
-}
-
-/** What a picture's first bytes say it is; null — it is none of the four. SVG is a document with scripts and never passes. */
-export function pictureType(b: Uint8Array): string | null {
-  const text = (from: number, to: number) => String.fromCharCode(...b.subarray(from, to));
-  if (b[0] === 0x89 && text(1, 8) === 'PNG\r\n\x1a\n') return 'image/png';
-  if (b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff) return 'image/jpeg';
-  if (/^GIF8[79]a$/.test(text(0, 6))) return 'image/gif';
-  if (text(0, 4) === 'RIFF' && text(8, 12) === 'WEBP') return 'image/webp';
-  return null;
-}
-
-/** The body of an upload, checked: small enough, here in time and a picture, whatever the request called it. `length` — what it says of itself. */
-export async function pictureOf(body: ReadableStream<Uint8Array> | null, length: number | null = null, ms: number = DEMO_LIMITS.uploadMs): Promise<{ bytes: Uint8Array<ArrayBuffer>; mime: string }> {
-  const large = () => new KolesError('file_too_large', `The demo takes pictures up to ${DEMO_LIMITS.fileBytes / MiB} MB.`, { maxBytes: DEMO_LIMITS.fileBytes });
-  if (length !== null && length > DEMO_LIMITS.fileBytes) throw large();
-  const parts: Uint8Array[] = [];
-  let size = 0;
-  let late = false;
-  const reader = body?.getReader();
-  // a cancelled body reads as a finished one
-  const stop = () => void reader?.cancel().catch(() => {});
-  const timer = setTimeout(() => {
-    late = true;
-    stop();
-  }, ms);
-  try {
-    for (let part = await reader?.read(); part && !part.done; part = await reader!.read()) {
-      size += part.value.byteLength;
-      if (size > DEMO_LIMITS.fileBytes) {
-        stop();
-        throw large();
-      }
-      parts.push(part.value);
-    }
-  } finally {
-    clearTimeout(timer);
-  }
-  if (late) throw new KolesError('bad_input', 'The picture took too long to arrive.');
-  const bytes = new Uint8Array(size);
-  let at = 0;
-  for (const p of parts) {
-    bytes.set(p, at);
-    at += p.byteLength;
-  }
-  const mime = pictureType(bytes);
-  if (!mime) throw new KolesError('bad_input', 'The demo takes only pictures: PNG, JPEG, GIF or WebP.');
-  return { bytes, mime };
 }

@@ -8,6 +8,7 @@
 import type { RegistrationMode } from './registration.ts';
 import { smtpFromEnv, type SmtpConfig } from './mailer.ts';
 import { vapidFromEnv, type VapidKeys } from './push/vapid.ts';
+import { DEMO_MODULES } from './demo/modules.ts';
 import { limitFromEnv, mcpRateFromEnv, type McpRate } from './rate-limit.ts';
 import { secretFrom } from './secret-file.ts';
 
@@ -222,6 +223,12 @@ export function demoModeOf(env: Env = process.env): DemoMode | null {
   if (registrationModeOf(env) === 'open') throw new ConfigError('KOLES_DEMO=1 registers nobody: unset KOLES_REGISTRATION_MODE');
   const found = NOT_IN_DEMO.find((name) => env[name]?.trim());
   if (found) throw new ConfigError(`KOLES_DEMO=1 is a demo open to everyone and does not use ${found}: unset it`);
+  const strange = list(env.KOLES_MODULES).find((m) => !DEMO_MODULES.includes(m));
+  if (strange) throw new ConfigError(`KOLES_DEMO=1 has only the modules ${DEMO_MODULES.join(' and ')}: nobody has checked that visitors cannot reach each other through ${strange}`);
+  const url = publicUrlOf(env);
+  if (!url.startsWith('https://') && !isLoopbackUrl(url)) throw new ConfigError(`KOLES_DEMO=1 needs https, or its session cookies travel in the open: KOLES_PUBLIC_URL is ${url}`);
+  // a workspace opens only from the network it was entered from: behind a proxy everybody would seem to be in one
+  if (url.startsWith('https://') && !env.KOLES_CLIENT_IP_HEADER?.trim() && env.KOLES_TRUST_PROXY !== '1') throw new ConfigError('KOLES_DEMO=1 behind https must know how the proxy names a visitor: set KOLES_CLIENT_IP_HEADER (on Render and behind Cloudflare cf-connecting-ip), or KOLES_TRUST_PROXY=1 when it is the last address of X-Forwarded-For');
   return { resetHours, spaces, trafficMb };
 }
 
@@ -256,9 +263,9 @@ export function serverConfig(env: Env = process.env, extra: readonly string[] = 
   const internalSecret = internalSecretOf(env);
   if (Object.keys(remotes).length && !internalSecret) throw new ConfigError('KOLES_REMOTE needs KOLES_INTERNAL_SECRET, the same value in both processes');
   const named = list(env.KOLES_MODULES);
-  const modules = named.length ? named : [...DEFAULT_MODULES, ...extra].filter((m) => !remotes[m]);
-
   const demoMode = demoModeOf(env);
+  const modules = named.length ? named : (demoMode ? [...DEMO_MODULES] : [...DEFAULT_MODULES, ...extra]).filter((m) => !remotes[m]);
+
   // A demo offers none of the ways out of the server, whatever the environment says about them.
   const out = demoMode ? { mcp: null, oauth: null, push: null, webhooks: null } : { mcp: mcpOf(env), oauth: oauthOf(env), push: pushOf(env), webhooks: webhooksOf(env) };
 

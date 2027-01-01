@@ -105,18 +105,18 @@ export function useTextEdit(o: { id: string; field: string; now: string; save: (
     left.current = null;
     setDraft(null);
   };
-  const choose = () => {
+  const choose = (resent: boolean) => {
     copied.current = null;
     setCorrected(false);
     close();
-    store.dropKept(id, field);
+    store.dropKept(id, field, resent);
   };
   const keepMine = () => {
     if (text === null) return;
     // the server has not compared a refused text with what others wrote since: it still has to
     const from = conflict?.refused ? (waiting?.version ?? version) : version;
-    choose();
     const t = tidy(text);
+    choose(t !== theirs);
     if (t !== theirs) save(t, from);
   };
   const keep = (t: string) => {
@@ -155,7 +155,7 @@ export function useTextEdit(o: { id: string; field: string; now: string; save: (
       close();
     },
     keepMine,
-    takeTheirs: choose,
+    takeTheirs: () => choose(false),
   };
 }
 

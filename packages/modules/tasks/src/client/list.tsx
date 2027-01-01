@@ -9,7 +9,7 @@ import { createContext, memo, useContext, useEffect, useLayoutEffect, useRef, us
 import { useDroppable } from '@dnd-kit/core';
 import { useSortable, SortableContext, verticalListSortingStrategy } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
-import { Attachments, NOT_SAVED, useTextEdit } from '@koles/client';
+import { Attachments, NOT_SAVED, useMe, useTextEdit } from '@koles/client';
 import type { Group } from '../domain/query.ts';
 import type { GroupBy } from '../shared.ts';
 import { say, type Actions } from './actions.ts';
@@ -332,6 +332,7 @@ export function TaskRow({ task, depth = 0, crumb, showProject, expandable, expan
 /** The inside of a row: redrawn only when its `RowView` changes (the list around it may change on every keystroke). */
 const RowContent = memo(function RowContent({ v, live, toggle }: { v: RowView; live: ListCtxValue; toggle: () => void }) {
   const { task, project, parent, labels, sel, renaming, readOnly } = v;
+  const hasFiles = !useMe().demo; // a public demo takes none (ADR 0029)
   const closed = isClosed(task.category);
   return (
     <>
@@ -432,22 +433,24 @@ const RowContent = memo(function RowContent({ v, live, toggle }: { v: RowView; l
         </span>
       )}
       {v.extra}
-      <button
-        type="button"
-        data-testid="task-attachments-toggle"
-        aria-expanded={v.open}
-        aria-label="attachments"
-        title="Attachments"
-        onClick={(e) => {
-          e.stopPropagation();
-          toggleIn(filesOpen, task.id);
-        }}
-        onPointerDown={(e) => e.stopPropagation()}
-        className={cx('shrink-0 rounded px-1 text-[11.5px] tabular-nums', v.open ? 'bg-copper-100 text-copper-700' : v.files ? 'text-zinc-500 hover:bg-zinc-100' : 'text-zinc-300 opacity-0 group-hover:opacity-100 hover:bg-zinc-100')}
-      >
-        <Icon.paperclip size={12} />
-        {v.files ? ` ${v.files}` : ''}
-      </button>
+      {hasFiles && (
+        <button
+          type="button"
+          data-testid="task-attachments-toggle"
+          aria-expanded={v.open}
+          aria-label="attachments"
+          title="Attachments"
+          onClick={(e) => {
+            e.stopPropagation();
+            toggleIn(filesOpen, task.id);
+          }}
+          onPointerDown={(e) => e.stopPropagation()}
+          className={cx('shrink-0 rounded px-1 text-[11.5px] tabular-nums', v.open ? 'bg-copper-100 text-copper-700' : v.files ? 'text-zinc-500 hover:bg-zinc-100' : 'text-zinc-300 opacity-0 group-hover:opacity-100 hover:bg-zinc-100')}
+        >
+          <Icon.paperclip size={12} />
+          {v.files ? ` ${v.files}` : ''}
+        </button>
+      )}
       <PriorityBadge p={task.priority} />
       <WhenChip task={task} today={v.today} className="w-[76px] shrink-0 justify-end text-[11.5px]" />
       <DeadlineChip task={task} today={v.today} className="shrink-0 text-[11.5px]" />

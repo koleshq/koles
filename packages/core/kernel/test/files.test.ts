@@ -12,7 +12,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { bootstrap, changes, DEV, DEV_EMAIL, FsBlobStore, Kernel, openapi, search, SPACE_HEADER, type FileData } from '../src/index.ts';
 import probe from './probe/probe.ts';
-import { boot, client, Jar, profileModules } from './harness.ts';
+import { boot, client, Jar, profileModules, together } from './harness.ts';
 
 /** The files here are attached to tasks: a profile without them (core+messenger) skips the file. */
 const withTasks = !process.env.KOLES_MODULES || process.env.KOLES_MODULES.split(',').includes('tasks');
@@ -354,6 +354,20 @@ describe.skipIf(!withTasks)('protocol', () => {
     expect(b.body.id).toBe(a.body.id);
     expect(stored()).toEqual(before);
     expect(await filesOf(A, task)).toHaveLength(1);
+  });
+
+  it('two uploads at once with one idempotency key: one file, one answer, one blob', async () => {
+    const task = await newTask(A, 'Twice at once');
+    const before = stored().length;
+    const key = randomUUID();
+    const send = () => upload(null, alex, 'acme', task, 'both.txt', text('both'), 'text/plain', { 'idempotency-key': key });
+    const answers = (await together(sys, DEV.acme, send, send)).map((r) => (r.status === 'fulfilled' ? r.value : r.reason) as Awaited<ReturnType<typeof upload>>);
+    expect(answers.map((a) => a.status)).toEqual([201, 201]);
+    expect(answers[1]!.body.id).toBe(answers[0]!.body.id);
+    expect(await filesOf(A, task)).toHaveLength(1);
+    // the second had moved its bytes to their final place before it learned of the first
+    expect(stored()).toHaveLength(before + 1);
+    expect(stored().filter((f) => f.endsWith(answers[0]!.body.id))).toHaveLength(1);
   });
 
   it('OpenAPI describes the file endpoints, search and the core file commands', () => {

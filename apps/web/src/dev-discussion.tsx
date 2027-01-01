@@ -29,6 +29,7 @@ import {
   type AiCitation,
   type ClientModule,
   type DiscussionData,
+  newId,
 } from '@koles/client';
 import { useShell } from './shell.tsx';
 import { usePaneAddress } from './workspace.tsx';
@@ -128,7 +129,7 @@ export function DevDiscussion() {
   const create = () => {
     const name = title.trim();
     if (!name) return;
-    const d = crypto.randomUUID();
+    const d = newId();
     store.run('core.discussion.create', { id: d, title: name, audience: onlyMe ? [me.account.id] : null });
     setTitle('');
     open(d);
@@ -140,7 +141,7 @@ export function DevDiscussion() {
       setFill(`${i} / ${FILL}…`);
       const steps = Array.from({ length: Math.min(BATCH, FILL - i) }, (_, j) => ({
         command: 'core.message.post',
-        input: { id: crypto.randomUUID(), discussionId: current.id, body: `Seed message #${i + j + 1} — ${['status update', 'a question', 'notes from the call', 'a quick idea'][(i + j) % 4]}` },
+        input: { id: newId(), discussionId: current.id, body: `Seed message #${i + j + 1} — ${['status update', 'a question', 'notes from the call', 'a quick idea'][(i + j) % 4]}` },
       }));
       try {
         await store.runBatch(steps);

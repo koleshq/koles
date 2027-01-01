@@ -34,6 +34,7 @@ import {
   type FileEntity,
   type MessageEntity,
   type SyncStore,
+  newId,
 } from '@koles/client';
 import { DECISION } from '../shared.ts';
 import { looksLike, type LooksLike } from '../domain/suggest.ts';
@@ -211,14 +212,14 @@ function ExtractForm({ m, guess, words, onClose }: { m: MessageEntity; guess: Lo
       ? {
           ...form.step,
           description: task.describe ? form.step?.description : undefined,
-          id: crypto.randomUUID(),
+          id: newId(),
           title: task.title.trim(),
           assigneeId: task.assigneeId || undefined,
           dueOn: task.dueOn || undefined,
           projectId: task.projectId ?? undefined,
           sourceMessageId: m.id,
         }
-      : { ...form.step, id: crypto.randomUUID(), text: decision.text.trim(), decidedBy: decision.decidedBy, projectId: decision.projectId ?? undefined, sourceMessageId: m.id };
+      : { ...form.step, id: newId(), text: decision.text.trim(), decidedBy: decision.decidedBy, projectId: decision.projectId ?? undefined, sourceMessageId: m.id };
     for (const k of Object.keys(input)) if (input[k] === undefined) delete input[k];
     if (!(isTask ? input.title : input.text)) return setForm({ ...form, error: isTask ? 'The task needs a title.' : 'Say what was decided.' });
     if (!isTask && !decision.decidedBy.length) return setForm({ ...form, error: 'Pick who decided.' });
