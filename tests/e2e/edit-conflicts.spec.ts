@@ -376,7 +376,7 @@ test('the device is full after the update: the app starts, and a text that 0.6.0
     await expect(lost(alex).getByRole('textbox')).toHaveValue('From 0.6.0');
   }
   await alex.getByTestId('lost-text-discard').click();
-  // it is still in the cache's database, and there this waits for a write of the cache: a page closed before asks once more
+  // it is still in the cache's database, and there this waits for a write of the cache, if one is on its way: a page closed before asks once more
   await expect.poll(() => inCache(`kept:${id} description`)).toBeUndefined();
   await alex.reload();
   await expect(alex.getByTestId('conn')).toHaveText('online');
