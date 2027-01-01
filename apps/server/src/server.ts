@@ -41,7 +41,8 @@ import {
   Db,
   dbConfigFromEnv,
   Demo,
-  DEMO_LIMITS,
+  demoAuth,
+  demoIds,
   DevMailer,
   EventBus,
   fileLimitsFromEnv,
@@ -146,7 +147,7 @@ export async function startServer(opts: StartOptions = {}): Promise<{ kernel: Ke
   const undoMinutes = Math.max(30, Number(process.env.KOLES_UNDO_MINUTES) || 30);
   const mailer = smtp ? new SmtpMailer(smtp) : dev ? new DevMailer() : new NoMailer();
   const budget = demoMode && new Budget(Date.now, demoMode.trafficMb * 1024 * 1024);
-  const k = new Kernel({ db, modules, remotes, internalSecret, mailer, publicUrl, blobs, files: demoMode ? { maxBytes: DEMO_LIMITS.fileBytes } : fileLimitsFromEnv(), ...(budget && { guard: budget.guard, meter: budget.meter }), undoWindowMs: undoMinutes * 60_000, inviteRate: inviteRateFromEnv(), adminEmail, edition: opts.edition, features: opts.features, license: { ...license, publicKeys: opts.licenseKeys } });
+  const k = new Kernel({ db, modules, remotes, internalSecret, mailer, publicUrl, blobs, files: fileLimitsFromEnv(), ...(budget && { guard: budget.guard, ids: demoIds, meter: budget.meter }), undoWindowMs: undoMinutes * 60_000, inviteRate: inviteRateFromEnv(), adminEmail, edition: opts.edition, features: opts.features, license: { ...license, publicKeys: opts.licenseKeys } });
   const mail = dev || !!smtp;
   if (push) k.push = new Push(k, { ...push, mail }); // before the events and the endpoints, which look for it once
   if (webhooks) k.webhooks = new Webhooks(k, webhooks);
@@ -161,6 +162,7 @@ export async function startServer(opts: StartOptions = {}): Promise<{ kernel: Ke
     publicUrl,
     mail,
     ...env,
+    ...(demoMode && demoAuth),
     ...(mayRegister && env.registration && { registration: { ...env.registration, also: (email: string) => mayRegister(k, email) } }),
     plugins: opts.authPlugins?.(k),
   });
@@ -202,7 +204,6 @@ export async function startServer(opts: StartOptions = {}): Promise<{ kernel: Ke
   if (mcp && oauth && !publicUrl.startsWith('https://') && !isLoopbackUrl(publicUrl)) console.warn('OAuth for /mcp is off: KOLES_PUBLIC_URL is not https; personal tokens work');
   if (webhooks?.allowPrivate) console.warn('KOLES_WEBHOOKS_ALLOW_PRIVATE=1: owners and admins of every space can make this server send requests into its private network, over http too; this machine and its containers have private addresses too; loopback, link-local and cloud metadata addresses stay closed');
   if (demo) console.warn(`demo sign-in by a password is ON for ${demo.email}: only for a stand without real data`);
-  if (publicDemo && publicUrl.startsWith('https:') && !process.env.KOLES_CLIENT_IP_HEADER?.trim() && process.env.KOLES_TRUST_PROXY !== '1') console.warn('KOLES_DEMO=1: a platform with https stands in front of this server and nothing says how it names a visitor: all of them share the limits of one address. Set KOLES_CLIENT_IP_HEADER, or KOLES_TRUST_PROXY=1');
   if (publicDemo) console.warn(`KOLES_DEMO=1: a demo open to everyone; all of its data is wiped every ${demoMode!.resetHours} h, next at ${publicDemo.nextResetAt.toISOString()}`);
   if (dev) console.warn('development mode: sign-in codes are printed here and served at /v1/dev/mail — never expose this server');
   if (setupLink) {

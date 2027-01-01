@@ -1,17 +1,24 @@
 /**
  * The door of the demo (ADR 0029) and what stands in front of every request while it is one. `POST /v1/demo/enter` gives the
- * browser a workspace of its own, or brings it back to the one it has. The rest of the surface is made smaller here: sign-in by
- * code, provider or password does not exist, a body is small, a file is a picture.
+ * browser a workspace of its own, or brings it back to the one it has. Behind the door is only what `DEMO_ROUTES` lists, and only
+ * for the session the workspace was given to (`Seats`): for everybody else a request comes without cookies.
  */
 import type { Context, Hono } from 'hono';
-import type { Auth } from '../auth.ts';
+import type { Auth, AuthOptions } from '../auth.ts';
 import { KolesError } from '../kernel.ts';
 import { startingAfresh, type Demo } from './demo.ts';
-import { DEMO_LIMITS, networkOf, pictureOf } from './policy.ts';
+import { DEMO_LIMITS, demoAnswers, networkOf, switchedOff } from './policy.ts';
 
 interface Deps {
   auth: () => Auth;
   clientIp: (c: Context) => string | null;
+}
+
+let warned = false;
+function nobodysAddress(): KolesError {
+  if (!warned) console.error('[demo] requests come without the header that names the visitor (KOLES_CLIENT_IP_HEADER, or X-Forwarded-For with KOLES_TRUST_PROXY=1): nobody is let in');
+  warned = true;
+  return new KolesError('unavailable', 'The demo cannot tell its visitors apart, so it is closed.', { retryAfter: 60 });
 }
 
 /** What an answer carries. One without a length of its own is JSON of ours and is in memory already. */
@@ -32,28 +39,39 @@ export function mountDemo(app: Hono<any>, demo: Demo, { auth, clientIp }: Deps):
     const data = api && path !== '/v1/auth-config';
     const ip = clientIp(c);
     try {
-      demo.budget.address(ip, method === 'GET' && /^\/v1\/files\/(?!usage$)[^/]+$/.test(path));
+      demo.budget.address(ip, method !== 'GET' && method !== 'HEAD');
     } catch (e) {
       // a person who opens the page reads a sentence, not JSON
       if (api || !(e instanceof KolesError)) throw e;
       return c.text(e.message, e.code === 'unavailable' ? 503 : 429, { 'retry-after': String((e.details as { retryAfter: number }).retryAfter), 'cache-control': 'no-store' });
     }
-    // A body without a length would be read whole into memory before anyone asks who sends it, and may never end. An upload has a
-    // reader of its own, with a size and a time.
-    if (c.req.header('transfer-encoding') !== undefined && path !== '/v1/files') throw new KolesError('length_required', 'the demo takes a request body only with its Content-Length');
+    // A body without a length would be read whole into memory before anyone asks who sends it, and may never end.
+    if (c.req.header('transfer-encoding') !== undefined) throw new KolesError('length_required', 'the demo takes a request body only with its Content-Length');
+    if (!demoAnswers(method, path)) throw switchedOff('not_found');
     // whoever asks who they are is nobody by now: the app shows the door
     if (demo.closed && ['/v1/me', '/v1/accounts'].includes(path)) throw new KolesError('unauthenticated', 'the demo is starting afresh');
     if (demo.closed && data) throw startingAfresh();
+    // everybody would be in one network, and a copied cookie would open what is not theirs
+    if (data && ip === null) throw nobodysAddress();
+    const seat = data ? demo.seats.of(c.req.header('cookie'), networkOf(ip)) : null;
+    // everything behind this asks the cookies who is here, so they say nothing but what is true
+    if (data && (c.req.header('cookie') ?? '') !== (seat?.cookies ?? '')) {
+      const headers = new Headers(c.req.raw.headers);
+      if (seat) headers.set('cookie', seat.cookies);
+      else headers.delete('cookie');
+      c.req.raw = new Request(c.req.raw, { headers });
+    }
+    if (seat) {
+      c.set('seat', seat.id);
+      // an open page connects again by itself
+      if (path !== '/v1/ws') demo.seats.seen(seat.id);
+    }
     await next();
+    // the open pages of this session end with it
+    if (seat && path.endsWith('/sign-out') && c.res.ok) demo.seats.leave(seat.id);
     // their names have a hash of what is in them; without this every visit sends the whole app again
     if (path.startsWith('/assets/') && c.res.ok) c.header('cache-control', 'public, max-age=31536000, immutable');
     demo.budget.sent(await bodyBytes(c), { accountId: c.get('visitor'), ip });
-  });
-
-  // Signing out is all that is left of the sign-in: codes, providers and profile changes have no use without mail and people.
-  app.all('/api/auth/*', async (c, next) => {
-    if (c.req.path !== '/api/auth/sign-out') throw new KolesError('not_found', 'the demo has no such endpoint');
-    await next();
   });
 
   app.post('/v1/demo/enter', async (c) => {
@@ -70,25 +88,15 @@ export function mountDemo(app: Hono<any>, demo: Demo, { auth, clientIp }: Deps):
       console.warn(`[demo] the sign-in answered ${entered.status}`);
       throw startingAfresh();
     }
+    demo.seats.give(((await entered.json()) as { token: string }).token, networkOf(clientIp(c)));
     const headers = new Headers({ 'content-type': 'application/json', 'cache-control': 'no-store' });
     for (const line of entered.headers.getSetCookie()) headers.append('set-cookie', line);
     return new Response(JSON.stringify({ space: place.slug }), { status: 201, headers });
   });
 }
 
-interface Upload {
-  body: Request['body'];
-  length: number | null;
-  mime: string | undefined;
-}
-/** An upload of the demo: a picture within its limits, stored with the type its bytes have. */
-export async function demoUpload<T>(demo: Demo, who: { tenantId: string; accountId: string; ip: string | null }, file: Upload, store: (file: Upload) => Promise<T>): Promise<T> {
-  return demo.budget.upload(who, async (stored) => {
-    const { bytes, mime } = await pictureOf(file.body, file.length);
-    stored(bytes.byteLength);
-    return store({ body: new Response(bytes).body!, length: bytes.byteLength, mime });
-  });
-}
+/** The sign-in of a demo: nobody has an address here, and a session is over soon. Its cookie goes with no request of another site. */
+export const demoAuth: Pick<AuthOptions, 'mail' | 'session'> = { mail: false, session: { seconds: DEMO_LIMITS.sessionMs / 1000, sameSite: 'strict' } };
 
 /** For Node's server: no request stays unfinished for long, and connections have an end. The sockets of a full demo fit. */
 export const demoServer = { requestTimeout: DEMO_LIMITS.requestMs, headersTimeout: DEMO_LIMITS.headersMs, connectionsCheckingInterval: 5000 };

@@ -8,7 +8,7 @@
  * it, never inside the link (valid markup, each control reachable by Tab).
  */
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { Icon, Avatar, Composer, draftKeyOf, excerpt, useFeed, useFilesIndex, useModulePath, usePage, usePeople, useStore, type MessageEntity } from '@koles/client';
+import { Icon, Avatar, Composer, draftKeyOf, excerpt, useFeed, useFilesIndex, useModulePath, usePage, usePeople, useStore, newId, type MessageEntity } from '@koles/client';
 import { TOPIC, type TopicData } from '../shared.ts';
 import { lastActivity, topicPath, useForwards, useStatusBook, type Channel } from './model.ts';
 import { COMPOSER_TOOLS, useAudience } from './feed.tsx';
@@ -181,7 +181,7 @@ export function ThreadsList({ channel, footer }: { channel: Channel; footer?: Re
             tools={COMPOSER_TOOLS}
             onSent={(id) => {
               const t = titleRef.current.trim();
-              if (t) store.run('messenger.topic.setTitle', { id: crypto.randomUUID(), channelId: channel.id, messageId: id, title: t });
+              if (t) store.run('messenger.topic.setTitle', { id: newId(), channelId: channel.id, messageId: id, title: t });
               setTitle('');
             }}
           />

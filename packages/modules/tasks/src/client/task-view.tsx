@@ -13,7 +13,7 @@
  * Old keys and ids resolve and the address is rewritten to the current key.
  */
 import { useEffect, useEffectEvent, useRef, useState, type ReactNode } from 'react';
-import { Icon as Glyph, aiPlan, Attachments, EditConflict, hiddenKeys, useAiEnabled, useAiFocus, useModulePath, usePaneFocused, useSteadyCaret, useStore, useTextEdit, type TextEdit } from '@koles/client';
+import { Icon as Glyph, aiPlan, Attachments, EditConflict, hiddenKeys, useAiEnabled, useAiFocus, useModulePath, usePaneFocused, useSteadyCaret, useMe, useStore, useTextEdit, newId, type TextEdit } from '@koles/client';
 import { localBreakdown } from '../domain/ai-local.ts';
 import { descriptionBlocks, inlineMarkdown } from '../domain/checklist.ts';
 import { describeRecurrence, nextOccurrence, parseRRule } from '../domain/recurrence.ts';
@@ -156,6 +156,7 @@ const BackButton = ({ onBack }: { onBack: () => void }) => (
 
 function FullView({ task, tab, onBack }: { task: Task; tab: TaskTab; onBack: () => void }) {
   const ctx = useList();
+  const me = useMe();
   const { data } = ctx;
   const activity = useActivity(task);
   const path = useModulePath();
@@ -245,12 +246,14 @@ function FullView({ task, tab, onBack }: { task: Task; tab: TaskTab; onBack: () 
               <Relations task={task} />
               <LinkedContext linked={task.linked ?? []} onLink={(id) => ctx.actions.linkMessage(task.id, id)} onUnlink={(id) => ctx.actions.unlinkMessage(task.id, id)} />
               <RecentMessages subjectId={task.id} onOpen={() => setTab('discussion')} />
-              <section className="mt-6">
-                <h3 className="mb-1 flex items-center gap-1.5 text-[12px] font-semibold text-zinc-500">
-                  <Icon.paperclip size={12} /> Files
-                </h3>
-                <Attachments entityId={task.id} />
-              </section>
+              {!me.demo && (
+                <section className="mt-6">
+                  <h3 className="mb-1 flex items-center gap-1.5 text-[12px] font-semibold text-zinc-500">
+                    <Icon.paperclip size={12} /> Files
+                  </h3>
+                  <Attachments entityId={task.id} />
+                </section>
+              )}
               <Activity activity={activity} />
             </div>
           </div>
@@ -713,7 +716,7 @@ function Subtasks({ task }: { task: Task }) {
     if (draft.source === 'ai' && draft.runId) {
       const steps = chosen.map((x) => {
         const { projectId: _p, ...rest } = x.step!.input;
-        return { command: 'tasks.task.create', input: { ...rest, id: crypto.randomUUID(), title: x.title.trim(), parentId: task.id } };
+        return { command: 'tasks.task.create', input: { ...rest, id: newId(), title: x.title.trim(), parentId: task.id } };
       });
       void actions.applyAi(draft.runId, steps, label);
     } else actions.addSubtasks(task.id, chosen.map((x) => x.title.trim()));

@@ -3,7 +3,7 @@
  * and “Message” — the DM with them, opened (or started) at once. On your own profile: set or clear your status line (M4:
  * presets, out of office, when it clears — `status.tsx`); the profile menu's “Your profile” leads here.
  */
-import { Icon, useMe, useSlots, useStore } from '@koles/client';
+import { Icon, useMe, useSlots, useStore, newId } from '@koles/client';
 import { AWAY_EMOJI } from '../shared.ts';
 import { useChannels, useStatuses } from './model.ts';
 import { StatusEditor, useStatusLine } from './status.tsx';
@@ -20,8 +20,8 @@ export function PersonMessenger({ accountId }: { accountId: string }) {
   const message = () => {
     const pair = [me.account.id, accountId].toSorted().join();
     const dm = all.find((c) => c.kind === 'dm' && c.memberIds.join() === pair);
-    const id = dm?.id ?? crypto.randomUUID();
-    if (!dm) store.run('messenger.dm.open', { id, discussionId: crypto.randomUUID(), memberIds: [accountId] });
+    const id = dm?.id ?? newId();
+    if (!dm) store.run('messenger.dm.open', { id, discussionId: newId(), memberIds: [accountId] });
     host.open(id);
   };
   return (
