@@ -238,6 +238,7 @@ function database(log: string[] = [], rows = new Map<string, unknown>()) {
   };
   const store = { get: async (k: string) => rows.get(k), put: async (v: unknown, k: string) => write(k, v), delete: async (k: string) => write(k, undefined) };
   return {
+    log,
     rows,
     get: async (_: string, k: string) => rows.get(k),
     getAll: async (_: string, range?: { from: string; to: string }) => [...rows].filter(([k]) => !range || (k >= range.from && k <= range.to)).map(([, v]) => v),
@@ -412,6 +413,7 @@ describe('kept texts when the app starts', () => {
     await choose(await start());
     await turn();
     expect([...d.idb.rows.keys()]).toEqual(['state']);
+    expect(d.idb.log[d.idb.log.indexOf('let go kept:d1 text') + 1]).toBe('commit'); // the page may close
     expect((await start()).keptEdit('d1', 'text')).toBeUndefined();
   });
 

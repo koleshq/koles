@@ -12,7 +12,7 @@ port = 8080
 host = "${main_domain}"
 
 [config.env]
-KOLES_VERSION = "v0.6.0"
+KOLES_VERSION = "v0.6.1"
 # The address people really use: give the domain a certificate and
 # change http to https before you open the setup link, or its token and your session travel unencrypted.
 KOLES_PUBLIC_URL = "http://${main_domain}"

@@ -335,6 +335,9 @@ const keptByOld = (id: string, text: string, at: number) =>
     [id, text, at] as const,
   );
 
+const inCache = (key: string) =>
+  alex.evaluate((k) => (window as unknown as { __koles: { store: { idb: { get(s: string, k: string): Promise<unknown> } } } }).__koles.store.idb.get('kv', k), key);
+
 test('a text that 0.6.0 kept in the cache is there after the update', async () => {
   const id = crypto.randomUUID();
   const byOld = (text: string, at: number) => keptByOld(id, text, at);
@@ -364,7 +367,8 @@ test('the device is full after the update: the app starts, and a text that 0.6.0
     };
   });
   await expect(alex.getByTestId('conn')).toHaveText('online');
-  await keptByOld(crypto.randomUUID(), 'From 0.6.0', Date.now());
+  const id = crypto.randomUUID();
+  await keptByOld(id, 'From 0.6.0', Date.now());
   await alex.evaluate(() => sessionStorage.setItem('full', '1'));
   for (let n = 0; n < 2; n++) {
     await alex.reload();
@@ -372,6 +376,8 @@ test('the device is full after the update: the app starts, and a text that 0.6.0
     await expect(lost(alex).getByRole('textbox')).toHaveValue('From 0.6.0');
   }
   await alex.getByTestId('lost-text-discard').click();
+  // it is still in the cache's database, and there this waits for a write of the cache, if one is on its way: a page closed before asks once more
+  await expect.poll(() => inCache(`kept:${id} description`)).toBeUndefined();
   await alex.reload();
   await expect(alex.getByTestId('conn')).toHaveText('online');
   await expect(lost(alex)).toHaveCount(0);

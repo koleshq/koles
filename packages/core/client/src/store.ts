@@ -1131,9 +1131,9 @@ export class SyncStore {
    * (the person cleared the site's data) or the device full the text is still on the screen, and the queue that refused it goes
    * on. False: it is not on the device.
    */
-  private async writeKept(write: (kv: IDBPObjectStore<unknown, ['kv'], 'kv', 'readwrite'>) => Promise<unknown>): Promise<boolean> {
+  private async writeKept(write: (kv: IDBPObjectStore<unknown, ['kv'], 'kv', 'readwrite'>) => Promise<unknown>, db = this.keptDb): Promise<boolean> {
     try {
-      const tx = this.keptDb?.transaction('kv', 'readwrite');
+      const tx = db?.transaction('kv', 'readwrite');
       if (!tx) return false;
       const written = Promise.all([write(tx.store), tx.done]);
       written.catch(() => undefined); // `commit` throws when the browser has just ended the transaction
@@ -1163,8 +1163,9 @@ export class SyncStore {
     }
   }
 
+  /** From the cache's database, where this still waits for a write of the cache that is on its way. */
   private dropOld(key: string) {
-    if (this.unmoved.delete(key)) void this.idb?.delete('kv', OLD_KEPT + key).catch(() => undefined);
+    if (this.unmoved.delete(key)) void this.writeKept((kv) => kv.delete(OLD_KEPT + key), this.idb);
   }
 
   keptEdit(id: string, field: string): KeptEdit | undefined {
