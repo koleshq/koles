@@ -14,6 +14,7 @@
  */
 import { useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type ComponentType, type DragEvent, type KeyboardEvent, type ReactNode, type Ref } from 'react';
 import { Icon } from '../icons.tsx';
+import { newId } from '../ids.ts';
 import { useMe, useStore } from '../react.tsx';
 import { useToasts } from '../toasts.tsx';
 import { formatBytes, uploadFile } from '../attachments.tsx';
@@ -81,6 +82,8 @@ const NO_TOOLS: readonly ComposerTool[] = [];
 export function Composer({ target, parentId, draftKey, placeholder, audience, autoFocus, onSent, onEditLast, onEscape, testId = 'composer', tools = NO_TOOLS, ref }: ComposerProps) {
   const store = useStore();
   const me = useMe();
+  // a public demo takes no files (ADR 0029), and a tool sends nothing else
+  const takesFiles = !me.demo;
   const toasts = useToasts();
   const people = usePeople();
   const { draft, setDraft, clear } = useDraft(draftKey);
@@ -178,7 +181,7 @@ export function Composer({ target, parentId, draftKey, placeholder, audience, au
 
   /** A tool's message: files and no text, here (the discussion or the thread). */
   const sendFiles = async (list: File[], opts: { upload?: Record<string, string> } = {}) => {
-    const id = crypto.randomUUID();
+    const id = newId();
     const post = { id, ...(target.discussionId ? { discussionId: target.discussionId } : { subjectId: target.subjectId }), body: '', ...(parentId ? { parentId } : {}) };
     const done = store.runBatch([{ command: 'core.message.post', input: post }]);
     onSent?.(id);
@@ -200,7 +203,7 @@ export function Composer({ target, parentId, draftKey, placeholder, audience, au
       setError(`A message is at most ${BODY_MAX.toLocaleString('en-US')} characters (this one has ${body.length.toLocaleString('en-US')}).`);
       return;
     }
-    const id = crypto.randomUUID();
+    const id = newId();
     const mentions = mentionsIn(text, candidates);
     const steps: BatchStep[] = [
       {
@@ -262,7 +265,7 @@ export function Composer({ target, parentId, draftKey, placeholder, audience, au
   };
 
   const onDragOver = (e: DragEvent) => {
-    const kind = hasType(e, MESSAGE_DRAG_TYPE) ? 'quote' : hasType(e, 'Files') ? 'file' : null;
+    const kind = hasType(e, MESSAGE_DRAG_TYPE) ? 'quote' : takesFiles && hasType(e, 'Files') ? 'file' : null;
     if (!kind) return;
     e.preventDefault();
     e.dataTransfer.dropEffect = 'copy';
@@ -283,7 +286,7 @@ export function Composer({ target, parentId, draftKey, placeholder, audience, au
       ta.current?.focus();
       return;
     }
-    if (e.dataTransfer.files.length) {
+    if (takesFiles && e.dataTransfer.files.length) {
       e.preventDefault();
       setFiles((f) => [...f, ...e.dataTransfer.files]);
     }
@@ -400,24 +403,28 @@ export function Composer({ target, parentId, draftKey, placeholder, audience, au
               >
                 <Icon name="at" size={15} />
               </FmtButton>
-              <FmtButton title="Attach files" onClick={() => picker.current?.click()}>
-                <Icon name="file" size={15} />
-              </FmtButton>
-              <input
-                ref={picker}
-                type="file"
-                multiple
-                hidden
-                data-testid={`${testId}-file-input`}
-                onChange={(e) => {
-                  const list = [...(e.target.files ?? [])];
-                  if (list.length) setFiles((f) => [...f, ...list]);
-                  e.target.value = '';
-                }}
-              />
+              {takesFiles && (
+                <>
+                  <FmtButton title="Attach files" onClick={() => picker.current?.click()}>
+                    <Icon name="file" size={15} />
+                  </FmtButton>
+                  <input
+                    ref={picker}
+                    type="file"
+                    multiple
+                    hidden
+                    data-testid={`${testId}-file-input`}
+                    onChange={(e) => {
+                      const list = [...(e.target.files ?? [])];
+                      if (list.length) setFiles((f) => [...f, ...list]);
+                      e.target.value = '';
+                    }}
+                  />
+                </>
+              )}
             </>
           )}
-          {tools.map((Tool, i) =>
+          {(takesFiles ? tools : NO_TOOLS).map((Tool, i) =>
             holding === null || holding === i ? (
               <Tool key={i} active={holding === i} setActive={(on) => setHolding((h) => (on ? i : h === i ? null : h))} send={sendFiles} testId={testId} />
             ) : null,

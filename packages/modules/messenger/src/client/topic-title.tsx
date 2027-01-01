@@ -6,7 +6,7 @@
  * A titled topic shows its title (an AI one with a quiet ✦). Every write has the shared Undo toast.
  */
 import { useMemo, useState, type MouseEvent } from 'react';
-import { Icon, useAiEnabled, useModulePath, type MessageEntity } from '@koles/client';
+import { Icon, useAiEnabled, useModulePath, newId, type MessageEntity } from '@koles/client';
 import { suggestTitle } from '../domain/suggest.ts';
 import { topicPath, type Channel } from './model.ts';
 import { useCommand } from './command.ts';
@@ -32,7 +32,7 @@ export function useSuggestedTitle(root: MessageEntity | undefined): string {
 function useSetTitle(channel: Channel, root: MessageEntity) {
   const command = useCommand();
   return (title: string, ai: boolean) =>
-    command('messenger.topic.setTitle', { id: crypto.randomUUID(), channelId: channel.id, messageId: root.id, title, ai }, title ? `Titled “${title}”${ai ? ' (AI)' : ''}` : 'Title cleared');
+    command('messenger.topic.setTitle', { id: newId(), channelId: channel.id, messageId: root.id, title, ai }, title ? `Titled “${title}”${ai ? ' (AI)' : ''}` : 'Title cleared');
 }
 
 /** “AI title · Accept · Edit” next to a suggested title. */

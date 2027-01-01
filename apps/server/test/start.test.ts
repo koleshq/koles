@@ -116,9 +116,10 @@ describe('a server starts', () => {
     const entered = await ask('POST', '/v1/demo/enter');
     expect(entered.status).toBe(201);
     const { space } = (await entered.json()) as { space: string };
+    for (const line of entered.headers.getSetCookie()) expect(line).toMatch(/; Max-Age=14400; Path=\/; HttpOnly; SameSite=Strict$/);
     const cookie = entered.headers.getSetCookie().map((c) => c.split(';')[0]).join('; ');
     expect(await (await ask('GET', '/v1/me', cookie, space)).json()).toMatchObject({ role: 'member', ai: { enabled: false }, demo: { resetHours: 6 } });
-    for (const url of ['/mcp', '/v1/push/vapid-public-key', '/v1/webhooks', '/.well-known/oauth-authorization-server']) expect([url, (await ask('GET', url, cookie, space)).status]).toEqual([url, 404]);
+    for (const url of ['/v1/files/usage', '/v1/tokens', '/mcp', '/v1/push/vapid-public-key', '/v1/webhooks', '/.well-known/oauth-authorization-server']) expect([url, (await ask('GET', url, cookie, space)).status]).toEqual([url, 404]);
     expect(await s.stop()).toBe(0);
     expect(s.out()).toMatch(/KOLES_DEMO=1: a demo open to everyone; all of its data is wiped every 6 h/);
     expect(s.out()).not.toMatch(/\/setup#token|\[mail\]/);

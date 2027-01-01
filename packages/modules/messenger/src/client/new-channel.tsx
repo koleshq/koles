@@ -4,7 +4,7 @@
  * restore). Every creation is undoable from its toast; the new conversation opens in the pane at once (predicted).
  */
 import { useMemo, useState, type FormEvent, type ReactNode } from 'react';
-import { Icon, useMe, useModulePath } from '@koles/client';
+import { Icon, useMe, useModulePath, newId } from '@koles/client';
 import { normalizeName } from '../shared.ts';
 import { MODE_TEXT, channelPath, useChannels } from './model.ts';
 import { useCommand } from './command.ts';
@@ -62,8 +62,8 @@ export function NewChannelDialog({ onClose }: { onClose: () => void }) {
   const submit = (e: FormEvent) => {
     e.preventDefault();
     if (!slug || taken) return;
-    const id = crypto.randomUUID();
-    command('messenger.channel.create', { id, discussionId: crypto.randomUUID(), name: slug, topic, isPrivate, mode, memberIds: people }, `Created #${slug}`);
+    const id = newId();
+    command('messenger.channel.create', { id, discussionId: newId(), name: slug, topic, isPrivate, mode, memberIds: people }, `Created #${slug}`);
     onClose();
     path.navigate(channelPath(id));
   };
@@ -140,8 +140,8 @@ export function NewDmDialog({ onClose }: { onClose: () => void }) {
       path.navigate(channelPath(existing.id));
       return;
     }
-    const id = crypto.randomUUID();
-    command('messenger.dm.open', { id, discussionId: crypto.randomUUID(), memberIds: people }, people.length > 1 ? 'Started a group message' : 'Started a direct message');
+    const id = newId();
+    command('messenger.dm.open', { id, discussionId: newId(), memberIds: people }, people.length > 1 ? 'Started a group message' : 'Started a direct message');
     onClose();
     path.navigate(channelPath(id));
   };

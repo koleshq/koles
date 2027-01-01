@@ -1,7 +1,7 @@
 /**
  * The public demo (KOLES_DEMO=1, ADR 0029): one click gives a workspace of one's own; visitors do not meet; every way out of the
- * server and up in rights is shut; uploads and commands have an end; a reset leaves nothing; a database that is not a demo's is
- * never wiped.
+ * server and up in rights is shut; commands have an end; a reset leaves nothing; a database that is not a demo's is never wiped.
+ * That no two visitors can reach each other is asked in demo-isolation.test.ts.
  */
 import fs from 'node:fs';
 import type { Server } from 'node:http';
@@ -10,8 +10,7 @@ import os from 'node:os';
 import path from 'node:path';
 import pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
-import { Budget, createAuth, createHttp, Demo, DEMO_COMMANDS, DEMO_LIMITS, demoPlace, FsBlobStore, Kernel, nextReset, networkOf, NoMailer, refuseDemoData, refuseRealData, RealtimeHub, requestReset, seedColleagues, seedWorkspace, SPACE_HEADER, SYSTEM_ACTOR_ID, type DemoMode } from '../src/index.ts';
-import { pictureOf } from '../src/demo/policy.ts';
+import { Budget, createAuth, createHttp, Demo, DEMO_COMMANDS, DEMO_LIMITS, demoAuth, demoIds, demoPlace, FsBlobStore, Kernel, nextReset, networkOf, NoMailer, refuseDemoData, refuseRealData, RealtimeHub, requestReset, seedColleagues, seedWorkspace, SPACE_HEADER, SYSTEM_ACTOR_ID, type DemoMode } from '../src/index.ts';
 import { boot, Jar, profileModules, until } from './harness.ts';
 
 const DB = 'koles_test_demo';
@@ -32,10 +31,10 @@ beforeAll(async () => {
   const modules = await profileModules();
   sys = await boot(DB, modules, { seed: false });
   const budget = new Budget(() => time);
-  k = new Kernel({ db: sys.db, modules, mailer: new NoMailer(), publicUrl: 'https://demo.example.com', blobs: new FsBlobStore(files), files: { maxBytes: DEMO_LIMITS.fileBytes }, transcriber: null, guard: budget.guard, meter: budget.meter });
+  k = new Kernel({ db: sys.db, modules, mailer: new NoMailer(), publicUrl: 'https://demo.example.com', blobs: new FsBlobStore(files), transcriber: null, guard: budget.guard, ids: demoIds, meter: budget.meter });
   demo = new Demo(k, sys.cfg.adminUrl, MODE, budget, { now: () => time, spare: 1 });
   await demo.start({ tick: false });
-  auth = createAuth({ kernel: k, mailer: k.mailer, publicUrl: k.publicUrl, secret: 's'.repeat(32), mail: false, registration: { mode: 'invite_only', adminEmail: null } });
+  auth = createAuth({ kernel: k, mailer: k.mailer, publicUrl: k.publicUrl, secret: 's'.repeat(32), ...demoAuth, registration: { mode: 'invite_only', adminEmail: null } });
   http = createHttp(k, null, { auth, ai: null, mcp: null, oauth: null, demoMode: demo, trustProxy: true });
 });
 afterAll(async () => {
@@ -48,13 +47,14 @@ afterAll(async () => {
 interface Visitor {
   jar: Jar;
   space: string;
+  /** Where they came from: their workspace opens from nowhere else. */
+  ip: number;
 }
 async function call(v: Partial<Visitor> | null, method: string, url: string, body?: unknown, headers: Record<string, string> = {}) {
-  const raw = body instanceof Uint8Array;
   const res = await http.app.request(url, {
     method,
-    headers: { origin: k.publicUrl, 'content-type': 'application/json', 'x-koles-source': 'ui', 'x-forwarded-for': `198.51.100.${ip}`, ...(v?.jar?.header && { cookie: v.jar.header }), ...(v?.space && { [SPACE_HEADER]: v.space }), ...headers },
-    body: body === undefined ? undefined : raw ? (body as Uint8Array<ArrayBuffer>) : JSON.stringify(body),
+    headers: { origin: k.publicUrl, 'content-type': 'application/json', 'x-koles-source': 'ui', 'x-forwarded-for': `198.51.100.${v?.ip ?? ip}`, ...(v?.jar?.header && { cookie: v.jar.header }), ...(v?.space && { [SPACE_HEADER]: v.space }), ...headers },
+    body: body === undefined ? undefined : JSON.stringify(body),
   });
   v?.jar?.take(res);
   const text = await res.text();
@@ -65,22 +65,15 @@ async function enter(jar = new Jar()): Promise<Visitor> {
   ip++;
   const r = await call({ jar }, 'POST', '/v1/demo/enter');
   expect([200, 201]).toContain(r.status);
-  return { jar, space: r.body.space };
+  return { jar, space: r.body.space, ip };
 }
 const command = (v: Visitor, name: string, input: unknown) => call(v, 'POST', `/v1/commands/${name}`, { input });
-/** Something of the workspace a file or a message can hang on. */
+/** Something of the workspace a message can hang on. */
 const anObject = async (v: Visitor) => ((await call(v, 'GET', '/v1/sync/bootstrap')).body.entities as Array<{ id: string; type: string }>).find((e) => e.type === 'tasks.task' || e.type === 'messenger.channel')!.id;
 
 const objects = async (v: Visitor, type: string) => ((await call(v, 'GET', '/v1/sync/bootstrap')).body.entities as Array<{ id: string; type: string }>).filter((e) => e.type === type).map((e) => e.id);
 const idOf = async (v: Visitor) => (await sys.admin.query(`select id from core.tenant where slug = $1`, [v.space])).rows[0].id as string;
-/** A body whose sender has stopped. */
-const never = () => new ReadableStream<Uint8Array>({ pull: () => new Promise(() => {}) }, { highWaterMark: 0 });
-
-const text = (s: string) => new TextEncoder().encode(s);
 const rows = async (name: string) => (await sys.admin.query(`select id, title from core.entity where tenant_id = $1 and type in ('tasks.task', 'core.message') order by id`, [demoPlace(name).tenantId])).rows;
-
-const PNG = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1, 2, 3]);
-const upload = (v: Visitor, parent: string, bytes: Uint8Array, mime = 'image/png') => call(v, 'POST', `/v1/files?parent=${parent}&name=a.png`, bytes, { 'content-type': mime });
 
 describe('entering', () => {
   it('one click: a session and a workspace with people, work and a mention; the same one the next time', async () => {
@@ -103,18 +96,6 @@ describe('entering', () => {
       expect(entities.filter((e) => e.type === 'core.inbox_item')).toHaveLength(1);
     }
     expect((await call(v, 'POST', '/v1/demo/enter')).body).toEqual({ space: v.space });
-  });
-
-  it('two visitors never meet: not the space, not an object, not a file', async () => {
-    const [a, b] = [await enter(), await enter()];
-    expect(a.space).not.toBe(b.space);
-    expect((await call({ jar: b.jar, space: a.space }, 'GET', '/v1/me')).body.error.code).toBe('not_a_member');
-    const parent = await anObject(a);
-    const file = (await upload(a, parent, PNG)).body.id as string;
-    expect((await call(a, 'GET', `/v1/files/${file}`)).status).toBe(200);
-    expect((await call(b, 'GET', `/v1/files/${file}`)).status).toBe(404);
-    expect((await call(b, 'GET', `/v1/entities/${parent}`)).status).toBe(404);
-    expect((await upload(b, parent, PNG)).status).toBe(404);
   });
 
   it('the same content for the same workspace, whenever it is made', async () => {
@@ -173,11 +154,11 @@ describe('what a visitor cannot do', () => {
       expect(() => demo.budget.guard({ tenantId: 't', actorId: 'a', source: 'ui', command: name, input: {} })).toThrow(/switched off in the demo/);
     }
     time += 61_000;
-    for (const [method, url, body] of [['POST', '/v1/spaces', { name: 'Mine' }], ['POST', '/v1/tokens', { name: 'x', scopes: ['read'], days: 7 }], ['PUT', '/v1/modules/tasks', { enabled: false }], ['PUT', '/v1/space/api-policy', { enabled: true }]] as const) expect([url, (await call(v, method, url, body)).status]).toEqual([url, 403]);
+    for (const [method, url, body] of [['POST', '/v1/spaces', { name: 'Mine' }], ['POST', '/v1/tokens', { name: 'x', scopes: ['read'], days: 7 }], ['PUT', '/v1/modules/tasks', { enabled: false }], ['PUT', '/v1/space/api-policy', { enabled: true }]] as const) expect([url, (await call(v, method, url, body)).status]).toEqual([url, 404]);
     expect((await sys.admin.query(`select count(*)::int as n from core.api_token`)).rows[0].n).toBe(0);
   });
 
-  it('no mail, no webhooks, no MCP, no push, no sign-in: the addresses do not exist', async () => {
+  it('no files, no mail, no webhooks, no MCP, no push, no AI, no sign-in: the addresses do not exist', async () => {
     const v = await enter();
     for (const [method, url] of [
       ['POST', '/api/auth/email-otp/send-verification-otp'],
@@ -197,10 +178,13 @@ describe('what a visitor cannot do', () => {
       ['POST', '/oauth/register'],
       ['GET', '/.well-known/oauth-authorization-server'],
       ['GET', '/internal/manifest'],
+      ['POST', '/v1/files'],
+      ['GET', '/v1/files/usage'],
+      ['POST', '/v1/ai/ask'],
+      ['GET', '/v1/openapi.json'],
     ] as const) expect([url, (await call(v, method, url, method === 'POST' ? {} : undefined)).status]).toEqual([url, 404]);
     await expect(k.mailer.send({ to: 'a@example.com', subject: '', text: '' })).rejects.toThrow(/no mail server/);
     expect(k.webhooks).toBeNull();
-    expect((await call(v, 'POST', '/v1/ai/ask', { question: 'hi' })).body.error.code).toBe('ai_disabled');
   });
 
   it('signing out works, and the way back is another workspace', async () => {
@@ -213,25 +197,6 @@ describe('what a visitor cannot do', () => {
 });
 
 describe('limits', () => {
-  it('a file is a small picture, whatever it is called, and there are ten', async () => {
-    const v = await enter();
-    const parent = await anObject(v);
-    for (const [bytes, mime] of [[text('<svg xmlns="http://www.w3.org/2000/svg" onload="alert(1)"/>'), 'image/svg+xml'], [text('<script>alert(1)</script>'), 'image/png'], [text('%PDF-1.7'), 'application/pdf'], [new Uint8Array(), 'image/png']] as const) {
-      const r = await upload(v, parent, bytes, mime);
-      expect([mime, r.status, r.body.error.message]).toEqual([mime, 400, expect.stringContaining('only pictures')]);
-    }
-    const big = new Uint8Array(DEMO_LIMITS.fileBytes + 1);
-    big.set(PNG);
-    expect((await upload(v, parent, big)).body.error).toMatchObject({ code: 'file_too_large', details: { maxBytes: DEMO_LIMITS.fileBytes } });
-    // called a page, it is served as the picture it is
-    const first = await upload(v, parent, PNG, 'text/html');
-    expect(first.status).toBe(201);
-    expect((await call(v, 'GET', `/v1/files/${first.body.id}`)).headers.get('content-type')).toBe('image/png');
-    for (let i = 1; i < DEMO_LIMITS.files; i++) expect((await upload(v, parent, PNG)).status).toBe(201);
-    await command(v, 'core.file.delete', { id: first.body.id });
-    expect((await upload(v, parent, PNG)).body.error.code).toBe('quota_exceeded');
-  });
-
   it('commands per minute and per workspace, the size of a body, requests per minute', async () => {
     const v = await enter();
     const parent = await anObject(v);
@@ -312,28 +277,28 @@ describe('what a short request may set off', () => {
     await Promise.all(Array.from({ length: 12 }, () => demo.budget.turn({ accountId: 'visitor-3', ip: null }, work)));
     expect(most).toBe(DEMO_LIMITS.atOnce);
     const v = await enter();
-    for (const url of ['/v1/tokens', '/v1/files/usage']) {
+    const me = (await call(v, 'GET', '/v1/me')).body.account.id as string;
+    for (const url of [`/v1/entities?owner=${me}`, '/v1/entities/page?type=core.message']) {
       const all = await Promise.all(Array.from({ length: 12 }, () => call(v, 'GET', url)));
-      expect(new Set(all.map((r) => r.status)).size).toBe(1);
+      expect(new Set(all.map((r) => r.status))).toEqual(new Set([200]));
     }
   });
 
   it('the requests that find out for themselves who asks wait their turn too; a queue has an end', async () => {
     const v = await enter();
     const { account } = (await call(v, 'GET', '/v1/me')).body;
-    const file = (await upload(v, await anObject(v), PNG)).body.id as string;
     const who = { accountId: account.id as string, ip: null };
     const waiting: Array<() => void> = [];
     const hold = () => demo.budget.turn(who, () => new Promise<void>((r) => void waiting.push(r)));
     const held = Array.from({ length: DEMO_LIMITS.atOnce }, hold);
     await until(async () => waiting.length === DEMO_LIMITS.atOnce);
     let answered = 0;
-    const asked = ['/v1/me', '/v1/accounts', `/v1/files/${file}`].map((url) => call(v, 'GET', url).then((r) => (answered++, r.status)));
+    const asked = ['/v1/me', '/v1/accounts'].map((url) => call(v, 'GET', url).then((r) => (answered++, r.status)));
     await new Promise((r) => setTimeout(r, 300));
     expect(answered).toBe(0);
     waiting.splice(0).forEach((go) => go());
     await Promise.all(held);
-    expect(await Promise.all(asked)).toEqual([200, 200, 200]);
+    expect(await Promise.all(asked)).toEqual([200, 200]);
 
     const other = { accountId: 'visitor-4', ip: null };
     const queue = Array.from({ length: DEMO_LIMITS.atOnce + DEMO_LIMITS.waiting }, () => demo.budget.turn(other, () => new Promise<void>((r) => void waiting.push(r))));
@@ -359,43 +324,19 @@ describe('what a short request may set off', () => {
     expect([networkOf('::1'), networkOf('::ffff:192.0.2.1'), networkOf('192.0.2.1'), networkOf(null)]).toEqual(['0:0:0:0::/64', '192.0.2.1', '192.0.2.1', 'unknown']);
   });
 
-  it('an upload is refused before it is read, has its time, and a failed one costs no place', async () => {
-    const v = await enter();
-    const parent = await anObject(v);
-    await expect(pictureOf(never(), DEMO_LIMITS.fileBytes + 1)).rejects.toMatchObject({ code: 'file_too_large' });
-    await expect(pictureOf(never(), null, 20)).rejects.toThrow(/too long/);
-    // nothing that failed is counted among the ten
-    for (let i = 0; i < DEMO_LIMITS.files + 1; i++) expect((await upload(v, parent, text('no picture'))).status).toBe(400);
-    expect((await upload(v, demoPlace('no such').tenantId, PNG)).status).toBe(404);
-    for (let i = 0; i < DEMO_LIMITS.files; i++) expect((await upload(v, parent, PNG)).status).toBe(201);
-    expect((await upload(v, parent, PNG)).body.error.code).toBe('quota_exceeded');
-
-    const waiting: Array<() => void> = [];
-    const slow = (n: number, from = n) => demo.budget.upload({ tenantId: `space-${n}`, accountId: `visitor-${n}`, ip: `192.0.2.${from}` }, () => new Promise<void>((r) => void waiting.push(r)));
-    const held = [slow(10), slow(10)];
-    await expect(slow(10)).rejects.toMatchObject({ code: 'unavailable' });
-    // the workspaces of one address do not take the places of everybody
-    held.push(slow(11, 10));
-    await expect(slow(12, 10)).rejects.toMatchObject({ code: 'unavailable' });
-    for (let n = 13; held.length < DEMO_LIMITS.allUploadsAtOnce; n++) held.push(slow(n));
-    await expect(slow(30)).rejects.toMatchObject({ code: 'unavailable' });
-    waiting.forEach((go) => go());
-    await Promise.all(held);
-    const again = slow(12, 10);
-    waiting.at(-1)!();
-    await again;
-    for (let i = 3; i < DEMO_LIMITS.uploadsPerTenMinutes; i++) await demo.budget.upload({ tenantId: 'space-x', accountId: 'visitor-10', ip: null }, () => Promise.reject(new Error('no'))).catch(() => {});
-    await expect(slow(10)).rejects.toMatchObject({ code: 'rate_limited' });
+  it('an address has a limit of its own for what may write', async () => {
+    ip = 211;
+    for (let i = 0; i < DEMO_LIMITS.addressWritesPerMinute; i++) demo.budget.address('198.51.100.211', true);
+    expect((await call(null, 'POST', '/v1/commands/core.message.post', {})).status).toBe(429);
+    expect((await call(null, 'GET', '/v1/me')).status).toBe(401);
+    ip = 0;
+    expect((await call({ space: 'x' }, 'POST', '/v1/commands/core.message.post', {})).status).toBe(401);
   });
 
   it('the messages of a socket are requests too', async () => {
     const v = await enter();
-    const hub = new RealtimeHub(k, sys.cfg.appUrl);
-    await hub.start();
-    const server = createHttp(k, hub, { auth, ai: null, mcp: null, oauth: null, demoMode: demo }).listen(0, '127.0.0.1') as Server;
-    try {
-      await until(async () => !!server.address());
-      const ws = new WebSocket(`ws://127.0.0.1:${(server.address() as AddressInfo).port}/v1/ws?space=${v.space}`, { headers: { cookie: v.jar.header, origin: k.publicUrl } } as unknown as string[]);
+    await served(demo, async (port) => {
+      const ws = socket(port, v);
       const closed = new Promise<number>((r) => ws.addEventListener('close', (e) => r(e.code)));
       const pong = new Promise<string>((r) => ws.addEventListener('message', (e) => r(String(e.data)), { once: true }));
       await new Promise((r) => ws.addEventListener('open', r));
@@ -403,12 +344,8 @@ describe('what a short request may set off', () => {
       expect(JSON.parse(await pong)).toEqual({ type: 'pong' });
       for (let i = 0; i < DEMO_LIMITS.requestsPerMinute; i++) ws.send('{"type":"ping"}');
       expect(await closed).toBe(1008);
-    } finally {
-      server.closeAllConnections();
-      server.close();
-      await hub.stop();
       time += 61_000;
-    }
+    });
   });
 });
 
@@ -426,6 +363,10 @@ async function served<T>(over: Demo, fn: (port: number, server: Server) => Promi
     await hub.stop();
   }
 }
+/** An open page of this visitor. */
+const socket = (port: number, v: Visitor) => new WebSocket(`ws://127.0.0.1:${port}/v1/ws?space=${v.space}`, { headers: { cookie: v.jar.header, origin: k.publicUrl, 'x-forwarded-for': `198.51.100.${v.ip}` } } as unknown as string[]);
+/** The same demo with the same people inside, and so many bytes a day. */
+const beside = (bytes: number) => Object.assign(new Demo(k, sys.cfg.adminUrl, MODE, new Budget(() => time, bytes), { now: () => time, spare: 1 }), { seats: demo.seats, closed: false });
 /** Sends this and says what the first line of the answer is, or null when there is none in time. */
 const raw = (port: number, head: string[], body = '') =>
   new Promise<string | null>((resolve) => {
@@ -439,10 +380,8 @@ const raw = (port: number, head: string[], body = '') =>
     s.on('error', () => end(null));
     s.once('data', (d) => end(d.toString().split('\r\n')[0]!));
   });
-/** The same demo with so many bytes a day. */
 async function limited(bytes: number, fn: (d: Demo) => Promise<void>, webDist?: string): Promise<void> {
-  const d = new Demo(k, sys.cfg.adminUrl, MODE, new Budget(() => time, bytes), { now: () => time, spare: 1 });
-  d.closed = false;
+  const d = beside(bytes);
   const was = http;
   const warned = vi.spyOn(console, 'warn').mockImplementation(() => {});
   http = createHttp(k, null, { auth, ai: null, mcp: null, oauth: null, demoMode: d, trustProxy: true, webDist });
@@ -455,9 +394,9 @@ async function limited(bytes: number, fn: (d: Demo) => Promise<void>, webDist?: 
   }
 }
 /** Asks until it is refused; how often it was not, and the refusal. */
-async function pull(v: Visitor | null, url: string, most = 200) {
+async function pull(v: Partial<Visitor> | null, url: string, most = 200, from?: number) {
   for (let n = 0; n < most; n++) {
-    const r = await call(v, 'GET', url);
+    const r = await call(from === undefined ? v : { ...v, ip: from }, 'GET', url);
     if (r.status !== 200) return { n, r };
   }
   throw new Error(`${url} was never refused`);
@@ -472,16 +411,16 @@ describe('one person cannot take it down', () => {
       for (const url of ['/v1/commands/x', '/v1/demo/enter', '/api/auth/sign-out', '/internal/commands/x', '/mcp', '/'])
         expect([url, await raw(port, [`POST ${url} HTTP/1.1`, 'Host: demo', 'Transfer-Encoding: chunked'], chunk)]).toEqual([url, 'HTTP/1.1 411 Length Required']);
       // one that says its length is not waited for either before it is known who sends it
-      expect(await raw(port, ['POST /v1/commands/x HTTP/1.1', 'Host: demo', `${SPACE_HEADER}: x`, 'Content-Length: 200000'], 'x'.repeat(1000))).toBe('HTTP/1.1 401 Unauthorized');
+      expect(await raw(port, ['POST /v1/commands/x HTTP/1.1', 'Host: demo', 'X-Forwarded-For: 198.51.100.221', `${SPACE_HEADER}: x`, 'Content-Length: 200000'], 'x'.repeat(1000))).toBe('HTTP/1.1 401 Unauthorized');
       // the address has its limit before anything is read
       for (let i = 0; i < DEMO_LIMITS.addressPerMinute; i++) demo.budget.address('198.51.100.220');
       expect(await raw(port, ['POST /v1/commands/x HTTP/1.1', 'Host: demo', 'X-Forwarded-For: 198.51.100.220', 'Transfer-Encoding: chunked'], chunk)).toBe('HTTP/1.1 429 Too Many Requests');
       expect([server.requestTimeout, server.headersTimeout, server.maxConnections]).toEqual([DEMO_LIMITS.requestMs, DEMO_LIMITS.headersMs, MODE.spaces * DEMO_LIMITS.sockets + DEMO_LIMITS.connections]);
 
-      // an upload of a client that does not know the size has its own reader
+      // one that comes whole is read, also when the cookies beside the session's were taken off it
       const v = await enter();
-      const r = await fetch(`http://127.0.0.1:${port}/v1/files?parent=${await anObject(v)}&name=a.png`, { method: 'POST', duplex: 'half', headers: { origin: k.publicUrl, cookie: v.jar.header, [SPACE_HEADER]: v.space, 'content-type': 'image/png' }, body: new Response(PNG).body } as RequestInit);
-      expect(r.status).toBe(201);
+      const r = await fetch(`http://127.0.0.1:${port}/v1/commands/core.message.post`, { method: 'POST', headers: { origin: k.publicUrl, cookie: `other=1; ${v.jar.header}`, 'x-forwarded-for': `198.51.100.${v.ip}`, [SPACE_HEADER]: v.space, 'content-type': 'application/json' }, body: JSON.stringify({ input: { subjectId: await anObject(v), body: 'hello' } }) });
+      expect(r.status).toBe(k.moduleNames.includes('tasks') ? 200 : (await command(v, 'core.message.post', { subjectId: await anObject(v), body: 'hello' })).status);
     });
   });
 
@@ -497,60 +436,54 @@ describe('one person cannot take it down', () => {
     }
   });
 
-  it('one visitor downloads their share of the day and no more; the neighbour, the next day and a reset', async () => {
+  it('one visitor reads their share of the day and no more; the neighbour, the next day and a reset', async () => {
     const v = await enter();
     const w = await enter();
-    const from = ip;
-    const big = new Uint8Array(100_000);
-    big.set(PNG);
-    const file = (await upload(v, await anObject(v), big)).body.id as string;
-    await limited(4_000_000, async (d) => {
-      ip = 1;
-      const { n, r } = await pull(v, `/v1/files/${file}`);
+    const all = '/v1/sync/bootstrap';
+    const size = JSON.stringify((await call(v, 'GET', all)).body).length + DEMO_LIMITS.answerBytes;
+    // a visitor has a tenth of it, an address a quarter
+    await limited(size * 35, async (d) => {
+      const { n, r } = await pull(v, all);
       expect([n, r.status, r.body.error.code, Number(r.headers.get('retry-after')) > 0]).toEqual([4, 429, 'rate_limited', true]);
-      // nor the whole workspace instead
-      expect((await call(v, 'GET', '/v1/sync/bootstrap')).status).toBe(429);
-      expect((await call(w, 'GET', '/v1/sync/bootstrap')).status).toBe(200);
+      expect((await call(v, 'GET', '/v1/me')).status).toBe(429);
+      expect((await call(w, 'GET', all)).status).toBe(200);
       // the host goes on counting after a reset, and so does the demo
       d.budget.clear();
-      expect((await call(v, 'GET', `/v1/files/${file}`)).status).toBe(429);
-      const was = time;
+      expect((await call(v, 'GET', all)).status).toBe(429);
+      const who = { accountId: (await call(w, 'GET', '/v1/me')).body.account.id as string, ip: null };
+      d.budget.sent(size * 4, who);
+      expect(() => d.budget.allow(who)).toThrow(/to one visitor in a day/);
       time += 24 * HOUR;
-      expect((await call(v, 'GET', `/v1/files/${file}`)).status).toBe(200);
-      time = was;
+      d.budget.allow(who);
+      time -= 24 * HOUR;
     });
-    await limited(4_000_000, async () => {
+    await limited(size * 35, async () => {
       // what is asked for at once is not sent at once
-      const all = await Promise.all(Array.from({ length: 40 }, () => call(v, 'GET', `/v1/files/${file}`)));
-      expect(all.filter((r) => r.status === 200).length).toBeLessThanOrEqual(4 + DEMO_LIMITS.atOnce);
+      const many = await Promise.all(Array.from({ length: 40 }, () => call(v, 'GET', all)));
+      expect(many.filter((r) => r.status === 200).length).toBeLessThanOrEqual(4 + DEMO_LIMITS.atOnce);
     });
-    ip = from;
   });
 
-  it('nor does one address, with the files of the app or many workspaces; when all is sent the pictures go first', async () => {
+  it('nor does one address, with the files of the app or many workspaces', async () => {
     const v = await enter();
     const from = ip;
-    const file = (await upload(v, await anObject(v), PNG)).body.id as string;
     const dist = fs.mkdtempSync(path.join(os.tmpdir(), 'koles-demo-web-'));
     fs.mkdirSync(path.join(dist, 'assets'));
     fs.writeFileSync(path.join(dist, 'index.html'), '<html></html>');
     fs.writeFileSync(path.join(dist, 'assets/app-1.js'), 'x'.repeat(99_500));
     try {
       await limited(1_600_000, async () => {
-        ip = 2;
+        ip = v.ip;
         const { n, r } = await pull(null, '/assets/app-1.js');
         // a page a person opens says it in words
         expect([n, r.status, r.body]).toEqual([4, 429, expect.stringMatching(/^This is as much as the demo sends .* Come back after midnight UTC/)]);
         expect((await call(v, 'GET', '/v1/me')).body.error.code).toBe('rate_limited');
         expect((await call(null, 'HEAD', '/v1/health')).status).toBe(200);
-        for (ip = 3; ip < 5; ip++) await pull(null, '/assets/app-1.js');
-        // three quarters of the day are gone
-        expect((await call(v, 'GET', `/v1/files/${file}`)).body.error).toMatchObject({ code: 'rate_limited', message: expect.stringContaining('no more pictures') });
-        const page = await call(v, 'GET', '/assets/app-1.js', undefined, { 'accept-encoding': 'gzip' });
+        ip = 234;
+        const page = await call(null, 'GET', '/assets/app-1.js', undefined, { 'accept-encoding': 'gzip' });
         expect([page.status, page.headers.get('cache-control')]).toEqual([200, 'public, max-age=31536000, immutable']);
-        await pull(null, '/assets/app-1.js');
-        ip = 6;
-        expect([(await call(null, 'GET', '/')).status, (await call(v, 'GET', '/v1/me')).body.error.code, (await call(null, 'GET', '/v1/health')).status]).toEqual([503, 'unavailable', 200]);
+        for (const other of [231, 232, 233]) await pull(null, '/assets/app-1.js', 200, other);
+        expect([(await call(null, 'GET', '/')).status, (await call(null, 'GET', '/v1/me')).body.error.code, (await call(null, 'GET', '/v1/health')).status]).toEqual([503, 'unavailable', 200]);
       }, dist);
       // compressed beside it, it is sent and counted so
       fs.writeFileSync(path.join(dist, 'assets/app-1.js.gz'), 'small');
@@ -567,13 +500,11 @@ describe('one person cannot take it down', () => {
   it('what a socket sends is counted too: everything since the beginning is one short hello away', async () => {
     const v = await enter();
     const whole = JSON.stringify((await call(v, 'GET', '/v1/sync/changes?since=0')).body).length;
-    const d = new Demo(k, sys.cfg.adminUrl, MODE, new Budget(() => time, whole * 25), { now: () => time, spare: 1 });
-    d.closed = false;
-    await served(d, async (port) => {
+    await served(beside(whole * 25), async (port) => {
       const { epoch } = (await call(v, 'GET', '/v1/sync/bootstrap')).body as { epoch: string };
       const hello = () =>
         new Promise<number | 'changes'>((resolve) => {
-          const ws = new WebSocket(`ws://127.0.0.1:${port}/v1/ws?space=${v.space}`, { headers: { cookie: v.jar.header, origin: k.publicUrl } } as unknown as string[]);
+          const ws = socket(port, v);
           ws.addEventListener('open', () => ws.send(JSON.stringify({ type: 'hello', cursor: 0, epoch })));
           ws.addEventListener('close', (e) => resolve(e.code));
           ws.addEventListener('message', (e) => {
@@ -592,9 +523,8 @@ describe('one person cannot take it down', () => {
 describe('the reset', () => {
   it('leaves nothing of the visitors: rows, files, sessions; the server is ready for the next ones', async () => {
     const v = await enter();
-    const parent = await anObject(v);
-    await upload(v, parent, PNG);
-    expect(fs.readdirSync(path.join(files, 't')).length).toBeGreaterThan(0);
+    // a demo takes no files now; one that did may have left some
+    fs.mkdirSync(path.join(files, 't', 'space'), { recursive: true });
     const { tenantId } = (await sys.admin.query(`select tenant_id as "tenantId" from koles_demo.workspace where slug = $1`, [v.space])).rows[0] as { tenantId: string };
 
     await demo.reset();

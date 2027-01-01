@@ -14,7 +14,7 @@ import { useMemo, useState, type ReactNode } from 'react';
 import { closestCenter, DndContext, PointerSensor, useSensor, useSensors, type DragEndEvent } from '@dnd-kit/core';
 import { arrayMove, SortableContext, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
-import { useAiEnabled, useMe } from '@koles/client';
+import { useAiEnabled, useMe, newId } from '@koles/client';
 import { isProjectKey, suggestProjectKey } from '../domain/keys.ts';
 import { CATEGORY_LABEL } from '../domain/query.ts';
 import { DEFAULT_CADENCE } from '../domain/cycles.ts';
@@ -83,7 +83,7 @@ export function ProjectDialog({ id, onClose, onCreated }: { id: string; onClose:
     if (!valid) return;
     const memberIds = priv ? [...new Set([...members, creator])] : [];
     if (!project) {
-      const nid = crypto.randomUUID();
+      const nid = newId();
       actions.createProject({ id: nid, name: name.trim(), key, color: hue, isPrivate: priv, memberIds, preset }, devPlan);
       onClose();
       onCreated(key);
@@ -237,7 +237,7 @@ export function ProjectDialog({ id, onClose, onCreated }: { id: string; onClose:
               <div className="flex items-center">
                 <span className="text-[12px] font-medium text-zinc-500">Workflow — board columns, in order</span>
                 <span className="flex-1" />
-                <button type="button" data-testid="workflow-add" onClick={() => setStatuses(withNewStatus(statuses, { id: crypto.randomUUID(), name: 'New status', category: 'doing', wipLimit: null }))} className="inline-flex items-center gap-1 text-[12px] text-copper-600 hover:underline">
+                <button type="button" data-testid="workflow-add" onClick={() => setStatuses(withNewStatus(statuses, { id: newId(), name: 'New status', category: 'doing', wipLimit: null }))} className="inline-flex items-center gap-1 text-[12px] text-copper-600 hover:underline">
                   <Icon.plus size={11} /> Add status
                 </button>
               </div>
@@ -336,7 +336,7 @@ export function ProjectDialog({ id, onClose, onCreated }: { id: string; onClose:
                         // the development workflow; a status keeps its id when its name and category match (its tasks stay)
                         const next = presetStatuses('development').map((sp) => {
                           const same = statuses.find((x) => x.name.trim().toLowerCase() === sp.name.toLowerCase() && x.category === sp.category);
-                          return { id: same?.id ?? crypto.randomUUID(), name: sp.name, category: sp.category, wipLimit: sp.wipLimit ?? null };
+                          return { id: same?.id ?? newId(), name: sp.name, category: sp.category, wipLimit: sp.wipLimit ?? null };
                         });
                         setStatuses(next);
                       }}

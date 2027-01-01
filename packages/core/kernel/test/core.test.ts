@@ -2,7 +2,7 @@
  * Core suite. Runs against the probe module + whatever product modules the profile installs (KOLES_MODULES),
  * so `pnpm test:profile:core+tasks` proves "core + one module" passes the whole core suite (criterion 7).
  */
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { randomUUID } from 'node:crypto';
 import { bootstrap, changes, DEV, KolesError, RealtimeHub, rollback, installModule, openapi, toolsFrom } from '../src/index.ts';
 import probe from './probe/probe.ts';
@@ -84,6 +84,24 @@ describe('module contract enforced by the database (criterion 2)', () => {
   });
 });
 
+const insertItem = (id: string, tenantId: string, upsert: string) => `insert into mod_probe.item (id, tenant_id, title) values ('${id}', '${tenantId}', 'x') ${upsert}`;
+/** What a command of B's answers whose handler meets this error of the database. */
+const answer = async (sql: string) => {
+  const query = sys.db.tx.bind(sys.db);
+  const tx = vi.spyOn(sys.db, 'tx').mockImplementationOnce((t, a, fn) =>
+    query(t, a, async (x) => {
+      await x.query('set local role mod_probe');
+      await x.query(sql);
+      return fn(x);
+    }),
+  );
+  try {
+    return await create(B, 'never').then(() => null, (e: unknown) => e as KolesError);
+  } finally {
+    tx.mockRestore();
+  }
+};
+
 describe('tenant isolation (criterion 3)', () => {
   it('another space sees nothing, through the API and through raw SQL under RLS', async () => {
     const id = await create(A, 'acme only');
@@ -106,6 +124,26 @@ describe('tenant isolation (criterion 3)', () => {
     ).rejects.toThrow(/row-level security/);
   });
 
+  it('an id of another space is taken, in fixed words; a row written for a wrong space is our own mistake and stays one', async () => {
+    const said = vi.spyOn(console, 'error').mockImplementation(() => {});
+    try {
+      const theirs = await create(A, 'of acme');
+      for (const upsert of ['on conflict (id) do update set title = excluded.title', '']) {
+        said.mockClear();
+        expect(await answer(insertItem(theirs, B.tenantId, upsert))).toMatchObject({ code: 'conflict', message: 'this id is taken already: try again with a new one' });
+        // whoever runs the server reads what it was
+        expect(said).toHaveBeenCalledExactlyOnceWith('[kernel] taken already:', expect.objectContaining({ code: upsert ? '42501' : '23505' }));
+      }
+      // another unique value is not an id
+      expect(await answer(`do $$ begin raise exception using errcode = '23505', constraint = 'item_title_key', message = 'duplicate key'; end $$`)).toMatchObject({ code: 'conflict', message: 'there is one like this already' });
+      const mistake = await answer(insertItem(randomUUID(), A.tenantId, ''));
+      expect(mistake).not.toBeInstanceOf(KolesError);
+      expect(mistake).toMatchObject({ code: '42501' });
+    } finally {
+      said.mockRestore();
+    }
+  });
+
   it('a member of one space cannot act in another', async () => {
     await expect(sys.k.execute({ tenantId: DEV.globex, actorId: DEV.alex, source: 'api', command: 'probe.item.create', input: { title: 'x' } })).rejects.toMatchObject({ code: 'forbidden' });
   });
@@ -119,6 +157,16 @@ describe('command bus', () => {
     expect(r2.replayed).toBe(true);
     expect(r2.result).toEqual(r1.result);
     expect((await sys.admin.query(`select count(*)::int n from mod_probe.item where title = 'once'`)).rows[0].n).toBe(1);
+  });
+
+  it('the same request twice at once: both get the one result', async () => {
+    for (let i = 0; i < 5; i++) {
+      const key = randomUUID();
+      const [r1, r2] = await Promise.all([1, 2].map(() => sys.k.execute({ ...A, command: 'probe.item.create', input: { title: `twice ${i}` }, key })));
+      expect(r2!.result).toEqual(r1!.result);
+      expect([r1!.replayed, r2!.replayed].filter(Boolean)).toHaveLength(1);
+      expect((await sys.admin.query(`select count(*)::int n from mod_probe.item where title = $1`, [`twice ${i}`])).rows[0].n).toBe(1);
+    }
   });
 
   it('validation, declared permissions and object visibility are checked by the bus', async () => {
