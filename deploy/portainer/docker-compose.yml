@@ -1,7 +1,7 @@
 # A Portainer stack (Stacks → Add stack, or the template in templates.json). The values come from the stack's environment.
 services:
   koles:
-    image: ghcr.io/koleshq/koles:${KOLES_VERSION:-v0.5.1}
+    image: ghcr.io/koleshq/koles:${KOLES_VERSION:-v0.6.0}
     restart: unless-stopped
     init: true
     depends_on:

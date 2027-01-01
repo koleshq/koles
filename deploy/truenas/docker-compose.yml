@@ -5,7 +5,7 @@
 # paths in place of the names before the first start, for example /mnt/tank/koles/files:/data, and delete `volumes:` at the end.
 services:
   koles:
-    image: ghcr.io/koleshq/koles:v0.5.1
+    image: ghcr.io/koleshq/koles:v0.6.0
     restart: unless-stopped
     init: true
     depends_on:

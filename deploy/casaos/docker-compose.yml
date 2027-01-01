@@ -4,7 +4,7 @@ name: koles
 
 services:
   koles:
-    image: ghcr.io/koleshq/koles:v0.5.1
+    image: ghcr.io/koleshq/koles:v0.6.0
     restart: unless-stopped
     init: true
     depends_on:
@@ -86,7 +86,7 @@ x-casaos:
   port_map: "8247"
   scheme: http
   architectures: [amd64, arm64]
-  version: v0.5.1
+  version: v0.6.0
   category: Productivity
   author: Koles
   developer: Koles

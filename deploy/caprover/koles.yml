@@ -39,7 +39,7 @@ caproverOneClickApp:
     variables:
         - id: $$cap_koles_version
           label: Koles version
-          defaultValue: v0.5.1
+          defaultValue: v0.6.0
           description: A release from https://github.com/koleshq/koles/releases
           validRegex: /^v\d+\.\d+\.\d+$/
         - id: $$cap_auth_secret

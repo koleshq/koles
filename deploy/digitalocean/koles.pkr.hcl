@@ -21,7 +21,7 @@ source "digitalocean" "koles" {
   region        = var.region
   size          = "s-1vcpu-2gb"
   ssh_username  = "root"
-  snapshot_name = "koles-v0.5.1-{{timestamp}}"
+  snapshot_name = "koles-v0.6.0-{{timestamp}}"
 }
 
 build {

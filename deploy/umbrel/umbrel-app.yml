@@ -4,7 +4,7 @@ storage:
   dataRoot: data
 category: social
 name: Koles
-version: "0.5.1"
+version: "0.6.0"
 tagline: Team chat and tasks on your own server
 description: >-
   Koles is team chat and a task tracker in one app. Talk in channels, direct messages and threads. Plan work in projects, cycles, boards, a calendar and a timeline. A message can become a task, and the task keeps a link to the conversation.
