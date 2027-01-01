@@ -49,19 +49,19 @@ export class Seats {
   }
 
   /**
-   * The seat a request comes from, and the cookies that are left of it: the session's own. One session, so one workspace, whatever else
-   * the browser still keeps. null — nobody's: another network, too late, left, or never given.
+   * The seat a request comes from, and the cookies to go on with: the session's own. One session, so one workspace, whatever else
+   * the browser still keeps. The second cookie Better Auth wants beside it is made here, not taken: it believes any value it has
+   * signed, so another person's session would come in under the name of this one. null — nobody's: another network, too late, left,
+   * or never given.
    */
   of(cookies: string | null | undefined, network: string): { id: string; cookies: string } | null {
-    const pairs = (cookies ?? '').split(';').map((p) => p.trim());
-    for (const pair of pairs) {
+    for (const pair of (cookies ?? '').split(';')) {
       const [name, value] = cut(pair);
       const token = SESSION.test(name) && tokenOf(value);
       if (!token) continue;
       const id = sessionIdOf(token);
       if (!this.has(id) || this.all.get(id)!.network !== network) continue;
-      const beside = `${name}_multi-${token.toLowerCase()}`;
-      return { id, cookies: [pair, ...pairs.filter((p) => cut(p)[0] === beside)].join('; ') };
+      return { id, cookies: `${name}=${value}; ${name}_multi-${token.toLowerCase()}=${value}` };
     }
     return null;
   }
@@ -83,5 +83,5 @@ export class Seats {
 
 const cut = (pair: string): [string, string] => {
   const i = pair.indexOf('=');
-  return i < 0 ? [pair, ''] : [pair.slice(0, i).trim(), pair.slice(i + 1).trim()];
+  return i < 0 ? [pair.trim(), ''] : [pair.slice(0, i).trim(), pair.slice(i + 1).trim()];
 };

@@ -11,6 +11,7 @@ import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
 import { Budget, createAuth, createHttp, Demo, DEMO_COMMANDS, DEMO_LIMITS, DEMO_ROUTES, demoAuth, demoIds, FsBlobStore, Kernel, NoMailer, ownIds, RealtimeHub, SPACE_HEADER, type DemoMode } from '../src/index.ts';
+import { WELCOME } from '../src/demo/content.ts';
 import { boot, Jar, profileModules, until } from './harness.ts';
 
 const MODE: DemoMode = { resetHours: 6, spaces: 40, trafficMb: 1000 };
@@ -131,6 +132,9 @@ describe('a workspace is of one session, in one network, for a while', () => {
     const copy = from(a, '203.0.113.241');
     for (const url of ['/v1/me', '/v1/sync/bootstrap', '/v1/search?q=a', '/v1/entities/page?type=core.message']) expect([url, (await call(copy, 'GET', url)).status]).toEqual([url, 401]);
     expect((await call(copy, 'GET', '/v1/accounts')).body.accounts).toEqual([]);
+    // as `deploy/demo/README.md` asks, with no space named
+    expect((await call({ ...copy, space: undefined }, 'GET', '/v1/me')).status).toBe(401);
+    expect((await call({ ...a, space: undefined }, 'GET', '/v1/me')).status).toBe(200);
     expect((await command(copy, 'core.message.post', { subjectId: NOBODY, body: 'hi' })).status).toBe(401);
     // at the door they get a workspace of their own, not this one
     const other = await call(from(a, '203.0.113.241'), 'POST', '/v1/demo/enter');
@@ -180,6 +184,32 @@ describe('a workspace is of one session, in one network, for a while', () => {
     const beside = a.jar.header.split('; ').filter((p) => p.includes('_multi-')).join('; ');
     expect(beside).not.toBe('');
     expect((await call({ ip, space: a.space }, 'GET', '/v1/me', undefined, { cookie: beside })).status).toBe(401);
+  });
+
+  it('the cookie of one session under the name of another is nobody: not at once, and not after its own time', async () => {
+    const [ann, bob] = [await enter(), await enter()];
+    const [name, value] = [bob.jar.names().find((n) => n.endsWith('session_token'))!, (v: Visitor) => v.jar.header.split('; ').find((p) => /session_token=/.test(p))!.split('=')[1]!];
+    // Better Auth believes the signature of the value, and that is good whatever the name of the cookie says
+    const beside = bob.jar.names().find((n) => n.includes('_multi-'))!;
+    const forged = [`${name}=${value(bob)}; ${beside}=${value(ann)}`, `${beside}=${value(ann)}; ${name}=${value(bob)}`, `${name}=${value(bob)}; ${beside}=${value(bob)}; ${beside}=${value(ann)}`];
+    const closed = async () => {
+      for (const cookie of forged) {
+        for (const url of ['/v1/me', '/v1/sync/bootstrap', '/v1/search?q=a']) expect([url, (await call({ ip: bob.ip, space: ann.space }, 'GET', url, undefined, { cookie })).status]).toEqual([url, 403]);
+        expect((await call({ ip: bob.ip, space: ann.space }, 'GET', '/v1/me', undefined, { cookie, 'x-koles-account': (await meOf(bob)).account.id })).status).toBe(403);
+        expect((await call({ ip: bob.ip, space: ann.space }, 'POST', '/v1/commands/core.discussion.create', { input: { title: 'hi' } }, { cookie })).status).toBe(403);
+        const { accounts } = (await call({ ip: bob.ip }, 'GET', '/v1/accounts', undefined, { cookie })).body;
+        expect(accounts.flatMap((x: { spaces: Array<{ slug: string }> }) => x.spaces.map((s) => s.slug))).toEqual([bob.space]);
+        expect((await call({ ip: bob.ip }, 'POST', '/v1/demo/enter', undefined, { cookie })).body.space).toBe(bob.space);
+      }
+      await served(async (port) => {
+        for (const cookie of forged) expect(await page(port, { ...bob, jar: { header: cookie } as Jar }, ann.space).closed).toBe(4001);
+      });
+    };
+    await closed();
+    time += DEMO_LIMITS.idleMs - MINUTE;
+    expect((await call(bob, 'GET', '/v1/me')).status).toBe(200);
+    time += 2 * MINUTE;
+    await closed();
   });
 
   it('it ends after an hour without its visitor and after four in all, for an open page too', async () => {
@@ -251,6 +281,59 @@ const SHUT: Record<string, Array<[method: string, url: string, body?: unknown]>>
   AI: [['POST', '/v1/ai/ask', { question: 'hi' }], ['POST', '/v1/ai/plan', {}], ['POST', '/v1/ai/catchup', {}], ['GET', '/v1/ai/tools']],
   'what is inside': [['GET', '/internal/manifest'], ['POST', '/internal/commands/x'], ['GET', '/v1/dev/mail'], ['POST', '/v1/dev/reset-space'], ['GET', '/v1/reads'], ['GET', `/v1/entities/${NOBODY}/restricted`], ['GET', `/v1/entities/${NOBODY}/reads`]],
 };
+
+/** Everything a visitor can read without having done anything. */
+async function readAll(v: Visitor): Promise<Array<[string, string]>> {
+  const all = await entities(v);
+  const types = [...new Set([...all.map((e) => e.type), 'core.message', 'core.discussion', 'core.inbox_item'])];
+  const urls = ['/v1/me', '/v1/accounts', '/v1/sync/bootstrap', '/v1/sync/changes?since=0', ...(await meOf(v)).members.map((m: { id: string }) => `/v1/entities?owner=${m.id}`), '/v1/search?q=a', ...types.map((t) => `/v1/entities/page?type=${t}&limit=200`), ...all.slice(0, 40).map((e) => `/v1/entities/${e.id}`)];
+  const out: Array<[string, string]> = [];
+  for (const url of urls) out.push([url, (await call(v, 'GET', url)).text]);
+  for (const t of all.filter((e) => e.type === 'tasks.task').slice(0, 20)) out.push([`activity ${t.id}`, (await call(v, 'POST', '/v1/queries/tasks.task.activity', { input: { taskId: t.id } })).text]);
+  const tasks = all.filter((e) => e.type === 'tasks.task').map((e) => e.id);
+  if (tasks.length) out.push(['statusSince', (await call(v, 'POST', '/v1/queries/tasks.task.statusSince', { input: { ids: tasks } })).text]);
+  for (const [url, text] of out) expect([url, text.includes('"error"')]).toEqual([url, false]);
+  return out;
+}
+
+describe('a new workspace says nothing of those who came before', () => {
+  it('not when it was filled, which is when somebody else entered: its times are counted from the entry of its own visitor', async () => {
+    const ready = () => until(async () => Number((await sys.admin.query(`select count(*) as n from koles_demo.workspace where claimed_at is null`)).rows[0].n) >= 2);
+    await ready();
+    await enter(); // somebody chooses this moment, and a workspace is filled at once
+    await ready();
+    await enter();
+    time += 7 * MINUTE;
+    const b = await enter(); // it is this one
+    const { rows } = await sys.admin.query(`select created_at from core.tenant where slug = $1`, [b.space]);
+    // the clock of the demo stands far behind here, so that what comes from the real one is seen
+    const real = (rows[0].created_at as Date).getTime() - MINUTE;
+    expect(real).toBeGreaterThan(time + 60 * MINUTE);
+    let times = 0;
+    const ago = new Set<number>();
+    for (const [url, text] of await readAll(b))
+      for (const [said] of text.matchAll(/20\d\d-\d\d-\d\d[T ]\d\d:\d\d[\d:.]*/g)) {
+        const t = Date.parse(`${said.replace(' ', 'T')}Z`);
+        times++;
+        expect([url, said, t >= real && t <= Date.now() + MINUTE]).toEqual([url, said, false]);
+        if (t > time - 60 * MINUTE && t <= time) ago.add(time - t);
+      }
+    expect(times).toBeGreaterThan(50);
+    // one after another, a second apart: how long each took to make is not told either
+    if (has('messenger')) expect(ago.size).toBeGreaterThan(5);
+    for (const ms of ago) expect([ms, ms % 1000]).toEqual([ms, 0]);
+  });
+
+  it('the order of what is in it stays, and so do the days of its history', async () => {
+    const v = await enter();
+    const { rows } = await sys.admin.query(`select m.body, m.created_at from core.message m join core.tenant t on t.id = m.tenant_id where t.slug = $1 order by m.created_at`, [v.space]);
+    if (!has('messenger')) return;
+    const texts = rows.map((r) => r.body as string);
+    expect(WELCOME.map((w) => texts.indexOf(w))).toEqual(WELCOME.map((_, i) => texts.indexOf(WELCOME[0]!) + i));
+    expect(rows.filter((r) => (r.created_at as Date).getTime() < time - 12 * 60 * MINUTE).length).toBeGreaterThan(10);
+    expect((rows.at(-1).created_at as Date).getTime()).toBeLessThan(time);
+  });
+});
 
 describe('what is open is a list', () => {
   for (const [channel, all] of Object.entries(SHUT))

@@ -315,7 +315,7 @@ const DEADLOCK = '40P01';
 const RETRIES = 3;
 
 /** The error Postgres gave, however deep: the query builder and the batch step each wrap it once. */
-function pgError(e: unknown): (Error & { code: string }) | undefined {
+function pgError(e: unknown): (Error & { code: string; constraint?: string }) | undefined {
   for (let x = e, n = 0; x instanceof Error && n < 10; x = x.cause, n++) if (!(x instanceof KolesError) && typeof (x as { code?: unknown }).code === 'string') return x as Error & { code: string };
   return undefined;
 }
@@ -323,12 +323,18 @@ const pgCode = (e: unknown) => pgError(e)?.code;
 
 /**
  * An id (or another unique value) somebody has already. Of another space's the database says it by the row-level security of the row
- * it may not show (42501), of one's own by the key (23505): both are told in the same words, without the database's.
+ * it may not show (42501, and only an upsert that met such a row names the USING expression: a row written for a wrong space is our
+ * own mistake and stays an error), of one's own by the key (23505). Both are told in the same words, without the database's: those
+ * are for the log.
  */
 function takenAlready(e: unknown): KolesError | null {
-  const code = pgCode(e);
-  if (code !== '23505' && !(code === '42501' && /row-level security/.test(pgError(e)!.message))) return null;
-  const err = new KolesError('conflict', 'this id is taken already: try again with a new one', e instanceof KolesError ? e.details : undefined);
+  const db = pgError(e);
+  if (!db || !(db.code === '23505' || (db.code === '42501' && /row-level security policy \(USING expression\)/.test(db.message)))) return null;
+  // a step of a batch is in the log already
+  if (!(e instanceof KolesError)) console.error('[kernel] taken already:', e);
+  // the keys are named by Postgres itself: <table>_pkey
+  const id = db.code === '42501' || !db.constraint || db.constraint.endsWith('_pkey');
+  const err = new KolesError('conflict', id ? 'this id is taken already: try again with a new one' : 'there is one like this already', e instanceof KolesError ? e.details : undefined);
   err.cause = e;
   return err;
 }

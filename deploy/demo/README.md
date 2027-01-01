@@ -23,7 +23,7 @@ characters: it is part of the database's address and of its socket's name.
 
 ## What visitors cannot do to each other
 
-Nobody in the demo can write to, see or find another visitor, and nobody can use it to pass something on. The server enforces this, and the app hides what is off:
+Nobody in the demo can write to, see or find another visitor, and there is nothing in it to hand over to one. The server enforces this, and the app hides what is off:
 
 - **A workspace is of one browser, in one network, for a while.** It opens only to the session that entered it, from the network it was entered from (an IPv6 /64
   is one network). It closes after an hour without use, or four hours after it was entered, whatever comes first. A copied cookie opens nothing. Whoever
@@ -31,11 +31,12 @@ Nobody in the demo can write to, see or find another visitor, and nobody can use
 - **Only what is listed is there.** `DEMO_ROUTES` and `DEMO_COMMANDS` in [`policy.ts`](../../packages/core/kernel/src/demo/policy.ts) name every address and command a demo answers; the rest is
   refused, also what a later release adds. So there are no files or pictures, invites, guests, share links, other spaces, API tokens, MCP, OAuth, webhooks, push,
   email, AI, import or export. Links in a text are not fetched, and there are no custom emoji in Koles.
-- **No answer tells anything about another workspace.** A command may name only what is in its own workspace, and the refusal is the same whether an id
-  exists elsewhere or not.
+- **No answer shows anything of another workspace.** A command may name only what is in its own workspace, and the refusal is the same whether an id
+  exists elsewhere or not. A new workspace does not tell when it was filled, which is when somebody else entered.
 
 What remains: two people behind **one** address (an office, one VPN server) who copy a cookie by hand can be in one workspace until it closes. They could
-talk to each other anyway. And all visitors share the number of workspaces and the traffic of a day, so each can see that others have used them up.
+talk to each other anyway. And all visitors share one machine: the number of workspaces, the traffic of a day and the processor. Each can notice that others have
+used them up or are keeping the server busy, so two people who agreed on it beforehand could signal a few bits that way. No setting of a shared server takes that away.
 
 ## Try it on this machine
 
@@ -86,10 +87,10 @@ The demo does not start with `KOLES_SMTP_HOST`, `KOLES_ADMIN_EMAIL`, `KOLES_GOOG
    **another** network (a phone's hotspot, a server):
 
    ```
-   curl -s -o /dev/null -w '%{http_code}\n' -H 'cookie: __Secure-koles.session_token=<the value>' https://demo.koles.app/v1/sync/bootstrap
+   curl -s -o /dev/null -w '%{http_code}\n' -H 'cookie: __Secure-koles.session_token=<the value>' https://demo.koles.app/v1/me
    ```
 
-   Right: `401`.
+   Right: `401`. From the network you entered from the same line answers `200`.
 
 ### The DNS record
 

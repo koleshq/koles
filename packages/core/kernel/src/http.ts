@@ -380,9 +380,10 @@ export function createHttp(k: Kernel, hub: RealtimeHub | null, opts: HttpOptions
    * Account × space → role. The space opens through any account signed in on this device that is a member of it
    * (the pinned one, else the default, else any other) — the switcher changes the space, the account follows.
    * No member among them → 403 not_a_member (an unknown slug answers the same). A team space whose last sign-in
-   * proof is older than 7 days → 401 reauth_required with the account's email.
+   * proof is older than 7 days → 401 reauth_required with the account's email. In a demo only the session of the seat the
+   * request came from opens anything (`seat`, demo/seats.ts), whatever the cookies say.
    */
-  async function inSpace(headers: Headers, slug: string | undefined): Promise<Session> {
+  async function inSpace(headers: Headers, slug: string | undefined, seat?: string): Promise<Session> {
     if (!slug) throw new KolesError('bad_input', `the ${SPACE_HEADER} header names the space`);
     const pin = headers.get(ACCOUNT_HEADER);
     const t = await tenantBySlug(k, slug);
@@ -408,8 +409,10 @@ export function createHttp(k: Kernel, hub: RealtimeHub | null, opts: HttpOptions
     if (!t || !members.length) throw new KolesError('not_a_member', 'none of your accounts is a member of this space', { accounts: cands.map((d) => d.email) });
     const d = members.find((m) => !stale(m, t.kind));
     if (!d) throw new KolesError('reauth_required', 'confirm it is you: enter the code we email you', { accountId: members[0]!.accountId, email: members[0]!.email });
+    const sid = d.token ? sessionIdOf(d.token) : '';
+    if (demoMode && (!seat || sid !== seat)) throw new KolesError('unauthenticated', 'sign in first');
     demoMode?.budget.request(d.accountId);
-    return { accountId: d.accountId, tenantId: t.id, slug: t.slug, role: roles.get(d.accountId)!, sid: d.token ? sessionIdOf(d.token) : '', email: d.email, verifiedAt: d.verifiedAt };
+    return { accountId: d.accountId, tenantId: t.id, slug: t.slug, role: roles.get(d.accountId)!, sid, email: d.email, verifiedAt: d.verifiedAt };
   }
 
   const withAccount = async (c: Context, next: () => Promise<void>) => {
@@ -424,7 +427,7 @@ export function createHttp(k: Kernel, hub: RealtimeHub | null, opts: HttpOptions
     await demoMode.budget.turn({ accountId, ip: clientIp(c) }, next);
   };
   const authed = async (c: Context, next: () => Promise<void>) => {
-    const s = await inSpace(c.req.raw.headers, c.req.header(SPACE_HEADER));
+    const s = await inSpace(c.req.raw.headers, c.req.header(SPACE_HEADER), c.get('seat'));
     c.set('session', s);
     await inTurn(c, s.accountId, next);
   };
@@ -565,7 +568,7 @@ export function createHttp(k: Kernel, hub: RealtimeHub | null, opts: HttpOptions
       const a = toAccount(await signedIn(c.req.raw.headers));
       return c.json(await accountView(a.id, a.email, a.emailVerified));
     }
-    const s = await inSpace(c.req.raw.headers, slug); // the account follows the space
+    const s = await inSpace(c.req.raw.headers, slug, c.get('seat')); // the account follows the space
     const acc = await accountRow(s.accountId);
     const data = await k.db.tx(s.tenantId, s.accountId, async (tx) => {
       const enabled = [...(await k.enabledModules(tx))];
@@ -1091,7 +1094,7 @@ export function createHttp(k: Kernel, hub: RealtimeHub | null, opts: HttpOptions
           const headers = new Headers(c.req.raw.headers);
           const pin = c.req.query('account');
           if (pin) headers.set(ACCOUNT_HEADER, pin);
-          session = await inSpace(headers, c.req.query('space'));
+          session = await inSpace(headers, c.req.query('space'), c.get('seat'));
         } catch (err) {
           // 4001 is final: the client stops and asks who is signed in. What is not about that (the database is away) is
           // "try again later", or the page would never come back.

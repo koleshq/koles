@@ -19,6 +19,7 @@ import { RateLimit } from '../rate-limit.ts';
 import { Budget, DEMO_LIMITS } from './policy.ts';
 import { Seats } from './seats.ts';
 import { placeOf, seedColleagues, seedWorkspace, type Place } from './seed.ts';
+import { asIfJustMade } from './times.ts';
 
 /** Workspaces kept ready, so that nobody waits for theirs to be filled. */
 const SPARE = 3;
@@ -148,6 +149,7 @@ export class Demo {
   private timer?: NodeJS.Timeout;
   private ticking?: Promise<void>;
   private filling?: Promise<void>;
+  private entering: Promise<unknown> = Promise.resolve();
   private stopped = false;
   private wiping = false;
 
@@ -289,7 +291,8 @@ export class Demo {
         const { ready, all } = await this.count();
         if (this.stopped || this.wiping || ready >= spare || all >= this.mode.spaces) return;
         const p = placeOf(randomBytes(5).toString('hex'));
-        await seedWorkspace(this.k, p, new Date(this.now()));
+        // the days of its plan are of this life, which is never longer than a day: they do not tell when this runs
+        await seedWorkspace(this.k, p, new Date(this.resetAt));
         // only if it is still there: a reset may have come between
         await this.k.db.systemTx((tx) =>
           tx.query(
@@ -314,16 +317,7 @@ export class Demo {
     const until = performance.now() + ENTER_WAIT_MS;
     for (;;) {
       if (this.closed) throw startingAfresh();
-      const p = await this.k.db.systemTx(
-        async (tx) =>
-          (
-            await tx.query(
-              `update koles_demo.workspace set claimed_at = now()
-               where tenant_id = (select tenant_id from koles_demo.workspace where claimed_at is null order by ready_at limit 1 for update skip locked)
-               returning tenant_id as "tenantId", account_id as "accountId", slug, email`,
-            )
-          ).rows[0] as Place | undefined,
-      );
+      const p = await this.take();
       if (p) {
         // for the next one, after the run that may be ending now; the visitor does not wait for it
         void Promise.resolve(this.filling).then(() => this.fill()).catch((e: unknown) => console.error('[demo] no new workspace:', e));
@@ -336,6 +330,33 @@ export class Demo {
       if (performance.now() > until) throw new KolesError('unavailable', 'Many people are coming in right now. Try again in a minute.', { retryAfter: 60 });
       await this.fill();
     }
+  }
+
+  /** One of those that are ready, as if it had just been made for this visitor. One entry after another: each is a connection past the pool. */
+  private take(): Promise<Place | undefined> {
+    const schemas = ['core', ...this.k.localModules.map((m) => ident(`mod_${m.name}`))];
+    const take = async (c: pg.Client) => {
+      await c.query('begin');
+      await c.query(`set local lock_timeout = ${LOCK_WAIT_MS}`);
+      const { rows } = await c.query(
+        `update koles_demo.workspace set claimed_at = now()
+         where tenant_id = (select tenant_id from koles_demo.workspace where claimed_at is null order by ready_at limit 1)
+         returning tenant_id as "tenantId", account_id as "accountId", slug, email`,
+      );
+      const p = rows[0] as Place | undefined;
+      if (p) await asIfJustMade(c, p.tenantId, schemas, new Date(this.now()));
+      await c.query('commit');
+      return p;
+    };
+    const mine = this.entering
+      .then(() => patiently(() => asAdmin(this.adminUrl, take), async () => {}))
+      .catch((e: unknown) => {
+        // a reset ends what is in its way
+        if (this.closed) throw startingAfresh();
+        throw e;
+      });
+    this.entering = mine.catch(() => {});
+    return mine;
   }
 
   /** The workspace one of these accounts was given, or null. */

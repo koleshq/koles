@@ -122,7 +122,6 @@ export const DEMO_ROUTES: readonly string[] = [
   'GET /v1/entities/page',
   'GET /v1/entities/:id',
   'GET /v1/messages/:id/revisions',
-  'GET /v1/inbox/signals',
   'GET /v1/search',
 ];
 const ROUTES = DEMO_ROUTES.map((r) => new RegExp(`^${r.replaceAll('.', '\\.').replace(/:\w+/g, '[^/]+')}$`));
