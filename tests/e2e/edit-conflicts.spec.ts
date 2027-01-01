@@ -44,7 +44,16 @@ const failWrites = (p: Page) => p.route(/\/v1\/(commands\/|batch)/, (r) => r.ful
 const lost = (p: Page) => p.getByTestId('lost-text');
 /** The texts that wait for a choice are on the device (not only on the screen). */
 const keptOnDevice = (p: Page, id: string, field = 'description') =>
-  p.evaluate(async (key) => ((await (window as unknown as { __koles: { store: { idb: { get(s: string, k: string): Promise<{ text: string } | undefined> } } } }).__koles.store.idb.get('kv', key))?.text), `kept:${id} ${field}`);
+  p.evaluate(async (key) => ((await (window as unknown as { __koles: { store: { keptDb: { get(s: string, k: string): Promise<{ text: string } | undefined> } } } }).__koles.store.keptDb.get('kv', key))?.text), `${id} ${field}`);
+/** What `then` does in Alex's page while a write to the cache, larger than any real one, is on its way; then the page is gone. */
+async function closeWhileWriting<A>(then: (arg: A) => void, arg: A) {
+  await alex.evaluate(() => {
+    const { idb } = (window as unknown as { __koles: { store: { idb: { put(s: string, v: unknown, k: string): Promise<unknown> } } } }).__koles.store;
+    for (let n = 0; n < 5; n++) void idb.put('kv', Array.from({ length: 60_000 }, (_, i) => ({ i, t: 'x'.repeat(200) })), 'large').catch(() => undefined);
+  });
+  await alex.evaluate(then as (arg: unknown) => void, arg);
+  await alex.reload();
+}
 /** Alex types a text and leaves the cursor in the editor; Maria saves another one. */
 async function bothWrote(title: string): Promise<string> {
   const id = await together(title, 'old');
@@ -199,7 +208,7 @@ test('with the choice on the screen and the cursor in the editor, the page is re
   await expect(editor(alex)).toHaveValue('Alex’s text, longer');
   await alex.getByTestId('conflict-keep').click();
   await expect.poll(() => description(maria, id)).toBe('Alex’s text, longer');
-  expect(await keptOnDevice(alex, id)).toBeUndefined();
+  await expect.poll(() => keptOnDevice(alex, id)).toBeUndefined(); // it goes when the server has it
 });
 
 test('the same with the browser’s Back and Forward', async () => {
@@ -297,6 +306,76 @@ test('the task is deleted while Alex writes in it: the text is shown with a Copy
   await alex.reload();
   await expect(alex.getByTestId('conn')).toHaveText('online');
   await expect(lost(alex)).toHaveCount(0);
+});
+
+test('a text is kept, or let go, also when the page closes while the whole cache is being written', async () => {
+  const id = crypto.randomUUID(); // of no task here: the panel of lost texts shows it
+  await expect(alex.getByTestId('conn')).toHaveText('online');
+  await closeWhileWriting((of) => (window as unknown as { __koles: { store: { keepEdit(e: object): void } } }).__koles.store.keepEdit({ id: of, field: 'description', text: 'Alex’s last words' }), id);
+  await expect(lost(alex).getByRole('textbox')).toHaveValue('Alex’s last words');
+  await closeWhileWriting(() => document.querySelector<HTMLElement>('[data-testid=lost-text-discard]')!.click(), undefined);
+  await expect(alex.getByTestId('conn')).toHaveText('online');
+  await expect(lost(alex)).toHaveCount(0);
+});
+
+test('“Keep my text”, and the page closes before the command with it is on the device: the text is still there', async () => {
+  const id = await bothWrote('Kept and closed');
+  await alex.route(/\/v1\/(commands\/|batch)/, (r) => r.abort()); // no network: what is on the device is all there is
+  await closeWhileWriting(() => document.querySelector<HTMLElement>('[data-testid=conflict-keep]')!.click(), undefined);
+  await alex.unrouteAll();
+  await alex.reload();
+  // it waits for the choice again, or, if the command was on the device in time, it is sent
+  await expect.poll(async () => ((await editor(alex).count()) ? editor(alex).inputValue() : description(alex, id))).toBe('Alex’s text, longer');
+});
+
+/** A text in the cache, as 0.6.0 writes it: a tab of it may be open still. */
+const keptByOld = (id: string, text: string, at: number) =>
+  alex.evaluate(
+    ([of, words, when]) => (window as unknown as { __koles: { store: { idb: { put(s: string, v: unknown, k: string): Promise<unknown> } } } }).__koles.store.idb.put('kv', { id: of, field: 'description', text: words, at: when }, `kept:${of} description`),
+    [id, text, at] as const,
+  );
+
+test('a text that 0.6.0 kept in the cache is there after the update', async () => {
+  const id = crypto.randomUUID();
+  const byOld = (text: string, at: number) => keptByOld(id, text, at);
+  await expect(alex.getByTestId('conn')).toHaveText('online');
+  await byOld('From 0.6.0', Date.now());
+  for (let n = 0; n < 2; n++) {
+    await alex.reload(); // moved by the first start, read from its new place by the second
+    await expect(lost(alex).getByRole('textbox')).toHaveValue('From 0.6.0');
+  }
+  await byOld('An earlier one', 1);
+  await alex.reload();
+  await expect(lost(alex).getByRole('textbox')).toHaveValue('From 0.6.0');
+  await alex.getByTestId('lost-text-discard').click();
+  await alex.reload();
+  await expect(alex.getByTestId('conn')).toHaveText('online');
+  await expect(lost(alex)).toHaveCount(0);
+});
+
+test('the device is full after the update: the app starts, and a text that 0.6.0 kept is there', async () => {
+  await alex.addInitScript(() => {
+    const proto = IDBObjectStore.prototype as unknown as { put: (this: IDBObjectStore, ...args: unknown[]) => IDBRequest };
+    const { put } = proto;
+    proto.put = function (...args) {
+      const r = put.apply(this, args);
+      if (sessionStorage.getItem('full') && this.transaction.db.name.endsWith(':kept')) this.transaction.abort();
+      return r;
+    };
+  });
+  await expect(alex.getByTestId('conn')).toHaveText('online');
+  await keptByOld(crypto.randomUUID(), 'From 0.6.0', Date.now());
+  await alex.evaluate(() => sessionStorage.setItem('full', '1'));
+  for (let n = 0; n < 2; n++) {
+    await alex.reload();
+    await expect(alex.getByTestId('conn')).toHaveText('online');
+    await expect(lost(alex).getByRole('textbox')).toHaveValue('From 0.6.0');
+  }
+  await alex.getByTestId('lost-text-discard').click();
+  await alex.reload();
+  await expect(alex.getByTestId('conn')).toHaveText('online');
+  await expect(lost(alex)).toHaveCount(0);
+  await alex.evaluate(() => sessionStorage.removeItem('full'));
 });
 
 test('a task deleted while Alex was offline: the text saved meanwhile is not thrown away', async () => {

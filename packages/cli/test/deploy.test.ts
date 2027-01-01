@@ -135,14 +135,41 @@ describe('the public demo', () => {
     for (const name of Object.keys(env)) expect(read('demo/README.md')).toContain(`\`${name}\``);
   });
 
-  // a release without the mode would start as an ordinary server, open to everyone
-  it('refuses an image that does not know the mode', () => {
+  // a release without the mode would start as an ordinary server, open to everyone; one before the list lets visitors meet
+  it('refuses an image that does not know the mode, or does not keep visitors apart', () => {
     const mark = /grep -q '(\w+)' \/app\/(\S+)/.exec(read('demo/Dockerfile'))!;
     expect(fs.readFileSync(path.join(root, mark[2]!), 'utf8')).toContain(mark[1]);
   });
 
   it('its script is a shell script', () => {
     expect(spawnSync('bash', ['-n', path.join(deploy, 'demo/start.sh')], { encoding: 'utf8' })).toMatchObject({ status: 0, stderr: '' });
+  });
+
+  // HTTP sent to a Postgres on 127.0.0.1 (a host that looks for open ports) is "invalid length of startup packet" in its log
+  it('its Postgres has no TCP port, and the addresses of all three logins name its socket', () => {
+    const script = read('demo/start.sh');
+    expect(script).toContain('-c listen_addresses= -c unix_socket_directories="$RUN"');
+    expect(script).not.toMatch(/(-h |=|@)127\.0\.0\.1/);
+    // the address as the script makes it in the container
+    const lines = script.split('\n').filter((l) => /^(DIR|PGPORT|RUN|export DATABASE_URL)=/.test(l));
+    expect(lines).toHaveLength(4);
+    const DATABASE_URL = spawnSync('bash', ['-euc', [...lines, 'printf %s "$DATABASE_URL"'].join('\n')], { encoding: 'utf8', env: { PATH: process.env.PATH } }).stdout;
+    const urls = Object.values(dbConfigFromEnv(undefined, { DATABASE_URL, KOLES_PG_PASSWORD: 'x' }));
+    expect(urls).toHaveLength(3);
+    for (const url of urls) expect(decodeURIComponent(new URL(url).hostname)).toBe('/var/lib/koles-demo/run');
+  });
+
+  it('its script refuses a folder that cannot be in an address or in the name of a socket, and touches nothing', () => {
+    const cwd = fs.mkdtempSync(path.join(os.tmpdir(), 'koles-demo-dir-'));
+    try {
+      for (const dir of ['demo', `${cwd}/a demo`, `${cwd}/a%20b`, `/${'d'.repeat(89)}`]) {
+        const r = spawnSync('bash', [path.join(deploy, 'demo/start.sh')], { encoding: 'utf8', cwd, env: { PATH: process.env.PATH, KOLES_DEMO_DIR: dir, PGBIN: '/nonexistent' } });
+        expect([dir, r.status, r.stderr]).toEqual([dir, 1, expect.stringMatching(/KOLES_DEMO_DIR must be an absolute path .* no longer than 89 characters/)]);
+      }
+      expect(fs.readdirSync(cwd)).toEqual([]);
+    } finally {
+      fs.rmSync(cwd, { recursive: true, force: true });
+    }
   });
 
   it('its script deletes nothing in a folder that is not a demo’s, and starts anew in its own', () => {

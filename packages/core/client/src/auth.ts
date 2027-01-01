@@ -24,6 +24,8 @@ export interface AuthConfig {
 export interface DemoInfo {
   resetHours: number;
   nextResetAt: string;
+  /** In `me` only: what every id made in this workspace begins with (`newId`). */
+  ids?: string;
 }
 
 export interface SpaceRef {

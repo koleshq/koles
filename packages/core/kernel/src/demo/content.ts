@@ -8,7 +8,8 @@
 export const COMPANY = 'Acorn Bikes';
 
 export const PEOPLE = {
-  maya: { name: 'Maya Chen', role: 'owner', zone: 'Europe/Berlin' },
+  // UTC all year: the plan is filled in her name, and a today of another zone would tell a visitor on which side of its midnight that was
+  maya: { name: 'Maya Chen', role: 'owner', zone: 'Atlantic/Reykjavik' },
   jonas: { name: 'Jonas Weber', role: 'admin', zone: 'Europe/Berlin' },
   priya: { name: 'Priya Nair', role: 'member', zone: 'Asia/Kolkata' },
   tomas: { name: 'Tomás Rivera', role: 'member', zone: 'Europe/Madrid' },

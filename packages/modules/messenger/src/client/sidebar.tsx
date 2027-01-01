@@ -9,7 +9,7 @@
  * person's status mark.
  */
 import { useMemo } from 'react';
-import { Icon, useMe, useModulePath, useStore, type SidebarSection } from '@koles/client';
+import { Icon, useMe, useModulePath, useStore, newId, type SidebarSection } from '@koles/client';
 import { NO_ARRANGEMENT, channelName, channelPath, moveBefore, objectPath, route, sidebarOrder, useArrangement, useChannels, useStatuses, type Arrangement, type Channel } from './model.ts';
 import { dialogRequest } from './requests.ts';
 import { forwardDrop, useForward, type ForwardTo } from './forward.tsx';
@@ -119,7 +119,7 @@ function dmMark(c: Channel, me: string, statuses: ReadonlyMap<string, StatusData
 export function useArrange() {
   const store = useStore();
   const { id } = useArrangement();
-  return useMemo(() => (next: Partial<Arrangement>) => void store.run('messenger.sidebar.arrange', { id: id ?? crypto.randomUUID(), ...next }), [store, id]);
+  return useMemo(() => (next: Partial<Arrangement>) => void store.run('messenger.sidebar.arrange', { id: id ?? newId(), ...next }), [store, id]);
 }
 
 export function useMessengerSidebar(): SidebarSection[] {

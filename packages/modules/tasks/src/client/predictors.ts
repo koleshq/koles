@@ -3,7 +3,7 @@
  * snapshot when the sync stream reaches it. Only what the UI changes is predicted; anything the server derives (keys,
  * the next occurrence of a repeating task, a template's subtasks) simply arrives with the stream.
  */
-import type { ClientEntity, Patch, PredictContext, Predictor } from '@koles/client';
+import { newId, type ClientEntity, type Patch, type PredictContext, type Predictor } from '@koles/client';
 import { setCheckLine } from '../domain/checklist.ts';
 import { presetStatuses } from '../domain/workflow.ts';
 import { dataOf } from './snapshot.ts';
@@ -159,7 +159,7 @@ export const predictors: Record<string, Predictor> = {
   'tasks.task.markDuplicate': (i, ctx) => setDeps(ctx, i.id, (deps) => (deps.some((x) => x.taskId === i.of && x.type === 'duplicate') ? deps : [...deps, { type: 'duplicate', taskId: i.of }])),
   'tasks.project.create': (i, ctx) => {
     if (!i.id || !i.key) return [];
-    const statuses: StatusDef[] = presetStatuses(i.preset ?? 'team').map((s) => ({ id: crypto.randomUUID(), name: s.name, category: s.category, wipLimit: s.wipLimit ?? null }));
+    const statuses: StatusDef[] = presetStatuses(i.preset ?? 'team').map((s) => ({ id: newId(), name: s.name, category: s.category, wipLimit: s.wipLimit ?? null }));
     const data: ProjectData = {
       key: i.key,
       name: i.name,
@@ -178,7 +178,7 @@ export const predictors: Record<string, Predictor> = {
   'tasks.project.setWorkflow': (i, ctx) => {
     const cur = ctx.get(i.id);
     if (!cur || cur.type !== PROJECT) return [];
-    const statuses: StatusDef[] = (i.statuses as Array<Partial<StatusDef> & { name: string; category: StatusCategory }>).map((s) => ({ id: s.id ?? crypto.randomUUID(), name: s.name, category: s.category, wipLimit: s.wipLimit ?? null }));
+    const statuses: StatusDef[] = (i.statuses as Array<Partial<StatusDef> & { name: string; category: StatusCategory }>).map((s) => ({ id: s.id ?? newId(), name: s.name, category: s.category, wipLimit: s.wipLimit ?? null }));
     return [{ op: 'upsert', entity: { ...cur, data: { ...cur.data, statuses } } }];
   },
   'tasks.view.create': (i, ctx) => {
