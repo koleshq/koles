@@ -134,6 +134,8 @@ describe('tenant isolation (criterion 3)', () => {
         // whoever runs the server reads what it was
         expect(said).toHaveBeenCalledExactlyOnceWith('[kernel] taken already:', expect.objectContaining({ code: upsert ? '42501' : '23505' }));
       }
+      // another unique value is not an id
+      expect(await answer(`do $$ begin raise exception using errcode = '23505', constraint = 'item_title_key', message = 'duplicate key'; end $$`)).toMatchObject({ code: 'conflict', message: 'there is one like this already' });
       const mistake = await answer(insertItem(randomUUID(), A.tenantId, ''));
       expect(mistake).not.toBeInstanceOf(KolesError);
       expect(mistake).toMatchObject({ code: '42501' });
@@ -155,6 +157,16 @@ describe('command bus', () => {
     expect(r2.replayed).toBe(true);
     expect(r2.result).toEqual(r1.result);
     expect((await sys.admin.query(`select count(*)::int n from mod_probe.item where title = 'once'`)).rows[0].n).toBe(1);
+  });
+
+  it('the same request twice at once: both get the one result', async () => {
+    for (let i = 0; i < 5; i++) {
+      const key = randomUUID();
+      const [r1, r2] = await Promise.all([1, 2].map(() => sys.k.execute({ ...A, command: 'probe.item.create', input: { title: `twice ${i}` }, key })));
+      expect(r2!.result).toEqual(r1!.result);
+      expect([r1!.replayed, r2!.replayed].filter(Boolean)).toHaveLength(1);
+      expect((await sys.admin.query(`select count(*)::int n from mod_probe.item where title = $1`, [`twice ${i}`])).rows[0].n).toBe(1);
+    }
   });
 
   it('validation, declared permissions and object visibility are checked by the bus', async () => {

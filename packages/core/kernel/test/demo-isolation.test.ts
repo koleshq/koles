@@ -12,6 +12,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
 import { Budget, createAuth, createHttp, Demo, DEMO_COMMANDS, DEMO_LIMITS, DEMO_ROUTES, demoAuth, demoIds, FsBlobStore, Kernel, NoMailer, ownIds, RealtimeHub, SPACE_HEADER, type DemoMode } from '../src/index.ts';
 import { WELCOME } from '../src/demo/content.ts';
+import { placeOf, seedWorkspace } from '../src/demo/seed.ts';
 import { boot, Jar, profileModules, until } from './harness.ts';
 
 const MODE: DemoMode = { resetHours: 6, spaces: 40, trafficMb: 1000 };
@@ -212,6 +213,18 @@ describe('a workspace is of one session, in one network, for a while', () => {
     await closed();
   });
 
+  it('whatever the cookies let in, only the session of the seat opens a space', async () => {
+    const [ann, bob] = [await enter(), await enter()];
+    const seat = demo.seats.of(bob.jar.header, bob.ip)!;
+    const of = vi.spyOn(demo.seats, 'of').mockReturnValue({ id: seat.id, cookies: ann.jar.header });
+    try {
+      for (const url of ['/v1/me', '/v1/sync/bootstrap']) expect([url, (await call({ ip: bob.ip, space: ann.space }, 'GET', url)).status]).toEqual([url, 401]);
+      await served(async (port) => expect(await page(port, { ...bob, space: ann.space }).closed).toBe(4001));
+    } finally {
+      of.mockRestore();
+    }
+  });
+
   it('it ends after an hour without its visitor and after four in all, for an open page too', async () => {
     const [idle, busy] = [await enter(), await enter()];
     await served(async (port) => {
@@ -296,6 +309,18 @@ async function readAll(v: Visitor): Promise<Array<[string, string]>> {
   return out;
 }
 
+/** Everything in a workspace filled at this hour that is a day without a time. */
+const daysOf = async (name: string, clock: string) => {
+  vi.useFakeTimers({ toFake: ['Date'], now: Date.parse(clock) });
+  try {
+    await seedWorkspace(k, placeOf(name), new Date('2026-12-31T12:00:00Z'));
+  } finally {
+    vi.useRealTimers();
+  }
+  const { rows } = await sys.admin.query(`select e.type, e.title, e.data::text as data from core.entity e where e.tenant_id = $1`, [placeOf(name).tenantId]);
+  return rows.map((r) => `${r.type} ${r.title}: ${(r.data as string).match(/"\w+": "\d{4}-\d\d-\d\d"/g)?.toSorted().join(', ') ?? ''}`).toSorted();
+};
+
 describe('a new workspace says nothing of those who came before', () => {
   it('not when it was filled, which is when somebody else entered: its times are counted from the entry of its own visitor', async () => {
     const ready = () => until(async () => Number((await sys.admin.query(`select count(*) as n from koles_demo.workspace where claimed_at is null`)).rows[0].n) >= 2);
@@ -322,6 +347,13 @@ describe('a new workspace says nothing of those who came before', () => {
     // one after another, a second apart: how long each took to make is not told either
     if (has('messenger')) expect(ago.size).toBeGreaterThan(5);
     for (const ms of ago) expect([ms, ms % 1000]).toEqual([ms, 0]);
+  });
+
+  it('nor by a day: it is the same plan whichever hour of the day it was filled at', async () => {
+    // no zone of the world has the same today at both
+    const [first, last] = [await daysOf('early', '2026-12-31T00:01:00Z'), await daysOf('late', '2026-12-31T23:59:00Z')];
+    expect(last).toEqual(first);
+    if (has('tasks')) expect(first.filter((x) => x.includes('"cycleAt": "2026-12-31"')).length).toBeGreaterThan(3);
   });
 
   it('the order of what is in it stays, and so do the days of its history', async () => {

@@ -339,6 +339,9 @@ function takenAlready(e: unknown): KolesError | null {
   return err;
 }
 
+/** The same request came twice and the first one has just ended: run again, this one finds its result and answers with that. */
+const sameKey = (e: unknown) => pgError(e)?.constraint === 'command_log_pkey';
+
 /**
  * Two commands may wait for each other: a bulk edit holds the space's sync counter and wants a task that someone's single
  * edit holds, and that one waits for the counter. Postgres rolls one of them back whole; nobody has to hear of it — it runs
@@ -734,7 +737,7 @@ export class Kernel {
     const { acc, out } = await pastDeadlocks(async () => {
       const fresh: RunAcc = { versions: new TxVersions(), events: [], after: [], system, meta: how.meta ?? req.meta, touched: new Map() };
       return { acc: fresh, out: await this.db.tx(req.tenantId, req.actorId, (tx) => this.runIn(tx, target, req, input, key, fresh), req.grant?.modules) };
-    });
+    }, sameKey);
     await this.afterCommit(acc, !!out.replayed);
     const version = targetIds(target, input, out.result).map((id) => acc.versions.now.get(id)).find((v) => v !== undefined);
     return { ...out, ...(version !== undefined && { version }), ms: performance.now() - t0 };
