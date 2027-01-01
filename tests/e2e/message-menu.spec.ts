@@ -161,14 +161,15 @@ test('a phone on its side: long “Earlier versions” scroll, and stay where th
   await at(LANDSCAPE, async () => {
     await last().getByTestId('message-edited').click();
     await expect.poll(() => menuOf(last()).getByTestId('revision').count()).toBeGreaterThan(10);
-    const end = await menuOf(last()).evaluate((el) => {
-      el.scrollTo(0, el.scrollHeight);
+    // near the end and not at it: the popover grows by what the feed moves, and its end comes nearer by as much
+    const read = await menuOf(last()).evaluate((el) => {
+      el.scrollTo(0, el.scrollHeight - el.clientHeight - 20);
       return el.scrollTop;
     });
-    expect(end).toBeGreaterThan(0);
+    expect(read).toBeGreaterThan(0);
     await alex.getByTestId('feed').evaluate((el) => el.scrollBy(0, -2));
     await alex.waitForTimeout(100); // the place is counted anew on the scroll event
-    expect(await menuOf(last()).evaluate((el) => el.scrollTop)).toBeCloseTo(end, 0);
+    expect(await menuOf(last()).evaluate((el) => el.scrollTop)).toBeCloseTo(read, 0);
   });
 });
 
