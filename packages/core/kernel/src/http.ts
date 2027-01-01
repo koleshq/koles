@@ -60,6 +60,7 @@ import { revisions } from './discussion.ts';
 import { inboxSignals } from './inbox.ts';
 import { search } from './search.ts';
 import { RealtimeHub } from './realtime.ts';
+import type { CollabMessage } from './collab-hub.ts';
 import { openapi } from './openapi.ts';
 import { AI_LIMITS, applyPlan, askFor, catchupOf, postAnswer, CATCHUP_LIMIT, planFor, pickProvider, QUESTION_MAX, suggestFor, toolsFor, type AiLimits, type AiProvider } from './ai.ts';
 import { authEnv, createAuth, MAX_DEVICE_SESSIONS, REAUTH_DAYS, type Auth, type DeviceSession } from './auth.ts';
@@ -176,10 +177,12 @@ export interface HttpOptions {
 const MiB = 1024 * 1024;
 /** The largest request body, read into memory whole. A file upload is streamed and has limits of its own. */
 export const BODY_MAX_BYTES = { auth: 64 * 1024, api: 4 * MiB, internal: 16 * MiB } as const;
-/** The largest message a client may send over the WebSocket: it only says hello and ping. */
+/** The largest message a client may send over the WebSocket: an edit of a document (`COLLAB_LIMITS.updateBytes`) in base64. */
 export const WS_MAX_BYTES = 1 * MiB;
 /** Open sockets of one account — tabs and devices. */
 export const WS_PER_ACCOUNT = 50;
+/** While a person writes over a socket, the session behind it is looked at again this often. */
+const WS_RECHECK_MS = 60_000;
 const IDEMPOTENCY_KEY_MAX = 200;
 
 /**
@@ -258,7 +261,7 @@ const limitBody = (maxSize: number) =>
   });
 
 /** What a client says over the WebSocket, or null when it is not a message of ours. */
-function parseMessage(raw: string): { type?: unknown; cursor?: number; epoch?: string } | null {
+function parseMessage(raw: string): ({ cursor?: number; epoch?: string } & CollabMessage) | null {
   try {
     const v: unknown = JSON.parse(raw);
     return v && typeof v === 'object' ? v : null;
@@ -1084,8 +1087,10 @@ export function createHttp(k: Kernel, hub: RealtimeHub | null, opts: HttpOptions
         let greeting = false;
         let counted = false;
         let refusal: [code: number, reason: string] = [4001, 'unauthorized'];
+        let collab: ReturnType<RealtimeHub['collab']['join']> | null = null;
+        let checkedAt = Date.now();
+        const headers = new Headers(c.req.raw.headers);
         try {
-          const headers = new Headers(c.req.raw.headers);
           const pin = c.req.query('account');
           if (pin) headers.set(ACCOUNT_HEADER, pin);
           session = await inSpace(headers, c.req.query('space'));
@@ -1169,9 +1174,32 @@ export function createHttp(k: Kernel, hub: RealtimeHub | null, opts: HttpOptions
               );
             }
             if (msg.type === 'ping') say(JSON.stringify({ type: 'pong' }));
+            // Texts people write together (ADR 0030). A demo has none: what goes through here is not counted against its limits.
+            if (typeof msg.type === 'string' && msg.type.startsWith('doc.')) {
+              if (demoMode) return say(JSON.stringify({ type: 'doc.refused', id: msg.id, code: 'forbidden', message: 'switched off in the demo' }));
+              collab ??= hub.collab.join({
+                tenantId: s.tenantId,
+                accountId: s.accountId,
+                send: say,
+                close: (reason) => ws.close(1008, reason),
+                // A socket outlives a sign-out on another device; until now it could only read.
+                check: async () => {
+                  if (Date.now() - checkedAt < WS_RECHECK_MS) return;
+                  try {
+                    await inSpace(headers, c.req.query('space'));
+                    checkedAt = Date.now();
+                  } catch (err) {
+                    if (err instanceof KolesError) ws.close(err.code === 'not_a_member' ? 4003 : 4001, err.code);
+                    throw err;
+                  }
+                },
+              });
+              collab.receive(msg);
+            }
           },
           onClose() {
             detach?.();
+            collab?.leave();
             if (!session || !counted) return;
             const left = sockets.get(session.accountId)! - 1;
             if (left) sockets.set(session.accountId, left);

@@ -98,6 +98,22 @@ export interface EntityTypeDef {
   readAudit?: string;
   /** The action a person needs to learn that this type exists through MCP (ADR 0023); absent — everyone who sees the module. */
   action?: string;
+  /**
+   * An object of this type has a text several people write at once (ADR 0030); who may edit the object may write in it. `settle` —
+   * the system command of this module, input `{id}`, that puts the text into the object's own fields: the core runs it
+   * after people stop writing, and every few seconds while they do not.
+   */
+  collab?: { settle: string };
+  /**
+   * Snapshot fields too heavy to send to everyone with every change (a long text): they are searched and read by id, by a
+   * query and through MCP, but are in neither the bootstrap nor the stream.
+   */
+  serverOnly?: readonly string[];
+}
+
+/** The snapshot as the sync layer sends it: without the type's `serverOnly` fields. */
+export function syncedData(def: EntityTypeDef | undefined, data: Record<string, unknown>): Record<string, unknown> {
+  return def?.serverOnly?.length ? Object.fromEntries(Object.entries(data).filter(([f]) => !def.serverOnly!.includes(f))) : data;
 }
 
 /** The text search indexes besides the title: the declared snapshot fields, in order, capped. */
@@ -198,6 +214,31 @@ export interface CommandContext {
    * person's command. The system's own commands run in any state, so a job that destroys (a retention rule) asks here first.
    */
   licensed(): boolean;
+  /** The collaborative texts of this module's objects (`EntityTypeDef.collab`, ADR 0030), in this command's transaction. */
+  collab: CollabApi;
+  /** The version its caller made the change from, if they named one; the bus compares it (docs/concurrent-edits.md). */
+  expectedVersion?: number;
+}
+
+/** A collaborative text as its module reads it: Yjs documents, encoded as updates. */
+export interface CollabText {
+  state: Uint8Array;
+  /** As it was when the module last put it into the object's fields: what whoever reads those has seen. */
+  settled: Uint8Array;
+  /** The last edit in `state`. */
+  seq: number;
+  editedBy: string | null;
+  editedAt: string | null;
+}
+
+/** `ctx.collab` (ADR 0030). The object may be one this command creates. */
+export interface CollabApi {
+  /** `lock` — nobody writes in it until this command ends: for a change that depends on what the text says now. */
+  read(id: string, opts?: { lock?: boolean }): Promise<CollabText>;
+  /** Adds an edit by the command's actor; people who have the text open see it at once. Returns its number. */
+  append(id: string, update: Uint8Array): Promise<number>;
+  /** The object's fields written by this command say what the text says at edit `seq`. */
+  settle(id: string, seq: number): Promise<void>;
 }
 
 /** A member of the current space as a module reads it (`ctx.members()`, ADR 0020 §2). */
@@ -515,6 +556,7 @@ export function defineModule<const M extends ModuleManifest>(m: M): M {
   }
   if (m.license && !/^[a-z][a-z0-9_]*(?:\.[a-z][a-z0-9_]*)*$/.test(m.license.feature)) throw new Error(`module ${m.name}: a license feature is a name such as audit or sso.oidc`);
   for (const [name, c] of Object.entries(m.commands)) if ((c as CommandDef).unlicensed && !m.license) throw new Error(`command ${name} is \`unlicensed\`, but ${m.name} needs no license`);
+  for (const [name, e] of Object.entries(m.entities)) if (e.collab && !m.commands[e.collab.settle]?.system) throw new Error(`entity type ${m.name}.${name}: collab.settle names a system command of the module, got ${e.collab.settle}`);
   const { work, decision, unread } = m.agent ?? {};
   for (const t of [work?.type, work?.container, decision?.type, unread?.type]) if (t !== undefined && !Object.hasOwn(m.entities, t)) throw new Error(`agent view of ${m.name}: no entity type ${t}`);
   for (const c of work ? [work.create, work.update] : []) if (!Object.hasOwn(m.commands, c)) throw new Error(`agent view of ${m.name}: no command ${c}`);

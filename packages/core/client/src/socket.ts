@@ -4,6 +4,7 @@
  * A cache of another life of the server's data (another epoch, or a cursor ahead of its journal) gets `reset` instead:
  * the store wipes this account × space and bootstraps, then says hello again.
  */
+import type { LiveMessage } from './live.ts';
 import type { Change, SyncStore } from './store.ts';
 
 /** An open socket that lasted this long, or streamed something, works: the next loss of it starts the backoff anew. */
@@ -25,6 +26,8 @@ export function connect(store: SyncStore, opts: { url?: string; onResync?: () =>
       steady = setTimeout(() => (attempt = 0), STEADY_MS);
       ws!.send(JSON.stringify({ type: 'hello', cursor: store.cursor, epoch: store.epoch }));
       store.setConn('online');
+      const sock = ws!;
+      store.live.attach((m) => sock.readyState === WebSocket.OPEN && sock.send(JSON.stringify(m)));
       ping = setInterval(() => ws?.readyState === WebSocket.OPEN && ws.send(JSON.stringify({ type: 'ping' })), 25_000);
     });
     ws.addEventListener('message', (e) => {
@@ -44,10 +47,12 @@ export function connect(store: SyncStore, opts: { url?: string; onResync?: () =>
         );
       }
       if (msg.type === 'resync') opts.onResync?.();
+      if (msg.type.startsWith('doc.')) store.live.deliver(msg as unknown as LiveMessage);
     });
     ws.addEventListener('close', (e) => {
       clearInterval(ping);
       clearTimeout(steady);
+      store.live.detach();
       if (closed) return;
       // 4001 no session (or the 7-day re-check) / 4003 no longer a member: retrying cannot help, the app decides what to show.
       if (e.code === 4001 || e.code === 4003) {

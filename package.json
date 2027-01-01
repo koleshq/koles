@@ -14,6 +14,7 @@
     "test": "vitest run",
     "test:profile:core+tasks": "KOLES_MODULES=tasks vitest run packages/core/kernel/test",
     "test:profile:core+messenger": "KOLES_MODULES=messenger vitest run packages/core/kernel/test packages/modules/messenger/test",
+    "test:profile:core+docs": "KOLES_MODULES=docs vitest run packages/core/kernel/test packages/modules/docs/test",
     "lint": "oxlint --type-aware --deny-warnings",
     "lint:boundaries": "tsx scripts/check-boundaries.ts",
     "migrations": "tsx scripts/migrations.ts",

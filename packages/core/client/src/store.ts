@@ -18,6 +18,7 @@
  */
 import { openDB, type IDBPDatabase } from 'idb';
 import { DISCUSSION_PREDICTORS } from './discussion/predictors.ts';
+import { LiveChannel } from './live.ts';
 import { INBOX_PREDICTORS } from './inbox-model.ts';
 
 /**
@@ -345,6 +346,8 @@ export class SyncStore {
   private waiters = new Map<string, Waiter>();
   pending: Pending[] = [];
   conn: ConnState = 'connecting';
+  /** What goes over the socket besides snapshots: texts people write together (ADR 0030). */
+  readonly live = new LiveChannel();
   errors: Array<{ at: number; command: string; message: string; /** The text was not saved but is not lost either (`keptEdit`): what to tell the person. */ kept?: string }> = [];
   private kept = new Map<string, KeptEdit>();
   /** What the stream brings while a snapshot is on its way: a list for each snapshot asked for. */

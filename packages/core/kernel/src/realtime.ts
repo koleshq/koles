@@ -3,7 +3,7 @@
  * entity reaches every connected client that may see it — no module code involved.
  *
  * Each process holding WebSockets LISTENs on `koles_sync` (a tenant's journal moved) and `koles_tenant`
- * (the tenant's module set changed). Notifications come from any process writing to the same database, so
+ * (the tenant's module set changed), and for collaborative texts (`collab-hub.ts`). Notifications come from any process writing to the same database, so
  * a module hosted elsewhere still updates these clients.
  *
  * A notification sent while the LISTEN connection is down is lost. So a hub that lost its connection makes a new one, and
@@ -12,6 +12,7 @@
  */
 import pg from 'pg';
 import type { Kernel } from './kernel.ts';
+import { CollabHub } from './collab-hub.ts';
 import { changes } from './sync.ts';
 
 export interface Socket {
@@ -91,9 +92,12 @@ export class RealtimeHub {
   readonly k: Kernel;
   private readonly url: string;
   private readonly wait: { retry: number; spread: number };
+  /** Texts people write together (ADR 0030). */
+  readonly collab: CollabHub;
   /** `wait` — other pauses than the usual ones, for tests. */
-  constructor(k: Kernel, url: string, wait: { retry?: number; spread?: number } = {}) {
+  constructor(k: Kernel, url: string, wait: { retry?: number; spread?: number; settle?: { idle: number; most: number } } = {}) {
     this.k = k;
+    this.collab = new CollabHub(k, wait.settle);
     this.url = url;
     this.wait = { retry: RETRY_MS.first, spread: SPREAD_MS, ...wait };
   }
@@ -120,6 +124,7 @@ export class RealtimeHub {
     c.on('error', gone); // without a listener this event stops the process
     c.on('end', () => gone());
     c.on('notification', (n) => {
+      this.collab.notified(n.channel, n.payload ?? '');
       const set = this.conns.get(n.payload ?? '');
       if (!set) return;
       if (n.channel === 'koles_sync') for (const x of set) x.pump();
@@ -129,6 +134,8 @@ export class RealtimeHub {
       await c.connect();
       await c.query('listen koles_sync');
       await c.query('listen koles_tenant');
+      await c.query('listen koles_collab');
+      await c.query('listen koles_aware');
       if ((state as string) === 'gone') throw new Error('the connection was lost');
     } catch (e) {
       state = 'gone';
@@ -159,6 +166,7 @@ export class RealtimeHub {
             return;
           }
           console.log('[realtime] listening again');
+          this.collab.catchUp();
           for (const set of this.conns.values())
             for (const x of set) {
               x.pump();
@@ -197,6 +205,7 @@ export class RealtimeHub {
     this.retry = undefined;
     const c = this.listener;
     this.listener = undefined;
+    await this.collab.stop();
     await c?.end();
   }
 }
