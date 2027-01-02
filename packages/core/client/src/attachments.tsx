@@ -153,7 +153,18 @@ const iconOf = (mime: string): IconName => ICON.find(([re]) => re.test(mime))?.[
  * Files of one entity. `readOnly` hides upload and delete; by default they show when the caller may run the parent's
  * `<type>.update` command (the edit right the server checks — it re-checks every call anyway).
  */
-export function Attachments({ entityId, readOnly, className = '' }: { entityId: string; readOnly?: boolean; className?: string }) {
+export function Attachments(p: AttachmentsProps) {
+  // a public demo has no files at all (ADR 0029)
+  return useMe().demo ? null : <EntityFiles {...p} />;
+}
+
+interface AttachmentsProps {
+  entityId: string;
+  readOnly?: boolean;
+  className?: string;
+}
+
+function EntityFiles({ entityId, readOnly, className = '' }: AttachmentsProps) {
   const store = useStore();
   const me = useMe();
   const run = useRun();

@@ -5,7 +5,7 @@
  * told), and their Undo reverts all of them, the last first.
  */
 import { useCallback, useMemo } from 'react';
-import { aiApply, chunk, MAX_BATCH_STEPS, useMe, useShortcut, useStore, useUndoToast, type BatchStep, type SyncStore } from '@koles/client';
+import { aiApply, chunk, MAX_BATCH_STEPS, useMe, useShortcut, useStore, useUndoToast, newId, type BatchStep, type SyncStore } from '@koles/client';
 import { firstFit, parseRRule } from '../domain/recurrence.ts';
 import { ancestorsOf, descendantsOf } from '../domain/tree.ts';
 import { epicOf } from '../domain/cycles.ts';
@@ -137,7 +137,7 @@ export function useActions(data: TasksData) {
       commit,
       can,
       create(input: Record<string, unknown> & { title: string }, label = `Created “${input.title}”`) {
-        const id = (input.id as string | undefined) ?? crypto.randomUUID();
+        const id = (input.id as string | undefined) ?? newId();
         commit(label, [{ command: 'tasks.task.create', input: { ...input, id } }]);
         return id;
       },
@@ -181,7 +181,7 @@ export function useActions(data: TasksData) {
       },
       /** A new label of the space, attached to the tasks in the same transaction. */
       createLabel(ids: readonly string[], labelName: string) {
-        const id = crypto.randomUUID();
+        const id = newId();
         commit(`New label ${labelName}: ${name(ids)}`, [
           { command: 'tasks.label.create', input: { id, name: labelName, color: Math.floor(Math.random() * 360) } },
           ...update(ids, { addLabelIds: [id] }),
@@ -267,7 +267,7 @@ export function useActions(data: TasksData) {
       },
       /** “Keep the plan” (L5c): the dates of these tasks of a project / saved view, as they are now; replaces the earlier one. */
       takeBaseline(scope: string, taskIds: readonly string[], dated: number) {
-        commit(`Kept the plan: ${plural(dated, 'task')}`, [{ command: 'tasks.baseline.take', input: { id: crypto.randomUUID(), scope, taskIds } }]);
+        commit(`Kept the plan: ${plural(dated, 'task')}`, [{ command: 'tasks.baseline.take', input: { id: newId(), scope, taskIds } }]);
       },
       forgetBaseline(id: string) {
         commit('Forgot the kept plan', [{ command: 'tasks.baseline.delete', input: { id } }]);
@@ -289,16 +289,16 @@ export function useActions(data: TasksData) {
       },
       canPurge: () => can('tasks.task.purge') || can('tasks.task.purgeOwn'),
       remind(taskId: string, at: Date) {
-        commit(`Reminder for ${name([taskId])} at ${at.toLocaleString([], { weekday: 'short', hour: '2-digit', minute: '2-digit' })}`, [{ command: 'tasks.reminder.create', input: { id: crypto.randomUUID(), taskId, remindAt: at.toISOString() } }]);
+        commit(`Reminder for ${name([taskId])} at ${at.toLocaleString([], { weekday: 'short', hour: '2-digit', minute: '2-digit' })}`, [{ command: 'tasks.reminder.create', input: { id: newId(), taskId, remindAt: at.toISOString() } }]);
       },
       unremind(reminderId: string) {
         commit('Removed a reminder', [{ command: 'tasks.reminder.delete', input: { id: reminderId } }]);
       },
       applyTemplate(templateId: string, overrides: Record<string, unknown> = {}) {
         const tp = data.templates.find((x) => x.id === templateId);
-        const newId = crypto.randomUUID();
-        commit(`New task from “${tp?.name ?? 'template'}”`, [{ command: 'tasks.template.apply', input: { id: templateId, newId, overrides } }]);
-        return newId;
+        const copy = newId();
+        commit(`New task from “${tp?.name ?? 'template'}”`, [{ command: 'tasks.template.apply', input: { id: templateId, newId: copy, overrides } }]);
+        return copy;
       },
       deleteTemplate(templateId: string) {
         const tp = data.templates.find((x) => x.id === templateId);
@@ -309,7 +309,7 @@ export function useActions(data: TasksData) {
 
       /** Several new tasks (a pasted list, a draft): one batch, one Undo. */
       createMany(inputs: Array<Record<string, unknown> & { title: string }>, label = `Created ${plural(inputs.length, 'task')}`) {
-        const withIds = inputs.map((i) => ({ ...i, id: (i.id as string | undefined) ?? crypto.randomUUID() }));
+        const withIds = inputs.map((i) => ({ ...i, id: (i.id as string | undefined) ?? newId() }));
         commit(label, withIds.map((input) => ({ command: 'tasks.task.create', input })));
         return withIds.map((i) => i.id);
       },
@@ -324,9 +324,9 @@ export function useActions(data: TasksData) {
       },
       /** A copy with its open subtasks next to it; `onKey` gets the new key (the server makes it). */
       duplicate(id: string, onKey?: (key: string, id: string) => void) {
-        const newId = crypto.randomUUID();
-        commit(`Duplicated ${name([id])}`, [{ command: 'tasks.task.duplicate', input: { id, newId } }], (r) => onKey?.((r[0] as { key: string }).key, newId));
-        return newId;
+        const copy = newId();
+        commit(`Duplicated ${name([id])}`, [{ command: 'tasks.task.duplicate', input: { id, newId: copy } }], (r) => onKey?.((r[0] as { key: string }).key, copy));
+        return copy;
       },
       markDuplicate(id: string, of: string) {
         commit(`${name([id])} is a duplicate of ${t(of)?.key ?? 'a task'}`, [{ command: 'tasks.task.markDuplicate', input: { id, of } }]);
@@ -341,7 +341,7 @@ export function useActions(data: TasksData) {
         commit(`${on ? 'Following' : 'Stopped following'} ${name([id])}`, [{ command: 'tasks.task.follow', input: { id, on } }]);
       },
       saveTemplate(id: string, templateName: string) {
-        commit(`Saved template “${templateName}”`, [{ command: 'tasks.template.create', input: { id: crypto.randomUUID(), fromTaskId: id, name: templateName } }]);
+        commit(`Saved template “${templateName}”`, [{ command: 'tasks.template.create', input: { id: newId(), fromTaskId: id, name: templateName } }]);
       },
       /** A link between two tasks: `from` blocks / relates to / duplicates `to`. */
       link(from: string, to: string, type: DepType) {
@@ -363,7 +363,7 @@ export function useActions(data: TasksData) {
         commit(`Removed a linked message from ${t(taskId)?.key || 'the task'}`, [{ command: 'tasks.task.unlinkMessage', input: { taskId, messageId } }]);
       },
       addSubtasks(parentId: string, titles: string[]) {
-        const steps = titles.map((title) => ({ command: 'tasks.task.create', input: { id: crypto.randomUUID(), title, parentId } }));
+        const steps = titles.map((title) => ({ command: 'tasks.task.create', input: { id: newId(), title, parentId } }));
         commit(`Added ${plural(titles.length, 'subtask')} to ${name([parentId])}`, steps);
       },
       /** An AI plan's steps, applied in one transaction under a run id (`/v1/ai/apply`, source = ai) with one Undo. */
@@ -408,7 +408,7 @@ export function useActions(data: TasksData) {
       },
       duplicateProject(id: string, onKey?: (key: string) => void) {
         const p = data.projectById.get(id);
-        commit(`Duplicated ${p?.name ?? 'the project'}`, [{ command: 'tasks.project.duplicate', input: { id, newId: crypto.randomUUID() } }], (r) => onKey?.((r[0] as { key: string }).key));
+        commit(`Duplicated ${p?.name ?? 'the project'}`, [{ command: 'tasks.project.duplicate', input: { id, newId: newId() } }], (r) => onKey?.((r[0] as { key: string }).key));
       },
       archiveProject(id: string, archived: boolean) {
         const p = data.projectById.get(id);

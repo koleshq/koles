@@ -34,6 +34,10 @@ docker top "$NAME" -eo pid,user:20,args | tee "$WORK/top"
 grep -q 'src/main.ts' "$WORK/top"
 if awk '$2 == "root" && /src\/main.ts|postgres/' "$WORK/top" | grep .; then echo "a program runs as root"; exit 1; fi
 echo "ok: nobody is root but the start script"
+# Koles' own port first: it shows that the check can find an open one
+docker exec "$NAME" bash -c ': < /dev/tcp/127.0.0.1/8080'
+if docker exec "$NAME" bash -c ': < /dev/tcp/127.0.0.1/5432' 2>/dev/null; then echo "Postgres has a TCP port"; exit 1; fi
+echo "ok: Postgres has no TCP port"
 
 say "a visitor"
 test "$(enter ann)" = 201
@@ -41,6 +45,9 @@ test "$(me ann)" = 200
 grep -q '"role":"member"' "$WORK/me.json"
 grep -q '"demo":{"resetHours":6' "$WORK/me.json"
 for i in 1 2 3 4 5; do test "$(enter "more$i")" = 201; done
+# only their own workspace, and nothing to leave a file in
+test "$(curl -sS -b "$WORK/more1" -o /dev/null -w '%{http_code}' -H "x-koles-space: $(space ann)" "$AT/v1/sync/bootstrap")" = 403
+test "$(curl -sS -b "$WORK/ann" -o /dev/null -w '%{http_code}' -X POST -H "origin: $AT" -H 'content-type: image/png' -H "x-koles-space: $(space ann)" --data-binary 'x' "$AT/v1/files?parent=x&name=a.png")" = 404
 docker stats --no-stream --format 'memory: {{.MemUsage}}' "$NAME"
 test "$(docker inspect -f '{{.State.OOMKilled}} {{.RestartCount}}' "$NAME")" = "false 0"
 

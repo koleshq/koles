@@ -3,7 +3,7 @@
   "name": "io.github.koleshq/koles",
   "title": "Koles",
   "description": "Self-hosted team chat and task tracker: agents read and change both, within your own rights.",
-  "version": "0.6.0",
+  "version": "0.6.1",
   "websiteUrl": "https://koles.app",
   "repository": {
     "url": "https://github.com/koleshq/koles",
@@ -17,7 +17,7 @@
   "packages": [
     {
       "registryType": "oci",
-      "identifier": "ghcr.io/koleshq/koles:v0.6.0",
+      "identifier": "ghcr.io/koleshq/koles:v0.6.1",
       "runtimeHint": "docker",
       "runtimeArguments": [
         {

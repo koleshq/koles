@@ -8,7 +8,7 @@ name = "Koles"
 description.en = "Team chat and task tracker in one app"
 description.fr = "Messagerie d'équipe et suivi des tâches dans une seule application"
 
-version = "0.6.0~ynh1"
+version = "0.6.1~ynh1"
 
 maintainers = []
 
@@ -43,9 +43,8 @@ ram.runtime = "400M"
 [resources]
     [resources.sources]
     [resources.sources.main]
-    url = "https://github.com/koleshq/koles/archive/refs/tags/v0.6.0.tar.gz"
-    # RELEASE STEP: still the sum of the release before, so an install is refused until this is replaced after the tag (deploy/README.md, "After a release")
-    sha256 = "29780ced96f93e2171c905fdefd1523551258759e0ab07ecdf590db388b33002"
+    url = "https://github.com/koleshq/koles/archive/refs/tags/v0.6.1.tar.gz"
+    sha256 = "ca8ee8b2e91955dfa37dadb23e6e88170b59902ba40c118f9e0be98a10e799d5"
     autoupdate.strategy = "latest_github_release"
 
     [resources.system_user]

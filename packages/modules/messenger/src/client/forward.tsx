@@ -34,6 +34,7 @@ import {
   type MessageData,
   type MessageEntity,
   type SyncStore,
+  newId,
 } from '@koles/client';
 import { channelName, useChannels, type Channel } from './model.ts';
 import type { ForwardData } from '../shared.ts';
@@ -58,11 +59,11 @@ export function forwardSteps(sourceId: string, to: ForwardTo, list: readonly Cha
   if ('channelId' in to) channelId = to.channelId;
   else {
     const dm = dmWith(list, me, to.personId);
-    channelId = dm?.id ?? crypto.randomUUID();
-    if (!dm) steps.push({ command: 'messenger.dm.open', input: { id: channelId, discussionId: crypto.randomUUID(), memberIds: [to.personId] } });
+    channelId = dm?.id ?? newId();
+    if (!dm) steps.push({ command: 'messenger.dm.open', input: { id: channelId, discussionId: newId(), memberIds: [to.personId] } });
   }
-  const messageId = crypto.randomUUID();
-  steps.push({ command: 'messenger.message.forward', input: { id: messageId, forwardId: crypto.randomUUID(), sourceId, channelId, ...(note.trim() ? { note: note.trim() } : {}) } });
+  const messageId = newId();
+  steps.push({ command: 'messenger.message.forward', input: { id: messageId, forwardId: newId(), sourceId, channelId, ...(note.trim() ? { note: note.trim() } : {}) } });
   return { steps, channelId, messageId };
 }
 

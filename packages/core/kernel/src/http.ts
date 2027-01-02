@@ -73,7 +73,8 @@ import { declaredGroups, fieldReads, groupActions, readRestricted, sessionIdOf, 
 import { guardUpgrades } from './upgrade.ts';
 import { isLoopbackUrl, type DemoLogin } from './config.ts';
 import type { Demo } from './demo/demo.ts';
-import { demoBodyBytes, demoConnections, demoServer, demoSockets, demoUpload, mountDemo } from './demo/http.ts';
+import { demoBodyBytes, demoConnections, demoServer, demoSockets, mountDemo } from './demo/http.ts';
+import { DEMO_COMMANDS, ownIds } from './demo/policy.ts';
 import { AI_RATE, RateLimit, type AiRate, type McpRate } from './rate-limit.ts';
 import { openInvites } from './core-queries.ts';
 import { apiPolicyOf, authenticate, callerOf, listTokens, newToken, TOKEN_PROOF_MS, tokenHash, TokenRequest, type TokenCaller } from './tokens.ts';
@@ -275,7 +276,7 @@ const toAccount = (d: DeviceSession): Account => ({ id: d.accountId, email: d.em
 const digest = (v: string) => createHash('sha256').update(v).digest();
 
 export function createHttp(k: Kernel, hub: RealtimeHub | null, opts: HttpOptions = {}) {
-  const app = new Hono<{ Variables: { session: Session; account: Account; visitor?: string } }>();
+  const app = new Hono<{ Variables: { session: Session; account: Account; visitor?: string; seat?: string } }>();
   // Closures returned by @hono/node-ws, not `this`-bound methods.
   // eslint-disable-next-line typescript/unbound-method
   const { injectWebSocket, upgradeWebSocket, wss } = createNodeWebSocket({ app });
@@ -300,8 +301,9 @@ export function createHttp(k: Kernel, hub: RealtimeHub | null, opts: HttpOptions
     if (err instanceof KolesError) return c.json({ error: { code: err.code, message: err.message, details: err.details } }, STATUS[err.code]);
     // Metadata without bytes (storage lost the object) reads as a missing file, not as a server fault.
     if (err instanceof BlobError && err.code === 'not_found') return c.json({ error: { code: 'not_found', message: 'file not found' } }, 404);
+    // what went wrong inside is for the log: it may name tables, and what is in other spaces
     console.error('[http]', err);
-    return c.json({ error: { code: 'internal', message: err.message } }, 500);
+    return c.json({ error: { code: 'internal', message: opts.dev ? err.message : 'something went wrong on the server' } }, 500);
   });
 
   const now = opts.now ?? Date.now;
@@ -353,8 +355,11 @@ export function createHttp(k: Kernel, hub: RealtimeHub | null, opts: HttpOptions
     return forwarded || ((c.env as Partial<HttpBindings> | undefined)?.incoming?.socket.remoteAddress ?? null);
   };
 
+  /** For a demo, where the address is half of a key: without the header the operator named it is unknown, and not the proxy's. */
+  const visitorIp = (c: Context): string | null => (!opts.clientIpHeader && !opts.trustProxy) || c.req.header(opts.clientIpHeader ?? 'x-forwarded-for')?.trim() ? clientIp(c) : null;
+
   const { demoMode } = opts;
-  if (demoMode) mountDemo(app, demoMode, { auth, clientIp });
+  if (demoMode) mountDemo(app, demoMode, { auth, clientIp: visitorIp });
   const apiBody = limitBody(demoMode ? demoBodyBytes : BODY_MAX_BYTES.api);
   app.use('/api/*', limitBody(BODY_MAX_BYTES.auth));
   app.use('/v1/*', (c, next) => (c.req.path === '/v1/files' || c.req.path.startsWith('/v1/files/ticket/') ? next() : apiBody(c, next)));
@@ -378,9 +383,10 @@ export function createHttp(k: Kernel, hub: RealtimeHub | null, opts: HttpOptions
    * Account × space → role. The space opens through any account signed in on this device that is a member of it
    * (the pinned one, else the default, else any other) — the switcher changes the space, the account follows.
    * No member among them → 403 not_a_member (an unknown slug answers the same). A team space whose last sign-in
-   * proof is older than 7 days → 401 reauth_required with the account's email.
+   * proof is older than 7 days → 401 reauth_required with the account's email. In a demo only the session of the seat the
+   * request came from opens anything (`seat`, demo/seats.ts), whatever the cookies say.
    */
-  async function inSpace(headers: Headers, slug: string | undefined): Promise<Session> {
+  async function inSpace(headers: Headers, slug: string | undefined, seat?: string): Promise<Session> {
     if (!slug) throw new KolesError('bad_input', `the ${SPACE_HEADER} header names the space`);
     const pin = headers.get(ACCOUNT_HEADER);
     const t = await tenantBySlug(k, slug);
@@ -406,8 +412,10 @@ export function createHttp(k: Kernel, hub: RealtimeHub | null, opts: HttpOptions
     if (!t || !members.length) throw new KolesError('not_a_member', 'none of your accounts is a member of this space', { accounts: cands.map((d) => d.email) });
     const d = members.find((m) => !stale(m, t.kind));
     if (!d) throw new KolesError('reauth_required', 'confirm it is you: enter the code we email you', { accountId: members[0]!.accountId, email: members[0]!.email });
+    const sid = d.token ? sessionIdOf(d.token) : '';
+    if (demoMode && (!seat || sid !== seat)) throw new KolesError('unauthenticated', 'sign in first');
     demoMode?.budget.request(d.accountId);
-    return { accountId: d.accountId, tenantId: t.id, slug: t.slug, role: roles.get(d.accountId)!, sid: d.token ? sessionIdOf(d.token) : '', email: d.email, verifiedAt: d.verifiedAt };
+    return { accountId: d.accountId, tenantId: t.id, slug: t.slug, role: roles.get(d.accountId)!, sid, email: d.email, verifiedAt: d.verifiedAt };
   }
 
   const withAccount = async (c: Context, next: () => Promise<void>) => {
@@ -419,18 +427,16 @@ export function createHttp(k: Kernel, hub: RealtimeHub | null, opts: HttpOptions
     // `/x/*` stands for `/x` too: a request that comes here twice has its turn already
     if (!demoMode || c.get('visitor')) return next();
     c.set('visitor', accountId);
-    // an upload waits for its sender, not for the database: it is counted by itself
-    if (c.req.path === '/v1/files') return next();
     await demoMode.budget.turn({ accountId, ip: clientIp(c) }, next);
   };
   const authed = async (c: Context, next: () => Promise<void>) => {
-    const s = await inSpace(c.req.raw.headers, c.req.header(SPACE_HEADER));
+    const s = await inSpace(c.req.raw.headers, c.req.header(SPACE_HEADER), c.get('seat'));
     c.set('session', s);
     await inTurn(c, s.accountId, next);
   };
   // these find out for themselves who asks
   if (demoMode)
-    for (const p of ['/v1/me', '/v1/accounts', '/v1/files/:id'])
+    for (const p of ['/v1/me', '/v1/accounts'])
       app.use(p, async (c, next) => {
         const d = await auth().active(c.req.raw.headers);
         await (d ? inTurn(c, d.accountId, next) : next());
@@ -565,7 +571,7 @@ export function createHttp(k: Kernel, hub: RealtimeHub | null, opts: HttpOptions
       const a = toAccount(await signedIn(c.req.raw.headers));
       return c.json(await accountView(a.id, a.email, a.emailVerified));
     }
-    const s = await inSpace(c.req.raw.headers, slug); // the account follows the space
+    const s = await inSpace(c.req.raw.headers, slug, c.get('seat')); // the account follows the space
     const acc = await accountRow(s.accountId);
     const data = await k.db.tx(s.tenantId, s.accountId, async (tx) => {
       const enabled = [...(await k.enabledModules(tx))];
@@ -603,7 +609,7 @@ export function createHttp(k: Kernel, hub: RealtimeHub | null, opts: HttpOptions
       .filter((m) => data.enabled.includes(m.name))
       .flatMap((m) =>
         Object.entries(m.commands)
-          .filter(([name, cmd]) => !cmd.system && k.writable(m.name, name) && (actionsOf(m.permissions.roles, s.role).includes(cmd.action) || (acting.get(m.name) ?? []).includes(cmd.action)))
+          .filter(([name, cmd]) => !cmd.system && (!demoMode || DEMO_COMMANDS.has(name)) && k.writable(m.name, name) && (actionsOf(m.permissions.roles, s.role).includes(cmd.action) || (acting.get(m.name) ?? []).includes(cmd.action)))
           .map(([name, cmd]) => ({ name, module: m.name, description: cmd.description, needsInput: ((cmd.input as { required?: unknown[] }).required?.length ?? 0) > 0 })),
       );
     const groups = [...declaredGroups(k)]
@@ -617,7 +623,7 @@ export function createHttp(k: Kernel, hub: RealtimeHub | null, opts: HttpOptions
         .flatMap((m) => Object.entries(m.entities).map(([t, d]) => ({ type: `${m.name}.${t}`, title: d.title, declared: d.fields ?? {} }))),
       overrides: overrides.filter((o) => typeDef(k, o.type)),
     };
-    return c.json({ ...view, ...rest, role: s.role, ai: { enabled: !!provider, transcripts: !!k.transcriber }, commands, groups, ...(fields ? { fields } : {}), ...(license ? { license } : {}), ...(demoMode ? { demo: demoMode.view() } : {}), ...(s.role === 'owner' || s.role === 'admin' ? { installed: k.manifests().map((m) => ({ name: m.name, title: m.title })) } : {}) });
+    return c.json({ ...view, ...rest, role: s.role, ai: { enabled: !!provider, transcripts: !!k.transcriber }, commands, groups, ...(fields ? { fields } : {}), ...(license ? { license } : {}), ...(demoMode ? { demo: { ...demoMode.view(), ids: ownIds(s.tenantId) } } : {}), ...(s.role === 'owner' || s.role === 'admin' ? { installed: k.manifests().map((m) => ({ name: m.name, title: m.title })) } : {}) });
   });
 
   // The account's time zone (ADR 0017 §2): an account-level core command — there is no space, so it is journalled under
@@ -913,18 +919,18 @@ export function createHttp(k: Kernel, hub: RealtimeHub | null, opts: HttpOptions
   app.post('/v1/files', async (c) => {
     const s = c.get('session');
     const len = c.req.header('content-length');
-    const file = { mime: c.req.header('content-type'), length: len && /^\d+$/.test(len) ? Number(len) : null, body: c.req.raw.body };
-    const store = (f: typeof file) =>
-      uploadFile(k, s.tenantId, s.accountId, {
-        parent: c.req.query('parent'),
-        name: c.req.query('name'),
-        ...f,
-        source: c.req.header('x-koles-source') === 'ui' ? 'ui' : 'api',
-        key: clientKey(s.accountId, c.req.header('idempotency-key')),
-        // a recording's length (M4): its transcript job — `core.file.transcribe`, queued by the commit — says it
-        durationMs: durationOf(c.req.query('durationMs')),
-      });
-    return c.json(await (demoMode ? demoUpload(demoMode, { ...s, ip: clientIp(c) }, file, store) : store(file)), 201);
+    const r = await uploadFile(k, s.tenantId, s.accountId, {
+      parent: c.req.query('parent'),
+      name: c.req.query('name'),
+      mime: c.req.header('content-type'),
+      length: len && /^\d+$/.test(len) ? Number(len) : null,
+      body: c.req.raw.body,
+      source: c.req.header('x-koles-source') === 'ui' ? 'ui' : 'api',
+      key: clientKey(s.accountId, c.req.header('idempotency-key')),
+      // a recording's length (M4): its transcript job — `core.file.transcribe`, queued by the commit — says it
+      durationMs: durationOf(c.req.query('durationMs')),
+    });
+    return c.json(r, 201);
   });
   // A link from koles_query / koles_execute: it names who may do what, and everything about them is checked again.
   const byTicket = async (c: Context, op: 'get' | 'put') => {
@@ -1093,7 +1099,7 @@ export function createHttp(k: Kernel, hub: RealtimeHub | null, opts: HttpOptions
         try {
           const pin = c.req.query('account');
           if (pin) headers.set(ACCOUNT_HEADER, pin);
-          session = await inSpace(headers, c.req.query('space'));
+          session = await inSpace(headers, c.req.query('space'), c.get('seat'));
         } catch (err) {
           // 4001 is final: the client stops and asks who is signed in. What is not about that (the database is away) is
           // "try again later", or the page would never come back.
@@ -1102,6 +1108,12 @@ export function createHttp(k: Kernel, hub: RealtimeHub | null, opts: HttpOptions
             refusal = [1013, 'try again later'];
           }
         }
+        /** A demo's session ends by the clock too, and a socket outlives the request that opened it. */
+        const over = () => !!demoMode && !demoMode.seats.has(c.get('seat'));
+        const leave = (ws: { close: (code: number, reason: string) => void }) => {
+          detach?.();
+          ws.close(4001, 'unauthorized');
+        };
         return {
           onOpen(_e, ws) {
             if (!session) return ws.close(...refusal);
@@ -1112,6 +1124,7 @@ export function createHttp(k: Kernel, hub: RealtimeHub | null, opts: HttpOptions
           },
           onMessage(e, ws) {
             if (!session || !counted) return;
+            if (over()) return leave(ws);
             try {
               demoMode?.budget.request(session.accountId);
             } catch {
@@ -1124,6 +1137,7 @@ export function createHttp(k: Kernel, hub: RealtimeHub | null, opts: HttpOptions
             const s = session;
             /** A demo counts what goes out here too: a `hello` with an old cursor is answered with everything since. */
             const say = (d: string) => {
+              if (over()) return leave(ws);
               if (demoMode) {
                 const who = { accountId: s.accountId, ip: clientIp(c) };
                 try {
@@ -1186,7 +1200,7 @@ export function createHttp(k: Kernel, hub: RealtimeHub | null, opts: HttpOptions
                 check: async () => {
                   if (Date.now() - checkedAt < WS_RECHECK_MS) return;
                   try {
-                    await inSpace(headers, c.req.query('space'));
+                    await inSpace(headers, c.req.query('space'), c.get('seat'));
                     checkedAt = Date.now();
                   } catch (err) {
                     if (err instanceof KolesError) ws.close(err.code === 'not_a_member' ? 4003 : 4001, err.code);

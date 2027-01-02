@@ -6,7 +6,7 @@
  * clears by itself — the job `status-expire` clears it then, live.
  */
 import { useMemo, useState, type FormEvent } from 'react';
-import { Icon, browserTimeZone, useMe, useStore, useUndoToast } from '@koles/client';
+import { Icon, browserTimeZone, useMe, useStore, useUndoToast, newId } from '@koles/client';
 import { AWAY_EMOJI, AWAY_TEXT, STATUS_TEXT_MAX, statusLine, type StatusData } from '../shared.ts';
 import { timeIn, useMinute, useStatuses } from './model.ts';
 
@@ -136,7 +136,7 @@ export function StatusEditor({ current }: { current: StatusData | undefined }) {
   const today = useMemo(() => new Date().toISOString().slice(0, 10), []);
 
   const set = (input: Record<string, unknown>) => {
-    const h = store.runBatch([{ command: 'messenger.status.set', input: { id: crypto.randomUUID(), ...input } }]);
+    const h = store.runBatch([{ command: 'messenger.status.set', input: { id: newId(), ...input } }]);
     const cleared = !input.text && !input.away;
     if (undo) undo.show(h.txId, cleared ? 'Status cleared' : 'Status set', h);
     setEditing(false);

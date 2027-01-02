@@ -4,7 +4,8 @@ Templates for the platforms below. Each starts Koles and a Postgres 17 of its ow
 touches the Docker socket.
 
 > **State.** The files follow each platform's format, and are checked as said [below](#what-is-checked-and-what-is-not). None has been deployed on its
-> platform yet, and none is in a marketplace. They name `v0.6.0`: until that release is out, the image does not exist.
+> platform yet, and none is in a marketplace. They name `v0.6.1`. Between a version bump and its release the image does not exist yet: see the
+> [releases](https://github.com/koleshq/koles/releases).
 > The oldest release they work with is v0.4.0: earlier ones need SMTP and a password inside `DATABASE_URL`.
 
 | Platform | Files | Secrets | What to know first |
@@ -49,7 +50,7 @@ On a server of your own the shortest way is [`kolesctl install`](../README.md#ko
 
 Render cannot put a host name into `DATABASE_URL`, so its template uses `KOLES_PG_HOST`, `_PORT`, `_USER`, `_PASSWORD` and `KOLES_DB_NAME`, and
 the server builds the address from them.
-These are the names v0.6.0 reads. The rest is in [`.env.example`](../.env.example); a Compose file passes on only the variables it lists, so add
+These are the names v0.6.1 reads. The rest is in [`.env.example`](../.env.example); a Compose file passes on only the variables it lists, so add
 any other one, such as `KOLES_REGISTRATION_MODE`, to its `environment`.
 
 ## The first administrator
@@ -80,7 +81,7 @@ image is a 97 MB download and 316 MB unpacked. Keep both volumes in your backups
 ## Questions
 
 **Which image do I get on ARM?** The same tag. A release is one multi-platform index with `linux/amd64` and `linux/arm64`. To pin it by digest:
-`docker buildx imagetools inspect ghcr.io/koleshq/koles:v0.6.0`.
+`docker buildx imagetools inspect ghcr.io/koleshq/koles:v0.6.1`.
 
 **What does the health check cover?** `GET /v1/health` answers `{"ok":true}` while the server runs; the image and the templates rely on that path.
 It does not ask the database, and there is no separate readiness check. The `db` service has its own, `pg_isready`. For the whole picture run
@@ -113,8 +114,8 @@ its port past that proxy, add `KOLES_TRUST_PROXY` with the value `1` to the envi
 root: give that path in **New → Blueprint**. Whether a deploy button accepts such a path has not been tested.
 
 **Who moves the versions?** The Koles maintainers, with each release. Postgres is pinned to one release, `postgres:17.12`, and changed by hand to a newer
-17.x after the tests pass. The Koles version is in `packages/core/kernel/src/version.ts`, and a test fails while a template, `server.json` or the site's catalogue names another one. Copies
-in a marketplace do not follow by themselves: each needs its own update after a release.
+17.x after the tests pass. The Koles version is in `packages/core/kernel/src/version.ts`, and a test fails while a template, `server.json`, the site's catalogue or
+its front page names another one. Copies in a marketplace do not follow by themselves: each needs its own update after a release.
 
 **How do I back these up?** `kolesctl backup` and `restore` are for Docker Compose on your own server (`--dir`), or for a machine that
 reaches the database and the files (`DATABASE_URL`, `KOLES_FILES_DIR`). On a hosted platform use `pg_dumpall`, which also saves the roles, and copy `/data`.
@@ -141,7 +142,9 @@ the files named below.
 
 For the maintainers, once the tag `vX.Y.Z` is pushed and the **Docker image** workflow has published it:
 
-- [ ] Only now deploy the site: before the image exists it points at nothing.
+- [ ] Deploy the public demo by hand: in Render, the service `koles-demo`, **Manual Deploy**. Not before the image is published: the build names the new
+      version. Then open <https://demo.koles.app> and enter once.
+- [ ] Only now deploy the site: before the image exists it points at nothing, and its pages link to the demo.
 - [ ] Check that the **MCP registry** workflow is green. It starts by itself after **Docker image** and publishes `server.json` as
       `io.github.koleshq/koles`, with no login. If it failed, run the workflow by hand
       with the tag. v0.3.1, from before this workflow, was published from a terminal: that takes a GitHub token with `read:org`, because
@@ -158,9 +161,6 @@ For the maintainers, once the tag `vX.Y.Z` is pushed and the **Docker image** wo
 - [ ] Read the description on the package page of GitHub: it comes from the annotations of the index, first in the release after v0.5.0.
 - [ ] Check that the pinned name pulls: `docker pull ghcr.io/koleshq/koles:vX.Y.Z@sha256:<digest>`
 - [ ] At the next version bump take the old digest off together with the old tag: Docker follows the digest and ignores the tag.
-- [ ] Once, after the first release newer than v0.5.0: remove the `KOLES_SMTP_FROM` line from the repository's `docker-compose.yml`. That release
-      gives the trial mailbox a sender itself; v0.5.0 and older do not, and without the line an old trial install with one of them does not start.
-      In `packages/cli/test/deploy.test.ts` a real mail server without a sender is then refused with the mailbox profile on, too.
 - [ ] Update the copies in marketplaces; Umbrel has its own list in [`umbrel/README.md`](umbrel/README.md).
 
 ## Where each one is submitted

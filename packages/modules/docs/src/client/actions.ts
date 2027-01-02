@@ -1,6 +1,6 @@
 /** What a person does with a document besides writing in it. */
 import { useMemo } from 'react';
-import { useMe, useModulePath, useStore, useUndoToast } from '@koles/client';
+import { newId, useMe, useModulePath, useStore, useUndoToast } from '@koles/client';
 import { docPath } from './model.ts';
 
 /** The document this tab has just made: its name is selected, to be typed over. */
@@ -22,7 +22,7 @@ export function useDocActions() {
     };
     return {
       create: (isPrivate = false) => {
-        const id = crypto.randomUUID();
+        const id = newId();
         fresh = id;
         store.run('docs.doc.create', { id, title: UNTITLED, ...(isPrivate && { private: true }) });
         path.navigate(docPath(id));

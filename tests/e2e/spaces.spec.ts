@@ -217,8 +217,12 @@ test.describe('several accounts on one device', () => {
 
     const ids = await accountIds(dev);
     const names = await cacheNames(dev);
-    expect(names.filter((n) => n.startsWith(`koles:${ids[EMAIL.Alex]!.id}:`))).toHaveLength(1);
-    expect(names.filter((n) => n.startsWith(`koles:${ids[EMAIL.Bob]!.id}:`))).toHaveLength(1);
+    // one space each: its cache, and the texts kept in it
+    for (const who of [EMAIL.Alex, EMAIL.Bob]) {
+      const own = names.filter((n) => n.startsWith(`koles:${ids[who]!.id}:`));
+      expect(own).toHaveLength(2);
+      expect(own.filter((n) => n.endsWith(':kept'))).toHaveLength(1);
+    }
   });
 
   test('with Bob as the default, a direct link to Acme opens through Alex — no “No access”', async () => {

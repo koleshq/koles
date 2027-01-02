@@ -35,6 +35,7 @@ export { useTextEdit, useSteadyCaret, EditConflict, LostTexts, diffLines, type T
 export { ToastsProvider, useToasts, TOAST_MS, type ToastItem, type ToastsApi } from './toasts.tsx';
 export { connect } from './socket.ts';
 export { LiveChannel, type LiveListener, type LiveMessage } from './live.ts';
+export { newId, idsBeginWith } from './ids.ts';
 export { Icon, type IconName, type IconProps } from './icons.tsx';
 export { KolesProvider, useStore, useMe, useEntities, useEntity, usePage, useRelations, useRun, useSyncState, defineClientModule, createOpenSignal, type ClientModule, type FieldClass, type LicenseInfo, type Me, type OpenRequest, type OpenEntityNav, type PageView } from './react.tsx';
 export {

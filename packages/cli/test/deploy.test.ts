@@ -22,7 +22,7 @@ const deploy = path.join(root, 'deploy');
 const read = (f: string) => fs.readFileSync(path.join(deploy, f), 'utf8');
 const all = (fs.readdirSync(deploy, { recursive: true }) as string[]).filter((f) => fs.statSync(path.join(deploy, f)).isFile());
 
-type Service = { image?: string; command?: unknown; entrypoint?: unknown; environment?: string[] | Record<string, string>; volumes?: unknown[]; ports?: unknown[]; container_name?: string; networks?: unknown; healthcheck?: { test: string[] }; build?: unknown };
+type Service = { image?: string; env_file?: unknown; command?: unknown; entrypoint?: unknown; environment?: string[] | Record<string, string>; volumes?: unknown[]; ports?: unknown[]; container_name?: string; networks?: unknown; healthcheck?: { test: string[] }; build?: unknown };
 const composeOf = (text: string) => yaml(text) as { services: Record<string, Service>; volumes?: Record<string, unknown>; 'x-casaos'?: Record<string, unknown> };
 /** KEY=value lists and maps alike. */
 const envOf = (s: Service): Record<string, string> =>
@@ -135,14 +135,41 @@ describe('the public demo', () => {
     for (const name of Object.keys(env)) expect(read('demo/README.md')).toContain(`\`${name}\``);
   });
 
-  // a release without the mode would start as an ordinary server, open to everyone
-  it('refuses an image that does not know the mode', () => {
+  // a release without the mode would start as an ordinary server, open to everyone; one before the list lets visitors meet
+  it('refuses an image that does not know the mode, or does not keep visitors apart', () => {
     const mark = /grep -q '(\w+)' \/app\/(\S+)/.exec(read('demo/Dockerfile'))!;
     expect(fs.readFileSync(path.join(root, mark[2]!), 'utf8')).toContain(mark[1]);
   });
 
   it('its script is a shell script', () => {
     expect(spawnSync('bash', ['-n', path.join(deploy, 'demo/start.sh')], { encoding: 'utf8' })).toMatchObject({ status: 0, stderr: '' });
+  });
+
+  // HTTP sent to a Postgres on 127.0.0.1 (a host that looks for open ports) is "invalid length of startup packet" in its log
+  it('its Postgres has no TCP port, and the addresses of all three logins name its socket', () => {
+    const script = read('demo/start.sh');
+    expect(script).toContain('-c listen_addresses= -c unix_socket_directories="$RUN"');
+    expect(script).not.toMatch(/(-h |=|@)127\.0\.0\.1/);
+    // the address as the script makes it in the container
+    const lines = script.split('\n').filter((l) => /^(DIR|PGPORT|RUN|export DATABASE_URL)=/.test(l));
+    expect(lines).toHaveLength(4);
+    const DATABASE_URL = spawnSync('bash', ['-euc', [...lines, 'printf %s "$DATABASE_URL"'].join('\n')], { encoding: 'utf8', env: { PATH: process.env.PATH } }).stdout;
+    const urls = Object.values(dbConfigFromEnv(undefined, { DATABASE_URL, KOLES_PG_PASSWORD: 'x' }));
+    expect(urls).toHaveLength(3);
+    for (const url of urls) expect(decodeURIComponent(new URL(url).hostname)).toBe('/var/lib/koles-demo/run');
+  });
+
+  it('its script refuses a folder that cannot be in an address or in the name of a socket, and touches nothing', () => {
+    const cwd = fs.mkdtempSync(path.join(os.tmpdir(), 'koles-demo-dir-'));
+    try {
+      for (const dir of ['demo', `${cwd}/a demo`, `${cwd}/a%20b`, `/${'d'.repeat(89)}`]) {
+        const r = spawnSync('bash', [path.join(deploy, 'demo/start.sh')], { encoding: 'utf8', cwd, env: { PATH: process.env.PATH, KOLES_DEMO_DIR: dir, PGBIN: '/nonexistent' } });
+        expect([dir, r.status, r.stderr]).toEqual([dir, 1, expect.stringMatching(/KOLES_DEMO_DIR must be an absolute path .* no longer than 89 characters/)]);
+      }
+      expect(fs.readdirSync(cwd)).toEqual([]);
+    } finally {
+      fs.rmSync(cwd, { recursive: true, force: true });
+    }
   });
 
   it('its script deletes nothing in a folder that is not a demo’s, and starts anew in its own', () => {
@@ -210,19 +237,26 @@ describe('the Docker quick start of the website', () => {
     expect(smtpFromEnv(parseEnv(trial) as Record<string, string>)).toMatchObject({ host: 'mailpit', from: 'koles@example.com' });
   });
 
-  it('a copy of it from before v0.4.0, without a sender, still starts; a real mail server without one is still refused, and none is no error', () => {
+  it('a copy of it from before v0.4.0, without a sender, still starts; a real mail server without one is refused, and none is no error', () => {
     const old = `${trial}\n`.replace(/^KOLES_SMTP_FROM=.*\n/m, '');
-    expect(old).not.toContain('KOLES_SMTP_FROM');
-    // from the Compose file: the released images it runs, v0.5.0 and older, refuse the mailbox without a sender
-    expect(serverOf(`${example}\n${old}\n`).KOLES_SMTP_FROM).toBe('Koles <koles@example.com>');
-    // and from the server itself, so that the line can go after the next release
-    expect(smtpFromEnv(parseEnv(old) as Record<string, string>)).toMatchObject({ host: 'mailpit', from: 'Koles <koles@example.com>' });
-    const without = (re: RegExp) => old.replace(re, '');
-    // with the profile of the mailbox still on, the Compose file fills a sender in for a real server too, until its line goes
-    const real = without(/^COMPOSE_PROFILES=.*\n/m).replace('KOLES_SMTP_HOST=mailpit', 'KOLES_SMTP_HOST=smtp.corp.test');
+    // the Compose file fills no sender in: the server has one for the mailbox, and only for it
+    const env = serverOf(`${example}\n${old}\n`);
+    expect(env).not.toHaveProperty('KOLES_SMTP_FROM');
+    expect(serverConfig(env).smtp).toMatchObject({ host: 'mailpit', port: 1025, from: 'Koles <koles@example.com>' });
+    const real = old.replace('KOLES_SMTP_HOST=mailpit', 'KOLES_SMTP_HOST=smtp.corp.test');
     expect(real).toContain('smtp.corp.test');
-    expect(() => serverConfig(serverOf(`${example}\n${real}\n`))).toThrow(/KOLES_SMTP_FROM is required/);
-    expect(serverConfig(serverOf(`${example}\n${without(/^KOLES_SMTP_\w+=.*\n/gm)}\n`)).smtp).toBeNull();
+    // with the profile of the mailbox still on, too
+    for (const text of [real, real.replace(/^COMPOSE_PROFILES=.*\n/m, '')]) expect(() => serverConfig(serverOf(`${example}\n${text}\n`)), text).toThrow(/KOLES_SMTP_FROM is required/);
+    expect(serverConfig(serverOf(`${example}\n${old.replace(/^KOLES_SMTP_\w+=.*\n/gm, '')}\n`)).smtp).toBeNull();
+  });
+
+  it('a sender named in .env reaches the server as it is, with the profile of the mailbox on or off', () => {
+    const app = composeOf(fs.readFileSync(path.join(root, 'docker-compose.yml'), 'utf8')).services.app!;
+    expect([app.env_file, Object.keys(envOf(app)).filter((k) => k.startsWith('KOLES_SMTP_'))]).toEqual(['.env', []]);
+    for (const profile of ['', 'COMPOSE_PROFILES=mailpit\n']) {
+      const text = `${example}\n${added}\n${profile}KOLES_SMTP_HOST=smtp.corp.test\nKOLES_SMTP_FROM="Team <team@corp.test>"\n`;
+      expect(serverConfig(serverOf(text)).smtp, text).toMatchObject({ host: 'smtp.corp.test', from: 'Team <team@corp.test>' });
+    }
   });
 });
 

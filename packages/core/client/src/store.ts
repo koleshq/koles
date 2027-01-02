@@ -16,9 +16,10 @@
  * such a step, whatever the reason, the person's text is not rolled back into nothing: it is kept (`keptEdit`) until they
  * choose — text-edit.tsx shows both. Kept texts are written to the device at once, each on its own, not with the cache.
  */
-import { openDB, type IDBPDatabase } from 'idb';
+import { openDB, type IDBPDatabase, type IDBPObjectStore } from 'idb';
 import { DISCUSSION_PREDICTORS } from './discussion/predictors.ts';
 import { LiveChannel } from './live.ts';
+import { newId } from './ids.ts';
 import { INBOX_PREDICTORS } from './inbox-model.ts';
 
 /**
@@ -171,8 +172,9 @@ export interface KeptEdit {
 }
 
 const keptKey = (id: string, field: string) => `${id} ${field}`;
-/** Kept texts in the database: a key for each, so that two tabs do not write over each other's. */
-const KEPT = 'kept:';
+/** Where 0.6.0 had kept texts: in the cache, each under this and its key. */
+const OLD_KEPT = 'kept:';
+const openKv = (name: string) => openDB(name, 1, { upgrade: (db) => db.createObjectStore('kv') });
 
 /** What a person is told when a text of theirs was kept. */
 export const NOT_SAVED = 'Not saved yet: someone else changed this text. Yours is kept: open it and choose which one stays.';
@@ -305,6 +307,11 @@ const idOf = (st: BatchStep): string | undefined => (st.input as { id?: string }
 /** Which fields of which object a step writes: two edits of the same ones follow each other. */
 const editKey = (st: BatchStep) => `${st.command} ${idOf(st)} ${Object.keys((st.input as object | null) ?? {}).toSorted().join()}`;
 
+/** Is this the text the step sends? An editor trims what it sends. */
+const carries = (st: BatchStep, e: KeptEdit) => {
+  const sent = idOf(st) === e.id ? (st.input as Record<string, unknown>)[e.field] : undefined;
+  return typeof sent === 'string' && sent.trim() === e.text.trim();
+};
 const stepsOf = (p: Pending): BatchStep[] => (p.kind === 'batch' ? (p.input as { steps: BatchStep[] }).steps : p.kind === 'undo' ? [] : [{ command: p.command, input: p.input }]);
 
 export class SyncStore {
@@ -350,6 +357,13 @@ export class SyncStore {
   readonly live = new LiveChannel();
   errors: Array<{ at: number; command: string; message: string; /** The text was not saved but is not lost either (`keptEdit`): what to tell the person. */ kept?: string }> = [];
   private kept = new Map<string, KeptEdit>();
+  /**
+   * Kept texts that were sent again, no longer on the screen. Each stays on the device until the server has accepted it: the
+   * queue with the command gets there only with the whole cache, and when the device is full it does not.
+   */
+  private resent = new Map<string, KeptEdit>();
+  /** Kept texts of 0.6.0 that are still in the cache (`readKept`). */
+  private unmoved = new Set<string>();
   /** What the stream brings while a snapshot is on its way: a list for each snapshot asked for. */
   private tails = new Set<Array<{ cursor: number; changes: Change[] }>>();
   /**
@@ -364,6 +378,11 @@ export class SyncStore {
   private listeners = new Set<Listener>();
   private version = 0;
   private idb?: IDBPDatabase;
+  /**
+   * Kept texts, a key for each, so that two tabs do not write over each other's. In a database of their own: in the cache's
+   * a text would wait until the whole cache is written, and a page closed meanwhile would take it along.
+   */
+  private keptDb?: IDBPDatabase;
   private saveTimer?: ReturnType<typeof setTimeout>;
   private flushing = false;
 
@@ -547,11 +566,14 @@ export class SyncStore {
 
   /** Instant start: render from IndexedDB before the network answers. Returns true if a cached copy existed. */
   async hydrate(): Promise<boolean> {
-    this.idb = await openDB(this.dbName(), 1, { upgrade: (db) => db.createObjectStore('kv') });
-    const saved = (await this.idb.get('kv', 'state')) as
+    // without the second one the app works too: a kept text is then only on the screen
+    const [idb, keptDb] = await Promise.all([openKv(this.dbName()), openKv(`${this.dbName()}:kept`).catch(() => undefined)]);
+    this.idb = idb;
+    this.keptDb = keptDb;
+    const saved = (await idb.get('kv', 'state')) as
       | { cursor: number; epoch?: string | null; entities: ClientEntity[]; pending: Pending[]; relations?: ClientRelation[]; pages?: Array<{ query: PageQuery; state: PageState }> }
       | undefined;
-    for (const e of (await this.idb.getAll('kv', IDBKeyRange.bound(KEPT, `${KEPT}\uffff`))) as KeptEdit[]) this.kept.set(keptKey(e.id, e.field), e);
+    await this.readKept(idb, (saved?.pending ?? []).flatMap(stepsOf));
     if (!saved) return false;
     this.cursor = saved.cursor;
     this.epoch = saved.epoch ?? null;
@@ -565,6 +587,26 @@ export class SyncStore {
     this.pending = saved.pending.map((p) => ({ ...p, status: p.status === 'acked' ? 'acked' : 'queued' }));
     this.emit();
     return true;
+  }
+
+  /**
+   * The kept texts of this device. Those 0.6.0 had in the cache are moved, unless a later one is there; one that cannot be (the
+   * device is full) is shown from where it is, and the app starts. A tab of 0.6.0 that is still open has its own copy: a text
+   * let go there is asked about here once more.
+   */
+  private async readKept(idb: IDBPDatabase, queued: BatchStep[]) {
+    const own = ((await this.keptDb?.getAll('kv').catch(() => [])) ?? []) as KeptEdit[];
+    const found = new Map(own.map((e) => [keptKey(e.id, e.field), e]));
+    for (const e of (await idb.getAll('kv', IDBKeyRange.bound(OLD_KEPT, `${OLD_KEPT}\uffff`))) as KeptEdit[]) {
+      const key = keptKey(e.id, e.field);
+      const there = found.get(key);
+      const later = there !== undefined && there.at >= e.at;
+      if (!later) found.set(key, e);
+      if (later || (await this.writeKept((kv) => kv.put(e, key)))) await idb.delete('kv', OLD_KEPT + key).catch(() => undefined);
+      else this.unmoved.add(key);
+    }
+    // sent again, and the command with it is still in the queue: the person has chosen already
+    for (const [key, e] of found) (queued.some((st) => carries(st, e)) ? this.resent : this.kept).set(key, e);
   }
 
   private scheduleSave() {
@@ -907,7 +949,7 @@ export class SyncStore {
   runBatch(steps: ReadonlyArray<BatchStep>, opts: { txId?: string } = {}): BatchHandle {
     if (!steps.length) throw new RangeError('a batch needs at least one step');
     if (steps.length > MAX_BATCH_STEPS) throw new RangeError(`a batch has at most ${MAX_BATCH_STEPS} steps (${steps.length}); split it with chunk()`);
-    const txId = opts.txId ?? crypto.randomUUID();
+    const txId = opts.txId ?? newId();
     if (this.pending.some((p) => p.key === txId)) throw new Error(`batch ${txId} is already queued`);
     const t0 = performance.now();
     const done = new Promise<BatchDone>((resolve, reject) => this.waiters.set(txId, { resolve, reject }));
@@ -947,6 +989,10 @@ export class SyncStore {
         return e ? [{ id, type: e.type, title: e.title }] : [];
       });
       this.pending = this.pending.filter((p) => p !== queued);
+      for (const [key, e] of this.resentIn(queued)) {
+        this.resent.delete(key);
+        this.kept.set(key, e); // it waits for a choice again
+      }
       this.emit();
       this.settleWaiter(txId, 'reject', new ApiError(0, 'undone', 'undone before it was sent'));
       return Promise.resolve({ txId, undoTxId: null, undone, conflicts: [] });
@@ -1013,6 +1059,7 @@ export class SyncStore {
         if (body.ms != null) this.metrics.serverSamples = [...this.metrics.serverSamples.slice(-199), body.ms];
         p.status = 'acked';
         p.ackSeq = body.seq ?? null;
+        for (const [key, e] of this.resentIn(p)) void this.letGo(key, e);
         for (const st of stepsOf(p)) {
           const id = idOf(st);
           const v = id && ((body.versions as Record<string, number> | undefined)?.[id] ?? (body.version as number | undefined));
@@ -1076,8 +1123,52 @@ export class SyncStore {
 
   /** On the device at once: the page may be closed the next moment. */
   private putKept(e: KeptEdit) {
-    this.kept.set(keptKey(e.id, e.field), e);
-    void this.idb?.put('kv', e, KEPT + keptKey(e.id, e.field)).catch(() => undefined);
+    const key = keptKey(e.id, e.field);
+    this.resent.delete(key); // this one takes its place
+    this.kept.set(key, e);
+    void this.writeKept((kv) => kv.put(e, key));
+  }
+
+  /**
+   * `commit`: the browser finishes the write even when the page is gone the next moment. Never throws: with the database gone
+   * (the person cleared the site's data) or the device full the text is still on the screen, and the queue that refused it goes
+   * on. False: it is not on the device.
+   */
+  private async writeKept(write: (kv: IDBPObjectStore<unknown, ['kv'], 'kv', 'readwrite'>) => Promise<unknown>, db = this.keptDb): Promise<boolean> {
+    try {
+      const tx = db?.transaction('kv', 'readwrite');
+      if (!tx) return false;
+      const written = Promise.all([write(tx.store), tx.done]);
+      written.catch(() => undefined); // `commit` throws when the browser has just ended the transaction
+      tx.commit();
+      await written;
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  /** The texts sent again that this command carries. */
+  private resentIn(p: Pending) {
+    return [...this.resent].filter(([, e]) => stepsOf(p).some((st) => carries(st, e)));
+  }
+
+  /** The server has a text that was sent again: it leaves the device, unless another tab has put a later one in its place. */
+  private async letGo(key: string, e: KeptEdit) {
+    this.resent.delete(key);
+    this.dropOld(key);
+    try {
+      const tx = this.keptDb?.transaction('kv', 'readwrite');
+      if (!tx) return;
+      await Promise.all([tx.store.get(key).then((there?: KeptEdit) => (there?.at === e.at ? tx.store.delete(key) : undefined)), tx.done]);
+    } catch {
+      /* it stays, and is asked about again after a reload if somebody has changed the text by then */
+    }
+  }
+
+  /** From the cache's database, where this still waits for a write of the cache that is on its way. */
+  private dropOld(key: string) {
+    if (this.unmoved.delete(key)) void this.writeKept((kv) => kv.delete(OLD_KEPT + key), this.idb);
   }
 
   keptEdit(id: string, field: string): KeptEdit | undefined {
@@ -1089,9 +1180,23 @@ export class SyncStore {
     this.bump();
   }
 
-  dropKept(id: string, field: string) {
-    if (!this.kept.delete(keptKey(id, field))) return;
-    void this.idb?.delete('kv', KEPT + keptKey(id, field)).catch(() => undefined);
+  /**
+   * The person has chosen. `resent`: this text, and the command with it is queued right after this call. Then the text stays on
+   * the device until the server has it (`letGo`): a page closed in between finds it there, or in the queue.
+   */
+  dropKept(id: string, field: string, resent = false) {
+    const key = keptKey(id, field);
+    const e = this.kept.get(key);
+    if (!e) return;
+    this.kept.delete(key);
+    if (resent) {
+      this.resent.set(key, e);
+      // the queue at once too: with it on the device, a space opened again does not ask about a text that is on its way
+      void Promise.resolve().then(() => this.save()).catch(() => undefined);
+    } else {
+      this.dropOld(key);
+      void this.writeKept((kv) => kv.delete(key));
+    }
     this.bump();
   }
 
@@ -1169,6 +1274,7 @@ export class SyncStore {
   close() {
     clearTimeout(this.saveTimer);
     this.idb?.close();
-    this.idb = undefined;
+    this.keptDb?.close();
+    this.idb = this.keptDb = undefined;
   }
 }

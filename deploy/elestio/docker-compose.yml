@@ -2,7 +2,7 @@
 # There are no secrets in .env: the database makes both on its first start, in ./storage/secrets.
 services:
   koles:
-    image: ghcr.io/koleshq/koles:v0.6.0
+    image: ghcr.io/koleshq/koles:v0.6.1
     restart: always
     init: true
     depends_on:

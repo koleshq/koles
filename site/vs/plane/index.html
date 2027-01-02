@@ -177,7 +177,6 @@
 <li>SSO (OIDC, or SAML as a beta): planned for a paid edition</li>
 <li>Native mobile and desktop apps</li>
 <li>Importers from tools other than Slack and Linear</li>
-<li>A public demo to click through</li>
 <li>A team without email: invites need an SMTP server, and so does signing in on another device unless you set up Google sign-in</li>
 </ul>
 <p>Koles is an early 0.x project. Read this list before you move a team.</p>
@@ -222,22 +221,26 @@
 </section>
 <section>
 <h2 id="install">Try Koles on one project first</h2>
-<p>You need a machine with Docker Compose, <code>git</code> and <code>openssl</code>. Koles starts without a mail server and prints a one-time setup link for its first administrator in the log (<code>docker compose logs app</code>). To invite people you need an SMTP server, because invites and sign-in codes go by email.</p>
+<p>To look around before you install anything, open the <a href="https://demo.koles.app">public demo</a>. One click gives you a workspace of your own with sample work, and you do not sign up. Keep real data out of it: your workspace closes after an hour without use or four hours after you enter, and everything is wiped every 6 hours. Files, email, webhooks, MCP and AI are switched off there.</p>
+<p>You need Docker with Compose, <code>git</code> and <code>openssl</code>. Put your own email in place of <code>you@example.com</code>. The commands write it and two new secrets to <code>.env</code>, then start the app and Postgres from the ready image.</p>
 <div class="term cmp-code"><div class="term-b"><span>Terminal</span><button class="copy" type="button"><span class="copy-i"><svg class="i-copy" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5.5" y="5.5" width="8" height="8" rx="1.4"/><path d="M10.5 5.5v-2a1 1 0 0 0-1-1h-6a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2"/></svg><svg class="i-ok" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7"/></svg></span><span class="copy-l" aria-live="polite">Copy</span></button></div><pre tabindex="0"><code>git clone https://github.com/koleshq/koles.git &amp;&amp; cd koles
 cp .env.example .env &amp;&amp; chmod 600 .env
-
-<span class="c"># Open .env and fill in the required values:</span>
-<span class="c">#   KOLES_PUBLIC_URL     the address people open</span>
-<span class="c">#   KOLES_AUTH_SECRET    openssl rand -hex 32</span>
-<span class="c">#   POSTGRES_PASSWORD    openssl rand -hex 24</span>
-<span class="c">#   KOLES_ADMIN_EMAIL    the first administrator</span>
-<span class="c"># Optional, needed to invite people and to sign in on another device:</span>
-<span class="c">#   KOLES_SMTP_HOST      your mail server, sign-in codes go through it</span>
-<span class="c">#   KOLES_SMTP_FROM      the sender address</span></code></pre></div>
-
-<p>When <code>.env</code> is filled in:</p>
-<div class="term cmp-code"><div class="term-b"><span>Terminal</span><button class="copy" type="button"><span class="copy-i"><svg class="i-copy" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5.5" y="5.5" width="8" height="8" rx="1.4"/><path d="M10.5 5.5v-2a1 1 0 0 0-1-1h-6a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2"/></svg><svg class="i-ok" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7"/></svg></span><span class="copy-l" aria-live="polite">Copy</span></button></div><pre tabindex="0"><code>docker compose up -d</code></pre></div>
-<p>The app listens on <code>127.0.0.1:8080</code> by default. For a team, put a reverse proxy with HTTPS in front, let WebSocket upgrades through, and set <code>KOLES_TRUST_PROXY=1</code>.</p>
+cat &gt;&gt; .env &lt;&lt;EOF
+KOLES_AUTH_SECRET=$(openssl rand -hex 32)
+POSTGRES_PASSWORD=$(openssl rand -hex 24)
+KOLES_ADMIN_EMAIL=you@example.com
+KOLES_IMAGE=ghcr.io/koleshq/koles:latest
+EOF
+docker compose pull &amp;&amp; docker compose up -d --no-build</code></pre></div>
+<p>A few seconds later <code>docker compose logs app</code> shows a one-time link for the first administrator. It opens at <code>localhost:8080</code>, on the machine you install on. For a remote server, <a href="/docs/install/#proxy">set its address</a> first.</p>
+<p>Before you bring in a team, change three things in <code>.env</code>:</p>
+<ul>
+<li><strong>The release.</strong> <code>latest</code> follows the newest one. On a server with real data name the exact release in <code>KOLES_IMAGE</code>, such as <code>ghcr.io/koleshq/koles:v0.6.1</code>. <code>docker compose exec app kolesctl --version</code> prints the one that runs now: never name an older one.</li>
+<li><strong>The address.</strong> Put a <a href="/docs/install/#proxy">reverse proxy with HTTPS</a> in front, let WebSocket upgrades through, set <code>KOLES_PUBLIC_URL</code> to the https address and set <code>KOLES_TRUST_PROXY=1</code>.</li>
+<li><strong>Mail.</strong> Invites and sign-in codes go by email, so set <code>KOLES_SMTP_HOST</code>, <code>KOLES_SMTP_FROM</code> and the rest of your <a href="/docs/install/#mail">mail server</a>.</li>
+</ul>
+<p>Then apply them:</p>
+<div class="term cmp-code"><div class="term-b"><span>Terminal</span><button class="copy" type="button"><span class="copy-i"><svg class="i-copy" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5.5" y="5.5" width="8" height="8" rx="1.4"/><path d="M10.5 5.5v-2a1 1 0 0 0-1-1h-6a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2"/></svg><svg class="i-ok" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7"/></svg></span><span class="copy-l" aria-live="polite">Copy</span></button></div><pre tabindex="0"><code>docker compose pull &amp;&amp; docker compose up -d --no-build</code></pre></div>
 <p class="cta"><a class="btn lg pri" href="https://github.com/koleshq/koles">Get Koles on GitHub</a><a class="btn lg" href="https://koles.app">koles.app</a></p>
 <p>Koles is early software. Start with one project and keep backups.</p>
 <p>Comparison written by the Koles team, who make Koles. We are not affiliated with Plane. Plane is a trademark of its owner. Prices checked on 2026-12-29 on the <a href="https://plane.so/pricing">Plane pricing page</a>. Tell us about mistakes at <a href="mailto:hello@koles.app">hello@koles.app</a>.</p>
