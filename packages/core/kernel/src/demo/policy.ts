@@ -280,15 +280,51 @@ export const switchedOff = (code: 'forbidden' | 'not_found') => new KolesError(c
 const full = () => new KolesError('quota_exceeded', 'This demo workspace is full. It starts afresh at the next reset.');
 
 const groups = (s = '') => s.split(':').filter(Boolean);
-/** Whom an address counts as. With IPv6 a home has 2^64 of them, so its network (/64) is one visitor. */
-export function networkOf(ip: string | null): string {
-  if (!ip) return 'unknown';
+/** The four numbers of an IPv4 address or the eight groups of an IPv6 one, however it is written; null — it is neither. */
+function partsOf(ip: string): string[] | null {
   const v4 = /^(?:::ffff:)?(\d+\.\d+\.\d+\.\d+)$/i.exec(ip)?.[1];
-  if (v4 || !isIPv6(ip)) return v4 ?? ip;
+  if (v4) return v4.split('.');
+  if (!isIPv6(ip)) return null;
   // the URL parser writes every form of an address in the same way
   const [left = '', right] = new URL(`http://[${ip.split('%')[0]}]`).hostname.slice(1, -1).split('::');
   const zeros = right === undefined ? 0 : 8 - groups(left).length - groups(right).length;
-  return `${[...groups(left), ...Array<string>(zeros).fill('0'), ...groups(right)].slice(0, 4).join(':')}::/64`;
+  return [...groups(left), ...Array<string>(zeros).fill('0'), ...groups(right)];
+}
+
+/** Whom an address counts as, for the limits. With IPv6 a home has 2^64 of them, so its network (/64) is one visitor. */
+export function networkOf(ip: string | null): string {
+  if (!ip) return 'unknown';
+  const parts = partsOf(ip);
+  if (!parts) return ip;
+  return parts.length === 4 ? parts.join('.') : `${parts.slice(0, 4).join(':')}::/64`;
+}
+
+/**
+ * Cloudflare WARP and iCloud Private Relay: one person comes out of them at another address with every connection, and with Private Relay
+ * also at another operator (Cloudflare, Akamai, Fastly). From Apple's list (https://mask-api.icloud.com/egress-ip-ranges.csv) and from
+ * what WARP was seen to use, January 2027. Whoever comes from a range that is missing here has the ordinary rule.
+ */
+const RELAY = /^(?:104\.28|140\.248|146\.75|172\.22[4-6])\.|^(?:2606:54c[0-9a-f]|2a02:26f7|2a04:4e41|2a09:bac[0-7]):/;
+
+/** Where a request comes from: the address, and the wider place it may move in. */
+export interface Origin {
+  address: string;
+  place: string;
+}
+
+/**
+ * The key to a workspace beside its cookie (`Seats`). Many people have another address every minute, so the place is wider than the address:
+ * a /16, or a /48 with IPv6, in one country, and the relays above are one place in each country. Without a country ('' — nobody we trust names
+ * it) a relay has the ordinary rule, or it would be one place for the whole world. The browser is a part of it, because a place has many
+ * people. It proves nothing about a person: somebody there who has the cookie and says the same browser comes in.
+ */
+export function originOf(ip: string | null, country = '', browser = ''): Origin {
+  const parts = ip ? partsOf(ip) : null;
+  const v4 = parts?.length === 4;
+  let area = networkOf(ip);
+  if (parts && country && RELAY.test(parts.join(v4 ? '.' : ':'))) area = 'relay';
+  else if (parts) area = v4 ? `${parts.slice(0, 2).join('.')}.0.0/16` : `${parts.slice(0, 3).join(':')}::/48`;
+  return { address: networkOf(ip), place: [area, country, browser].join('\n') };
 }
 
 /** One fewer of these; none is no entry. */
