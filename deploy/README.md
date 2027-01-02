@@ -4,7 +4,7 @@ Templates for the platforms below. Each starts Koles and a Postgres 17 of its ow
 touches the Docker socket.
 
 > **State.** The files follow each platform's format, and are checked as said [below](#what-is-checked-and-what-is-not). None has been deployed on its
-> platform yet, and none is in a marketplace. They name `v0.6.1`: until that release is out, the image does not exist.
+> platform yet, and none is in a marketplace. They name `v0.6.1`, released on 2027-01-02: its image is on GHCR, for amd64 and arm64.
 > The oldest release they work with is v0.4.0: earlier ones need SMTP and a password inside `DATABASE_URL`.
 
 | Platform | Files | Secrets | What to know first |
