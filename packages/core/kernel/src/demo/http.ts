@@ -12,6 +12,8 @@ import { DEMO_LIMITS, demoAnswers, networkOf, originOf, switchedOff } from './po
 interface Deps {
   auth: () => Auth;
   clientIp: (c: Context) => string | null;
+  /** Of that address, if the one who names it says so. */
+  country: (c: Context) => string | undefined;
 }
 
 let warned = false;
@@ -20,9 +22,6 @@ function nobodysAddress(): KolesError {
   warned = true;
   return new KolesError('unavailable', 'The demo cannot tell its visitors apart, so it is closed.', { retryAfter: 60 });
 }
-
-/** Cloudflare writes the country itself, whatever the visitor says; behind another proxy it says nothing. */
-const cameFrom = (c: Context, ip: string | null) => originOf(ip, c.req.header('cf-ipcountry'), c.req.header('user-agent'));
 
 /** What an answer carries. One without a length of its own is JSON of ours and is in memory already. */
 async function bodyBytes(c: Context): Promise<number> {
@@ -33,7 +32,8 @@ async function bodyBytes(c: Context): Promise<number> {
 
 /** Before the other routes and before a body is read: these answers come first. */
 // oxlint-disable-next-line typescript/no-explicit-any -- the variables of the app are none of its business
-export function mountDemo(app: Hono<any>, demo: Demo, { auth, clientIp }: Deps): void {
+export function mountDemo(app: Hono<any>, demo: Demo, { auth, clientIp, country }: Deps): void {
+  const cameFrom = (c: Context) => originOf(clientIp(c), country(c), c.req.header('user-agent'));
   app.use('*', async (c, next) => {
     const { path, method } = c.req;
     // the platform asks this one, from an address of its own
@@ -56,7 +56,7 @@ export function mountDemo(app: Hono<any>, demo: Demo, { auth, clientIp }: Deps):
     if (demo.closed && data) throw startingAfresh();
     // everybody would be in one network, and a copied cookie would open what is not theirs
     if (data && ip === null) throw nobodysAddress();
-    const seat = data ? demo.seats.of(c.req.header('cookie'), cameFrom(c, ip)) : null;
+    const seat = data ? demo.seats.of(c.req.header('cookie'), cameFrom(c)) : null;
     // everything behind this asks the cookies who is here, so they say nothing but what is true
     if (data && (c.req.header('cookie') ?? '') !== (seat?.cookies ?? '')) {
       const headers = new Headers(c.req.raw.headers);
@@ -91,7 +91,7 @@ export function mountDemo(app: Hono<any>, demo: Demo, { auth, clientIp }: Deps):
       console.warn(`[demo] the sign-in answered ${entered.status}`);
       throw startingAfresh();
     }
-    demo.seats.give(((await entered.json()) as { token: string }).token, cameFrom(c, clientIp(c)));
+    demo.seats.give(((await entered.json()) as { token: string }).token, cameFrom(c));
     const headers = new Headers({ 'content-type': 'application/json', 'cache-control': 'no-store' });
     for (const line of entered.headers.getSetCookie()) headers.append('set-cookie', line);
     return new Response(JSON.stringify({ space: place.slug }), { status: 201, headers });

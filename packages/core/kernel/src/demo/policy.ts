@@ -314,16 +314,17 @@ export interface Origin {
 
 /**
  * The key to a workspace beside its cookie (`Seats`). Many people have another address every minute, so the place is wider than the address:
- * a /16, or a /48 with IPv6, and the relays above are one place in each country, which Cloudflare names. The browser is a part of it, because
- * a place has many people. It proves nothing about a person: somebody there who has the cookie and says the same browser comes in.
+ * a /16, or a /48 with IPv6, in one country, and the relays above are one place in each country. Without a country ('' — nobody we trust names
+ * it) a relay has the ordinary rule, or it would be one place for the whole world. The browser is a part of it, because a place has many
+ * people. It proves nothing about a person: somebody there who has the cookie and says the same browser comes in.
  */
 export function originOf(ip: string | null, country = '', browser = ''): Origin {
   const parts = ip ? partsOf(ip) : null;
   const v4 = parts?.length === 4;
   let area = networkOf(ip);
-  if (parts && RELAY.test(parts.join(v4 ? '.' : ':'))) area = `relay ${country}`;
+  if (parts && country && RELAY.test(parts.join(v4 ? '.' : ':'))) area = 'relay';
   else if (parts) area = v4 ? `${parts.slice(0, 2).join('.')}.0.0/16` : `${parts.slice(0, 3).join(':')}::/48`;
-  return { address: networkOf(ip), place: `${area}\n${browser}` };
+  return { address: networkOf(ip), place: [area, country, browser].join('\n') };
 }
 
 /** One fewer of these; none is no entry. */

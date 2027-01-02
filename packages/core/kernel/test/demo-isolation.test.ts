@@ -186,7 +186,7 @@ describe('a workspace is of one session, in one place, for a while', () => {
     const again = await call({ ...a, ip: turns[2] }, 'POST', '/v1/demo/enter', undefined, here);
     expect([again.status, again.body.space]).toEqual([200, a.space]);
     await served(async (port) => {
-      const mine = page(port, { ...a, ip: turns[3]! }, a.space, here);
+      const mine = page(port, { ...a, ip: turns[4]! }, a.space, here);
       await mine.open;
       mine.ws.send('{"type":"ping"}');
       await until(async () => mine.heard.length > 0);
@@ -194,7 +194,7 @@ describe('a workspace is of one session, in one place, for a while', () => {
     });
   });
 
-  it('a relay that changes its operator too is one place in one country; elsewhere the country opens and closes nothing', async () => {
+  it('a relay that changes its operator too is one place in one country, and every other place is in one country too', async () => {
     const here = { ...browser, 'cf-ipcountry': 'US' };
     const relays = ['104.28.1.1', '140.248.1.1', '146.75.1.1', '172.224.1.1', '172.225.1.1', '172.226.1.1', '2606:54c0:1::1', '2606:54c3:1::1', '2a02:26f7:1::1', '2a04:4e41:1::1', '2a09:bac1:1d20:58::1', '2a09:bac5:2784:3adc::1'];
     const a = await enterAs('172.225.9.9', here);
@@ -206,8 +206,23 @@ describe('a workspace is of one session, in one place, for a while', () => {
     expect(await asks(a, relays, { ...here, 'cf-ipcountry': 'DE' })).toEqual(relays.map(() => 401));
     expect(await asks(a, relays, browser)).toEqual(relays.map(() => 401));
     const home = await enterAs('192.0.2.30', here);
-    expect(await asks(home, ['192.0.2.30'], { ...here, 'cf-ipcountry': 'DE' })).toEqual([200]);
     expect(await asks(home, [...relays, '198.51.100.30'], here)).toEqual([...relays, ''].map(() => 401));
+    // parts of one /16 may be in different countries; at the address of the entry nobody asks for one
+    expect(await asks(home, ['192.0.2.30', '192.0.3.30'], here)).toEqual([200, 200]);
+    expect(await asks(home, ['192.0.2.30', '192.0.3.30'], { ...here, 'cf-ipcountry': 'DE' })).toEqual([200, 401]);
+  });
+
+  it('where nobody trusted names the country, a relay is not one place for the whole world', async () => {
+    const a = await enterAs('104.28.1.1', browser);
+    expect(await asks(a, ['104.28.200.1', '172.225.1.1'], browser)).toEqual([200, 401]);
+    // a proxy that is not Cloudflare passes on what the visitor wrote
+    const plain = createHttp(k, null, { auth, ai: null, mcp: null, oauth: null, demoMode: demo, trustProxy: true });
+    const ask = (method: string, url: string, ip: string, cookie = '') => plain.app.request(url, { method, headers: { origin: k.publicUrl, ...browser, cookie, 'x-forwarded-for': ip, 'cf-ipcountry': 'CY' } });
+    const jar = new Jar();
+    jar.take(await ask('POST', '/v1/demo/enter', '104.28.1.2'));
+    const got = [];
+    for (const ip of ['104.28.1.2', '104.28.200.1', '172.225.1.1']) got.push((await ask('GET', '/v1/me', ip, jar.header)).status);
+    expect(got).toEqual([200, 200, 401]);
   });
 
   it('from another address only the same browser comes in; from the one it was entered from the browser is not asked', async () => {
@@ -220,6 +235,11 @@ describe('a workspace is of one session, in one place, for a while', () => {
       await served(async (port) => {
         expect(await page(port, { ...a, ip: near }, a.space, { ...here, 'user-agent': 'curl/8.14.1' }).closed).toBe(4001);
         expect(await page(port, { ...a, ip: '198.51.100.9' }, a.space, here).closed).toBe(4001);
+        const mine = page(port, { ...a, ip: near }, a.space, here);
+        await mine.open;
+        mine.ws.send('{"type":"ping"}');
+        await until(async () => mine.heard.length > 0);
+        mine.ws.close();
       });
       // what was let in from a second address makes that one no better: the seat is where it was given
       expect(await asks(a, [near], here)).toEqual([200]);

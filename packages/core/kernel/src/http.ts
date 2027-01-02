@@ -355,8 +355,11 @@ export function createHttp(k: Kernel, hub: RealtimeHub | null, opts: HttpOptions
   /** For a demo, where the address is half of a key: without the header the operator named it is unknown, and not the proxy's. */
   const visitorIp = (c: Context): string | null => (!opts.clientIpHeader && !opts.trustProxy) || c.req.header(opts.clientIpHeader ?? 'x-forwarded-for')?.trim() ? clientIp(c) : null;
 
+  /** Cloudflare writes it itself, whatever the visitor sends. Another proxy passes on what the visitor sent, so there it is no word at all. */
+  const visitorCountry = (c: Context) => (opts.clientIpHeader?.toLowerCase() === 'cf-connecting-ip' ? c.req.header('cf-ipcountry')?.trim() : undefined);
+
   const { demoMode } = opts;
-  if (demoMode) mountDemo(app, demoMode, { auth, clientIp: visitorIp });
+  if (demoMode) mountDemo(app, demoMode, { auth, clientIp: visitorIp, country: visitorCountry });
   const apiBody = limitBody(demoMode ? demoBodyBytes : BODY_MAX_BYTES.api);
   app.use('/api/*', limitBody(BODY_MAX_BYTES.auth));
   app.use('/v1/*', (c, next) => (c.req.path === '/v1/files' || c.req.path.startsWith('/v1/files/ticket/') ? next() : apiBody(c, next)));
