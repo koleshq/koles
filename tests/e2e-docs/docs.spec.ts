@@ -145,6 +145,10 @@ test('the buttons, a link and a phone', async ({ browser }) => {
   await at(page, 0);
   await page.keyboard.type(' from a phone');
   await expect(text(alex)).toContainText('plain from a phone');
+  await page.getByTestId('doc-history').click();
+  expect((await page.getByTestId('doc-versions').boundingBox())!.width, 'the history takes the screen').toBe(390);
+  await page.getByTestId('doc-versions-close').click();
+  await expect(text(page)).toBeVisible();
   await ctx.close();
 });
 
