@@ -84,7 +84,7 @@ export { newWebhookSecret, signatureHeaders, verifyWebhook } from './webhooks/si
 export { DevMailer, NoMailer, SmtpMailer, smtpFromEnv, escapeHtml, type Mail, type Mailer, type SentMail, type SmtpConfig } from './mailer.ts';
 export { serverConfig, isDev, isLoopbackUrl, internalSecretOf, authSecretOf, adminEmailOf, licenseOf, mcpOf, oauthOf, demoOf, demoModeOf, pushOf, webhooksOf, ConfigError, DEFAULT_MODULES, type DemoLogin, type DemoMode, type ServerConfig } from './config.ts';
 export { Demo, nextReset, refuseDemoData, refuseRealData, requestReset } from './demo/demo.ts';
-export { Budget, DEMO_COMMANDS, DEMO_LIMITS, DEMO_ROUTES, demoIds, networkOf, ownIds } from './demo/policy.ts';
+export { Budget, DEMO_COMMANDS, DEMO_LIMITS, DEMO_ROUTES, demoIds, networkOf, originOf, ownIds } from './demo/policy.ts';
 export { demoAuth } from './demo/http.ts';
 export { DEMO_MODULES } from './demo/modules.ts';
 export { demoId, placeOf as demoPlace, seedColleagues, seedWorkspace, type Place as DemoPlace } from './demo/seed.ts';

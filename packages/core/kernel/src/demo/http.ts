@@ -7,7 +7,7 @@ import type { Context, Hono } from 'hono';
 import type { Auth, AuthOptions } from '../auth.ts';
 import { KolesError } from '../kernel.ts';
 import { startingAfresh, type Demo } from './demo.ts';
-import { DEMO_LIMITS, demoAnswers, networkOf, switchedOff } from './policy.ts';
+import { DEMO_LIMITS, demoAnswers, networkOf, originOf, switchedOff } from './policy.ts';
 
 interface Deps {
   auth: () => Auth;
@@ -20,6 +20,9 @@ function nobodysAddress(): KolesError {
   warned = true;
   return new KolesError('unavailable', 'The demo cannot tell its visitors apart, so it is closed.', { retryAfter: 60 });
 }
+
+/** Cloudflare writes the country itself, whatever the visitor says; behind another proxy it says nothing. */
+const cameFrom = (c: Context, ip: string | null) => originOf(ip, c.req.header('cf-ipcountry'), c.req.header('user-agent'));
 
 /** What an answer carries. One without a length of its own is JSON of ours and is in memory already. */
 async function bodyBytes(c: Context): Promise<number> {
@@ -53,7 +56,7 @@ export function mountDemo(app: Hono<any>, demo: Demo, { auth, clientIp }: Deps):
     if (demo.closed && data) throw startingAfresh();
     // everybody would be in one network, and a copied cookie would open what is not theirs
     if (data && ip === null) throw nobodysAddress();
-    const seat = data ? demo.seats.of(c.req.header('cookie'), networkOf(ip)) : null;
+    const seat = data ? demo.seats.of(c.req.header('cookie'), cameFrom(c, ip)) : null;
     // everything behind this asks the cookies who is here, so they say nothing but what is true
     if (data && (c.req.header('cookie') ?? '') !== (seat?.cookies ?? '')) {
       const headers = new Headers(c.req.raw.headers);
@@ -88,7 +91,7 @@ export function mountDemo(app: Hono<any>, demo: Demo, { auth, clientIp }: Deps):
       console.warn(`[demo] the sign-in answered ${entered.status}`);
       throw startingAfresh();
     }
-    demo.seats.give(((await entered.json()) as { token: string }).token, networkOf(clientIp(c)));
+    demo.seats.give(((await entered.json()) as { token: string }).token, cameFrom(c, clientIp(c)));
     const headers = new Headers({ 'content-type': 'application/json', 'cache-control': 'no-store' });
     for (const line of entered.headers.getSetCookie()) headers.append('set-cookie', line);
     return new Response(JSON.stringify({ space: place.slug }), { status: 201, headers });

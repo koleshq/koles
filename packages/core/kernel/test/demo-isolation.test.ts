@@ -1,5 +1,5 @@
 /**
- * No two visitors of a public demo may reach each other (KOLES_DEMO=1, ADR 0029): a workspace belongs to one session in one network,
+ * No two visitors of a public demo may reach each other (KOLES_DEMO=1, ADR 0029): a workspace belongs to one session in one place,
  * for a while; whatever could carry a word from one to another is refused by the server; and no answer depends on what is in somebody
  * else's workspace. What is open is a list: this file fails when something joins it without an answer here.
  */
@@ -10,12 +10,12 @@ import os from 'node:os';
 import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
-import { Budget, createAuth, createHttp, Demo, DEMO_COMMANDS, DEMO_LIMITS, DEMO_ROUTES, demoAuth, demoIds, FsBlobStore, Kernel, NoMailer, ownIds, RealtimeHub, SPACE_HEADER, type DemoMode } from '../src/index.ts';
+import { Budget, createAuth, createHttp, Demo, DEMO_COMMANDS, DEMO_LIMITS, DEMO_ROUTES, demoAuth, demoIds, FsBlobStore, Kernel, NoMailer, originOf, ownIds, RealtimeHub, SPACE_HEADER, type DemoMode } from '../src/index.ts';
 import { WELCOME } from '../src/demo/content.ts';
 import { placeOf, seedWorkspace } from '../src/demo/seed.ts';
 import { boot, Jar, profileModules, until } from './harness.ts';
 
-const MODE: DemoMode = { resetHours: 6, spaces: 40, trafficMb: 1000 };
+const MODE: DemoMode = { resetHours: 6, spaces: 60, trafficMb: 1000 };
 const MINUTE = 60_000;
 const files = fs.mkdtempSync(path.join(os.tmpdir(), 'koles-demo-isolation-'));
 const NOBODY = '11111111-2222-4333-8444-555555555555';
@@ -91,6 +91,20 @@ const entities = async (v: Visitor) => (await call(v, 'GET', '/v1/sync/bootstrap
 /** The same browser with the same cookies, elsewhere. */
 const from = (v: Visitor, ip: string): Visitor => ({ ...v, ip, jar: Object.assign(new Jar(), { take: (r: Response) => r, map: new Map(v.jar.names().map((n) => [n, v.jar.header.split('; ').find((p) => p.startsWith(`${n}=`))!.slice(n.length + 1)])) }) });
 
+/** Statuses of `GET /v1/me` with the cookies of `v`, from these addresses; the country is Cloudflare's word. */
+const asks = async (v: Visitor, ips: string[], headers: Record<string, string> = {}) => {
+  const all: number[] = [];
+  for (const ip of ips) all.push((await call({ ...v, ip }, 'GET', '/v1/me', undefined, headers)).status);
+  return all;
+};
+const browser = { 'user-agent': 'Mozilla/5.0 (Macintosh) Safari/605.1.15' };
+const enterAs = async (ip: string, headers: Record<string, string>): Promise<Visitor> => {
+  const jar = new Jar();
+  const r = await call({ jar, ip }, 'POST', '/v1/demo/enter', undefined, headers);
+  expect(r.status).toBe(201);
+  return { jar, space: r.body.space, ip };
+};
+
 /** A real server: what is asked here is about open pages. */
 async function served<T>(fn: (port: number) => Promise<T>): Promise<T> {
   const hub = new RealtimeHub(k, sys.cfg.appUrl);
@@ -105,14 +119,14 @@ async function served<T>(fn: (port: number) => Promise<T>): Promise<T> {
     await hub.stop();
   }
 }
-function page(port: number, v: Visitor, space = v.space) {
-  const ws = new WebSocket(`ws://127.0.0.1:${port}/v1/ws?space=${space}`, { headers: { cookie: v.jar.header, origin: k.publicUrl, 'cf-connecting-ip': v.ip } } as unknown as string[]);
+function page(port: number, v: Visitor, space = v.space, headers: Record<string, string> = {}) {
+  const ws = new WebSocket(`ws://127.0.0.1:${port}/v1/ws?space=${space}`, { headers: { cookie: v.jar.header, origin: k.publicUrl, 'cf-connecting-ip': v.ip, ...headers } } as unknown as string[]);
   const heard: string[] = [];
   ws.addEventListener('message', (e) => heard.push(String(e.data)));
   return { ws, heard, closed: new Promise<number>((r) => ws.addEventListener('close', (e) => r(e.code))), open: new Promise((r) => ws.addEventListener('open', r)) };
 }
 
-describe('a workspace is of one session, in one network, for a while', () => {
+describe('a workspace is of one session, in one place, for a while', () => {
   it('its cookies are short, and no script and no other site has them', async () => {
     const r = await call({ jar: new Jar(), ip: '203.0.113.240' }, 'POST', '/v1/demo/enter');
     const cookies = r.headers.getSetCookie();
@@ -130,7 +144,7 @@ describe('a workspace is of one session, in one network, for a while', () => {
 
   it('a cookie handed to somebody else opens nothing: no data, no socket, no way in', async () => {
     const a = await enter();
-    const copy = from(a, '203.0.113.241');
+    const copy = from(a, '198.51.100.241');
     for (const url of ['/v1/me', '/v1/sync/bootstrap', '/v1/search?q=a', '/v1/entities/page?type=core.message']) expect([url, (await call(copy, 'GET', url)).status]).toEqual([url, 401]);
     expect((await call(copy, 'GET', '/v1/accounts')).body.accounts).toEqual([]);
     // as `deploy/demo/README.md` asks, with no space named
@@ -138,7 +152,7 @@ describe('a workspace is of one session, in one network, for a while', () => {
     expect((await call({ ...a, space: undefined }, 'GET', '/v1/me')).status).toBe(200);
     expect((await command(copy, 'core.message.post', { subjectId: NOBODY, body: 'hi' })).status).toBe(401);
     // at the door they get a workspace of their own, not this one
-    const other = await call(from(a, '203.0.113.241'), 'POST', '/v1/demo/enter');
+    const other = await call(from(a, '198.51.100.241'), 'POST', '/v1/demo/enter');
     expect([other.status, other.body.space === a.space]).toEqual([201, false]);
     await served(async (port) => {
       expect(await page(port, copy).closed).toBe(4001);
@@ -152,14 +166,75 @@ describe('a workspace is of one session, in one network, for a while', () => {
     expect((await call(a, 'GET', '/v1/me')).status).toBe(200);
   });
 
-  it('a network is a home, not every address in it; a word about another address changes nothing', async () => {
+  it('a place is a part of a network, not one address; a word about another address changes nothing', async () => {
     const a = await enter('2001:db8:7:1::5');
-    expect((await call({ ...a, ip: '2001:db8:7:1:9:9:9:9' }, 'GET', '/v1/me')).status).toBe(200);
-    expect((await call({ ...a, ip: '2001:db8:7:2::5' }, 'GET', '/v1/me')).status).toBe(401);
-    expect((await call({ ...a, ip: '2001:db8:7:2::5' }, 'GET', '/v1/me', undefined, { 'x-forwarded-for': '2001:db8:7:1::5', 'x-real-ip': '2001:db8:7:1::5', forwarded: 'for="[2001:db8:7:1::5]"' })).status).toBe(401);
+    expect(await asks(a, ['2001:db8:7:1:9:9:9:9', '2001:db8:7:2::5', '2001:db8:8:1::5'])).toEqual([200, 200, 401]);
+    const b = await enter('192.0.2.7');
+    expect(await asks(b, ['192.0.200.9', '::ffff:192.0.2.8', '192.1.2.7', '2001:db8:7:1::5'])).toEqual([200, 200, 401, 401]);
+    const said = { 'x-forwarded-for': '192.0.2.7', 'x-real-ip': '192.0.2.7', 'true-client-ip': '192.0.2.7', forwarded: 'for=192.0.2.7' };
+    expect(await asks(b, ['198.51.100.7'], said)).toEqual([401]);
   });
 
-  it('without the header that names the visitor nobody is let in: they would all be in one network', async () => {
+  it('an address that changes with every request keeps the workspace: to read, to write, with an open page, at the door', async () => {
+    const here = { ...browser, 'cf-ipcountry': 'CY' };
+    const a = await enterAs('104.28.202.101', here);
+    // as it was on the live demo: two networks of Cloudflare WARP in turn
+    const turns = ['104.28.234.17', '104.28.202.104', '104.28.234.9', '104.28.202.101', '104.28.7.1'];
+    expect(await asks(a, turns, here)).toEqual([200, 200, 200, 200, 200]);
+    expect((await call({ ...a, ip: turns[0] }, 'POST', '/v1/commands/core.discussion.create', { input: { title: 'moving' } }, here)).status).toBe(200);
+    expect((await call({ ...a, ip: turns[1] }, 'GET', '/v1/sync/bootstrap', undefined, here)).text).toContain('moving');
+    const again = await call({ ...a, ip: turns[2] }, 'POST', '/v1/demo/enter', undefined, here);
+    expect([again.status, again.body.space]).toEqual([200, a.space]);
+    await served(async (port) => {
+      const mine = page(port, { ...a, ip: turns[3]! }, a.space, here);
+      await mine.open;
+      mine.ws.send('{"type":"ping"}');
+      await until(async () => mine.heard.length > 0);
+      mine.ws.close();
+    });
+  });
+
+  it('a relay that changes its operator too is one place in one country; elsewhere the country opens and closes nothing', async () => {
+    const here = { ...browser, 'cf-ipcountry': 'US' };
+    const relays = ['104.28.1.1', '140.248.1.1', '146.75.1.1', '172.224.1.1', '172.225.1.1', '172.226.1.1', '2606:54c0:1::1', '2606:54c3:1::1', '2a02:26f7:1::1', '2a04:4e41:1::1', '2a09:bac1:1d20:58::1', '2a09:bac5:2784:3adc::1'];
+    const a = await enterAs('172.225.9.9', here);
+    expect(await asks(a, relays, here)).toEqual(relays.map(() => 200));
+    // the neighbours of these ranges are not relays
+    const beside = ['104.27.1.1', '104.29.1.1', '140.24.8.1', '172.223.1.1', '172.227.1.1', '146.74.1.1', '2606:54b0::1', '2a02:26f6::1', '2a09:bac8::1', '192.0.2.1'];
+    expect(await asks(a, beside, here)).toEqual(beside.map(() => 401));
+    // the same relay in another country, or where nobody names one
+    expect(await asks(a, relays, { ...here, 'cf-ipcountry': 'DE' })).toEqual(relays.map(() => 401));
+    expect(await asks(a, relays, browser)).toEqual(relays.map(() => 401));
+    const home = await enterAs('192.0.2.30', here);
+    expect(await asks(home, ['192.0.2.30'], { ...here, 'cf-ipcountry': 'DE' })).toEqual([200]);
+    expect(await asks(home, [...relays, '198.51.100.30'], here)).toEqual([...relays, ''].map(() => 401));
+  });
+
+  it('from another address only the same browser comes in; from the one it was entered from the browser is not asked', async () => {
+    const here = { ...browser, 'cf-ipcountry': 'CY' };
+    for (const [ip, near] of [['104.28.202.101', '104.28.234.5'], ['192.0.2.40', '192.0.3.40']] as const) {
+      const a = await enterAs(ip, here);
+      for (const agent of ['curl/8.14.1', '', `${browser['user-agent']}.`]) expect([near, agent, await asks(a, [near], { ...here, 'user-agent': agent })]).toEqual([near, agent, [401]]);
+      // a word about the browser does not help from elsewhere
+      expect(await asks(a, ['198.51.100.9'], here)).toEqual([401]);
+      await served(async (port) => {
+        expect(await page(port, { ...a, ip: near }, a.space, { ...here, 'user-agent': 'curl/8.14.1' }).closed).toBe(4001);
+        expect(await page(port, { ...a, ip: '198.51.100.9' }, a.space, here).closed).toBe(4001);
+      });
+      // what was let in from a second address makes that one no better: the seat is where it was given
+      expect(await asks(a, [near], here)).toEqual([200]);
+      expect(await asks(a, [near], { ...here, 'user-agent': 'curl/8.14.1' })).toEqual([401]);
+      expect(await asks(a, [ip], { ...here, 'user-agent': 'curl/8.14.1' })).toEqual([200]);
+    }
+  });
+
+  it('the limits of an address are still of one address, not of everybody in its part of the network', async () => {
+    for (let i = 0; i < DEMO_LIMITS.entriesPerHour; i++) demo.entries.take('104.28.60.1');
+    expect((await call({ ip: '104.28.60.1' }, 'POST', '/v1/demo/enter')).status).toBe(429);
+    expect((await call({ ip: '104.28.60.2' }, 'POST', '/v1/demo/enter')).status).toBe(201);
+  });
+
+  it('without the header that names the visitor nobody is let in: they would all be in one place', async () => {
     const a = await enter();
     const said = vi.spyOn(console, 'error').mockImplementation(() => {});
     try {
@@ -215,7 +290,7 @@ describe('a workspace is of one session, in one network, for a while', () => {
 
   it('whatever the cookies let in, only the session of the seat opens a space', async () => {
     const [ann, bob] = [await enter(), await enter()];
-    const seat = demo.seats.of(bob.jar.header, bob.ip)!;
+    const seat = demo.seats.of(bob.jar.header, originOf(bob.ip))!;
     const of = vi.spyOn(demo.seats, 'of').mockReturnValue({ id: seat.id, cookies: ann.jar.header });
     try {
       for (const url of ['/v1/me', '/v1/sync/bootstrap']) expect([url, (await call({ ip: bob.ip, space: ann.space }, 'GET', url)).status]).toEqual([url, 401]);

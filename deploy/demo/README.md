@@ -9,6 +9,8 @@ built this way, and what a visitor can and cannot do: [ADR 0029](../../docs/deci
 > It needs a release **newer than v0.6.0**: in v0.6.0 a copied cookie opened a visitor's workspace to somebody else. With an older image the build stops with
 > "does not keep the visitors of a demo apart". The image is built from a release and not from this repository, so a change in the code reaches the
 > demo with the next release: put its version into `Dockerfile`, then deploy.
+> In v0.6.1 a visitor whose address changes with every request (Cloudflare WARP, iCloud Private Relay, some mobile networks) is sent back to the door again and
+> again. The release after it keeps their workspace open.
 
 **Never put it on a database or a volume with real data.** It refuses a database that has people in it and a files folder that has files in it, before it
 changes anything there, and an ordinary Koles refuses the demo's. The container deletes its own folder (`KOLES_DEMO_DIR`, `/var/lib/koles-demo`) on every start, and
@@ -25,17 +27,32 @@ characters: it is part of the database's address and of its socket's name.
 
 Nobody in the demo can write to, see or find another visitor, and there is nothing in it to hand over to one. The server enforces this, and the app hides what is off:
 
-- **A workspace is of one browser, in one network, for a while.** It opens only to the session that entered it, from the network it was entered from (an IPv6 /64
-  is one network). It closes after an hour without use, or four hours after it was entered, whatever comes first. A copied cookie opens nothing. Whoever
-  changes networks, and everybody after a restart, is at the door again and gets a new workspace.
+- **A workspace is of one browser, in one place, for a while.** It opens only to the session that entered it, from the address it was entered from, or from another
+  address **in the same place with the same `User-Agent`**. A place is an IPv4 /16 or an IPv6 /48. Cloudflare WARP and iCloud Private Relay, which give one
+  person another address for every connection, are one place in each country. It closes after an hour without use, or four hours after it was entered, whatever
+  comes first. A cookie copied to another place opens nothing. Whoever moves to another place (from Wi-Fi to mobile data, or switches a VPN on), and everybody
+  after a restart, is at the door again and gets a new workspace.
 - **Only what is listed is there.** `DEMO_ROUTES` and `DEMO_COMMANDS` in [`policy.ts`](../../packages/core/kernel/src/demo/policy.ts) name every address and command a demo answers; the rest is
   refused, also what a later release adds. So there are no files or pictures, invites, guests, share links, other spaces, API tokens, MCP, OAuth, webhooks, push,
   email, AI, import or export. Links in a text are not fetched, and there are no custom emoji in Koles.
 - **No answer shows anything of another workspace.** A command may name only what is in its own workspace, and the refusal is the same whether an id
   exists elsewhere or not. A new workspace does not tell when it was filled, which is when somebody else entered.
 
-What remains: two people behind **one** address (an office, one VPN server) who copy a cookie by hand can be in one workspace until it closes. They could
-talk to each other anyway. And all visitors share one machine: the number of workspaces, the traffic of a day and the processor. Each can notice that others have
+What remains: **two people in one place who copy a cookie by hand can be in one workspace until it closes**, at most four hours, text only. A place is:
+
+- one address: a home, an office, one VPN server;
+- with the same `User-Agent`, which can be copied like the cookie: the same /16, so up to 65,536 addresses, often neighbours with one provider;
+- with the same `User-Agent`: the relays of one country. WARP is free, so **two people in one country who agree on it can both switch it on and share a workspace**.
+  They could as well use one VPN server, which no rule about addresses can tell from one person.
+
+A server cannot tell a person whose address changes from two people in one place. The narrower rule of v0.6.1 shut out the first to stop the second, who
+already have a way to talk: the one they pass the cookie by. A stranger gets nothing this way, because the cookie is `HttpOnly` and is in no link. The limits of an address
+(workspaces an hour, requests, traffic) still count single addresses, so somebody behind a relay has more of them, as before.
+
+And some people still lose their workspace: those whose provider moves them between different /16 networks in the middle of a visit, and those behind a relay that is not in the list
+(`RELAY` in `policy.ts`, from [Apple's list](https://mask-api.icloud.com/egress-ip-ranges.csv), January 2027). They are at the door and get a new one.
+
+All visitors share one machine too: the number of workspaces, the traffic of a day and the processor. Each can notice that others have
 used them up or are keeping the server busy, so two people who agreed on it beforehand could signal a few bits that way. No setting of a shared server takes that away.
 
 ## Try it on this machine
@@ -54,7 +71,7 @@ sign go with the data.
 |---|---|
 | `KOLES_PUBLIC_URL` | The one address visitors open, with `https://`. **Enter demo** works at no other. On Render it may stay empty while you try the onrender.com address |
 | `PORT` | `8080` |
-| `KOLES_CLIENT_IP_HEADER` | The header in which the platform names the visitor. Render: `cf-connecting-ip`, which its proxy writes itself. A visitor's address gets 10 workspaces an hour and is part of the key to each of them. **Required** when `KOLES_PUBLIC_URL` is `https://`, or `KOLES_TRUST_PROXY=1` behind one proxy of your own; the server does not start without either. With a wrong header all visitors share those 10, and a copied cookie works |
+| `KOLES_CLIENT_IP_HEADER` | The header in which the platform names the visitor. Render: `cf-connecting-ip`, which its proxy writes itself. A visitor's address gets 10 workspaces an hour and is part of the key to each of them. `cf-ipcountry`, if the platform sends it, as Render does, tells the relays of one country from those of another. **Required** when `KOLES_PUBLIC_URL` is `https://`, or `KOLES_TRUST_PROXY=1` behind one proxy of your own; the server does not start without either. With a wrong header all visitors share those 10, and a copied cookie works |
 | `KOLES_DEMO_RESET_HOURS` | 1, 2, 3, 4, 6 (default), 8, 12 or 24, counted from midnight UTC |
 | `KOLES_DEMO_SPACES` | Workspaces between two resets, 200 by default, about 0.75 MB of database each. When they are gone, visitors are told when to come back: raise it before a launch day |
 | `KOLES_DEMO_TRAFFIC_MB` | What the demo may send in a UTC day, 1000 by default, 160 on Render: 5 GB a month in equal parts. One visitor gets a tenth of it, one address a quarter; after all of it the demo is closed until midnight. The first visit of the app takes about 0.5 MB: raise it before a launch day, on a plan with the traffic for it |
@@ -84,13 +101,13 @@ The demo does not start with `KOLES_SMTP_HOST`, `KOLES_ADMIN_EMAIL`, `KOLES_GOOG
    Right: `403` eleven times, Cloudflare's refusal (error 1000). Render's edge answered so on 31 December 2026 at an onrender.com address. Also right: `201` ten times and
    then `429`. **Eleven times `201` means the limits per address do not work, and neither does the tie of a workspace to its network: do not open the demo.**
 8. Check that a copied cookie is worth nothing: enter the demo, copy the cookie `__Secure-koles.session_token` from the browser's developer tools, and ask from
-   **another** network (a phone's hotspot, a server):
+   **another** place (a server, a phone's hotspot) under the browser's own name, which `navigator.userAgent` in its console shows:
 
    ```
-   curl -s -o /dev/null -w '%{http_code}\n' -H 'cookie: __Secure-koles.session_token=<the value>' https://demo.koles.app/v1/me
+   curl -s -o /dev/null -w '%{http_code}\n' -A '<navigator.userAgent>' -H 'cookie: __Secure-koles.session_token=<the value>' https://demo.koles.app/v1/me
    ```
 
-   Right: `401`. From the network you entered from the same line answers `200`.
+   Right: `401`. From the network you entered from the same line answers `200`, also when WARP or Private Relay changes your address in between: ask ten times.
 
 ### The DNS record
 
