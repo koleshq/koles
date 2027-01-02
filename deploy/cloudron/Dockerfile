@@ -1,7 +1,6 @@
 # Koles for Cloudron. Its Postgres addon is version 18 and does not promise a superuser, and Koles needs one of Postgres 17: so the
 # package brings its own. Everything of Koles comes from the released image.
-# RELEASE STEP: the digest is pinned after the tag v0.6.1 is published (deploy/README.md, "After a release").
-FROM ghcr.io/koleshq/koles:v0.6.1 AS koles
+FROM ghcr.io/koleshq/koles:v0.6.1@sha256:c94587b324b92ea32e76dbba1a5894b872fe3d3bb7fadb4079f09267e6d1e593 AS koles
 
 FROM cloudron/base:6.0.3@sha256:ea744c8ea9444a4a04a5e73de8e9dff6e40c69f6c7d1992147e7674710d00979
 RUN apt-get update && apt-get install -y --no-install-recommends postgresql-common \

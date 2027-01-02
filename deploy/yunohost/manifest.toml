@@ -44,8 +44,7 @@ ram.runtime = "400M"
     [resources.sources]
     [resources.sources.main]
     url = "https://github.com/koleshq/koles/archive/refs/tags/v0.6.1.tar.gz"
-    # RELEASE STEP: still the sum of the release before, so an install is refused until this is replaced after the tag (deploy/README.md, "After a release")
-    sha256 = "f2b4d09516accb9e1a00a2c38713391459da89df7badcb40f7d3700d27b44a38"
+    sha256 = "ca8ee8b2e91955dfa37dadb23e6e88170b59902ba40c118f9e0be98a10e799d5"
     autoupdate.strategy = "latest_github_release"
 
     [resources.system_user]
