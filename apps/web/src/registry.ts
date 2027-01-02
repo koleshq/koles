@@ -16,6 +16,7 @@ export interface SettingsSection {
 export const MODULES: Record<string, () => Promise<{ default: ClientModule }>> = {
   tasks: () => import('@koles/mod-tasks/client'),
   messenger: () => import('@koles/mod-messenger/client'),
+  docs: () => import('@koles/mod-docs/client'),
 };
 
 export const SETTINGS_SECTIONS: readonly SettingsSection[] = [];

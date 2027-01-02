@@ -171,6 +171,8 @@ jobs:
       - run: pnpm install --frozen-lockfile
       # Chrome is part of the runner's image
       - run: pnpm e2e:demo
+      # the module behind a flag (ADR 0030): a server of its own, with it switched on
+      - run: pnpm e2e:docs
       - if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:

@@ -4,7 +4,7 @@
  * they choose — keep theirs, take the other, or look at the difference first. A choice not made yet survives leaving the
  * page, a reload, being offline (`SyncStore.keptEdit`) and the object itself (`LostTexts`).
  */
-import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useRef, useState, useSyncExternalStore, type RefObject } from 'react';
+import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type RefObject } from 'react';
 import { useStore, useSyncState } from './react.tsx';
 import type { KeptEdit } from './store.ts';
 
@@ -237,6 +237,48 @@ export function diffLines(from: string, to: string): DiffLine[] {
 const LINE = { '=': 'text-zinc-600', '-': 'bg-red-50 text-red-800', '+': 'bg-emerald-50 text-emerald-800' } as const;
 const button = 'rounded-md border px-2.5 py-1 text-[12.5px] font-medium';
 
+/** What is the same around a change that is still shown, when `brief` leaves the rest out. */
+const AROUND = 2;
+
+/** The lines with long runs of the same ones left out: a number stands for so many of them. */
+export function briefly(lines: readonly DiffLine[]): Array<DiffLine | number> {
+  const near = (n: number) => lines.slice(Math.max(0, n - AROUND), n + AROUND + 1).some((l) => l.op !== '=');
+  const out: Array<DiffLine | number> = [];
+  lines.forEach((l, n) => {
+    const last = out.at(-1);
+    if (near(n)) out.push(l);
+    else if (typeof last === 'number') out[out.length - 1] = last + 1;
+    else out.push(1);
+  });
+  return out;
+}
+
+/** The lines of two texts against each other: `−` only in `from`, `+` only in `to`. */
+export function DiffView({ from, to, brief = false, className = '' }: { from: string; to: string; brief?: boolean; className?: string }) {
+  const lines = useMemo(() => {
+    const all = diffLines(from, to);
+    return brief ? briefly(all) : all;
+  }, [from, to, brief]);
+  return (
+    <pre className={`overflow-auto rounded border border-zinc-200 bg-white py-1 font-sans text-[12.5px] leading-relaxed whitespace-pre-wrap ${className}`}>
+      {lines.map((l, n) =>
+        typeof l === 'number' ? (
+          <div key={n} className="px-2 text-[11.5px] text-zinc-500">
+            … {l} {l === 1 ? 'line' : 'lines'} the same
+          </div>
+        ) : (
+          <div key={n} data-diff={l.op} className={`px-2 ${LINE[l.op]}`}>
+            <span aria-hidden="true" className="mr-2 inline-block w-2 select-none">
+              {l.op === '=' ? '' : l.op === '-' ? '−' : '+'}
+            </span>
+            {l.text}
+          </div>
+        ),
+      )}
+    </pre>
+  );
+}
+
 /** The choice between two versions of a text. It sits next to the editor, which stays open: the texts can be put together by hand first. */
 export function EditConflict({ edit, what = 'text', onChosen }: { edit: TextEdit; what?: string; onChosen?: () => void }) {
   const [diff, setDiff] = useState(false);
@@ -266,16 +308,7 @@ export function EditConflict({ edit, what = 'text', onChosen }: { edit: TextEdit
       {diff && (
         <div className="mt-2" data-testid="conflict-lines">
           <p className="text-[11.5px] text-zinc-500">− only in {refused ? 'the saved one' : 'theirs'}, + only in yours</p>
-          <pre className="mt-1 max-h-72 overflow-auto rounded border border-zinc-200 bg-white py-1 font-sans text-[12.5px] leading-relaxed whitespace-pre-wrap">
-            {diffLines(theirs, mine).map((l, n) => (
-              <div key={n} data-diff={l.op} className={`px-2 ${LINE[l.op]}`}>
-                <span aria-hidden="true" className="mr-2 inline-block w-2 select-none">
-                  {l.op === '=' ? '' : l.op === '-' ? '−' : '+'}
-                </span>
-                {l.text}
-              </div>
-            ))}
-          </pre>
+          <DiffView from={theirs} to={mine} className="mt-1 max-h-72" />
         </div>
       )}
     </div>

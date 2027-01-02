@@ -6,6 +6,9 @@ import tailwind from '@tailwindcss/vite';
 
 const api = process.env.KOLES_API ?? 'http://localhost:4010';
 
+/** The editor of documents is larger than any other module, and most people have no documents: the worker keeps it once it was used. */
+const onDemand = (f: unknown) => !!(f as { facadeModuleId?: string | null }).facadeModuleId?.endsWith('/modules/docs/src/client/editor.tsx');
+
 /**
  * The installable app (MB1, D44) without a plugin from outside: the page links the manifest (`public/manifest.webmanifest`,
  * served and copied by Vite as it is), its icons and the colour of the browser's chrome, and lets the page run under the
@@ -38,7 +41,7 @@ function pwa(): Plugin {
     },
     writeBundle(_options, bundle) {
       const assets = Object.keys(bundle)
-        .filter((f) => !f.endsWith('.map') && f !== 'index.html' && f !== 'sw.js')
+        .filter((f) => !f.endsWith('.map') && f !== 'index.html' && f !== 'sw.js' && !onDemand(bundle[f]))
         .map((f) => `/${f}`);
       const version = `${Date.now().toString(36)}-${assets.length}`;
       const sw = readFileSync(join(publicDir, 'sw.js'), 'utf8')

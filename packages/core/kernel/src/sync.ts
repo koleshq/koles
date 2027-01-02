@@ -13,9 +13,10 @@ import { as, CORE_ROLE, type Tx } from './db.ts';
 import type { Kernel } from './kernel.ts';
 import { inModules, modulesSql, visibleSql } from './kernel.ts';
 import { AUDIENCE_MEMBERS } from './system.ts';
+import { syncedData } from './manifest.ts';
 import { bootstrapRelations, clientRelation, relationsTouching, Sight, type ClientRelation } from './graph.ts';
 import { INBOX_TYPE } from './inbox.ts';
-import { groupFlip, redactEntities } from './fields.ts';
+import { groupFlip, redactEntities, typeDef } from './fields.ts';
 
 export interface ClientEntity {
   id: string;
@@ -127,6 +128,7 @@ export async function bootstrap(k: Kernel, tenantId: string, actorId: string) {
       )
     ).rows as Array<ClientEntity & { acl_ref: string | null }>;
     const entities: ClientEntity[] = rows.map(({ acl_ref, ...e }) => (acl_ref ? { ...e, aclRef: acl_ref } : e));
+    for (const e of entities) e.data = syncedData(typeDef(k, e.type), e.data);
     await redactEntities(k, tx, actorId, entities); // field classes (ADR 0018 §5): the key is absent, not empty
     const relations = await bootstrapRelations(tx, enabled, actorId, lazy);
     return { epoch, cursor, entities, relations, modules: enabled };
@@ -281,12 +283,9 @@ export async function changes(k: Kernel, tenantId: string, actorId: string, sinc
     }
     // Field classes (ADR 0018 §5): every upsert is cut for this reader — the history rows hold personal fields (never
     // restricted ones: those are not journalled, and are cut from a row older than an admin's tightening here too).
-    await redactEntities(
-      k,
-      tx,
-      actorId,
-      out.flatMap((c) => (c.op === 'upsert' ? [c.entity] : [])),
-    );
+    const upserts = out.flatMap((c) => (c.op === 'upsert' ? [c.entity] : []));
+    for (const e of upserts) e.data = syncedData(typeDef(k, e.type), e.data); // those read live
+    await redactEntities(k, tx, actorId, upserts);
     return { epoch, cursor, changes: out, more: rows.length === limit };
   });
 }

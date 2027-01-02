@@ -73,6 +73,8 @@ export {
 export { search, toTsQuery, clampLimit, SEARCH_LIMIT, TRIGRAM_THRESHOLD, type SearchHit, type SearchRequest } from './search.ts';
 export { EventBus } from './outbox.ts';
 export { RealtimeHub } from './realtime.ts';
+export { COLLAB_LIMITS, collabSince, compactCollab, openCollab, pushCollab, settleCollab, type CollabWho, type Opened } from './collab.ts';
+export { CollabHub, type CollabMessage, type CollabPeer } from './collab-hub.ts';
 export { createHttp, SPACE_HEADER, ACCOUNT_HEADER, type Session, type Account, type HttpOptions } from './http.ts';
 export { createAuth, authEnv, signInLetter, CLIENT_IP_HEADER, CODE_LIMITS, CODE_WINDOW_S, MAX_DEVICE_SESSIONS, OTP_ATTEMPTS, OTP_TTL_S, SESSION_DAYS, REAUTH_DAYS, type Auth, type AuthOptions, type CodeLimits, type DeviceSession } from './auth.ts';
 export { claimSetup, issueSetupToken, releaseSetup, setupNotice, setupOpen, setupValid, SETUP_TTL_MS } from './bootstrap.ts';
@@ -89,7 +91,7 @@ export { demoAuth } from './demo/http.ts';
 export { DEMO_MODULES } from './demo/modules.ts';
 export { demoId, placeOf as demoPlace, seedColleagues, seedWorkspace, type Place as DemoPlace } from './demo/seed.ts';
 export { mayRegister, hasPeople, type Registration, type RegistrationMode } from './registration.ts';
-export { RateLimit, AI_RATE, INVITE_RATE, MCP_RATE, Gate, aiRateFromEnv, inviteRateFromEnv, mcpRateFromEnv, type AiRate, type InviteRate, type McpRate } from './rate-limit.ts';
+export { RateLimit, AI_RATE, INVITE_RATE, MCP_RATE, Gate, aiRateFromEnv, inviteRateFromEnv, limitFromEnv, mcpRateFromEnv, type AiRate, type InviteRate, type McpRate } from './rate-limit.ts';
 export {
   CORE_COMMANDS,
   canonicalTimeZone,

@@ -15,6 +15,7 @@ export const core = pgSchema('core');
 
 const at = (name: string) => timestamp(name, { withTimezone: true, mode: 'string' });
 const tsvector = customType<{ data: string }>({ dataType: () => 'tsvector' });
+const bytea = customType<{ data: Uint8Array }>({ dataType: () => 'bytea' });
 
 /**
  * The license key of the installation (ADR 0025): one row or none, the whole server's, so no tenant_id. Read and written by
@@ -974,4 +975,42 @@ export const importMap = core.table(
     createdAt: at('created_at').notNull().defaultNow(),
   },
   (t) => [primaryKey({ name: 'import_map_pkey', columns: [t.tenantId, t.source, t.externalId] })],
+);
+
+/**
+ * The collaborative text of an object (ADR 0030): a Yjs document as its snapshot and the edits after it. `entityId` has no
+ * foreign key: a command writes the text before the bus writes the object, in one transaction.
+ */
+export const collabDoc = core.table(
+  'collab_doc',
+  {
+    entityId: uuid('entity_id').primaryKey(),
+    tenantId: uuid('tenant_id').notNull().references(() => tenant.id, { name: 'collab_doc_tenant_id_fkey' }),
+    /** Every edit up to `snapshotSeq`, merged; null — none was merged yet. */
+    snapshot: bytea(),
+    snapshotSeq: bigint('snapshot_seq', { mode: 'number' }).notNull().default(0),
+    /** The last edit. Counted per document: people writing in different ones do not wait for each other. */
+    seq: bigint({ mode: 'number' }).notNull().default(0),
+    /** The last edit the module has put into the object's own fields. Never behind `snapshotSeq`. */
+    settledSeq: bigint('settled_seq', { mode: 'number' }).notNull().default(0),
+    /** Of the snapshot and the edits after it. */
+    bytes: integer().notNull().default(0),
+    editedBy: uuid('edited_by'),
+    editedAt: at('edited_at').notNull().defaultNow(),
+  },
+  (t) => [index('collab_doc_unsettled').on(t.tenantId, t.editedAt).where(sql`seq > settled_seq`), check('collab_doc_order_check', sql`${t.snapshotSeq} <= ${t.settledSeq} and ${t.settledSeq} <= ${t.seq}`)],
+);
+
+/** One edit of a collaborative text, as its author's client sent it. */
+export const collabUpdate = core.table(
+  'collab_update',
+  {
+    tenantId: uuid('tenant_id').notNull(),
+    entityId: uuid('entity_id').notNull().references(() => collabDoc.entityId, { name: 'collab_update_entity_id_fkey', onDelete: 'cascade' }),
+    seq: bigint({ mode: 'number' }).notNull(),
+    data: bytea().notNull(),
+    accountId: uuid('account_id').notNull(),
+    at: at('at').notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ name: 'collab_update_pkey', columns: [t.entityId, t.seq] })],
 );

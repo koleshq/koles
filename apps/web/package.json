@@ -13,6 +13,7 @@
   },
   "dependencies": {
     "@koles/client": "workspace:*",
+    "@koles/mod-docs": "workspace:*",
     "@koles/mod-messenger": "workspace:*",
     "@koles/mod-tasks": "workspace:*",
     "@tanstack/react-router": "^1.172.1",

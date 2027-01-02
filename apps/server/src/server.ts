@@ -78,6 +78,7 @@ type Load = () => Promise<{ default: ModuleManifest }>;
 const KNOWN: Record<string, Load> = {
   tasks: () => import('@koles/mod-tasks/server'),
   messenger: () => import('@koles/mod-messenger/server'),
+  docs: () => import('@koles/mod-docs/server'), // not among the default ones: ADR 0030 §9
 };
 
 async function fetchManifest(url: string, secret: string): Promise<ManifestJson[]> {

@@ -13,6 +13,7 @@
   },
   "dependencies": {
     "@koles/core": "workspace:*",
+    "@koles/mod-docs": "workspace:*",
     "@koles/mod-messenger": "workspace:*",
     "@koles/mod-tasks": "workspace:*"
   }

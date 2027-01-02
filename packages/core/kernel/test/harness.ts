@@ -9,6 +9,7 @@ const MODULES_DIR = new URL('../../../modules/', import.meta.url);
 export const KNOWN: Record<string, () => Promise<{ default: ModuleManifest }>> = {
   tasks: () => import(new URL('tasks/src/server.ts', MODULES_DIR).href),
   messenger: () => import(new URL('messenger/src/server.ts', MODULES_DIR).href),
+  docs: () => import(new URL('docs/src/server.ts', MODULES_DIR).href),
 };
 
 /** KOLES_MODULES decides the build profile under test (default: every known module). */

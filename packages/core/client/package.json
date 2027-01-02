@@ -4,7 +4,8 @@
   "private": true,
   "type": "module",
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./collab": "./src/collab.ts"
   },
   "scripts": {
     "typecheck": "tsc -p ."
@@ -16,6 +17,8 @@
     "idb": "^8.0.3",
     "lucide-react": "^1.96.0",
     "react-resizable-panels": "^2.1.9",
+    "y-protocols": "^1.0.7",
+    "yjs": "^13.6.33",
     "zustand": "^5.0.15"
   },
   "peerDependencies": {

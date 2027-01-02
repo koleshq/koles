@@ -12,7 +12,7 @@ import { createHash, randomUUID, timingSafeEqual } from 'node:crypto';
 import { drizzle } from 'drizzle-orm/node-postgres';
 import { z } from 'zod';
 import { as, CORE_ROLE, Db, ident, moduleRole, type Tx } from './db.ts';
-import { actionsOf, searchTextOf, type CommandContext, type DomainEvent, type EntityChange, type EntityRow, type MemberInfo, type ModuleManifest, type NotifyInput, type RelationTypeDef, type Role, type Source } from './manifest.ts';
+import { actionsOf, searchTextOf, syncedData, type CommandContext, type DomainEvent, type EntityChange, type EntityRow, type MemberInfo, type ModuleManifest, type NotifyInput, type RelationTypeDef, type Role, type Source } from './manifest.ts';
 import { exportManifest, type ManifestJson } from './export.ts';
 import { scopeOf, type Grant } from './grant.ts';
 import { DevMailer, type Mailer } from './mailer.ts';
@@ -29,6 +29,7 @@ import { IMPORT_COMMANDS } from './import/commands.ts';
 import { checkJobs } from './jobs.ts';
 import { CORE_RELATIONS, GRAPH_COMMANDS, link, unlink, type GraphWriter } from './graph.ts';
 import { DISCUSSION_COMMANDS, discussionApi, purgeDeletedMessages, spacesToPurge } from './discussion.ts';
+import { collabApi, settleSweep, spacesToSettle } from './collab.ts';
 import { pickTranscriber, spacesToTranscribe, transcribeSweep, type Transcriber, type TranscribeJob } from './ai/transcribe.ts';
 import type { Push, PushJob } from './push/push.ts';
 import { derivedSql, INBOX_COMMANDS, inboxFollowing, notify, openItems, resolveItems, spacesToWake, wakeInbox } from './inbox.ts';
@@ -448,6 +449,8 @@ export const CORE_JOBS: Record<string, { schedule: string }> = {
   'api.purge': { schedule: '17 3 * * *' },
   // ADR 0027: deliveries of webhooks a restart left without a queue, and the end of their log
   'webhook.sweep': { schedule: '* * * * *' },
+  // ADR 0030: collaborative texts whose process stopped before their last edits reached the object's fields
+  'collab.settle': { schedule: '* * * * *' },
 };
 
 export class Kernel {
@@ -690,7 +693,7 @@ export class Kernel {
       // Order matters (no retry pass here, unlike the module loop above): message_reaction/message_revision and
       // discussion.subject_id reference entity.id, message.discussion_id references discussion.id — so reactions and
       // revisions go first, then messages, then discussions, and only then entity.
-      for (const t of ['webhook_delivery', 'webhook', 'incoming_hook', 'import_map', 'file', 'relation', 'inbox_item', 'join_request', 'message_reaction', 'message_revision', 'message', 'discussion', 'entity', 'sync_log', 'command_log', 'audit_log', 'outbox', 'tenant_sync'])
+      for (const t of ['webhook_delivery', 'webhook', 'incoming_hook', 'import_map', 'collab_doc', 'file', 'relation', 'inbox_item', 'join_request', 'message_reaction', 'message_revision', 'message', 'discussion', 'entity', 'sync_log', 'command_log', 'audit_log', 'outbox', 'tenant_sync'])
         await tx.query(`delete from core.${t}`);
       await tx.query(`update core.tenant set data_epoch = gen_random_uuid() where id = $1`, [tenantId]);
       return enabled;
@@ -741,6 +744,11 @@ export class Kernel {
     await this.afterCommit(acc, !!out.replayed);
     const version = targetIds(target, input, out.result).map((id) => acc.versions.now.get(id)).find((v) => v !== undefined);
     return { ...out, ...(version !== undefined && { version }), ms: performance.now() - t0 };
+  }
+
+  /** A module's system command on the core's own account, outside a job (ADR 0030: a collaborative text settles). */
+  runAsSystem(req: Pick<ExecuteRequest, 'tenantId' | 'command' | 'input'>, meta: Record<string, unknown>): Promise<ExecuteResult> {
+    return this.run({ ...req, actorId: SYSTEM_ACTOR_ID, source: 'system' }, { system: true, meta });
   }
 
   /**
@@ -1278,6 +1286,8 @@ export class Kernel {
         },
         ...directoryOf(this, tx, moduleName),
         licensed: () => this.licensed(moduleName),
+        collab: collabApi(this, tx, req, moduleName, () => as(tx, moduleRole(moduleName))),
+        expectedVersion: req.expectedVersion,
       };
       result = (await def.handler(ctx, input)) ?? null;
       await as(tx, CORE_ROLE);
@@ -1375,7 +1385,11 @@ export class Kernel {
       if (opts.writer) checkFieldWrite(opts.writer.lens, opts.writer.actorId, e.type, prev, e.data, opts.writer.restores?.get(e.id));
       const g = await this.graphFields(tx, e, prev, actorId);
       // Files follow their parent — a module's entity or a core message (ADR 0018 §2: attachments are files of the message).
-      if (e.type !== FILE_TYPE && prev && (!sameAudience(prev.audience, e.audience) || (prev.deleted_at !== null) !== !!e.deleted || prev.acl_ref !== g.aclRef)) moved.push(e.id);
+      if (e.type !== FILE_TYPE && prev && (!sameAudience(prev.audience, e.audience) || (prev.deleted_at !== null) !== !!e.deleted || prev.acl_ref !== g.aclRef)) {
+        moved.push(e.id);
+        // ADR 0030: whoever has its text open and may not read it any more is shown out now, not at the next edit
+        if (types[e.type.slice(module.length + 1)]?.collab) await tx.query(`select pg_notify('koles_collab', $1)`, [`${tenantId}:${e.id}`]);
+      }
       const version = (prev?.version ?? 0) + 1;
       const changed = prev ? changedFields(prev, e) : [];
       if (opts.versions) {
@@ -1429,7 +1443,7 @@ export class Kernel {
           prev ? prev.audience : g.audience,
           e.title,
           e.state,
-          classes ? syncData(classes, e.type, e.data) : e.data,
+          syncedData(types[e.type.slice(module.length + 1)], classes ? syncData(classes, e.type, e.data) : e.data),
           version,
           g.aclRef,
           prev ? prev.acl_ref : g.aclRef,
@@ -1523,9 +1537,11 @@ export class Kernel {
           ? { spaces: async () => (this.transcriber ? spacesToTranscribe(this, now) : []), run: (t: string) => transcribeSweep(this, this.transcriber!, t, now) }
           : name === 'field.reclass'
             ? { spaces: () => spacesToReclass(this), run: (t: string) => reclass(this, t) }
-            : name === 'file.purge'
-              ? { spaces: () => sweepUploads(this, now).then(() => spacesWithExpiredFiles(this, now)), run: (t: string) => purgeFiles(this, t, now) }
-              : { spaces: () => spacesToPurge(this), run: (t: string) => purgeDeletedMessages(this, t, now) };
+            : name === 'collab.settle'
+              ? { spaces: () => spacesToSettle(this, now), run: (t: string) => settleSweep(this, t, now) }
+              : name === 'file.purge'
+                ? { spaces: () => sweepUploads(this, now).then(() => spacesWithExpiredFiles(this, now)), run: (t: string) => purgeFiles(this, t, now) }
+                : { spaces: () => spacesToPurge(this), run: (t: string) => purgeDeletedMessages(this, t, now) };
     const tenants = (await job.spaces()).filter((t) => !opts.tenantId || t === opts.tenantId).toSorted();
     for (const tenantId of tenants) {
       try {

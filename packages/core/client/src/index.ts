@@ -31,9 +31,10 @@ export {
 } from './store.ts';
 export { useModulePath, moduleHref, parseModulePath, ModuleLocationProvider, ModulePathError, type ModuleLocation, type ModulePath } from './module-path.tsx';
 export { UndoToastProvider, UndoToast, useUndoToast, undoSummary, UNDO_TOAST_MS, type UndoToastApi, type UndoToastState } from './undo.tsx';
-export { useTextEdit, useSteadyCaret, EditConflict, LostTexts, diffLines, type TextEdit } from './text-edit.tsx';
+export { useTextEdit, useSteadyCaret, EditConflict, LostTexts, DiffView, diffLines, briefly, type TextEdit } from './text-edit.tsx';
 export { ToastsProvider, useToasts, TOAST_MS, type ToastItem, type ToastsApi } from './toasts.tsx';
 export { connect } from './socket.ts';
+export { LiveChannel, type LiveListener, type LiveMessage } from './live.ts';
 export { newId, idsBeginWith } from './ids.ts';
 export { Icon, type IconName, type IconProps } from './icons.tsx';
 export { KolesProvider, useStore, useMe, useEntities, useEntity, usePage, useRelations, useRun, useSyncState, defineClientModule, createOpenSignal, type ClientModule, type FieldClass, type LicenseInfo, type Me, type OpenRequest, type OpenEntityNav, type PageView } from './react.tsx';

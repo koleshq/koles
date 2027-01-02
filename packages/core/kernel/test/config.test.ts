@@ -112,6 +112,10 @@ describe('start-up configuration', () => {
     expect(serverConfig({ ...demo, KOLES_CLIENT_IP_HEADER: undefined, KOLES_PUBLIC_URL: 'http://localhost:8080' }).demoMode).not.toBeNull();
     // a module nobody has looked at is not in it, named or built in
     refuses({ ...demo, KOLES_MODULES: 'tasks,docs' }, /only the modules tasks and messenger.*through docs/);
+    refuses({ ...demo, KOLES_MODULES: 'docs' }, /through docs/);
+    refuses({ ...demo, KOLES_MODULES: 'tasks,messenger, docs' }, /through docs/);
+    refuses({ ...demo, KOLES_REMOTE: 'docs=http://localhost:4011', KOLES_INTERNAL_SECRET: 's'.repeat(32) }, /KOLES_REMOTE/);
+    expect(serverConfig(demo).modules).not.toContain('docs'); // ADR 0030 §9
     expect(serverConfig({ ...demo, KOLES_MODULES: 'tasks' }).modules).toEqual(['tasks']);
     expect(serverConfig(demo, ['crm']).modules).toEqual(['tasks', 'messenger']);
     refuses({ ...PROD, KOLES_DEMO: '1' }, /does not use KOLES_SMTP_HOST/);
