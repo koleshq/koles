@@ -146,8 +146,8 @@ export async function pushCollab(k: Kernel, who: CollabWho, id: string, update: 
 }
 
 /** Bytes that are not an edit would stop every client that reads them, for good: they never reach the table. */
-function checkUpdate(update: Uint8Array) {
-  if (update.length > COLLAB_LIMITS.updateBytes) throw new KolesError('body_too_large', `one edit is at most ${COLLAB_LIMITS.updateBytes / 1024} KB`);
+function checkUpdate(update: Uint8Array, max = COLLAB_LIMITS.updateBytes) {
+  if (update.length > max) throw new KolesError('body_too_large', `one edit is at most ${max / 1024} KB`);
   try {
     Y.decodeUpdate(update);
   } catch {
@@ -209,7 +209,8 @@ export function collabApi(k: Kernel, tx: Tx, who: CollabWho, module: string, bac
       }),
     append: (id, update) =>
       on(id, async () => {
-        checkUpdate(update);
+        // a module may put back a whole document at once; what it takes from people has limits of its own
+        checkUpdate(update, COLLAB_LIMITS.docBytes);
         return append(tx, who, id, update);
       }),
     settle: (id, seq) => on(id, async () => void (await tx.query(`update core.collab_doc set settled_seq = greatest(settled_seq, least(seq, $2)) where entity_id = $1`, [id, seq]))),

@@ -91,7 +91,7 @@ export { demoAuth } from './demo/http.ts';
 export { DEMO_MODULES } from './demo/modules.ts';
 export { demoId, placeOf as demoPlace, seedColleagues, seedWorkspace, type Place as DemoPlace } from './demo/seed.ts';
 export { mayRegister, hasPeople, type Registration, type RegistrationMode } from './registration.ts';
-export { RateLimit, AI_RATE, INVITE_RATE, MCP_RATE, Gate, aiRateFromEnv, inviteRateFromEnv, mcpRateFromEnv, type AiRate, type InviteRate, type McpRate } from './rate-limit.ts';
+export { RateLimit, AI_RATE, INVITE_RATE, MCP_RATE, Gate, aiRateFromEnv, inviteRateFromEnv, limitFromEnv, mcpRateFromEnv, type AiRate, type InviteRate, type McpRate } from './rate-limit.ts';
 export {
   CORE_COMMANDS,
   canonicalTimeZone,

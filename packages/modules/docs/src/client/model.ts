@@ -32,3 +32,11 @@ export function when(iso: string, now = new Date()): string {
   if (now.getTime() - d.getTime() < DAY && d.getDate() === now.getDate()) return d.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' });
   return d.toLocaleDateString(undefined, { month: 'short', day: 'numeric', ...(d.getFullYear() !== now.getFullYear() && { year: 'numeric' }) });
 }
+
+/** “today at 14:05”, “on Mar 3 at 14:05”: a moment in the history, where there may be many a day. */
+export function moment(iso: string, now = new Date()): string {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return '';
+  const time = d.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' });
+  return d.toDateString() === now.toDateString() ? `today at ${time}` : `on ${d.toLocaleDateString(undefined, { month: 'short', day: 'numeric', ...(d.getFullYear() !== now.getFullYear() && { year: 'numeric' }) })} at ${time}`;
+}

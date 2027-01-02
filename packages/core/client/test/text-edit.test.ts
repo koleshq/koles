@@ -5,7 +5,7 @@
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiError, NOT_SAVED, SyncStore, type BatchStep, type ClientEntity, type Predictor } from '../src/store.ts';
-import { diffLines, moveCaret, settled } from '../src/text-edit.tsx';
+import { briefly, diffLines, moveCaret, settled } from '../src/text-edit.tsx';
 
 const opening = vi.hoisted(() => vi.fn<(name: string) => Promise<unknown>>());
 vi.mock('idb', () => ({ openDB: opening }));
@@ -202,6 +202,9 @@ describe('an open editor', () => {
 });
 
 const show = (from: string, to: string) => diffLines(from, to).map((l) => l.op + l.text);
+const brief = (from: string, to: string) => briefly(diffLines(from, to)).map((l) => (typeof l === 'number' ? l : l.op + l.text));
+/** Twelve lines, the sixth of them this one. */
+const sixth = (line: string) => Array.from({ length: 12 }, (_, i) => (i === 5 ? line : `l${i}`)).join('\n');
 const big = (c: string) => Array.from({ length: 5000 }, (_, i) => `${c}${i}`).join('\n');
 
 describe('the difference', () => {
@@ -221,6 +224,10 @@ describe('the difference', () => {
       expect(d.filter((l) => l.op !== '+').map((l) => l.text).join('\n')).toBe(from);
       expect(d.filter((l) => l.op !== '-').map((l) => l.text).join('\n')).toBe(to);
     }
+  });
+  it('in brief: two lines around each change, and how many were left out', () => {
+    expect(brief(sixth('a'), sixth('b'))).toEqual([3, '=l3', '=l4', '-a', '+b', '=l6', '=l7', 4]);
+    expect(brief('a\nb', 'a\nb')).toEqual([2]);
   });
   it('a very long pair is shown as replaced, not compared for seconds', () => {
     const t0 = performance.now();

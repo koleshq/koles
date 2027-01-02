@@ -412,6 +412,23 @@ describe('what is open is a list', () => {
     for (const c of told) expect([c.name, DEMO_COMMANDS.has(c.name)]).toEqual([c.name, true]);
   });
 
+  it('no documents (ADR 0030): a page that asks for one is refused, before anybody looks whether it exists', async () => {
+    expect([...DEMO_COMMANDS, ...DEMO_ROUTES].filter((x) => /(^|\/)docs\./.test(x))).toEqual([]);
+    const v = await enter();
+    const some = (await entities(v))[0]!.id;
+    await served(async (port) => {
+      const p = page(port, v);
+      await p.open;
+      const answers = () => p.heard.map((h) => JSON.parse(h)).filter((m) => String(m.type).startsWith('doc.'));
+      const asked = [some, NOBODY].flatMap((id) => [{ type: 'doc.open', id, client: 1 }, { type: 'doc.push', id, n: 1, update: 'AAA=' }, { type: 'doc.aware', id, update: 'AAA=' }, { type: 'doc.close', id }]);
+      for (const m of asked) p.ws.send(JSON.stringify(m));
+      await until(async () => answers().length === asked.length);
+      for (const [i, a] of answers().entries()) expect(a).toEqual({ type: 'doc.refused', id: asked[i]!.id, code: 'forbidden', message: 'switched off in the demo' });
+      p.ws.close();
+    });
+    expect((await sys.admin.query(`select count(*)::int as n from core.collab_doc`)).rows[0].n).toBe(0);
+  });
+
   it('a link in a text is a link: the server asks nobody about it', async () => {
     const v = await enter();
     const connect = vi.spyOn(net.Socket.prototype, 'connect');

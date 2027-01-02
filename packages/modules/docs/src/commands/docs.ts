@@ -4,7 +4,8 @@
  */
 import { randomUUID } from 'node:crypto';
 import { eq } from 'drizzle-orm';
-import { AUDIENCE_MEMBERS, defineCommand, KolesError, type CommandContext } from '@koles/core';
+import { AUDIENCE_MEMBERS, defineCommand, KolesError, type CollabText, type CommandContext } from '@koles/core';
+import { keepVersion, nameVersion, purgeVersions, versionOf } from '../history.ts';
 import { doc } from '../schema.ts';
 import { DOC, inputs, TEXT_MAX, type DocData } from '../shared.ts';
 
@@ -37,13 +38,25 @@ async function save(ctx: CommandContext, id: string, set: Partial<DocRow>) {
   publish(ctx, d!);
 }
 
-/** Adds `update` to the text and says what it says now, in the same transaction: whoever sent it reads their own change. */
-async function change(ctx: CommandContext, id: string, state: Uint8Array, seq: number, update: Uint8Array, set: Partial<DocRow> = {}) {
+/** A new text for `d`; what it said before goes to its history when it is time. */
+async function saveText(ctx: CommandContext, d: DocRow, text: string, set: Partial<DocRow>) {
+  await keepVersion(ctx, d, text);
+  await save(ctx, d.id, { ...set, text });
+}
+
+/** Adds `update` to the text of `d` and says what it says now, in the same transaction: whoever sent it reads their own change. */
+async function change(ctx: CommandContext, d: DocRow, { state, seq }: CollabText, update: Uint8Array, set: Partial<DocRow> = {}) {
   const { mergeUpdates } = await import('yjs');
   const { toMarkdown } = await format();
-  const at = (await ctx.collab.append(id, update)) || seq;
-  await save(ctx, id, { ...set, text: toMarkdown(mergeUpdates([state, update])), editedBy: ctx.actorId, editedAt: now() });
-  await ctx.collab.settle(id, at);
+  const at = (await ctx.collab.append(d.id, update)) || seq;
+  await saveText(ctx, d, toMarkdown(mergeUpdates([state, update])), { ...set, editedBy: ctx.actorId, editedAt: now() });
+  await ctx.collab.settle(d.id, at);
+}
+
+/** `d` with its text as people have it on their screens now, perhaps a few seconds ahead of the row. */
+async function live(d: DocRow, t: CollabText): Promise<DocRow> {
+  const text = (await format()).toMarkdown(t.state);
+  return text === d.text ? d : { ...d, text, editedBy: t.editedBy ?? d.editedBy, editedAt: t.editedAt ?? d.editedAt };
 }
 
 export const docCommands = {
@@ -97,14 +110,14 @@ export const docCommands = {
       if (!i.edits?.length && !i.append?.trim()) throw new KolesError('bad_input', 'send edits, append, or both');
       const { editText, EditRefused } = await format();
       const t = await ctx.collab.read(i.id, { lock: true });
-      await rowOf(ctx, i.id);
+      const d = await rowOf(ctx, i.id);
       let update: Uint8Array;
       try {
         update = editText(t.state, i.edits ?? [], i.append, TEXT_MAX);
       } catch (e) {
         throw e instanceof EditRefused ? new KolesError('bad_input', e.message) : e;
       }
-      await change(ctx, i.id, t.state, t.seq, update);
+      await change(ctx, d, t, update);
       return { id: i.id };
     },
   }),
@@ -120,9 +133,9 @@ export const docCommands = {
       if (ctx.expectedVersion === undefined) throw new KolesError('bad_input', 'the text is replaced whole: read the document first and send its version as expectedVersion, next to input');
       const { rewrite } = await format();
       const t = await ctx.collab.read(i.id, { lock: true });
-      await rowOf(ctx, i.id);
+      const d = await rowOf(ctx, i.id);
       // The author of `text` read the settled one: only what differs from it is theirs.
-      await change(ctx, i.id, t.state, t.seq, rewrite(t.settled, i.text));
+      await change(ctx, d, t, rewrite(t.settled, i.text));
       return { id: i.id };
     },
   }),
@@ -137,7 +150,7 @@ export const docCommands = {
       if (!d || d.deletedAt) return { id: i.id };
       const { toMarkdown } = await format();
       const text = toMarkdown(t.state);
-      if (text !== d.text) await save(ctx, i.id, { text, editedBy: t.editedBy ?? d.editedBy, editedAt: t.editedAt ?? now() });
+      if (text !== d.text) await saveText(ctx, d, text, { editedBy: t.editedBy ?? d.editedBy, editedAt: t.editedAt ?? now() });
       await ctx.collab.settle(i.id, t.seq);
       return { id: i.id };
     },
@@ -169,7 +182,7 @@ export const docCommands = {
       if (!d.deletedAt) return { id: i.id };
       // What was typed in its last seconds had no time to settle.
       const { toMarkdown } = await format();
-      await save(ctx, i.id, { deletedAt: null, text: toMarkdown(t.state) });
+      await saveText(ctx, d, toMarkdown(t.state), { deletedAt: null });
       await ctx.collab.settle(i.id, t.seq);
       return { id: i.id };
     },
@@ -187,8 +200,47 @@ export const docCommands = {
       const { rewrite } = await format();
       const t = await ctx.collab.read(i.id, { lock: true });
       const d = await rowOf(ctx, i.id);
-      await change(ctx, i.id, t.state, t.seq, rewrite(t.settled, i.text), { title: i.title, ...(d.createdBy === ctx.actorId && { isPrivate: i.private }) });
+      await change(ctx, d, t, rewrite(t.settled, i.text), { title: i.title, ...(d.createdBy === ctx.actorId && { isPrivate: i.private }) });
       return { id: i.id };
     },
+  }),
+
+  'docs.doc.restoreVersion': defineCommand({
+    input: inputs.version,
+    description: 'Make the text of a document what it was in a version from docs.doc.versions. The text it replaces goes to the history first, so this can be taken back',
+    action: 'doc.edit',
+    effect: 'write',
+    target: (i) => i.id,
+    handler: async (ctx, i) => {
+      const { rewrite } = await format();
+      const t = await ctx.collab.read(i.id, { lock: true });
+      const d = await live(await rowOf(ctx, i.id), t);
+      const v = await versionOf(ctx, d, i.version);
+      await keepVersion(ctx, d, v.text, true);
+      await change(ctx, d, t, rewrite(t.state, v.text));
+      return { id: i.id };
+    },
+  }),
+
+  'docs.doc.nameVersion': defineCommand({
+    input: inputs.name,
+    description: 'Keep the text of a document for good under a name: as it is now, or a version from docs.doc.versions',
+    action: 'doc.edit',
+    effect: 'write',
+    target: (i) => i.id,
+    examples: [{ id: '5b0c0f5e-8c1f-4f0e-9a55-3f1f6f0a7b11', name: 'Sent to the client' }],
+    handler: async (ctx, i) => {
+      const t = i.version === undefined ? await ctx.collab.read(i.id, { lock: true }) : null;
+      const d = await rowOf(ctx, i.id);
+      return { id: i.id, version: await nameVersion(ctx, t ? await live(d, t) : d, i.name, i.version) };
+    },
+  }),
+
+  'docs.doc.purgeVersions': defineCommand({
+    input: inputs.none,
+    description: 'Remove the versions without a name whose time has come (job purge-versions)',
+    system: true,
+    ai: false,
+    handler: async (ctx) => ({ purged: await purgeVersions(ctx) }),
   }),
 };

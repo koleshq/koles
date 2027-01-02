@@ -5,6 +5,7 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { EditConflict, Icon, useEntity, useMe, useSteadyCaret, useTextEdit } from '@koles/client';
 import { isFresh, notFresh, useDocActions, useMay } from './actions.ts';
+import { History } from './history.tsx';
 import { docOf, type Doc } from './model.ts';
 import { TITLE_MAX } from '../shared.ts';
 
@@ -18,6 +19,7 @@ export function DocScreen({ id }: { id: string }) {
   if (now && (!last || last.doc.title !== now.title || last.doc.version !== now.version || last.doc.private !== now.private || !last.here)) setLast({ doc: now, here: true, life: (last?.life ?? 0) + (last && !last.here ? 1 : 0) });
   if (!now && last?.here) setLast({ ...last, here: false });
   const doc = now ?? last?.doc;
+  const [history, setHistory] = useState(false);
   if (!doc)
     return (
       <div className="flex h-full items-center justify-center p-8 text-[13px] text-zinc-500" data-testid="doc-missing">
@@ -28,16 +30,19 @@ export function DocScreen({ id }: { id: string }) {
     <div className="flex h-full flex-col" data-testid="doc" data-doc={id}>
       <header className="flex items-start gap-2 border-b border-zinc-100 px-4 py-2">
         <Title key={id} doc={doc} disabled={!now} />
-        {now && <Menu doc={doc} />}
+        {now && <Menu doc={doc} history={history} onHistory={() => setHistory(!history)} />}
       </header>
-      <div className="min-h-0 flex-1">
-        {doc.version > 0 ? (
-          <Suspense fallback={<Opening />}>
-            <Editor key={last?.life ?? 0} id={id} gone={!now} />
-          </Suspense>
-        ) : (
-          <Opening />
-        )}
+      <div className="relative flex min-h-0 flex-1">
+        <div className="min-w-0 flex-1">
+          {doc.version > 0 ? (
+            <Suspense fallback={<Opening />}>
+              <Editor key={last?.life ?? 0} id={id} gone={!now} />
+            </Suspense>
+          ) : (
+            <Opening />
+          )}
+        </div>
+        {history && now && <History doc={now} onClose={() => setHistory(false)} />}
       </div>
     </div>
   );
@@ -98,7 +103,7 @@ function Title({ doc, disabled }: { doc: Doc; disabled: boolean }) {
   );
 }
 
-function Menu({ doc }: { doc: Doc }) {
+function Menu({ doc, history, onHistory }: { doc: Doc; history: boolean; onHistory: () => void }) {
   const me = useMe();
   const { share, remove } = useDocActions();
   const mayEdit = useMay('docs.doc.update');
@@ -107,6 +112,11 @@ function Menu({ doc }: { doc: Doc }) {
   const button = 'inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-[12.5px] text-zinc-600 hover:bg-zinc-100 disabled:hover:bg-transparent';
   return (
     <div className="flex shrink-0 items-center gap-1 pt-0.5">
+      {mayEdit && doc.version > 0 && (
+        <button type="button" data-testid="doc-history" aria-expanded={history} aria-label="History" title="History: the text as it was" onClick={onHistory} className={`${button} ${history ? 'bg-zinc-100' : ''}`}>
+          <Icon name="history" size={14} />
+        </button>
+      )}
       <button
         type="button"
         data-testid="doc-private"

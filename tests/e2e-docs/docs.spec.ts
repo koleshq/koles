@@ -171,3 +171,32 @@ test('a document that is closed to a person while they write says so, and lets t
   await alex.getByTestId('docs-nav-Salaries').click();
   await expect(text(alex)).toContainText('secret raise');
 });
+
+test('the history: a version with a name, what has changed since, and the way back under the other one’s eyes', async () => {
+  await write('Minutes', ['First line', 'Second line']);
+  await maria.getByTestId('docs-nav-Minutes').click();
+  await expect(text(maria)).toContainText('Second line');
+
+  await alex.getByTestId('doc-history').click();
+  const panel = alex.getByTestId('doc-versions');
+  await expect(panel.getByTestId('doc-versions-none')).toBeVisible();
+  await panel.getByTestId('doc-version-new').click();
+  await panel.getByTestId('doc-version-input').fill('As agreed');
+  await alex.keyboard.press('Enter');
+  await expect(panel.getByTestId('doc-version')).toContainText('As agreed');
+
+  await at(maria, 1);
+  await maria.keyboard.type(', changed');
+  await expect(text(alex)).toContainText('Second line, changed');
+  await panel.getByTestId('doc-version').click();
+  await expect(panel.locator('[data-diff="-"]')).toContainText('Second line, changed', { timeout: 20_000 }); // it settles first
+  await expect(panel.locator('[data-diff="+"]')).toContainText('Second line');
+  await panel.getByTestId('doc-version-restore').click();
+  for (const p of [alex, maria]) await expect.poll(() => plain(p)).toBe('First line\nSecond line');
+  // what it replaced is in the history too
+  await expect(panel.getByTestId('doc-version')).toHaveCount(2);
+  await alex.getByTestId('undo-toast-undo').click();
+  await expect(text(maria)).toContainText('Second line, changed');
+  await panel.getByTestId('doc-versions-close').click();
+  await expect(panel).toHaveCount(0);
+});

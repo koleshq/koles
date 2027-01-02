@@ -739,6 +739,8 @@ export const FIELD_COMMANDS: Record<string, CoreCommandDef> = {
       const { tx, kernel: k } = ctx;
       const d = typeDef(k, input.type);
       if (!d || input.type.startsWith('core.')) throw new KolesError('not_found', `no entity type ${input.type}`);
+      // whoever sees the object reads and writes its live text (ADR 0030): a class would hide only the copy in the field
+      if (d.collab && d.serverOnly?.includes(input.field) && input.class !== 'public') throw new KolesError('bad_input', 'this is a text people write together: everyone who sees the object reads it, and a class cannot close it');
       const cur = (await fieldClassesIn(k, tx, [input.type])).classOf(input.type, input.field);
       if (input.expect && input.expect !== cur) throw new KolesError('conflict', 'the class was changed after it was applied');
       if (cur === input.class) return { type: input.type, field: input.field, class: cur, changed: false };

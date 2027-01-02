@@ -33,6 +33,9 @@ export function useDocActions() {
         run('docs.doc.delete', { id }, `“${title}” is in Trash`);
         path.navigate('');
       },
+      restoreVersion: (id: string, version: string, when: string) => run('docs.doc.restoreVersion', { id, version }, `The text is as it was ${when}`),
+      /** Without `version` — the text as it is now. Not in the undo: nothing of the document changes. */
+      nameVersion: (id: string, name: string | null, version?: string) => store.runBatch([{ command: 'docs.doc.nameVersion', input: { id, name, ...(version && { version }) } }]),
     };
   }, [store, undo, path]);
 }

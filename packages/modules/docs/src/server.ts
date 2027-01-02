@@ -9,6 +9,9 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { defineModule } from '@koles/core';
 import { docCommands } from './commands/docs.ts';
+import { docQueries, historyDays } from './history.ts';
+
+historyDays(); // a wrong setting stops the start, not the job of the first night
 
 const PERSON = ['doc.create', 'doc.edit', 'doc.delete'];
 
@@ -30,4 +33,7 @@ export default defineModule({
     },
   },
   commands: docCommands,
+  queries: docQueries,
+  // every space with the module on, UTC (ADR 0017 §1)
+  jobs: { 'purge-versions': { schedule: '47 3 * * *', command: 'docs.doc.purgeVersions' } },
 });
